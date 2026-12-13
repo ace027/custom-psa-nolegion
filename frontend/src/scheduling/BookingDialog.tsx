@@ -101,7 +101,8 @@ export interface BookingDialogProps {
   open: boolean;
   onClose(): void;
   /** `start` and `end` are board dates (wall clock in `zone`), as the calendar hands them out. */
-  initial?: { techId?: number; start?: Date; end?: Date; ticketId?: number };
+  /** `ticket` prefills the ticket (still changeable); `ticketId` fixes it and hides the picker. */
+  initial?: { techId?: number; start?: Date; end?: Date; ticketId?: number; ticket?: Ticket };
   zone: string;
   /** Called with the new appointment (and its conflicts) after a 201. */
   onBooked?(a: Appointment): void;
@@ -129,7 +130,7 @@ function BookingForm({ onClose, initial, zone, onBooked }: BookingDialogProps) {
   const qc = useQueryClient();
   const staff = useQuery({ queryKey: schedulingKeys.staff(), queryFn: listStaff });
   const [q, setQ] = useState("");
-  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [ticket, setTicket] = useState<Ticket | null>(initial?.ticket ?? null);
   const [techId, setTechId] = useState(initial?.techId ? String(initial.techId) : "");
   const [slot, setSlot] = useState<SlotFields>(() => defaultSlot(initial, zone));
   const [notes, setNotes] = useState("");

@@ -125,6 +125,7 @@ All routes are under `/api/v1`, tagged `scheduling`. Errors use `{detail}` with 
 | `PATCH /appointments/{id}` | schedule:write | Any of `tech_id`, `starts_at`, `ends_at`, `notes`, `client_visible`; returns conflicts |
 | `POST /appointments/{id}/cancel` | schedule:write | `{reason?}` |
 | `GET /availability` | schedule:read | Query `user_ids` (comma-separated; omit for all active admins and techs), `from`, `to`. Per user: `timezone`, `working`, approved `time_off`, `time_off_pending` (pending requests overlapping the range; they do not reduce `free`, and move to `time_off` once approved), scheduled `appointments` (with `id`), and `free` = working minus time off minus appointments |
+| `GET /tickets?unscheduled=true` | ticket:read | Open tickets still to schedule: unassigned, or with no non-cancelled appointment ending at or after now. Combines with the other ticket filters; feeds the dispatch board's "To schedule" panel |
 
 ## Outlook sync and free/busy (REQ-04)
 

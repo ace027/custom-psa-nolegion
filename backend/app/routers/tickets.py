@@ -1,9 +1,13 @@
 import re
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
+from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app import hudu_articles
 from app import permissions as P
@@ -11,7 +15,7 @@ from app import repositories as repo
 from app import ticket_services as svc
 from app.config import get_settings
 from app.deps import Ctx, require
-from app.models import EmailMessage
+from app.models import Appointment, EmailMessage, Ticket
 from app.schemas import (
     AttachmentOut,
     BulkTicketsIn,
@@ -29,6 +33,7 @@ from app.schemas import (
     TimeOut,
     TimePatch,
 )
+from app.scope import Scope
 from app.sla import Calendar
 from app.ticket_views import ticket_out
 
@@ -65,6 +70,10 @@ def list_tickets(
     organization_id: int | None = None,
     priority_id: int | None = None,
     needs_triage: bool = False,
+    unscheduled: bool = Query(
+        False,
+        description="Open tickets that are unassigned or have no upcoming (non-cancelled) visit",
+    ),
     q: str | None = Query(None, description="Subject text or ticket number"),
     sort: str = Query("updated", pattern="^(updated|created|number|priority|due)$"),
     descending: bool = True,
@@ -73,13 +82,16 @@ def list_tickets(
     ctx: Ctx = require(P.TICKET_READ),
 ):
     statuses = [s for s in (status or "").split(",") if s] or None
+    scope = ctx.scope
+    if unscheduled:
+        scope = _UnscheduledScope(ctx.scope.org_ids, now=svc.now())
     items, total = repo.list_tickets(
         ctx.db,
-        ctx.scope,
+        scope,
         statuses=statuses,
         status_id=status_id,
         type_id=type_id,
-        open_only=open_only,
+        open_only=open_only or unscheduled,
         queue_id=queue_id,
         assignee_id=assignee_id,
         unassigned=unassigned,
@@ -94,6 +106,28 @@ def list_tickets(
     )
     view = _view(ctx)
     return Page(items=[view(t) for t in items], total=total, limit=limit, offset=offset)
+
+
+@dataclass(frozen=True)
+class _UnscheduledScope(Scope):
+    """The caller's scope, narrowed to tickets that still need a visit: unassigned, or with no
+    non-cancelled appointment ending at or after `now`.
+    shortcut: rides on Scope.apply because repo.list_tickets takes no extra clauses; move it to a
+    repo filter when repositories.py is next open for edit."""
+
+    now: datetime | None = None
+
+    def apply(self, stmt: Select, column: InstrumentedAttribute) -> Select:
+        booked = (
+            select(Appointment.id)
+            .where(
+                Appointment.ticket_id == Ticket.id,
+                Appointment.status != "cancelled",
+                Appointment.ends_at >= self.now,
+            )
+            .exists()
+        )
+        return super().apply(stmt, column).where(or_(Ticket.assignee_id.is_(None), ~booked))
 
 
 def _check_external_ref_free(ctx: Ctx, source: str, external_ref: str) -> None:

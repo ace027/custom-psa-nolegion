@@ -38,6 +38,7 @@ function run(perms: string[], entry: string, extra: Record<string, Handler> = {}
     "GET /api/v1/settings": () => json(SETTINGS),
     "GET /api/v1/appointments": () => json(APPTS),
     "GET /api/v1/availability": () => json(AVAIL),
+    "GET /api/v1/tickets": () => json({ items: [], total: 0, limit: 50, offset: 0 }),
     ...extra,
   };
   vi.stubGlobal("fetch", vi.fn(async (raw: string, init: RequestInit = {}) => {
@@ -59,7 +60,17 @@ function run(perms: string[], entry: string, extra: Record<string, Handler> = {}
 }
 const eventEl = async (title: string) => (await screen.findByText(title)).closest(".rbc-event") as HTMLElement;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+const ticket = (over = {}) => ({
+  id: 7, number: 10007, subject: "Printer down", organization_name: "Acme", priority_rank: 2, sla_state: "ok",
+  sla_resolution_due: "2026-10-09T15:00:00Z", assignee_id: null, ...over,
+});
+/** Pretend to be a 390 px phone. */
+const asPhone = () => vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} }));
 
 describe("dispatch board", () => {
   it("day view shows a column per bookable tech, the events and the org zone", async () => {
@@ -211,5 +222,82 @@ describe("dispatch board", () => {
       "GET /api/v1/users/2/schedule": () => json({ detail: "Forbidden" }, 403),
     });
     expect(await screen.findByText("Times in America/New_York")).toBeInTheDocument();
+  });
+
+  it("To schedule panel lists tickets by SLA due then priority, and Book prefills the dialog", async () => {
+    const calls = run(WRITE, "/dispatch?date=2026-10-07", {
+      "GET /api/v1/tickets": () => json({
+        items: [
+          ticket({ id: 9, number: 10009, subject: "No SLA", sla_resolution_due: null, priority_rank: 1, sla_state: "none" }),
+          ticket({ id: 8, number: 10008, subject: "Low and due", priority_rank: 3, organization_name: "Globex", assignee_id: 2, sla_state: "at_risk" }),
+          ticket(),
+        ],
+        total: 60, limit: 50, offset: 0,
+      }),
+      "POST /api/v1/appointments": (_u, init) => json(appt({ id: 9, ...JSON.parse(String(init.body)), conflicts: [] }), 201),
+    });
+    const panel = await screen.findByRole("complementary", { name: "To schedule" });
+    await within(panel).findByText("#10007 Printer down");
+    const titles = within(panel).getAllByRole("link").map((a) => a.textContent);
+    expect(titles).toEqual(["#10007 Printer down", "#10008 Low and due", "#10009 No SLA", "Showing 3 of 60: see all in Tickets"]);
+    expect(within(panel).getByText("SLA at risk")).toBeInTheDocument();
+    expect(within(panel).getByText("Globex")).toBeInTheDocument();
+    const list = calls.find((c) => c.path === "/api/v1/tickets")!;
+    expect(list.search.get("unscheduled")).toBe("true");
+    expect(list.search.get("sort")).toBe("due");
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Book #10008" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("#10008 Low and due (Globex)")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Tech")).toHaveValue("2");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Book" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ ticket_id: 8, tech_id: 2 });
+  });
+
+  it("To schedule panel shows an empty state and remembers being collapsed", async () => {
+    run(WRITE, "/dispatch?date=2026-10-07");
+    const panel = await screen.findByRole("complementary", { name: "To schedule" });
+    expect(await within(panel).findByText("Nothing to schedule")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: /To schedule/ }));
+    expect(within(panel).queryByText("Nothing to schedule")).not.toBeInTheDocument();
+    expect(localStorage.getItem("dispatch.toSchedule.collapsed")).toBe("1");
+  });
+
+  it("Key lists only the shadings on screen", async () => {
+    run(WRITE, "/dispatch?date=2026-10-07");
+    await screen.findByText("#101 Acme");
+    expect(screen.queryByRole("list", { name: "Key" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Key" }));
+    const key = screen.getByRole("list", { name: "Key" });
+    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Off hours", "⚠Conflict"]);
+  });
+
+  it("labels Previous and Next by view", async () => {
+    run(WRITE, "/dispatch?date=2026-10-07");
+    expect(await screen.findByRole("button", { name: "Previous day" })).toHaveTextContent("‹ Previous day");
+    expect(screen.getByRole("button", { name: "Next day" })).toHaveTextContent("Next day ›");
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    expect(await screen.findByRole("button", { name: "Previous week" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next week" })).toBeInTheDocument();
+  });
+
+  it("phones show one tech, defaulting to the signed-in user, with labelled arrows and a floating New booking", async () => {
+    asPhone();
+    const calls = run(WRITE, "/dispatch?date=2026-10-07", { "GET /api/v1/auth/me": () => json({ ...me(WRITE), id: 2 }) });
+    expect(await screen.findByText("#101 Acme")).toBeInTheDocument();
+    expect(screen.queryByText("#102 Globex")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tech")).toHaveValue("2");
+    expect(screen.getByRole("button", { name: "Previous day" })).toHaveTextContent(/^‹$/);
+    expect(screen.getByRole("button", { name: "New booking" })).toHaveClass("dispatch-fab");
+    expect(screen.queryByRole("complementary", { name: "To schedule" })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/api/v1/tickets")).toBe(false);
+  });
+
+  it("phones fall back to the first bookable tech when the user is not bookable", async () => {
+    asPhone();
+    run(WRITE, "/dispatch?date=2026-10-07", { "GET /api/v1/auth/me": () => json({ ...me(WRITE), id: 4 }) });
+    expect(await screen.findByText("#102 Globex")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tech")).toHaveValue("3"); // Alex Admin sorts first
   });
 });

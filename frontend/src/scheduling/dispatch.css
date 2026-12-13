@@ -13,6 +13,10 @@
 .dispatch-board .rbc-time-view {
   min-width: 48rem;
 }
+/* Phone day view shows one tech, so the single column fills the screen. */
+.dispatch-board.dispatch-one-col .rbc-time-view {
+  min-width: 0;
+}
 .dispatch-board .rbc-time-view,
 .dispatch-board .rbc-time-header-content,
 .dispatch-board .rbc-time-content,
@@ -85,25 +89,33 @@
   left: 0 !important;
   pointer-events: none;
 }
+/* Off hours: flat light grey, the quietest shade. Time off and pending time off keep a hatch. */
 .shade-off {
-  background: repeating-linear-gradient(
-    135deg,
-    rgb(107 113 144 / 0.1) 0 6px,
-    rgb(107 113 144 / 0.22) 6px 8px
-  ) !important;
+  background: rgb(107 113 144 / 0.08) !important;
+}
+:root.dark .shade-off {
+  background: rgb(255 255 255 / 0.05) !important;
 }
 .shade-timeoff {
-  background: rgb(107 113 144 / 0.32) !important;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(107 113 144 / 0.22) 0 6px,
+    rgb(107 113 144 / 0.4) 6px 8px
+  ) !important;
   color: var(--color-slate-800, #262a45);
 }
 .shade-pending {
-  background: rgb(245 158 11 / 0.08) !important;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(245 158 11 / 0.06) 0 6px,
+    rgb(245 158 11 / 0.18) 6px 8px
+  ) !important;
   outline: 2px dashed #d97706;
   outline-offset: -2px;
   color: #92400e;
 }
 /* Outlook busy: a teal diagonal hatch with a solid left rule, so it reads differently from the grey
-   off-hours hatch and from time off. The rule (#0e7490 on white 5.4:1, #22d3ee on the dark column 8:1)
+   time-off hatch and from flat off hours. The rule (#0e7490 on white 5.4:1, #22d3ee on the dark column 8:1)
    carries the 3:1 contrast; the stripes add the pattern. */
 .shade-outlook {
   background: repeating-linear-gradient(
@@ -191,6 +203,14 @@
   right: 1.5rem;
   bottom: 1.5rem;
   z-index: 40;
+}
+/* Phones: above the bottom tab bar and the floating New booking button. */
+@media (max-width: 767px) {
+  .dispatch-toast-region {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 9.5rem;
+  }
 }
 .dispatch-toast {
   display: flex;
