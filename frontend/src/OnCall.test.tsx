@@ -190,9 +190,26 @@ describe("on-call page", () => {
     expect(screen.queryByText("View only")).not.toBeInTheDocument();
   });
 
-  it("explains an empty list", async () => {
-    setup(<OnCall />, READ, routes({ "GET /api/v1/oncall/rotations": () => json([]) }));
+  it("explains an empty list, with a New rotation button only for configure users", async () => {
+    const empty = { "GET /api/v1/oncall/rotations": () => json([]), "GET /api/v1/oncall/now": () => json([]) };
+    setup(<OnCall />, READ, routes(empty));
     expect(await screen.findByText(/No rotations yet/)).toBeInTheDocument();
+    expect(await screen.findByText("Nobody is on call. After-hours tickets wait for the morning.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New rotation" })).not.toBeInTheDocument();
+    cleanup();
+    setup(<OnCall />, WRITE, routes(empty));
+    expect(await screen.findByText(/A rotation hands on-call duty/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "New rotation" })).toHaveLength(2);
+  });
+
+  it("shows a Now on call line per rotation, with a phone link only when present", async () => {
+    const now = (id: number, name: string, who: string, phone?: string) => ({ rotation_id: id, rotation_name: name, user_id: id, user_name: who, until: "2030-01-14T15:00:00Z", source: "rotation", ...(phone ? { phone } : {}) });
+    setup(<OnCall />, READ, routes({ "GET /api/v1/oncall/now": () => json([now(4, "Weekly", "Sam Tech", "+15550100"), now(5, "Nights", "Alex Admin")]) }));
+    const strip = await screen.findByRole("region", { name: "Now on call" });
+    expect(await within(strip).findAllByRole("listitem")).toHaveLength(2);
+    expect(strip).toHaveTextContent("Sam Tech · Weekly · until Mon 14 Jan 2030, 09:00");
+    expect(within(strip).getByRole("link", { name: "+15550100" })).toHaveAttribute("href", "tel:+15550100");
+    expect(within(strip).getAllByRole("link")).toHaveLength(1);
   });
 });
 

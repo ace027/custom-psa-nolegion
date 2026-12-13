@@ -1,8 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Expense, Lookup, Organization, api } from "../api";
+import ConfirmInline from "../components/ConfirmInline";
+import FilePicker from "../components/FilePicker";
+import PageHeader from "../components/PageHeader";
+import { EmptyState, Skeleton } from "../components/States";
+import { fmtDate } from "../format";
 import { money, parseMoney, parsePercent, percent } from "../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+
+/** True under 640 px. jsdom has no matchMedia, so tests get the desktop table. */
+function usePhone() {
+  const q = "(max-width: 639px)";
+  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+const RECEIPT_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
+const RECEIPT_MAX = 10 * 1024 * 1024;
+const what = (e: Expense) => (e.kind === "mileage" ? `Mileage: ${e.miles} mi` : e.category_name) + `: ${e.description}`;
 
 const today = () => {
   const d = new Date();
@@ -12,6 +35,8 @@ const blank = () => ({ kind: "expense" as "expense" | "mileage", date: today(), 
 
 export default function Expenses() {
   const qc = useQueryClient();
+  const phone = usePhone();
+  const [confirming, setConfirming] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["expenses"], queryFn: () => api<Expense[]>("/expenses") });
   const cats = useQuery({ queryKey: ["lookup", "expense-categories"], queryFn: () => api<Lookup[]>("/expense-categories") });
   const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
@@ -54,11 +79,23 @@ export default function Expenses() {
     onSuccess: () => { setF({ ...blank(), date: f.date }); setFile(null); refresh(); },
     onMutate: () => setProblem(null),
   });
-  const voidIt = useMutation({ mutationFn: (id: number) => api(`/expenses/${id}/void`, { method: "POST" }), onSuccess: refresh });
+  const voidIt = useMutation({ mutationFn: (id: number) => api(`/expenses/${id}/void`, { method: "POST" }), onSuccess: () => { setConfirming(null); refresh(); } });
+  const confirm = (e: Expense) => (
+    <ConfirmInline
+      danger
+      prompt={`Void ${e.kind === "mileage" ? `${e.miles} mi mileage` : e.description} (${money(e.amount_cents)})? This cannot be undone.`}
+      confirmLabel="Void"
+      onConfirm={() => voidIt.mutate(e.id)}
+      onCancel={() => setConfirming(null)}
+    />
+  );
+  const voidButton = (e: Expense, cls = "") => <Button variant="danger" className={cls} onClick={() => { voidIt.reset(); setConfirming(e.id); }}>Void</Button>;
+  const billed = (e: Expense) => (e.billable ? <>{money(e.client_price_cents)}{e.markup_bp > 0 && <span className="text-xs text-slate-500"> (+{percent(e.markup_bp)})</span>}{e.invoiced && " · invoiced"}</> : "—");
+  const receipts = (e: Expense) => e.receipts.map((r) => <a key={r.id} className="mr-2 text-blue-700 hover:underline" href={`/api/v1/expense-receipts/${r.id}/download`}>{r.filename}</a>);
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">My expenses</h1>
+      <PageHeader title="My expenses" />
       <Card title="Add an expense">
         <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <Field label="Type">
@@ -88,41 +125,67 @@ export default function Expenses() {
               {orgList.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </Field>
-          <div className="flex flex-wrap items-end gap-4 pb-2 text-sm sm:col-span-2">
-            <label className="flex items-center gap-1"><input type="checkbox" checked={f.reimbursable} onChange={(e) => setF({ ...f, reimbursable: e.target.checked })} />Reimburse me</label>
-            <label className="flex items-center gap-1"><input type="checkbox" checked={f.billable} disabled={!f.organization_id} onChange={(e) => setF({ ...f, billable: e.target.checked })} />Bill to client</label>
-            {f.billable && (
-              <>
-                <label className="flex items-center gap-1"><input type="checkbox" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} />Taxable</label>
-                <label className="flex items-center gap-1">Markup %<input aria-label="Markup %" className={`${inputCls} w-20`} inputMode="decimal" value={f.markup} onChange={(e) => setF({ ...f, markup: e.target.value })} /></label>
-              </>
-            )}
+          <div className="sm:col-span-2">
+            <div className="flex flex-wrap items-end gap-4 pb-1 text-sm">
+              <label className="flex items-center gap-1"><input type="checkbox" checked={f.reimbursable} onChange={(e) => setF({ ...f, reimbursable: e.target.checked })} />Reimburse me</label>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={f.billable} disabled={!f.organization_id} aria-describedby={f.organization_id ? undefined : "bill-hint"} onChange={(e) => setF({ ...f, billable: e.target.checked })} />Bill to client</label>
+              {f.billable && (
+                <>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} />Taxable</label>
+                  <label className="flex items-center gap-1">Markup %<input aria-label="Markup %" className={`${inputCls} w-20`} inputMode="decimal" value={f.markup} onChange={(e) => setF({ ...f, markup: e.target.value })} /></label>
+                </>
+              )}
+            </div>
+            {!f.organization_id && <p id="bill-hint" className="text-xs text-slate-500">Choose a client to bill this expense</p>}
           </div>
-          <Field label="Receipt (PDF, PNG, JPEG or WebP, up to 10 MB)"><input className={inputCls} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-          <div className="flex items-end"><Button type="submit" disabled={add.isPending}>Add expense</Button></div>
+          <div className="sm:col-span-3">
+            <p className="mb-1 text-sm font-medium text-slate-700">Receipt (PDF, PNG, JPEG or WebP, up to 10 MB)</p>
+            <FilePicker accept={RECEIPT_ACCEPT} maxBytes={RECEIPT_MAX} value={file} onChange={setFile} />
+          </div>
+          <div className="sm:col-span-3"><Button type="submit" className="w-full sm:w-auto" disabled={add.isPending}>Add expense</Button></div>
         </form>
         <ErrorMsg error={add.error} />
         {problem && <p role="alert" className="mt-2 text-sm text-amber-800">{problem}</p>}
       </Card>
-      <Card title="Entered">
+      <Card title="My recent expenses">
         <ErrorMsg error={list.error ?? voidIt.error} />
-        <table className="w-full text-left text-sm">
-          <thead className="text-slate-500"><tr><th>Date</th><th>What</th><th>Client</th><th>Cost</th><th>Billed</th><th>Receipts</th><th /></tr></thead>
-          <tbody>
-            {list.data?.map((e) => (
-              <tr key={e.id} className="border-t border-slate-100">
-                <td>{e.expense_date}</td>
-                <td>{e.kind === "mileage" ? `Mileage: ${e.miles} mi` : e.category_name}: {e.description}{e.reimbursable && <span className="ml-1 text-xs text-slate-500">(reimburse)</span>}</td>
-                <td>{e.organization_name ?? "—"}</td>
-                <td className="tabular-nums">{money(e.amount_cents)}</td>
-                <td className="tabular-nums">{e.billable ? <>{money(e.client_price_cents)}{e.markup_bp > 0 && <span className="text-xs text-slate-500"> (+{percent(e.markup_bp)})</span>}{e.invoiced && " · invoiced"}</> : "—"}</td>
-                <td>{e.receipts.map((r) => <a key={r.id} className="mr-2 text-blue-700 hover:underline" href={`/api/v1/expense-receipts/${r.id}/download`}>{r.filename}</a>)}</td>
-                <td>{!e.invoiced && <button className="text-red-700 hover:underline" onClick={() => voidIt.mutate(e.id)}>Void</button>}</td>
-              </tr>
+        {list.isLoading && <Skeleton />}
+        {list.data?.length === 0 && <EmptyState message="No expenses yet." />}
+        {list.data && list.data.length > 0 && phone && (
+          <ul className="space-y-2">
+            {list.data.map((e) => (
+              <li key={e.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">{fmtDate(`${e.expense_date}T00:00:00`)} · {what(e)}{e.organization_name && ` · ${e.organization_name}`} · <span className="tabular-nums">{money(e.amount_cents)}</span>{e.billable && <> · billed <span className="tabular-nums">{billed(e)}</span></>}</p>
+                  {!e.invoiced && confirming !== e.id && voidButton(e, "min-h-11 shrink-0")}
+                </div>
+                {e.receipts.length > 0 && <p className="mt-1">{receipts(e)}</p>}
+                {confirming === e.id && <div className="mt-2">{confirm(e)}</div>}
+              </li>
             ))}
-            {list.data?.length === 0 && <tr><td colSpan={7} className="text-slate-500">No expenses yet.</td></tr>}
-          </tbody>
-        </table>
+          </ul>
+        )}
+        {list.data && list.data.length > 0 && !phone && (
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-500"><tr><th>Date</th><th>What</th><th>Client</th><th className="text-right">Cost</th><th className="text-right">Billed</th><th>Receipts</th><th /></tr></thead>
+            <tbody>
+              {list.data.map((e) => (
+                <Fragment key={e.id}>
+                  <tr className="border-t border-slate-100">
+                    <td>{fmtDate(`${e.expense_date}T00:00:00`)}</td>
+                    <td>{e.kind === "mileage" ? `Mileage: ${e.miles} mi` : e.category_name}: {e.description}{e.reimbursable && <span className="ml-1 text-xs text-slate-500">(reimburse)</span>}</td>
+                    <td>{e.organization_name ?? "—"}</td>
+                    <td className="text-right tabular-nums">{money(e.amount_cents)}</td>
+                    <td className="text-right tabular-nums">{billed(e)}</td>
+                    <td>{receipts(e)}</td>
+                    <td>{!e.invoiced && confirming !== e.id && voidButton(e)}</td>
+                  </tr>
+                  {confirming === e.id && <tr><td colSpan={7} className="pb-2">{confirm(e)}</td></tr>}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        )}
       </Card>
     </div>
   );
