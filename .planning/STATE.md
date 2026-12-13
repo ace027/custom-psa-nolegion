@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 20 of 13 (partial — 1 plan(s) failed)
-- **Status**: Phase 20 partial — 20-01 failed, stopped after wave 1, review needed
+- **Phase**: 20 of 13 (executing)
+- **Status**: Phase 20 executing — Plan 20-01 complete
 - **Last Activity**: Plan 20-01 execution (2026-12-13)
 
 ## Progress
 ```
-[##################..] 91% — 64/70 plans complete
+[##################..] 92% — 65/70 plans complete
 ```
 
 ## Recent Decisions
@@ -206,3 +206,4 @@ Fix the failed plans and run `/triad:build` again (completed plans are kept), or
 ## Phase 20 Results
 (build started 2026-12-13)
 - Plan 20-01 (Wave 1): Reusable UI review capture spec — FAILED: Verification failed: test -f frontend/e2e/ui-review-groups.ts && grep -q "'service-desk'" frontend/e2e/ui-review-groups.ts
+- Plan 20-01 (Wave 1): Reusable UI review capture spec — Complete
