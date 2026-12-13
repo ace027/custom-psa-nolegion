@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 20 of 13 (executing)
-- **Status**: Phase 20 executing — Plan 20-09 complete
-- **Last Activity**: Plan 20-09 execution (2026-12-13)
+- **Status**: Phase 20 executing — Plan 20-10 complete
+- **Last Activity**: Plan 20-10 execution (2026-12-13)
 
 ## Progress
 ```
-[##################..] 93% — 73/78 plans complete
+[##################..] 94% — 74/78 plans complete
 ```
 
 ## Recent Decisions
@@ -221,3 +221,4 @@ Run `/triad:build` to execute Phase 20: UI review: daily service desk
 - Plan 20-07 (Wave 2): Ticket detail layout and actions — Complete
 - Plan 20-08 (Wave 2): Dispatch board: To schedule panel and phone view — Complete
 - Plan 20-09 (Wave 2): On-call, Timesheet and Expenses — Complete
+- Plan 20-10 (Wave 3): Dashboard and final capture — Complete
