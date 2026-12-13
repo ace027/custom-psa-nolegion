@@ -284,3 +284,4 @@ verification: 4/4 passed
 | O-191 | 2026-12-13 | dev | 20 | 20-06 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Tickets list and New ticket dialog: Complete |
 | O-192 | 2026-12-13 | dev | 20 | 20-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Ticket detail layout and actions: Complete |
 | O-193 | 2026-12-13 | dev | 20 | 20-08 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Dispatch board: To schedule panel and phone view: Complete |
+| O-194 | 2026-12-13 | dev | 20 | 20-09 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | On-call, Timesheet and Expenses: Complete |
