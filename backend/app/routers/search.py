@@ -20,6 +20,12 @@ def _names(ctx: Ctx, model, col, ids: set) -> dict[int, str]:
     return dict(ctx.db.execute(select(model.id, col).where(model.id.in_(ids))).all())
 
 
+def _cap(capped: dict[str, bool], kind: str, rows: list) -> list:
+    """Queries fetch PER_KIND + 1 rows so a kind with exactly PER_KIND matches is not 'capped'."""
+    capped[kind] = len(rows) > PER_KIND
+    return rows[:PER_KIND]
+
+
 def _like(q: str) -> str:
     escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -35,7 +41,7 @@ def search(q: str = Query(min_length=2, max_length=100), ctx: Ctx = require(P.TI
     results need the same permission as browsing them."""
     q = q.strip()
     like = _like(q)
-    capped: dict[str, bool] = {}
+    capped = dict.fromkeys(("ticket", "organization", "contact", "asset"), False)
 
     stmt = ctx.scope.apply(select(Ticket), Ticket.organization_id)
     if re.fullmatch(r"#?\d{1,9}", q, re.ASCII):
@@ -47,27 +53,39 @@ def search(q: str = Query(min_length=2, max_length=100), ctx: Ctx = require(P.TI
                 Ticket.requester_email.ilike(like, escape="\\"),
             )
         )
-    tickets = list(
-        ctx.db.execute(stmt.order_by(Ticket.updated_at.desc()).limit(PER_KIND)).unique().scalars()
+    tickets = _cap(
+        capped,
+        "ticket",
+        list(
+            ctx.db.execute(stmt.order_by(Ticket.updated_at.desc()).limit(PER_KIND + 1))
+            .unique()
+            .scalars()
+        ),
     )
     orgs: list[Organization] = []
     contacts: list[Contact] = []
     assets: list[Asset] = []
 
-    from app.permissions import has_permission
-
-    if ctx.user is not None and has_permission(ctx.user.role, P.ORG_READ):
+    if ctx.user is not None and P.has_permission(ctx.user.role, P.ORG_READ):
         org_stmt = ctx.scope.apply(select(Organization), Organization.id).where(
             Organization.archived_at.is_(None), Organization.name.ilike(like, escape="\\")
         )
-        orgs = list(ctx.db.execute(org_stmt.order_by(Organization.name).limit(PER_KIND)).scalars())
+        orgs = _cap(
+            capped,
+            "organization",
+            list(
+                ctx.db.execute(org_stmt.order_by(Organization.name).limit(PER_KIND + 1)).scalars()
+            ),
+        )
 
         contact_stmt = ctx.scope.apply(select(Contact), Contact.organization_id).where(
             Contact.archived_at.is_(None),
             or_(Contact.name.ilike(like, escape="\\"), Contact.email.ilike(like, escape="\\")),
         )
-        contacts = list(
-            ctx.db.execute(contact_stmt.order_by(Contact.name).limit(PER_KIND)).scalars()
+        contacts = _cap(
+            capped,
+            "contact",
+            list(ctx.db.execute(contact_stmt.order_by(Contact.name).limit(PER_KIND + 1)).scalars()),
         )
 
         asset_stmt = ctx.scope.apply(select(Asset), Asset.organization_id).where(
@@ -78,17 +96,16 @@ def search(q: str = Query(min_length=2, max_length=100), ctx: Ctx = require(P.TI
                 Asset.model.ilike(like, escape="\\"),
             ),
         )
-        assets = list(
-            ctx.db.execute(asset_stmt.order_by(Asset.name).limit(PER_KIND)).unique().scalars()
+        assets = _cap(
+            capped,
+            "asset",
+            list(
+                ctx.db.execute(asset_stmt.order_by(Asset.name).limit(PER_KIND + 1))
+                .unique()
+                .scalars()
+            ),
         )
 
-    for kind, rows in (
-        ("ticket", tickets),
-        ("organization", orgs),
-        ("contact", contacts),
-        ("asset", assets),
-    ):
-        capped[kind] = len(rows) == PER_KIND
     clients = _names(
         ctx,
         Organization,

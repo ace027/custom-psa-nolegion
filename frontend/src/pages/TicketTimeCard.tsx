@@ -56,8 +56,8 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
       {ag.all.filter((a) => a.id === e.agreement_id || !a.end_date || a.end_date >= e.work_date).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
     </select>
   );
-  const voidButton = (e: TimeEntry) => (
-    <Button variant="danger" onClick={() => { voidIt.reset(); setConfirming(e.id); }}>Void</Button>
+  const voidButton = (e: TimeEntry, cls = "") => (
+    <Button variant="danger" className={cls} onClick={() => { voidIt.reset(); setConfirming(e.id); }}>Void</Button>
   );
   const confirm = (e: TimeEntry) => (
     <ConfirmInline
@@ -92,7 +92,7 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
                     {workDate(e)} · {workType(e)} · {fmtDuration(e.minutes_actual)}, {e.billable ? `billable ${fmtDuration(e.minutes_billable)}` : "non-billable"}
                     {e.entry_type === "automation" && <span className={AUTOMATION_BADGE}>Automation</span>}
                   </p>
-                  {canVoid(e) && confirming !== e.id && voidButton(e)}
+                  {canVoid(e) && confirming !== e.id && voidButton(e, "min-h-11 shrink-0")}
                 </div>
                 {e.note && <p className="mt-1 break-words text-slate-700 [overflow-wrap:anywhere]">{e.note}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
@@ -100,7 +100,7 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
                     <>
                       <span>{agreementName(e)}</span>
                       {canChangeAgreement(e) && (
-                        <button type="button" className="text-blue-700 hover:underline" aria-label={`Change agreement for time entry ${e.id}`} onClick={() => setChanging(e.id)}>Change</button>
+                        <button type="button" className="inline-flex min-h-11 items-center px-2 text-blue-700 hover:underline" aria-label={`Change agreement for time entry ${e.id}`} onClick={() => setChanging(e.id)}>Change</button>
                       )}
                     </>
                   )}

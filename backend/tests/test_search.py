@@ -42,8 +42,15 @@ def test_contact_and_device_hits_have_client_name(admin, org_ctx, owner_engine):
 
 
 def test_capped_flag_true_only_when_per_kind_rows_returned(admin, org_ctx, make_ticket):
-    for i in range(6):
+    for i in range(7):
         make_ticket(subject=f"Flood {i}")
     out = admin.get("/api/v1/search", params={"q": "flood"}).json()
     assert out["capped"]["ticket"] is True and len(out["hits"]) == 6
     assert admin.get("/api/v1/search", params={"q": "acme"}).json()["capped"]["ticket"] is False
+
+
+def test_capped_flag_false_with_exactly_per_kind_matches(admin, org_ctx, make_ticket):
+    for i in range(6):
+        make_ticket(subject=f"Exact {i}")
+    out = admin.get("/api/v1/search", params={"q": "exact"}).json()
+    assert out["capped"]["ticket"] is False and len(out["hits"]) == 6

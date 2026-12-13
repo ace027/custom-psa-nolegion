@@ -42,6 +42,12 @@ export default function Search() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pushed = useRef(urlQ);
   const q = urlQ.trim();
+  // The request waits for a pause in typing; Enter sends it at once.
+  const [term, setTerm] = useState(q);
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(q), 300);
+    return () => clearTimeout(id);
+  }, [q]);
 
   // History is replaced while typing; one entry is pushed on a pause or Enter.
   const push = (value: string) => {
@@ -60,9 +66,9 @@ export default function Search() {
   }, [urlQ]);
 
   const res = useQuery({
-    queryKey: ["search", q],
-    enabled: q.length >= 2,
-    queryFn: () => api<Result>(`/search?q=${encodeURIComponent(q)}`),
+    queryKey: ["search", term],
+    enabled: term.length >= 2,
+    queryFn: () => api<Result>(`/search?q=${encodeURIComponent(term)}`),
   });
   const hits = res.data?.hits ?? [];
   return (
@@ -80,7 +86,11 @@ export default function Search() {
               clearTimeout(timer.current);
               timer.current = setTimeout(() => push(e.target.value), PAUSE_MS);
             }}
-            onKeyDown={(e) => e.key === "Enter" && push(text)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              setTerm(text.trim());
+              push(text);
+            }}
           />
         </Field>
       </div>
