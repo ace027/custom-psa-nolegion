@@ -202,14 +202,12 @@ describe("on-call page", () => {
     expect(screen.getAllByRole("button", { name: "New rotation" })).toHaveLength(2);
   });
 
-  it("shows a Now on call line per rotation, with a phone link only when present", async () => {
-    const now = (id: number, name: string, who: string, phone?: string) => ({ rotation_id: id, rotation_name: name, user_id: id, user_name: who, until: "2030-01-14T15:00:00Z", source: "rotation", ...(phone ? { phone } : {}) });
-    setup(<OnCall />, READ, routes({ "GET /api/v1/oncall/now": () => json([now(4, "Weekly", "Sam Tech", "+15550100"), now(5, "Nights", "Alex Admin")]) }));
+  it("shows a Now on call line per rotation", async () => {
+    const now = (id: number, name: string, who: string) => ({ rotation_id: id, rotation_name: name, user_id: id, user_name: who, until: "2030-01-14T15:00:00Z", source: "rotation" });
+    setup(<OnCall />, READ, routes({ "GET /api/v1/oncall/now": () => json([now(4, "Weekly", "Sam Tech"), now(5, "Nights", "Alex Admin")]) }));
     const strip = await screen.findByRole("region", { name: "Now on call" });
     expect(await within(strip).findAllByRole("listitem")).toHaveLength(2);
     expect(strip).toHaveTextContent("Sam Tech · Weekly · until Mon 14 Jan 2030, 09:00");
-    expect(within(strip).getByRole("link", { name: "+15550100" })).toHaveAttribute("href", "tel:+15550100");
-    expect(within(strip).getAllByRole("link")).toHaveLength(1);
   });
 });
 

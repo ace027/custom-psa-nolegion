@@ -97,21 +97,17 @@ function NowStrip({ zone }: { zone: string }) {
         <p className="text-sm text-slate-500">Nobody is on call. After-hours tickets wait for the morning.</p>
       ) : (
         <ul className="space-y-1 text-sm">
-          {q.data.map((n) => {
-            const phone = (n as typeof n & { phone?: string | null }).phone; // shown only when the response carries one
-            return (
-              <li key={n.rotation_id}>
-                {n.user_name ? (
-                  <>
-                    <b>{n.user_name}</b> · {n.rotation_name}{n.until && ` · until ${fmtDateTime(n.until, zone)}`}
-                    {phone && <> · <a className="text-blue-700 hover:underline" href={`tel:${phone}`}>{phone}</a></>}
-                  </>
-                ) : (
-                  <span className="text-slate-500">{n.rotation_name}: no one on now</span>
-                )}
-              </li>
-            );
-          })}
+          {q.data.map((n) => (
+            <li key={n.rotation_id}>
+              {n.user_name ? (
+                <>
+                  <b>{n.user_name}</b> · {n.rotation_name}{n.until && ` · until ${fmtDateTime(n.until, zone)}`}
+                </>
+              ) : (
+                <span className="text-slate-500">{n.rotation_name}: no one on now</span>
+              )}
+            </li>
+          ))}
         </ul>
       )}
     </section>
