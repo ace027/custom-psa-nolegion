@@ -44,6 +44,15 @@ function run(entries = ["/tickets/7"]) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+// Links and duplicates starts collapsed when the ticket has no links.
+async function openLinks() {
+  const toggle = await screen.findByRole("button", { name: /Links and duplicates/ });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("combobox", { name: /search tickets/i })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
 describe("ticket back control", () => {
   it("goes to the tickets list when there is no in-app history", async () => {
     run();
@@ -56,6 +65,7 @@ describe("ticket back control", () => {
 describe("ticket link picker", () => {
   it("filters by number and title, toggles closed, and posts the chosen link", async () => {
     const calls = run();
+    await openLinks();
     const box = await screen.findByRole("combobox", { name: /search tickets/i });
     fireEvent.focus(box);
     expect(box).toHaveAttribute("aria-expanded", "true");
@@ -87,6 +97,7 @@ describe("ticket link picker", () => {
 
   it("shows an empty state", async () => {
     run();
+    await openLinks();
     const box = await screen.findByRole("combobox", { name: /search tickets/i });
     fireEvent.change(box, { target: { value: "zzz" } });
     expect(await screen.findByText("No matching tickets")).toBeInTheDocument();

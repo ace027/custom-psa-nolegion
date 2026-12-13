@@ -16,9 +16,10 @@ const ok = (articles: unknown[]) => ({ configured: true, articles, error: null }
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Hudu articles card", () => {
-  it("shows loading", () => {
+  it("shows a placeholder while loading", () => {
     card(null, { pending: true });
-    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    expect(screen.getByText("Loading…")).toHaveClass("sr-only");
   });
 
   it("lists articles as new-tab links with scope badges and dates", async () => {
@@ -33,6 +34,7 @@ describe("Hudu articles card", () => {
     expect(screen.getByText("Client")).toBeInTheDocument();
     expect(screen.getByText("Global")).toBeInTheDocument();
     expect(screen.getAllByText(/^Updated /)).toHaveLength(1);
+    expect(screen.getByText(/^Updated /)).toHaveTextContent("Updated Thu 1 Oct 2026");
   });
 
   it("shows the empty state", async () => {

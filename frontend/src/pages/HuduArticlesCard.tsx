@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { HuduArticles, api } from "../api";
+import { Skeleton } from "../components/States";
+import { fmtDate } from "../format";
 import { Card, ErrorMsg } from "../ui";
 
 const muted = "text-sm text-slate-500";
@@ -11,7 +13,7 @@ export default function HuduArticlesCard({ ticketId, isAdmin }: { ticketId: numb
   return (
     <Card title="Hudu articles">
       <ErrorMsg error={q.error ?? (d?.error ? `Could not reach Hudu: ${d.error}` : null)} />
-      {q.isLoading && <p className={muted}>Loading…</p>}
+      {q.isLoading && <Skeleton lines={2} />}
       {d && !d.configured && (
         <p className={muted}>
           {isAdmin ? <Link className="text-blue-700 hover:underline" to="/integrations">Connect Hudu on the Integrations page</Link> : "Connect Hudu on the Integrations page"} to see related articles
@@ -25,7 +27,7 @@ export default function HuduArticlesCard({ ticketId, isAdmin }: { ticketId: numb
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.scope === "client" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
               {a.scope === "client" ? "Client" : "Global"}
             </span>
-            {a.updated_at && <span className="text-slate-500">Updated {new Date(a.updated_at).toLocaleDateString()}</span>}
+            {a.updated_at && <span className="text-slate-500">Updated {fmtDate(a.updated_at)}</span>}
           </li>
         ))}
       </ul>

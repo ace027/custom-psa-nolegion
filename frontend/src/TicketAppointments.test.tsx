@@ -64,6 +64,7 @@ describe("ticket appointments card", () => {
     const items = screen.getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("2020"); // past first
     expect(items[1]).toHaveTextContent("2099");
+    expect(items[1]).toHaveTextContent(/7 Oct 2099, \d{2}:\d{2}–\d{2}:\d{2}/); // C9, no seconds
     await waitFor(() => expect(within(items[1]).getByText("Has conflicts")).toBeInTheDocument());
     expect(within(items[0]).queryByText("Has conflicts")).not.toBeInTheDocument();
     expect(calls.some((c) => c.path === "/api/v1/appointments/2")).toBe(false);
