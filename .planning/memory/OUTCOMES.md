@@ -282,3 +282,4 @@ verification: 4/4 passed
 | O-189 | 2026-12-13 | dev | 20 | 20-09 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | On-call, Timesheet and Expenses: Partial |
 | O-190 | 2026-12-13 | dev | 20 | 20-05 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Search page and richer search hits: Complete |
 | O-191 | 2026-12-13 | dev | 20 | 20-06 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Tickets list and New ticket dialog: Complete |
+| O-192 | 2026-12-13 | dev | 20 | 20-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Ticket detail layout and actions: Complete |
