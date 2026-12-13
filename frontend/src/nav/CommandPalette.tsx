@@ -120,7 +120,11 @@ function Dialog({ me, bookmarks, onClose }: { me: Me; bookmarks: BookmarksApi; o
 
   const none = !!q && rows.length === 1 && rows[0].key === "search";
   const at = Math.min(active, rows.length - 1);
-  useEffect(() => document.getElementById(`cp-opt-${at}`)?.scrollIntoView?.({ block: "nearest" }), [at]);
+  // A block body: newer browsers return a Promise from scrollIntoView, and React treats an
+  // effect's return value as its cleanup, so returning it crashed the palette.
+  useEffect(() => {
+    document.getElementById(`cp-opt-${at}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [at]);
 
   function close() {
     onClose();

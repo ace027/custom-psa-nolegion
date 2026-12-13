@@ -53,7 +53,7 @@ Each convention gives what the app does today (with an example page), the option
 - **B.** Same as A, but the action stays wherever each page puts it now. Only title and subtitle are standardised. Trade-off: less work, but users still hunt for the main action page by page.
 - **C.** Put primary actions in the global header bar (next to "Go to"). Trade-off: always in the same place, but the global bar is already crowded at 390 px.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one shared page header (title, optional subtitle, single primary action on the right; full width under the title on phones; back links above the title).
 
 ### C2. Tables
 
@@ -63,7 +63,7 @@ Each convention gives what the app does today (with an example page), the option
 - **B.** Same as A without the sticky first column. Trade-off: simpler, but on a phone the row loses its identifier once you scroll right.
 - **C.** Keep plain tables and turn every table into cards on phones (see C7). Trade-off: best phone reading, but every table needs a second layout.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one shared table with its own horizontal scroll and a sticky first column, sentence-case headers with sort icons, right-aligned numbers with tabular figures, one-line truncation, row actions in the last column (⋯ menu for three or more).
 
 ### C3. Filters
 
@@ -73,7 +73,7 @@ Each convention gives what the app does today (with an example page), the option
 - **B.** A plus removable chips under the row ("Status: Open ×"). Trade-off: clearer, but takes a line of height on every list.
 - **C.** A side filter panel on desktop. Trade-off: suits pages with many filters, and is too heavy for this app's lists of 3-5 filters.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, filter row (search, up to four selects, Reset when changed) with values in the URL; on phones a search box plus a 'Filters (n)' button.
 
 ### C4. Empty, loading and error states
 
