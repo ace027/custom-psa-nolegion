@@ -45,7 +45,8 @@ const draftOf = (r: Rotation): Draft => ({
 
 export default function OnCall() {
   const { data: me } = useMe();
-  const canWrite = can(me, "schedule:write");
+  const canWrite = can(me, "schedule:write"); // overrides (swaps)
+  const canConfigure = can(me, "service:configure"); // create and edit rotations
   const rotations = useQuery({ queryKey: oncallKeys.rotations(), queryFn: listRotations });
   const staff = useQuery({ queryKey: schedulingKeys.staff(), queryFn: listStaff });
   const zoneQ = useQuery({ queryKey: schedulingKeys.orgTimezone(), queryFn: getOrgTimezone });
@@ -58,16 +59,16 @@ export default function OnCall() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">On-call</h1>
         {!canWrite && me && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">View only</span>}
-        {canWrite && !draft && <Button onClick={() => setDraft(blankDraft())}>New rotation</Button>}
+        {canConfigure && !draft && <Button onClick={() => setDraft(blankDraft())}>New rotation</Button>}
       </div>
       <ErrorMsg error={rotations.error} />
       {rotations.isLoading && <p>Loading…</p>}
       {rotations.data && list.length === 0 && (
-        <p className="rounded-lg border border-slate-200 bg-surface p-6 text-slate-500">No rotations yet.{canWrite ? " Create one to start scheduling on-call." : ""}</p>
+        <p className="rounded-lg border border-slate-200 bg-surface p-6 text-slate-500">No rotations yet.{canConfigure ? " Create one to start scheduling on-call." : ""}</p>
       )}
-      {canWrite && draft && <RotationForm draft={draft} setDraft={setDraft} staff={staff.data ?? []} onDone={() => setDraft(null)} />}
+      {canConfigure && draft && <RotationForm draft={draft} setDraft={setDraft} staff={staff.data ?? []} onDone={() => setDraft(null)} />}
       {list.map((r) => (
-        <RotationCard key={r.id} rotation={r} canWrite={canWrite} zone={zone} staff={staff.data ?? []} onEdit={() => setDraft(draftOf(r))} />
+        <RotationCard key={r.id} rotation={r} canWrite={canWrite} canConfigure={canConfigure} zone={zone} staff={staff.data ?? []} onEdit={() => setDraft(draftOf(r))} />
       ))}
       {list.length > 0 && <ShiftTable rotations={list} zone={zone} />}
     </div>
@@ -143,7 +144,7 @@ function RotationForm({ draft, setDraft, staff, onDone }: { draft: Draft; setDra
   );
 }
 
-function RotationCard({ rotation: r, canWrite, zone, staff, onEdit }: { rotation: Rotation; canWrite: boolean; zone: string; staff: { id: number; display_name: string }[]; onEdit(): void }) {
+function RotationCard({ rotation: r, canWrite, canConfigure, zone, staff, onEdit }: { rotation: Rotation; canWrite: boolean; canConfigure: boolean; zone: string; staff: { id: number; display_name: string }[]; onEdit(): void }) {
   const qc = useQueryClient();
   const overrides = useQuery({ queryKey: oncallKeys.overrides(r.id), queryFn: () => listOverrides(r.id) });
   const [f, setF] = useState({ user: "", start: "", end: "", reason: "" });
@@ -162,7 +163,7 @@ function RotationCard({ rotation: r, canWrite, zone, staff, onEdit }: { rotation
   const del = useMutation({ mutationFn: (id: number) => deleteOverride(id), onSuccess: refresh });
   const members = [...r.members].sort((a, b) => a.position - b.position);
   return (
-    <Card title={`${r.name}${r.active ? "" : " (inactive)"}`} actions={canWrite ? <Button variant="secondary" onClick={onEdit}>Edit {r.name}</Button> : undefined}>
+    <Card title={`${r.name}${r.active ? "" : " (inactive)"}`} actions={canConfigure ? <Button variant="secondary" onClick={onEdit}>Edit {r.name}</Button> : undefined}>
       <p className="text-sm text-slate-600">
         Hands off {WEEKDAYS[r.handoff_weekday]}s at {r.handoff_time.slice(0, 5)} ({zone}), from {r.anchor_date}.
       </p>

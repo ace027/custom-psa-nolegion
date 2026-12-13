@@ -183,7 +183,8 @@ On-call is **display only**: no alerts, paging or SLA escalation.
 - **Overrides.** A dated override (`starts_at` to `ends_at`) puts any active user on call for that window; the
   latest created override wins when they overlap. An override for someone later removed from the rotation
   still applies.
-- **Permissions.** Manage with `schedule:write`, read with `schedule:read`. The tables are staff-internal
+- **Permissions.** Creating and editing rotations needs `service:configure` (admin, manager). Overrides
+  (swaps) need `schedule:write`, so techs can add and remove them. Reading needs `schedule:read`. The tables are staff-internal
   (no organization, no RLS), like time off.
 - **API.** `GET/POST /api/v1/oncall/rotations`, `PATCH /api/v1/oncall/rotations/{id}`,
   `GET/POST /api/v1/oncall/rotations/{id}/overrides`, `DELETE /api/v1/oncall/overrides/{id}`,

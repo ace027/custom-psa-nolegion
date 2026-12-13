@@ -13,7 +13,7 @@ type Handler = (url: URL, init: RequestInit) => Response | Promise<Response>;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const READ = ["schedule:read"];
-const WRITE = ["schedule:read", "schedule:write", "config:manage"];
+const WRITE = ["schedule:read", "schedule:write", "service:configure", "config:manage"];
 const me = (permissions: string[]) => ({ id: 3, email: "a@example.com", display_name: "Alex Admin", role: "admin", permissions });
 const user = (id: number, display_name: string, role = "tech") => ({ id, email: `${id}@example.com`, display_name, role, is_active: true, last_login_at: null });
 const USERS = [user(2, "Sam Tech"), user(3, "Alex Admin", "admin")];
@@ -181,6 +181,13 @@ describe("on-call page", () => {
     expect(await screen.findByText("View only")).toBeInTheDocument();
     for (const name of ["New rotation", "Edit Weekly", "Add override"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete override/ })).not.toBeInTheDocument();
+  });
+
+  it("lets a tech add overrides but not create or edit rotations", async () => {
+    setup(<OnCall />, ["schedule:read", "schedule:write"], routes());
+    expect(await screen.findByRole("button", { name: "Add override" })).toBeInTheDocument();
+    for (const name of ["New rotation", "Edit Weekly"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByText("View only")).not.toBeInTheDocument();
   });
 
   it("explains an empty list", async () => {

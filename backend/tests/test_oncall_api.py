@@ -130,9 +130,20 @@ def test_read_roles_can_get_but_not_write(login, admin, techs):
         assert c.delete("/api/v1/oncall/overrides/1").status_code == 403
 
 
-def test_tech_and_admin_can_write(tech, admin, techs):
-    r = make_rotation(tech, techs[:1])
-    assert tech.patch(f"/api/v1/oncall/rotations/{r['id']}", json={"name": "T"}).status_code == 200
+def test_rotations_need_service_configure_overrides_need_schedule_write(login, tech, admin, techs):
+    # setting up rotations is service configuration (admin, manager); techs keep overrides (swaps)
+    r = make_rotation(admin, techs[:1])
+    assert tech.post("/api/v1/oncall/rotations", json=rotation_body()).status_code == 403
+    assert tech.patch(f"/api/v1/oncall/rotations/{r['id']}", json={"name": "T"}).status_code == 403
+    body = {"user_id": techs[0], "starts_at": iso(START), "ends_at": iso(START + timedelta(1))}
+    o = tech.post(f"/api/v1/oncall/rotations/{r['id']}/overrides", json=body)
+    assert o.status_code == 201, o.text
+    assert tech.delete(f"/api/v1/oncall/overrides/{o.json()['id']}").status_code == 204
+    manager = login("manager")
+    assert (
+        manager.patch(f"/api/v1/oncall/rotations/{r['id']}", json={"name": "M"}).status_code == 200
+    )
+    assert make_rotation(manager, name="Managers")["id"]
     assert admin.patch(f"/api/v1/oncall/rotations/{r['id']}", json={"name": "A"}).status_code == 200
 
 
