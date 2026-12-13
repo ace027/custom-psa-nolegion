@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Query
 from sqlalchemy import or_, select
 
@@ -36,7 +38,7 @@ def search(q: str = Query(min_length=2, max_length=100), ctx: Ctx = require(P.TI
     capped: dict[str, bool] = {}
 
     stmt = ctx.scope.apply(select(Ticket), Ticket.organization_id)
-    if q.lstrip("#").isdigit():
+    if re.fullmatch(r"#?\d{1,9}", q, re.ASCII):
         stmt = stmt.where(Ticket.number == int(q.lstrip("#")))
     else:
         stmt = stmt.where(

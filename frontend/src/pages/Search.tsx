@@ -51,6 +51,13 @@ export default function Search() {
     set({ q: value }, { replace: false });
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Back/forward or a link changes the URL under us: show it in the box and let Enter push it again.
+  useEffect(() => {
+    if (urlQ === text) return; // our own typing
+    pushed.current = urlQ;
+    setText(urlQ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQ]);
 
   const res = useQuery({
     queryKey: ["search", q],

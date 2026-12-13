@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Ticket, TimeEntry, api } from "../api";
 import ConfirmInline from "../components/ConfirmInline";
 import DataTable, { Column } from "../components/DataTable";
@@ -7,22 +7,9 @@ import { fmtDate, fmtDuration } from "../format";
 import { useLookups } from "../lookups";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import { useAgreementOptions } from "./TicketDetailsPanel";
+import usePhone from "../components/usePhone";
 
 const AUTOMATION_BADGE = "ml-1 rounded px-1.5 py-0.5 text-xs font-semibold bg-note-ai-border text-note-ai-fg";
-
-/** True under 768 px, as in TicketTable. jsdom has no matchMedia, so tests get the desktop table. */
-function usePhone() {
-  const q = "(max-width: 767px)";
-  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
-}
 
 // work_date is a plain date; read it as local midnight so it does not shift a day west of UTC.
 const workDate = (e: TimeEntry) => fmtDate(`${e.work_date}T00:00:00`);

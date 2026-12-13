@@ -48,6 +48,7 @@ import { EditDialog } from "../scheduling/EditDialog";
 import { ToSchedulePanel } from "../scheduling/ToSchedulePanel";
 import { formatInZone, zoneDayRange, zoneWeekRange } from "../scheduling/zone";
 import { Button, ErrorMsg } from "../ui";
+import usePhone from "../components/usePhone";
 
 /* ---- Calendar setup ---- */
 
@@ -125,20 +126,6 @@ function OutlookCaption({ fetched }: { fetched: ReturnType<typeof oldestFetch> }
       {caption.warn && <span aria-hidden>⚠ </span>}{caption.text}
     </p>
   );
-}
-
-/** True under 768 px, where the app shows its bottom tab bar. jsdom has no matchMedia, so tests get the desktop board. */
-function usePhone() {
-  const q = "(max-width: 767px)";
-  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
 }
 
 /* ---- Day helpers (YYYY-MM-DD strings, zone-free) ---- */

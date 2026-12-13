@@ -9,6 +9,12 @@ def _hits(admin, q, kind):
     ]
 
 
+def test_odd_digit_queries_return_200_not_500(admin, org_ctx):
+    for q in ("²²", "#³", "9" * 25, "#" + "9" * 25):
+        r = admin.get("/api/v1/search", params={"q": q})
+        assert r.status_code == 200, q
+
+
 def test_ticket_hits_carry_client_assignee_and_status(admin, org_ctx, make_ticket):
     make_ticket(subject="Zonk assigned", assignee_id=admin.user["id"])
     make_ticket(subject="Zonk loose")

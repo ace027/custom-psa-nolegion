@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { Expense, Lookup, Organization, api } from "../api";
 import ConfirmInline from "../components/ConfirmInline";
 import FilePicker from "../components/FilePicker";
@@ -8,20 +8,7 @@ import { EmptyState, Skeleton } from "../components/States";
 import { fmtDate } from "../format";
 import { money, parseMoney, parsePercent, percent } from "../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
-
-/** True under 640 px. jsdom has no matchMedia, so tests get the desktop table. */
-function usePhone() {
-  const q = "(max-width: 639px)";
-  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
-}
+import usePhone, { NARROW } from "../components/usePhone";
 
 const RECEIPT_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
 const RECEIPT_MAX = 10 * 1024 * 1024;
@@ -35,7 +22,7 @@ const blank = () => ({ kind: "expense" as "expense" | "mileage", date: today(), 
 
 export default function Expenses() {
   const qc = useQueryClient();
-  const phone = usePhone();
+  const phone = usePhone(NARROW);
   const [confirming, setConfirming] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["expenses"], queryFn: () => api<Expense[]>("/expenses") });
   const cats = useQuery({ queryKey: ["lookup", "expense-categories"], queryFn: () => api<Lookup[]>("/expense-categories") });

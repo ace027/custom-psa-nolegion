@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Lookup, Timesheet as Sheet, TimesheetEntry, TimesheetQueueRow, api } from "../api";
 import { can, useMe } from "../auth";
@@ -9,6 +9,7 @@ import PageHeader from "../components/PageHeader";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import { fmtDate, fmtDuration } from "../format";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+import usePhone, { NARROW } from "../components/usePhone";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function mondayOf(d: Date) {
@@ -17,20 +18,6 @@ export function mondayOf(d: Date) {
   return x;
 }
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/** True under 640 px. jsdom has no matchMedia, so tests get the desktop layout. */
-function usePhone() {
-  const q = "(max-width: 639px)";
-  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
-}
 
 /** '7–13 Dec 2026', or '28 Dec – 3 Jan 2027' across months. */
 function weekRange(monday: Date) {
@@ -48,7 +35,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
 
 export default function Timesheet() {
   const qc = useQueryClient();
-  const phone = usePhone();
+  const phone = usePhone(NARROW);
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const start = iso(week);
   const q = useQuery({ queryKey: ["timesheet", start], queryFn: () => api<Sheet>(`/timesheet?week_start=${start}`) });

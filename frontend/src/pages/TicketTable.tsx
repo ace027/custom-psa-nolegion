@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { STATUS_LABEL, Ticket, TicketStatus } from "../api";
 import DataTable, { Column, Sort } from "../components/DataTable";
 import { EmptyState, Skeleton } from "../components/States";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import { SlaBadge } from "../ui";
+import usePhone from "../components/usePhone";
 
 interface Props {
   tickets: Ticket[];
@@ -22,20 +23,6 @@ interface Props {
 }
 
 const STATUS_TONE: Record<TicketStatus, Tone> = { new: "info", open: "info", waiting_on_customer: "warning", resolved: "success", closed: "neutral" };
-
-/** True under 768 px. jsdom has no matchMedia, so tests get the desktop table. */
-function usePhone() {
-  const q = "(max-width: 767px)";
-  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
-}
 
 const statusBadge = (t: Ticket) => <StatusBadge tone={STATUS_TONE[t.status]}>{t.status_name ?? STATUS_LABEL[t.status]}</StatusBadge>;
 
