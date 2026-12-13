@@ -102,7 +102,7 @@ describe("search page", () => {
     });
     expect(await screen.findByRole("link", { name: "#10001 Acme printer" })).toHaveAttribute("href", "/tickets/1");
     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttribute("href", "/organizations/1");
-    expect(screen.getByRole("heading", { name: "Clients" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Clients (1)" })).toBeInTheDocument();
   });
 });
 

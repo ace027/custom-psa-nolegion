@@ -81,7 +81,8 @@ describe("Outlook sync on the board", () => {
   it("shows nothing about Outlook sync when it is off", async () => {
     board(WRITE, { status: () => json(status({ enabled: false, failed: 0, failures: [] })), fetched: null });
     await screen.findByText("#101 Acme");
-    await waitFor(() => expect(screen.getByText("Outlook busy")).toBeInTheDocument()); // legend entry stays
+    // the Key lists only shadings on screen, so nothing mentions Outlook while sync is off
+    expect(screen.queryByText("Outlook busy")).not.toBeInTheDocument();
     expect(screen.queryByTestId("outlook-caption")).not.toBeInTheDocument();
     expect(screen.queryByText(/Outlook sync failure/)).not.toBeInTheDocument();
   });

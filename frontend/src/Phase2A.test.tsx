@@ -87,7 +87,7 @@ describe("timesheet", () => {
     });
     expect(await screen.findByText("#10005 New starter")).toBeInTheDocument();
     expect(screen.getByText("SC-900")).toBeInTheDocument();
-    expect(screen.getByText(/Internal:/)).toHaveTextContent("1.00 h");
+    expect(screen.getByText(/Internal/, { selector: "p" })).toHaveTextContent("Internal 1h 00m");
     await screen.findAllByRole("option", { name: "Training" });
     fireEvent.change(screen.getAllByLabelText("Category")[0], { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "45" } });
