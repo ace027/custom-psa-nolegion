@@ -49,7 +49,7 @@ function Stat({ label, value, warn }: { label: string; value: number; warn?: boo
   return (
     <div className={`rounded-xl border px-4 py-3 shadow-card ${warn ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-surface"}`}>
       <div className="text-2xl font-semibold">{value}</div>
-      <div className="text-slate-500">{label}</div>
+      <div className="text-slate-600">{label}</div>
     </div>
   );
 }
