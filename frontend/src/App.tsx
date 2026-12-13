@@ -163,7 +163,7 @@ function Layout() {
           </div>
           <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => logout.mutate()}>Sign out</button>
         </header>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-24 focus:outline-none md:p-8">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-auto p-4 pb-24 focus:outline-none md:p-8">
           <div className="mx-auto max-w-6xl">
             {bookmarks.error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bookmarks.error}</p>}
             {can(me, "time:write") && <TimerBar />}
