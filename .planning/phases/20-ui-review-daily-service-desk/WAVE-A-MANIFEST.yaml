@@ -1,0 +1,17 @@
+wave: A
+phase: 20
+status: failed
+timestamp: "2026-12-13T06:33:08Z"
+service_groups:
+  frontend:
+    status: partial
+    plans: [20-01, 20-03, 20-04, 20-06, 20-07, 20-09]
+    files: [frontend/src/components/ConfirmInline.tsx, frontend/src/components/DataTable.tsx, frontend/src/components/FilePicker.tsx, frontend/src/components/FilterBar.tsx, frontend/src/components/Kit.test.tsx, frontend/src/components/PageHeader.tsx, frontend/src/components/SaveStatus.tsx, frontend/src/components/States.tsx, frontend/src/components/StatusBadge.tsx, frontend/src/components/Toast.tsx, frontend/src/components/useUrlState.ts, frontend/src/format.test.ts, frontend/src/format.ts, frontend/src/main.tsx, frontend/src/ui.tsx, frontend/e2e/palette.spec.ts, frontend/src/App.test.tsx, frontend/src/App.tsx, frontend/src/Bookmarks.test.tsx, frontend/src/CommandPalette.test.tsx, frontend/src/Navigation.test.tsx, frontend/src/nav/AllPages.tsx, frontend/src/nav/CommandPalette.tsx, frontend/src/nav/Rail.tsx, frontend/src/nav/navConfig.ts, frontend/src/pages/Organizations.tsx, frontend/src/pages/TimerBar.tsx]
+  default:
+    status: failed
+    plans: [20-02]
+    files: []
+  mixed:
+    status: failed
+    plans: [20-05, 20-08, 20-10]
+    files: []
