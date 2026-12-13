@@ -32,12 +32,12 @@ const base = {
   "/api/v1/tickets/7/attachments": json([{ id: 5, filename: "report.pdf", size_bytes: 2048 }]),
 };
 
-function run(handlers: Record<string, () => Response>) {
+function run(handlers: Record<string, () => Response>, route = "/tickets/7") {
   vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(handlers[url]?.() ?? new Response("{}", { status: 404 }))));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/tickets/7"]}>
+      <MemoryRouter initialEntries={[route]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -45,6 +45,28 @@ function run(handlers: Record<string, () => Response>) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("ticket list", () => {
+  const listUrls = () => (fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/v1/tickets?"));
+  const page = (items: unknown[]) => json({ items, total: items.length, limit: 50, offset: 0 });
+
+  it("sends unscheduled=true from the URL, shows the chip and clears it with Reset filters", async () => {
+    run({ ...base, "/api/v1/auth/me": json(perms("tech", READ)) }, "/tickets?unscheduled=true");
+    vi.mocked(fetch).mockImplementation((url) => Promise.resolve(
+      String(url).startsWith("/api/v1/tickets?") ? page([ticket()])() : (base as Record<string, () => Response>)[String(url)]?.() ?? (String(url) === "/api/v1/auth/me" ? json(perms("tech", READ))() : new Response("{}", { status: 404 })),
+    ));
+    expect(await screen.findByText("Needs scheduling")).toBeInTheDocument();
+    await waitFor(() => expect(listUrls().some((u) => u.includes("unscheduled=true"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(screen.queryByText("Needs scheduling")).toBeNull());
+    await waitFor(() => expect(listUrls().at(-1)).not.toContain("unscheduled"));
+  });
+
+  it("shows a resolved ticket in the same tone as search", async () => {
+    run({ ...base, "/api/v1/auth/me": json(perms("tech", READ)), "/api/v1/tickets?limit=50&offset=0&sort=updated&descending=true&open_only=true": page([ticket({ status: "resolved" })]) }, "/tickets");
+    expect(await screen.findByText("Resolved")).toHaveClass("bg-green-100");
+  });
+});
 
 describe("ticket page", () => {
   it("shows notes, time, attachments and the SLA badge for a tech", async () => {

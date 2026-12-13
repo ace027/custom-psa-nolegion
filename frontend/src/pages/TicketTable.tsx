@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { STATUS_LABEL, Ticket, TicketStatus } from "../api";
+import { STATUS_LABEL, Ticket } from "../api";
 import DataTable, { Column, Sort } from "../components/DataTable";
 import { EmptyState, Skeleton } from "../components/States";
-import StatusBadge, { Tone } from "../components/StatusBadge";
+import StatusBadge, { ticketStatusTone } from "../components/StatusBadge";
 import { SlaBadge } from "../ui";
 import usePhone from "../components/usePhone";
 
@@ -22,9 +22,7 @@ interface Props {
   hideAssignee?: boolean;
 }
 
-const STATUS_TONE: Record<TicketStatus, Tone> = { new: "info", open: "info", waiting_on_customer: "warning", resolved: "success", closed: "neutral" };
-
-const statusBadge = (t: Ticket) => <StatusBadge tone={STATUS_TONE[t.status]}>{t.status_name ?? STATUS_LABEL[t.status]}</StatusBadge>;
+const statusBadge = (t: Ticket) => <StatusBadge tone={ticketStatusTone(t.status)}>{t.status_name ?? STATUS_LABEL[t.status]}</StatusBadge>;
 
 function Client({ t }: { t: Ticket }) {
   if (!t.needs_triage) return <>{t.organization_name}</>;
@@ -66,8 +64,8 @@ export default function TicketTable({
   ];
 
   const selectAll = canSelect && showBoxes && tickets.length > 0 && (
-    <label className="flex items-center gap-2 pb-2 text-sm">
-      <input type="checkbox" aria-label="Select all tickets" checked={allOn} onChange={(e) => onToggleAll?.(e.target.checked)} />
+    <label className={`flex items-center gap-2 pb-2 text-sm ${phone ? "min-h-11" : ""}`}>
+      <input type="checkbox" className={phone ? "h-11 w-11" : ""} aria-label="Select all tickets" checked={allOn} onChange={(e) => onToggleAll?.(e.target.checked)} />
       Select all
     </label>
   );

@@ -61,7 +61,7 @@ export function ToSchedulePanel({ onBook }: { onBook(ticket: Ticket): void }) {
                 ))}
               </ul>
               {list.data && list.data.total > items.length && (
-                <Link to="/tickets" className="mt-2 block text-sm font-medium text-blue-700 hover:underline">
+                <Link to="/tickets?unscheduled=true" className="mt-2 block text-sm font-medium text-blue-700 hover:underline">
                   Showing {items.length} of {list.data.total}: see all in Tickets
                 </Link>
               )}

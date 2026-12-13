@@ -240,6 +240,7 @@ describe("dispatch board", () => {
     await within(panel).findByText("#10007 Printer down");
     const titles = within(panel).getAllByRole("link").map((a) => a.textContent);
     expect(titles).toEqual(["#10007 Printer down", "#10008 Low and due", "#10009 No SLA", "Showing 3 of 60: see all in Tickets"]);
+    expect(within(panel).getByRole("link", { name: /see all in Tickets/ })).toHaveAttribute("href", "/tickets?unscheduled=true");
     expect(within(panel).getByText("SLA at risk")).toBeInTheDocument();
     expect(within(panel).getByText("Globex")).toBeInTheDocument();
     const list = calls.find((c) => c.path === "/api/v1/tickets")!;

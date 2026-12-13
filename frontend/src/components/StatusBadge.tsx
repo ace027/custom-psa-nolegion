@@ -11,6 +11,11 @@ const TONE: Record<Tone, string> = {
   success: "bg-green-100 text-green-800",
 };
 
+const TICKET_TONE: Record<string, Tone> = { new: "info", open: "info", waiting_on_customer: "warning", resolved: "success", closed: "neutral" };
+
+/** One tone per ticket status key, wherever a ticket status is shown. */
+export const ticketStatusTone = (status: string): Tone => TICKET_TONE[status] ?? "neutral";
+
 export default function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[tone]}`}>

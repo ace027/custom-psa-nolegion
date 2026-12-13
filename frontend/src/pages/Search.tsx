@@ -5,7 +5,7 @@ import { SearchHit, api } from "../api";
 import { clientRoute } from "../clientScope";
 import PageHeader from "../components/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
-import StatusBadge, { Tone } from "../components/StatusBadge";
+import StatusBadge, { ticketStatusTone } from "../components/StatusBadge";
 import useUrlState from "../components/useUrlState";
 import { Field, inputCls } from "../ui";
 
@@ -23,12 +23,6 @@ const PAUSE_MS = 600;
 function href(h: Hit): string {
   if (h.kind === "ticket") return `/tickets/${h.id}`;
   return clientRoute(h.organization_id ?? h.id);
-}
-
-// Open statuses are info, waiting is warning, resolved and closed are neutral.
-function tone(status: string): Tone {
-  if (status === "resolved" || status === "closed") return "neutral";
-  return status.includes("waiting") ? "warning" : "info";
 }
 
 function context(h: Hit): string {
@@ -111,7 +105,7 @@ export default function Search() {
                 <li key={h.id} className="py-1.5">
                   <div className="flex items-center gap-2">
                     <Link to={href(h)} className="font-medium text-blue-700 hover:underline">{h.title}</Link>
-                    {h.kind === "ticket" && h.status && <StatusBadge tone={tone(h.status)}>{h.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}</StatusBadge>}
+                    {h.kind === "ticket" && h.status && <StatusBadge tone={ticketStatusTone(h.status)}>{h.status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}</StatusBadge>}
                   </div>
                   {context(h) && <p className="text-slate-500">{context(h)}</p>}
                 </li>

@@ -18,7 +18,7 @@ export default function Tickets() {
   const qc = useQueryClient();
   const lk = useLookups();
   const [f, setU, reset] = useUrlState({
-    q: "", status: "open", queue: "", type: "", assignee: "", priority: "", triage: false,
+    q: "", status: "open", queue: "", type: "", assignee: "", priority: "", triage: false, unscheduled: false,
     sort: "updated", descending: true, page: 1, new: false,
   });
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -33,6 +33,7 @@ export default function Tickets() {
   if (f.assignee === "me" && me) params.set("assignee_id", String(me.id));
   if (f.assignee === "none") params.set("unassigned", "true");
   if (f.triage) params.set("needs_triage", "true");
+  if (f.unscheduled) params.set("unscheduled", "true");
   const list = useQuery({ queryKey: ["tickets", params.toString()], queryFn: () => api<Page<Ticket>>(`/tickets?${params}`) });
 
   const set = (p: Parameters<typeof setU>[0]) => {
@@ -47,7 +48,7 @@ export default function Tickets() {
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const canWrite = can(me, "ticket:write");
-  const activeCount = [f.status !== "open", f.queue, f.type, f.priority, f.assignee, f.triage].filter(Boolean).length;
+  const activeCount = [f.status !== "open", f.queue, f.type, f.priority, f.assignee, f.triage, f.unscheduled].filter(Boolean).length;
   const select = (label: string, key: "queue" | "type" | "priority" | "assignee", opts: { id: number | string; name: string }[], any = "Any") => (
     <Field label={label}>
       <select className={inputCls} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
@@ -82,6 +83,12 @@ export default function Tickets() {
           </Field>
           <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" checked={f.triage} onChange={(e) => set({ triage: e.target.checked })} />Needs triage</label>
         </FilterBar>
+        {f.unscheduled && (
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">
+            Needs scheduling
+            <button type="button" aria-label="Remove Needs scheduling filter" className="px-1" onClick={() => set({ unscheduled: false })}>×</button>
+          </span>
+        )}
       </div>
       <ErrorState error={list.error} onRetry={() => list.refetch()} />
       {canWrite && selected.size > 0 && (

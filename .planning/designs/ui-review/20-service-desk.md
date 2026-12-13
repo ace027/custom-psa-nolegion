@@ -189,7 +189,7 @@ Both captures show "printer" typed.
   - **B.** Add only the client name after the title. Trade-off: smaller, and still no assignee.
 - **I4.** Counts: **A (Recommended).** Show the count in each group heading ("Tickets (1)"), and a "Showing the first 20" note when the API caps results. Trade-off: none.
 
-**Agreed (2026-12-13):** I1 A (palette shows pages, ticket #, and the top 3 live search hits per kind, debounced; 'See all results' opens /search; fallback row 'Search everything for …'; /search gets a Service desk nav entry and breadcrumb). I2 A (replace history while typing, push on pause or Enter). I3 A (ticket hits get a grey second line 'Client · Assignee' and a StatusBadge; contacts show client, devices client and type; build plan checks the search API returns these). I4 A (counts in group headings, 'Showing the first 20' when capped).
+**Agreed (2026-12-13):** I1 A (palette shows pages, ticket #, and the top 3 live search hits per kind, debounced; 'See all results' opens /search; fallback row 'Search everything for …'; /search gets a Service desk nav entry and breadcrumb). I2 A (replace history while typing, push on pause or Enter). I3 A (ticket hits get a grey second line 'Client · Assignee' and a StatusBadge; contacts show client, devices client and type; build plan checks the search API returns these). I4 A (counts in group headings, 'Showing the first 20' when capped). Follow-up (owner, after build): the API keeps 6 hits per kind, so the cap note reads 'Showing the first 6'.
 
 ---
 
@@ -374,7 +374,7 @@ The seed has no rotations, so both captures show the empty state.
   - **B.** Keep as is. Trade-off: any tech can change everyone's on-call.
 - **I3.** Bare empty state: **A (Recommended).** Apply C4 A: put a short "A rotation hands on-call duty around a team, for example weekly." line and a "New rotation" button inside the empty state. Trade-off: the action appears twice on the empty page, which is fine.
 
-**Agreed (2026-12-13):** I1 A ('Now on call' strip: name, rotation, 'until …', tap-to-call phone; empty: 'Nobody is on call. After-hours tickets wait for the morning.'). I2 owner decision: creating and editing rotations needs a configure-level permission (admins and managers); techs keep read access and may still add overrides. Auth change, so its own plan with permission tests; the UI hides 'New rotation' and rotation edit controls without it. I3 A (explanation line and 'New rotation' button inside the empty state).
+**Agreed (2026-12-13):** I1 A ('Now on call' strip: name, rotation, 'until …', tap-to-call phone; empty: 'Nobody is on call. After-hours tickets wait for the morning.'). I2 owner decision: creating and editing rotations needs a configure-level permission (admins and managers); techs keep read access and may still add overrides. Auth change, so its own plan with permission tests; the UI hides 'New rotation' and rotation edit controls without it. I3 A (explanation line and 'New rotation' button inside the empty state). Follow-up (owner, after build): staff profiles have no phone number, so the strip has no tap-to-call link; no schema change.
 
 ---
 

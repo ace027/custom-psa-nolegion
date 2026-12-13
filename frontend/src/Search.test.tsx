@@ -15,6 +15,7 @@ function Spy() {
 const hits = [
   { kind: "ticket", id: 1, title: "#10001 Printer jam", subtitle: "open", organization_id: 5, status: "open", client_name: "Contoso", assignee_name: "Ann Tech" },
   { kind: "ticket", id: 2, title: "#10002 Printer toner", subtitle: "waiting on customer", organization_id: 5, status: "waiting_on_customer", client_name: "Contoso", assignee_name: null },
+  { kind: "ticket", id: 3, title: "#10003 Old jam", subtitle: "resolved", organization_id: 5, status: "resolved", client_name: "Contoso", assignee_name: null },
   { kind: "contact", id: 9, title: "Pat Printer", subtitle: "pat@contoso.com", organization_id: 5, client_name: "Contoso" },
 ];
 
@@ -46,7 +47,7 @@ afterEach(() => {
 describe("Search page", () => {
   it("shows counts, client and assignee lines, badges and no cap note", async () => {
     setup({ ticket: false });
-    expect(await screen.findByText("Tickets (2)")).toBeInTheDocument();
+    expect(await screen.findByText("Tickets (3)")).toBeInTheDocument();
     expect(screen.getByText("Contacts (1)")).toBeInTheDocument();
     expect(screen.getByText("#10001 Printer jam")).toBeInTheDocument();
     expect(screen.getByText("Contoso · Ann Tech")).toBeInTheDocument();
@@ -55,14 +56,19 @@ describe("Search page", () => {
     expect(screen.queryByText(/Showing the first/)).toBeNull();
   });
 
+  it("shows a resolved ticket in the shared success tone", async () => {
+    setup({});
+    expect(await screen.findByText("Resolved")).toHaveClass("bg-green-100");
+  });
+
   it("notes the cap on a capped group", async () => {
     setup({ ticket: true });
-    expect(await screen.findByText(/Showing the first 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/Showing the first 3/)).toBeInTheDocument();
   });
 
   it("replaces history while typing and pushes once after a pause", async () => {
     setup({});
-    await screen.findByText("Tickets (2)");
+    await screen.findByText("Tickets (3)");
     nav.length = 0;
     vi.useFakeTimers();
     const input = screen.getByRole("textbox");
@@ -77,7 +83,7 @@ describe("Search page", () => {
 
   it("pushes on Enter", async () => {
     setup({});
-    await screen.findByText("Tickets (2)");
+    await screen.findByText("Tickets (3)");
     nav.length = 0;
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "pri" } });
