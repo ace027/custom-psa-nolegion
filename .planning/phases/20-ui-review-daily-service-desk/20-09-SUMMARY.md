@@ -62,7 +62,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | warning | out-of-scope file | Phase2A.test.tsx was edited outside files_modified. Confirm this is acceptable. | pending | INVALID: type "out-of-scope file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | pending |  |
+| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | approved | Shared suite failure in Phase1A and OutlookSync tests fixed by the orchestrator; full vitest suite 516/516. |
 
 - #1 context: The old assertion `/Internal:/` with "1.00 h" contradicts the Agreed summary wording ("Internal 1h 00m"). I changed that single line in /home/user/custom-psa-nolegion/frontend/src/Phase2A.test.tsx to match the new wording and kept the rest of the file as is.
 - #2 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.

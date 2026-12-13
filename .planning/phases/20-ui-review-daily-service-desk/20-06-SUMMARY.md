@@ -57,7 +57,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | pending |  |
+| 1 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | approved | Shared suite failure in Phase1A and OutlookSync tests fixed by the orchestrator; full vitest suite 516/516. |
 
 - #1 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.
 

@@ -57,7 +57,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | warning | scope | Update frontend/src/Phase1A.test.tsx so the search heading assertion matches "Clients (n)", and remove the now-unused SearchHit/SearchOut from backend/app/schemas.py. | pending |  |
-| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | pending |  |
+| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | approved | Shared suite failure in Phase1A and OutlookSync tests (outside every plan's files) fixed by the orchestrator: assertions updated to the agreed Search counts and Dispatch Key. Full vitest suite 516/516. |
 
 - #1 context: Both files are outside the 20-05 write list. The Phase1A change is needed for `vitest run` to pass. The schemas.py cleanup is optional.
 - #2 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.

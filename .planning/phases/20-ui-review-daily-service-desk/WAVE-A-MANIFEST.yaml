@@ -1,17 +1,17 @@
 wave: A
 phase: 20
 status: failed
-timestamp: "2026-12-13T06:33:08Z"
+timestamp: "2026-12-13T06:40:31Z"
 service_groups:
   frontend:
     status: partial
     plans: [20-01, 20-03, 20-04, 20-06, 20-07, 20-09]
-    files: [frontend/src/components/ConfirmInline.tsx, frontend/src/components/DataTable.tsx, frontend/src/components/FilePicker.tsx, frontend/src/components/FilterBar.tsx, frontend/src/components/Kit.test.tsx, frontend/src/components/PageHeader.tsx, frontend/src/components/SaveStatus.tsx, frontend/src/components/States.tsx, frontend/src/components/StatusBadge.tsx, frontend/src/components/Toast.tsx, frontend/src/components/useUrlState.ts, frontend/src/format.test.ts, frontend/src/format.ts, frontend/src/main.tsx, frontend/src/ui.tsx, frontend/e2e/palette.spec.ts, frontend/src/App.test.tsx, frontend/src/App.tsx, frontend/src/Bookmarks.test.tsx, frontend/src/CommandPalette.test.tsx, frontend/src/Navigation.test.tsx, frontend/src/nav/AllPages.tsx, frontend/src/nav/CommandPalette.tsx, frontend/src/nav/Rail.tsx, frontend/src/nav/navConfig.ts, frontend/src/pages/Organizations.tsx, frontend/src/pages/TimerBar.tsx]
+    files: [frontend/src/Tickets.test.tsx, frontend/src/pages/NewTicketDialog.tsx, frontend/src/pages/TicketTable.tsx, frontend/src/pages/Tickets.tsx, frontend/src/HuduArticles.test.tsx, frontend/src/TicketAppointments.test.tsx, frontend/src/TicketDetail.test.tsx, frontend/src/TicketLinks.test.tsx, frontend/src/pages/HuduArticlesCard.tsx, frontend/src/pages/TicketAppointmentsCard.tsx, frontend/src/pages/TicketDetail.tsx, frontend/src/pages/TicketDetailsPanel.tsx, frontend/src/pages/TicketTimeCard.tsx, frontend/src/Expenses.test.tsx, frontend/src/OnCall.test.tsx, frontend/src/Timesheet.test.tsx, frontend/src/pages/Expenses.tsx, frontend/src/pages/OnCall.tsx, frontend/src/pages/Timesheet.tsx]
   default:
-    status: failed
+    status: complete
     plans: [20-02]
     files: []
   mixed:
     status: failed
     plans: [20-05, 20-08, 20-10]
-    files: []
+    files: [backend/app/routers/search.py, backend/app/search_schemas.py, backend/tests/test_search.py, frontend/src/Search.test.tsx, frontend/src/pages/Search.tsx, backend/app/routers/tickets.py, backend/tests/test_ticket_unscheduled.py, docs/SCHEDULING.md, frontend/src/Dispatch.test.tsx, frontend/src/pages/Dispatch.tsx, frontend/src/scheduling/BookingDialog.tsx, frontend/src/scheduling/ToSchedulePanel.tsx, frontend/src/scheduling/dispatch.css]

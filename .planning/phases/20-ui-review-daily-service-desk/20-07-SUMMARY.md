@@ -57,7 +57,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | warning | scope | frontend/src/TicketDetail.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/TicketDetail.test.tsx | pending |  |
-| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | pending |  |
+| 2 | blocker | quality | Resolve: 104/     expect(screen.getByRole("link", { name: "Acme Corp" })).toHaveAttr… | approved | Shared suite failure in Phase1A and OutlookSync tests fixed by the orchestrator; full vitest suite 516/516. |
 
 - #2 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.
 
