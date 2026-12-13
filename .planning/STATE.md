@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 20 of 13 (executed, pending review)
-- **Status**: Phase 20 complete — all plans executed successfully
-- **Last Activity**: Plan 20-02 execution (2026-12-13)
+- **Phase**: 20 of 13 (planned)
+- **Status**: Phase 20 planned -- 10 plans across 3 waves
+- **Last Activity**: Phase 20 planning (2026-12-13)
 
 ## Progress
 ```
@@ -26,7 +26,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 20: UI review: daily service desk
+Run `/triad:build` to execute Phase 20: UI review: daily service desk
 
 ## Phase 1 Results
 (build started 2026-10-09)
