@@ -275,3 +275,9 @@ verification: 4/4 passed
 | O-182 | 2026-12-13 | dev | 20 | 20-03 | engineering-frontend-developer | implementation | partial | 3 | ui-review-daily-service-desk, engineering | Shared UI kit for C1-C9: Complete with Warnings |
 | O-183 | 2026-12-13 | dev | 20 | 20-04 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | App shell, palette and Clients rename: Partial |
 | O-184 | 2026-12-13 | dev | 20 | 20-04 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | App shell, palette and Clients rename: Complete |
+| O-185 | 2026-12-13 | dev | 20 | 20-05 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | Search page and richer search hits: Partial |
+| O-186 | 2026-12-13 | dev | 20 | 20-06 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | Tickets list and New ticket dialog: Failed — Verification failed: cd frontend && npx vitest run |
+| O-187 | 2026-12-13 | dev | 20 | 20-07 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | Ticket detail layout and actions: Partial |
+| O-188 | 2026-12-13 | dev | 20 | 20-08 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | Dispatch board: To schedule panel and phone view: Partial |
+| O-189 | 2026-12-13 | dev | 20 | 20-09 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | On-call, Timesheet and Expenses: Partial |
+| O-190 | 2026-12-13 | dev | 20 | 20-05 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Search page and richer search hits: Complete |
