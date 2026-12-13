@@ -123,6 +123,7 @@ Managed by the memory manager. Learnings recorded with /triad:learn are kept bel
 | D-115 | 2026-11-03 | dev | review-verdict | Phase 19 review | PASS | accepted | positive | system | review |
 | D-116 | 2026-12-13 | dev | manual-edit | Phase 20, post-build manual edit to .planning/designs/ui-review/20-service-desk.md | Agent output for .planning/designs/ui-review/20-service-desk.md (see plan 20-02 SUMMARY.md) | User edited .planning/designs/ui-review/20-service-desk.md — +9/-9 lines: -**Agreed:** _To be agreed with the owner._ / +**Agreed (2026-12-13):** I1 effect fixed and pushed (49a0e7 / -**Agreed:** _To be agreed with the owner._ / ... | corrective | design-ui-designer | manual-edit, md, design |
 | D-117 | 2026-12-13 | dev | manual-edit | Phase 20, post-build manual edit to .planning/designs/ui-review/README.md | Agent output for .planning/designs/ui-review/README.md (see plan 20-02 SUMMARY.md) | User edited .planning/designs/ui-review/README.md — +9/-9 lines: -**Agreed:** _To be agreed with the owner._ / +**Agreed (2026-12-13):** A, one shared page header (title, / -**Agreed:** _To be agreed with the owner._ / ... | corrective | design-ui-designer | manual-edit, md, design |
+| D-118 | 2026-12-13 | dev | review-verdict | Phase 20 review | PASS | accepted | positive | system | review |
 
 ## PRF-001: Owner does no manual testing until the final Phase 15: Verify
 - **Date**: 2026-10-15
