@@ -90,7 +90,7 @@ Each convention gives what the app does today (with an example page), the option
   Trade-off: needs a small shared `Skeleton` and `EmptyState`.
 - **B.** Keep "Loading…" text but put it in the content area with a spinner. Empty and error as in A. Trade-off: less work, but the page still jumps when data arrives.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, skeleton placeholders while loading (never 'No …' before data), one empty pattern (a line plus the action that fills it), ErrorMsg plus 'Try again'.
 
 ### C5. Buttons and destructive actions
 
@@ -99,7 +99,7 @@ Each convention gives what the app does today (with an example page), the option
 - **A (Recommended).** One filled primary button per view (card or dialog): the action the user came for. Everything else is secondary. Destructive actions use the danger style and always confirm, with a small in-page confirmation that names the item ("Void 60 min on #10012? This cannot be undone." with "Void" and "Cancel" buttons), not the browser dialog. Where the server allows it, offer an "Undo" toast for 5-10 seconds instead of asking first. Trade-off: needs a shared confirm pattern, and touches every Void.
 - **B.** Same hierarchy as A, but keep `window.confirm` and add it to every destructive action. Trade-off: fastest fix, but the browser dialog looks foreign and cannot name the item well on a phone.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one filled primary per view; destructive actions confirm in the page naming the item, or offer an Undo toast where the server allows it.
 
 ### C6. Forms
 
@@ -108,7 +108,7 @@ Each convention gives what the app does today (with an example page), the option
 - **A (Recommended).** Labels above fields (keep as is). Required fields are marked, and errors show under the field they belong to, in red text with an icon, after the first submit attempt. Forms that save as you change them (single selects such as Status) show a small "Saved" or "Could not save" next to the field. Multi-field forms keep an explicit submit button, placed under the fields on the left. A disabled control always has a visible hint saying what enables it ("Choose a work type first"). Trade-off: per-field errors need the API error mapped to fields, so start with required fields only.
 - **B.** A plus a sticky save bar ("Unsaved changes: Save / Discard") on long edit forms. Trade-off: useful for settings pages (phase 23), unnecessary for the short service desk forms.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, labels above, required marked, per-field errors after the first submit, 'Saved' / 'Could not save' on auto-saving fields, disabled controls say what enables them.
 
 ### C7. Phone layout (390 px)
 
@@ -124,7 +124,7 @@ Each convention gives what the app does today (with an example page), the option
   Trade-off: two layouts for a handful of key tables.
 - **B.** Tables always scroll sideways, never cards. The rest as in A. Trade-off: one layout, but harder to read in the field.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one-row phone header (title, search icon, ⋯ menu with Bookmark and Sign out), stacked full-width buttons, 44 px targets; tables scroll with a sticky first column, and Tickets, ticket time and timesheet entries become cards on phones.
 
 ### C8. Status colours and badges
 
@@ -140,7 +140,7 @@ DESIGN.md already requires colour to come with text.
 - **A (Recommended).** One `StatusBadge` with four tones: neutral (grey: New, Open, Draft), info (accent: In progress, Submitted), warning (amber: SLA at risk, Needs triage, Waiting), danger (red: SLA breached, Overdue). Badge text is in sentence case and is the same word everywhere the status appears. Flags such as "Needs triage" are a badge next to the value, never instead of it. Trade-off: each status needs a tone, set once in a map.
 - **B.** Badges only for SLA and alerts. Statuses stay plain text but in sentence case. Trade-off: calmer tables, but status is harder to scan.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one StatusBadge with neutral / info / warning / danger tones, the same sentence-case word everywhere, flags beside the value, never replacing it.
 
 ### C9. Dates, times and durations
 
@@ -155,4 +155,4 @@ DESIGN.md already requires colour to come with text.
   Trade-off: the date format should follow the company's locale setting, if one exists.
 - **B.** Keep the browser locale for dates but drop seconds. Use "h m" for all durations. Trade-off: smaller change, and dates still differ between users.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** A, one app-wide format: 'Sat 12 Dec 2026', 'Sat 12 Dec, 14:30' (24-hour, no seconds), relative times in lists with the full date on hover; durations '1h 05m', decimal hours only in billing columns labelled 'hours'.

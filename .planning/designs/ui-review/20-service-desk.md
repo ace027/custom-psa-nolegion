@@ -89,7 +89,7 @@ The other shell captures are clean.
   - **A (Recommended).** Show the running timer as a compact pill in the sticky header ("● 0:42:10 #10012 · Stop"), always visible. Tapping it opens the full bar. Keep the live region for start and stop events only, not every second. Trade-off: the header gets one more item, so on phones it replaces the title while a timer runs.
   - **B.** Make the existing bar sticky under the header. Trade-off: costs about 44 px of height whenever a timer runs.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 effect fixed and pushed (49a0e77); also wrap the palette in the ErrorBoundary and add a browser test that opens it. I2 A (phone header: title, search icon, ⋯ menu with Bookmark and Sign out; no header search box on phones). I3 A (no bookmark button on detail pages; label reads 'Bookmarked' when bookmarked). I5: rename 'Organizations' to 'Clients' across the staff app (rail, page titles, nav, breadcrumbs, command palette); rail labels 11 px, whole-word wrapping only. I4 A (All pages on phones: Close button, dimmed backdrop that closes on tap, 44 px rows and stars). I6 A (running timer as a pill in the sticky header, tap opens the full bar; live region announces start and stop only).
 
 ---
 
@@ -148,7 +148,7 @@ The other shell captures are clean.
   - **A (Recommended).** Show percentages as whole numbers on tiles ("13%", "100% of 12"), money with a proper minus ("−$1,440"), and "No data yet" instead of "-". Trade-off: the exact figure moves to the report page behind the tile.
   - **B.** Keep one decimal place. Trade-off: still busy.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (one My week card; team row of Open, Unassigned, Needs triage; one shared tile part). I2 A (work first on every width: SLA at risk or breached, hidden when empty, then My open tickets, then Unassigned, then tiles; phones show 4 tiles plus 'More'). I3 A (every tile with a page behind it links there with a ›; Needs triage and Unassigned open filtered Tickets via URL filters, C3; no hover on display-only tiles). I4 A, I5 A, I6 A.
 
 ---
 
@@ -189,7 +189,7 @@ Both captures show "printer" typed.
   - **B.** Add only the client name after the title. Trade-off: smaller, and still no assignee.
 - **I4.** Counts: **A (Recommended).** Show the count in each group heading ("Tickets (1)"), and a "Showing the first 20" note when the API caps results. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (palette shows pages, ticket #, and the top 3 live search hits per kind, debounced; 'See all results' opens /search; fallback row 'Search everything for …'; /search gets a Service desk nav entry and breadcrumb). I2 A (replace history while typing, push on pause or Enter). I3 A (ticket hits get a grey second line 'Client · Assignee' and a StatusBadge; contacts show client, devices client and type; build plan checks the search API returns these). I4 A (counts in group headings, 'Showing the first 20' when capped).
 
 ---
 
@@ -233,7 +233,7 @@ Both captures show "printer" typed.
   - **B.** Keep the table in its own sideways scroll box, with # and Subject fixed (C2 A). Trade-off: one layout, but more scrolling on site.
 - **I6.** Headers and loading state: **A (Recommended).** Apply C2 A (one header case, a faint sort icon on sortable headers) and C4 A (placeholder rows while loading, never "No tickets" before the data arrives). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (one Status select: 'Open (any open status)', 'All', then each status; 'Open only' checkbox removed). I2 A (filters, sort and page in the URL per C3, plus 'Reset filters'). I3 A ('New ticket' primary button in the page header opens a dialog, full-screen sheet on phones, with Client, Subject, Description; the palette's 'New ticket' opens the same dialog). I4 A (sender email or 'Unmatched sender' in the client column with a 'Needs triage' warning badge). I5 A (cards under 768 px; 44 px checkboxes after 'Select'; Search plus 'Filters (n)'). I6 A (C2 headers with sort icons, C4 placeholder rows while loading).
 
 ---
 
@@ -294,7 +294,7 @@ Both captures show "printer" typed.
   - **B.** Put the Time table in its own sideways scroll box (C2 A) and only stack the form. Trade-off: less work, and harder to read on site.
 - **I6.** Loading and dates: **A (Recommended).** Apply C4 A (a placeholder outline of the page while loading) and C9 A (one date format, no seconds: "Opened Sun 13 Dec, 05:29"). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (main column: title, Description, Notes with composer, Time; Details sidebar at 1024 px and up; then Appointments, Parts, Attachments; Linked tickets and Close as duplicate collapsed under 'Links and duplicates'). I2 A (Void in danger style with inline confirm, time and parts). I3 A ('Add note' and 'Log time' primary; Book, Add to ticket, Link secondary). I4 A (Saving…/Saved/Could not save beside each Details field; old value restored on error). I5 A (time entry cards on phones, stacked log-time form, visible 'Add a note' label). I6 A (page placeholder while loading; C9 dates without seconds).
 
 ---
 
@@ -337,7 +337,7 @@ Both captures show "printer" typed.
   - **B.** Keep the legend and only lighten the hatch. Trade-off: still uses a row of height.
 - **I4.** "Prev" and "Next": **A (Recommended).** Label them "‹ Previous day" and "Next day ›" (or "week") on desktop, and as arrow icons with those names as accessible labels on phones. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (collapsible 'To schedule' panel on desktop listing unassigned and unscheduled open tickets with number, subject, client and SLA badge; 'Book' opens the booking dialog prefilled; in this phase's scope; drag from the panel later). I2 A (phones default to the signed-in tech with a tech picker; Today/Prev/Next on one row, date and view on a second; 'New booking' as a floating '+'). I3 A ('Key' button listing only on-screen shadings; off hours flat light grey; hatching kept for time off). I4 A ('‹ Previous day' / 'Next day ›' or week; labelled arrow icons on phones).
 
 ---
 
@@ -374,7 +374,7 @@ The seed has no rotations, so both captures show the empty state.
   - **B.** Keep as is. Trade-off: any tech can change everyone's on-call.
 - **I3.** Bare empty state: **A (Recommended).** Apply C4 A: put a short "A rotation hands on-call duty around a team, for example weekly." line and a "New rotation" button inside the empty state. Trade-off: the action appears twice on the empty page, which is fine.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A ('Now on call' strip: name, rotation, 'until …', tap-to-call phone; empty: 'Nobody is on call. After-hours tickets wait for the morning.'). I2 owner decision: creating and editing rotations needs a configure-level permission (admins and managers); techs keep read access and may still add overrides. Auth change, so its own plan with permission tests; the UI hides 'New rotation' and rotation edit controls without it. I3 A (explanation line and 'New rotation' button inside the empty state).
 
 ---
 
@@ -429,7 +429,7 @@ The seed has no rotations, so both captures show the empty state.
   - **A (Recommended).** Merge into one "Internal time" card: Category, Date, Minutes, Note, then "Add" (primary) and "Start timer instead" (secondary, which needs only the category). A disabled button shows the hint "Choose a category first" (C6 A). Show the status as a sentence-case badge ("Open", "Submitted", "Approved"; C8 A). Trade-off: none.
   - **B.** Keep two cards and add only the hints and badge. Trade-off: the category is still chosen twice.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A ('Logged 5h 40m · Billable 6h 00m (rounded up to 15 min per entry) · Internal 0h 00m'; rounding note whenever they differ; wording only, money math unchanged). I2 A (durations read '5h 40m' everywhere; Minutes column renamed 'Time'; payroll exports unchanged). I3 A (inline Void confirm naming the entry and saying it leaves the ticket too). I4 A (phone week bar '‹ 7–13 Dec 2026 ›', 7-row day list, entry cards with 44 px Void). I5 A (one 'Internal time' card with Add and 'Start timer instead', hint 'Choose a category first', sentence-case status badge).
 
 ---
 
@@ -472,4 +472,4 @@ The seed has no rotations, so both captures show the empty state.
   - **A (Recommended).** Rename the card "My recent expenses" and show the empty state with no table (C4 A). On phones show cards ("Sat 12 Dec · Mileage 42 mi · Contoso Dental · $27.30 · billed $30.03"). Right-align Cost and Billed (C2 A). Trade-off: a second layout for a short list.
   - **B.** Only rename the card, fix the empty state and align the money. Trade-off: the phone table stays cramped.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-13):** I1 A (hint 'Choose a client to bill this expense'; Client right before the checkboxes). I2 A (inline Void confirm naming expense and amount). I3 A (shared file picker 'Add receipt photo or file' / 'Take photo or choose file' with name, size, Remove; 'Add expense' on its own full-width row). I4 A ('My recent expenses', empty state without table, cards on phones, money right-aligned).
