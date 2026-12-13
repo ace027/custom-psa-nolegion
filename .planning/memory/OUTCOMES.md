@@ -273,3 +273,5 @@ verification: 4/4 passed
 | O-180 | 2026-12-13 | dev | 20 | 20-01 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | Reusable UI review capture spec: Complete |
 | O-181 | 2026-12-13 | dev | 20 | 20-02 | design-ui-designer | design | partial | 4 | ui-review-daily-service-desk, design | Service desk findings and proposals: Complete with Warnings |
 | O-182 | 2026-12-13 | dev | 20 | 20-03 | engineering-frontend-developer | implementation | partial | 3 | ui-review-daily-service-desk, engineering | Shared UI kit for C1-C9: Complete with Warnings |
+| O-183 | 2026-12-13 | dev | 20 | 20-04 | engineering-frontend-developer | implementation | failed | 5 | ui-review-daily-service-desk, engineering | App shell, palette and Clients rename: Partial |
+| O-184 | 2026-12-13 | dev | 20 | 20-04 | engineering-frontend-developer | implementation | success | 2 | ui-review-daily-service-desk, engineering | App shell, palette and Clients rename: Complete |
