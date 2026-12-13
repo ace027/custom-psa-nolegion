@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 20 of 13 (planned)
-- **Status**: Phase 20 planned -- 2 plans across 2 waves
-- **Last Activity**: Phase 20 planning (2026-12-13)
+- **Phase**: 20 of 13 (executing)
+- **Status**: Phase 20 executing — Plan 20-01 failed
+- **Last Activity**: Plan 20-01 execution (2026-12-13)
 
 ## Progress
 ```
-[####################] 100% — 64/64 plans complete
+[##################..] 91% — 64/70 plans complete
 ```
 
 ## Recent Decisions
@@ -202,3 +202,7 @@ Run `/triad:build` to execute Phase 20: UI review: daily service desk
 - Plan 19-03 (Wave 2): Wizard steps: create, connect and verify registrations (backend) — Complete with Warnings
 - Plan 19-04 (Wave 3): Setup wizard page (frontend) — PARTIAL: The Setup page, onboarding types in api.ts, the `/setup` route and the tests are done, and typecheck, vitest (48 tests) and build all pass. The nav entry "Setup" is not added. The plan lists `frontend
 - Plan 19-04 (Wave 3): Setup wizard page (frontend) — Complete
+
+## Phase 20 Results
+(build started 2026-12-13)
+- Plan 20-01 (Wave 1): Reusable UI review capture spec — FAILED: Verification failed: test -f frontend/e2e/ui-review-groups.ts && grep -q "'service-desk'" frontend/e2e/ui-review-groups.ts
