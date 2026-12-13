@@ -1,86 +1,126 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { STATUS_LABEL, Ticket } from "../api";
+import { STATUS_LABEL, Ticket, TicketStatus } from "../api";
+import DataTable, { Column, Sort } from "../components/DataTable";
+import { EmptyState, Skeleton } from "../components/States";
+import StatusBadge, { Tone } from "../components/StatusBadge";
 import { SlaBadge } from "../ui";
-
-export interface SortState {
-  key: string;
-  desc: boolean;
-}
 
 interface Props {
   tickets: Ticket[];
   empty?: string;
+  loading?: boolean;
   /** Sorting and selection are opt-in; the dashboard uses the plain table. */
-  sort?: SortState;
-  onSort?: (key: string) => void;
+  sort?: Sort;
+  onSort?: (next: Sort) => void;
   selected?: Set<number>;
   onToggle?: (id: number) => void;
   onToggleAll?: (on: boolean) => void;
+  /** Defaults to on when `selected` and `onToggle` are given. */
+  selectable?: boolean;
+  hideAssignee?: boolean;
 }
 
-export default function TicketTable({ tickets, empty = "No tickets.", sort, onSort, selected, onToggle, onToggleAll }: Props) {
-  const selectable = !!selected && !!onToggle;
-  const allOn = selectable && tickets.length > 0 && tickets.every((t) => selected.has(t.id));
-  const head = (label: string, key?: string) =>
-    key && onSort ? (
-      <th aria-sort={sort?.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
-        <button type="button" className="font-semibold hover:underline" onClick={() => onSort(key)}>
-          {label}
-          {sort?.key === key ? (sort.desc ? " ▼" : " ▲") : ""}
-        </button>
-      </th>
-    ) : (
-      <th>{label}</th>
-    );
+const STATUS_TONE: Record<TicketStatus, Tone> = { new: "info", open: "info", waiting_on_customer: "warning", resolved: "success", closed: "neutral" };
+
+/** True under 768 px. jsdom has no matchMedia, so tests get the desktop table. */
+function usePhone() {
+  const q = "(max-width: 767px)";
+  const [phone, setPhone] = useState(() => !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+const statusBadge = (t: Ticket) => <StatusBadge tone={STATUS_TONE[t.status]}>{t.status_name ?? STATUS_LABEL[t.status]}</StatusBadge>;
+
+function Client({ t }: { t: Ticket }) {
+  if (!t.needs_triage) return <>{t.organization_name}</>;
   return (
-    <table className="w-full rounded-lg border border-slate-200 bg-surface text-left text-sm">
-      <thead className="border-b border-slate-200 text-slate-500">
-        <tr>
-          {selectable && (
-            <th className="w-8 p-2">
-              <input type="checkbox" aria-label="Select all tickets" checked={allOn} onChange={(e) => onToggleAll?.(e.target.checked)} />
-            </th>
-          )}
-          <th className="p-2">{onSort ? <button type="button" className="font-semibold hover:underline" onClick={() => onSort("number")}>#{sort?.key === "number" ? (sort.desc ? " ▼" : " ▲") : ""}</button> : "#"}</th>
-          <th>Subject</th>
-          <th>Organization</th>
-          {head("Priority", "priority")}
-          <th>Status</th>
-          <th>Assignee</th>
-          {head("SLA due", "due")}
-        </tr>
-      </thead>
-      <tbody>
+    <span className="inline-flex items-center gap-2">
+      {t.requester_email ?? "Unmatched sender"}
+      <StatusBadge tone="warning">Needs triage</StatusBadge>
+    </span>
+  );
+}
+
+export default function TicketTable({
+  tickets, empty = "No tickets.", loading, sort, onSort, selected, onToggle, onToggleAll, selectable, hideAssignee,
+}: Props) {
+  const phone = usePhone();
+  const [selecting, setSelecting] = useState(false);
+  const canSelect = (selectable ?? (!!selected && !!onToggle)) && !!selected && !!onToggle;
+  const showBoxes = canSelect && (!phone || selecting);
+  const allOn = canSelect && tickets.length > 0 && tickets.every((t) => selected.has(t.id));
+  const box = (t: Ticket) => (
+    <input
+      type="checkbox"
+      className={phone ? "h-11 w-11" : ""}
+      aria-label={`Select ticket ${t.number}`}
+      checked={selected!.has(t.id)}
+      onChange={() => onToggle!(t.id)}
+    />
+  );
+
+  const columns: Column<Ticket>[] = [
+    ...(showBoxes && !phone ? [{ key: "select", header: "Select", cell: box } as Column<Ticket>] : []),
+    { key: "number", header: "#", sortable: true, cell: (t) => t.number },
+    { key: "subject", header: "Subject", cell: (t) => <Link to={`/tickets/${t.id}`} className="font-medium text-blue-700 hover:underline">{t.subject}</Link> },
+    { key: "client", header: "Client", cell: (t) => <Client t={t} /> },
+    { key: "priority", header: "Priority", sortable: true, cell: (t) => t.priority_name },
+    { key: "status", header: "Status", cell: statusBadge },
+    ...(hideAssignee ? [] : [{ key: "assignee", header: "Assignee", cell: (t: Ticket) => t.assignee_name ?? <span className="text-slate-500">unassigned</span> }]),
+    { key: "due", header: "SLA due", sortable: true, cell: (t) => <SlaBadge state={t.sla_state} /> },
+  ];
+
+  const selectAll = canSelect && showBoxes && tickets.length > 0 && (
+    <label className="flex items-center gap-2 pb-2 text-sm">
+      <input type="checkbox" aria-label="Select all tickets" checked={allOn} onChange={(e) => onToggleAll?.(e.target.checked)} />
+      Select all
+    </label>
+  );
+
+  if (!phone) {
+    return (
+      <>
+        {selectAll}
+        <DataTable columns={columns} rows={tickets} sort={sort} onSort={onSort} loading={loading} empty={empty} rowKey={(t) => t.id} caption="Tickets" />
+      </>
+    );
+  }
+  if (loading) return <Skeleton lines={5} />;
+  if (tickets.length === 0) return <EmptyState message={empty} />;
+  return (
+    <div>
+      {canSelect && (
+        <div className="flex items-center justify-between pb-2">
+          <button type="button" className="min-h-11 rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium" onClick={() => setSelecting(!selecting)}>
+            {selecting ? "Done" : "Select"}
+          </button>
+          {selectAll}
+        </div>
+      )}
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-surface">
         {tickets.map((t) => (
-          <tr key={t.id} className="border-b border-slate-100">
-            {selectable && (
-              <td className="p-2">
-                <input type="checkbox" aria-label={`Select ticket ${t.number}`} checked={selected.has(t.id)} onChange={() => onToggle(t.id)} />
-              </td>
-            )}
-            <td className="p-2 text-slate-500">{t.number}</td>
-            <td>
-              <Link to={`/tickets/${t.id}`} className="font-medium text-blue-700 hover:underline">
-                {t.subject}
+          <li key={t.id} className="flex items-center gap-3 p-3">
+            {showBoxes && box(t)}
+            <div className="min-w-0 flex-1">
+              <Link to={`/tickets/${t.id}`} className="block truncate font-medium text-blue-700 hover:underline">
+                #{t.number} · {t.subject}
               </Link>
-            </td>
-            <td>{t.needs_triage ? <b className="text-amber-700">Needs triage</b> : t.organization_name}</td>
-            <td>{t.priority_name}</td>
-            <td>{t.status_name ?? STATUS_LABEL[t.status]}</td>
-            <td>{t.assignee_name ?? <span className="text-slate-500">unassigned</span>}</td>
-            <td>
-              <SlaBadge state={t.sla_state} />
-            </td>
-          </tr>
+              <p className="flex flex-wrap items-center gap-x-1 text-sm text-slate-500">
+                <Client t={t} /> · {t.priority_name} · {statusBadge(t)}
+              </p>
+            </div>
+            <SlaBadge state={t.sla_state} />
+          </li>
         ))}
-        {tickets.length === 0 && (
-          <tr>
-            <td colSpan={selectable ? 8 : 7} className="p-3 text-slate-500">
-              {empty}
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </table>
+      </ul>
+    </div>
   );
 }

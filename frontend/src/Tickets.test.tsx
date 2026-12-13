@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -104,5 +104,98 @@ describe("dashboard and navigation", () => {
     expect(screen.getAllByText("SLA breached").length).toBeGreaterThan(0);
     expect(screen.getByText("Nothing assigned to you.")).toBeInTheDocument();
     expect(screen.queryByText("Settings")).not.toBeInTheDocument();
+  });
+});
+
+describe("tickets list", () => {
+  const page = (items: unknown[]) => json({ items, total: items.length, limit: 50, offset: 0 });
+  const orgs = json({ items: [{ id: 1, name: "Acme", status: "active", archived_at: null }], total: 1, limit: 200, offset: 0 });
+
+  function list(path: string, items: unknown[] | "pending", extra: Record<string, () => Response> = {}) {
+    const urls: string[] = [];
+    const handlers: Record<string, () => Response> = {
+      ...base,
+      "/api/v1/auth/me": json(perms("tech", [...READ, "ticket:write"])),
+      "/api/v1/ticket-statuses": json([{ id: 4, name: "Waiting on vendor", behavior: "waiting_on_customer", position: 1, archived_at: null }]),
+      "/api/v1/ticket-types": json([]),
+      "/api/v1/organizations?limit=200&include_archived=false&q=": orgs,
+      ...extra,
+    };
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      urls.push(url);
+      if (url.startsWith("/api/v1/tickets?")) return items === "pending" ? new Promise(() => {}) : Promise.resolve(page(items)());
+      return Promise.resolve(handlers[url]?.() ?? new Response("{}", { status: 404 }));
+    }));
+    const Where = () => <output data-testid="where">{useLocation().pathname + useLocation().search}</output>;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return urls;
+  }
+  const last = (urls: string[]) => new URLSearchParams(urls.filter((u) => u.startsWith("/api/v1/tickets?")).at(-1)!.split("?")[1]);
+
+  it("opens the dialog for ?new=1, removes the param on close and navigates after create", async () => {
+    list("/tickets?new=1", [], {
+      "/api/v1/tickets": json(ticket({ id: 42 }), 201),
+    });
+    const dialog = await screen.findByRole("dialog", { name: "New ticket" });
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+    expect(screen.getByText("Choose a client.")).toBeInTheDocument();
+    expect(screen.getByText("Enter a subject.")).toBeInTheDocument();
+    await within(dialog).findByRole("option", { name: "Acme" });
+    fireEvent.change(within(dialog).getByLabelText(/Client/), { target: { value: "1" } });
+    fireEvent.change(within(dialog).getByLabelText(/Subject/), { target: { value: "Broken screen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/tickets/42"));
+  });
+
+  it("closing the dialog drops ?new", async () => {
+    list("/tickets?new=1", []);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/tickets$/);
+  });
+
+  it("maps the status select to params and keeps filters in the URL", async () => {
+    const urls = list("/tickets", []);
+    await waitFor(() => expect(last(urls).get("open_only")).toBe("true"));
+    const status = await screen.findByRole("combobox", { name: "Status" });
+    fireEvent.change(status, { target: { value: "all" } });
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("status=all"));
+    await waitFor(() => expect(last(urls).has("open_only") || last(urls).has("status_id")).toBe(false));
+    fireEvent.change(status, { target: { value: "4" } });
+    await waitFor(() => expect(last(urls).get("status_id")).toBe("4"));
+    expect(screen.getByTestId("where")).toHaveTextContent("status=4");
+  });
+
+  it("reads filters from the URL", async () => {
+    const urls = list("/tickets?assignee=none&sort=number&descending=false&page=2", []);
+    await waitFor(() => expect(urls.some((u) => u.startsWith("/api/v1/tickets?"))).toBe(true));
+    const p = last(urls);
+    expect(p.get("unassigned")).toBe("true");
+    expect(p.get("sort")).toBe("number");
+    expect(p.get("descending")).toBe("false");
+    expect(p.get("offset")).toBe("50");
+  });
+
+  it("shows the sender and a badge on a triage row", async () => {
+    list("/tickets", [ticket({ needs_triage: true, organization_id: null, organization_name: null, requester_email: "stranger@x.com" }), ticket({ id: 8, number: 10008, needs_triage: true, organization_name: null, requester_email: null })]);
+    expect(await screen.findByText("stranger@x.com")).toBeInTheDocument();
+    expect(screen.getByText("Unmatched sender")).toBeInTheDocument();
+    expect(screen.getAllByText("Needs triage").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("columnheader", { name: "Client" })).toBeInTheDocument();
+  });
+
+  it("shows a skeleton, not 'No tickets', while loading", async () => {
+    list("/tickets", "pending");
+    expect((await screen.findAllByText("Loading…")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/No tickets/)).not.toBeInTheDocument();
   });
 });
