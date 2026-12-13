@@ -6,6 +6,7 @@ import App from "./App";
 import "./index.css";
 import { applyBrand } from "./branding";
 import { ClientScopeProvider } from "./clientScope";
+import { ToastProvider } from "./components/Toast";
 
 applyBrand();
 
@@ -14,11 +15,13 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5_
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ClientScopeProvider value={null}>
-          <App />
-        </ClientScopeProvider>
-      </BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
+          <ClientScopeProvider value={null}>
+            <App />
+          </ClientScopeProvider>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 );
