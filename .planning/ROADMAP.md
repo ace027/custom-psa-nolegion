@@ -228,6 +228,61 @@
 - [ ] Security review passes with no unresolved CRITICAL/HIGH findings
 **Plans**: TBD
 
+### Phase 20: UI review: daily service desk
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Dashboard, search, tickets list, ticket detail, dispatch, on-call, timesheet, expenses, and the app shell (nav rail, header, command palette, bookmarks, timer bar)
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/20-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 21: UI review: billing and finance
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Billing runs, invoices, receivables, reminders, payments, credit memos, late fees, agreements, products, rates and billing reports
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/21-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 22: UI review: clients and sales
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Organizations and the client page, CRM pipeline/leads/forecast/renewals and opportunities, quotes, rates and surveys, procurement (POs, inventory, markup), warranty
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/22-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 23: UI review: projects, reports, knowledge and admin
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Projects, SLA/utilisation/aging/profitability reports and schedules, knowledge base, audit log, users, settings, API keys, webhooks, automation, integrations, setup, profile
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/23-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 24: UI review: client portal
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Portal sign-in, home, tickets, appointments, invoices, devices and profile
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/24-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
 ## Progress
 
 | Phase | Plans | Completed | Status |
@@ -251,3 +306,8 @@
 | 17 | 4 | 4 | Complete |
 | 18 | 4 | 4 | Complete |
 | 19 | 4 | 4 | Complete |
+| 20 | 2 | 0 | Planned |
+| 21 | 1 | 0 | Pending |
+| 22 | 1 | 0 | Pending |
+| 23 | 1 | 0 | Pending |
+| 24 | 1 | 0 | Pending |
