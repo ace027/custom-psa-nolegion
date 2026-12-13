@@ -1,14 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Me, api } from "../api";
+import { Me, SearchHit, api } from "../api";
 import { can } from "../auth";
+import { clientRoute } from "../clientScope";
 import { IconName, NavItem, canOpen, itemForPath, navItem, settingsPages, visibleItems } from "./navConfig";
 import { Icon } from "./Rail";
 import { BookmarksApi } from "./useBookmarks";
 
 const RECENT_KEY = "psa.recent-pages";
 const RECENT_MAX = 4;
+const SEARCH_DELAY_MS = 250;
+const HITS_PER_KIND = 3;
+const HIT_GROUPS: { kind: SearchHit["kind"]; label: string; icon: IconName }[] = [
+  { kind: "ticket", label: "Matching tickets", icon: "ticket" },
+  { kind: "organization", label: "Clients", icon: "building" },
+  { kind: "contact", label: "Contacts", icon: "user" },
+  { kind: "asset", label: "Devices", icon: "grid" },
+];
+const hitRoute = (h: SearchHit) => (h.kind === "ticket" ? `/tickets/${h.id}` : clientRoute(h.organization_id ?? h.id));
 const HINTS = "Up and Down arrows move, Enter opens, Alt+P bookmarks the highlighted page, Escape closes.";
 
 const readRecent = (): string[] => {
@@ -22,7 +32,7 @@ const readRecent = (): string[] => {
 
 /** Quick actions open the page where the thing is done; each needs the permission that page needs. */
 const ACTIONS: { id: string; label: string; permission: string; route: string; icon: IconName }[] = [
-  { id: "new-ticket", label: "New ticket", permission: "ticket:write", route: "/tickets", icon: "ticket" },
+  { id: "new-ticket", label: "New ticket", permission: "ticket:write", route: "/tickets?new=1", icon: "ticket" },
   { id: "start-timer", label: "Start a timer", permission: "time:write", route: "/timesheet", icon: "clock" },
   { id: "book-appointment", label: "Book an appointment", permission: "schedule:write", route: "/dispatch", icon: "calendar" },
   { id: "new-quote", label: "New quote", permission: "quote:write", route: "/quotes", icon: "doc" },
@@ -77,6 +87,20 @@ function Dialog({ me, bookmarks, onClose }: { me: Me; bookmarks: BookmarksApi; o
     },
   });
 
+  // Live search hits: 2+ characters, after the person pauses typing. Shares the Search page's cache key.
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(q), SEARCH_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [q]);
+  const search = useQuery({
+    queryKey: ["search", settled],
+    enabled: settled.length >= 2 && q.length >= 2,
+    retry: false,
+    queryFn: () => api<{ q: string; hits: SearchHit[] }>(`/search?q=${encodeURIComponent(settled)}`),
+  });
+  const searched = q.length >= 2 && settled === q;
+
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
     const page = (group: string, it: NavItem): Row => ({
@@ -112,13 +136,23 @@ function Dialog({ me, bookmarks, onClose }: { me: Me; bookmarks: BookmarksApi; o
       .filter((p) => matches(`settings ${p.label} ${p.about}`))
       .map<Row>((p) => ({ key: `settings-${p.id}`, group: "Pages", label: `Settings: ${p.label}`, hint: p.about, icon: "cog", go: () => nav(`/admin/settings/${p.path}`) }));
     const found = [...pages, ...tabs, ...actions.filter((a) => matches(a.label))];
-    out.push(...found, {
-      key: "search", group: "Search", label: `Search tickets for "${q}"`, icon: "search", go: () => nav(`/search?q=${encodeURIComponent(q)}`),
-    });
+    out.push(...found);
+    const hits = searched ? (search.data?.hits ?? []) : [];
+    for (const g of HIT_GROUPS)
+      for (const h of hits.filter((x) => x.kind === g.kind).slice(0, HITS_PER_KIND))
+        out.push({ key: `hit-${g.kind}-${h.id}`, group: g.label, label: h.title, hint: h.subtitle ?? undefined, icon: g.icon, go: () => nav(hitRoute(h)) });
+    const all = () => nav(`/search?q=${encodeURIComponent(q)}`);
+    if (searched && search.isError)
+      out.push({ key: "search-error", group: "Search", label: "Search unavailable", icon: "search", disabled: true, go: () => {} });
+    out.push(
+      hits.length
+        ? { key: "search-all", group: "Search", label: "See all results", icon: "search", go: all }
+        : { key: "search", group: "Search", label: `Search everything for "${q}"`, icon: "search", go: all },
+    );
     return out;
-  }, [q, ticketNo, lookup.data, lookup.isError, lookup.isPending, me, bookmarks.items, bookmarks.isBookmarked, nav]);
+  }, [q, ticketNo, lookup.data, lookup.isError, lookup.isPending, search.data, search.isError, searched, me, bookmarks.items, bookmarks.isBookmarked, nav]);
 
-  const none = !!q && rows.length === 1 && rows[0].key === "search";
+  const none = !!q && rows.every((r) => r.key === "search") && !search.isFetching && (q.length < 2 || searched);
   const at = Math.min(active, rows.length - 1);
   // A block body: newer browsers return a Promise from scrollIntoView, and React treats an
   // effect's return value as its cleanup, so returning it crashed the palette.

@@ -25,7 +25,7 @@ export function Icon({ name, className = "h-5 w-5", filled = false }: { name: Ic
 }
 
 const ritem =
-  "flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 pb-1.5 pt-2 text-center text-[10px] leading-tight text-slate-600 hover:bg-slate-100";
+  "flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 pb-1.5 pt-2 text-center text-[11px] leading-tight text-slate-600 hover:bg-slate-100";
 const ritemOn = "bg-blue-50 font-semibold text-blue-700 hover:bg-blue-50";
 
 interface Props {
@@ -144,7 +144,7 @@ export default function Rail({ me, bookmarks, allOpen, onToggleAll, allButtonRef
               onKeyDown={(e) => onLinkKey(e, it.id, index)}
             >
               <Icon name={it.icon} />
-              <span className="line-clamp-2 max-w-full break-words">{it.short}</span>
+              <span className="line-clamp-2 max-w-full break-normal">{it.short}</span>
             </Link>
             <button
               type="button"
@@ -205,7 +205,7 @@ export default function Rail({ me, bookmarks, allOpen, onToggleAll, allButtonRef
         className={`${ritem} hidden md:flex`}
       >
         <Icon name="user" />
-        <span className="line-clamp-2 max-w-full break-words">{me.display_name.split(" ")[0]}</span>
+        <span className="line-clamp-2 max-w-full break-normal">{me.display_name.split(" ")[0]}</span>
       </Link>
       <ThemeToggle className="mt-1 hidden px-1 md:block" />
       <p

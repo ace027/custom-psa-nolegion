@@ -28,7 +28,7 @@ export default function Organizations() {
   });
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Organizations</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-64">
           <Field label="Search">
@@ -49,7 +49,7 @@ export default function Organizations() {
           }}
         >
           <div className="w-64">
-            <Field label="New organization">
+            <Field label="New client">
               <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
             </Field>
           </div>
@@ -70,7 +70,7 @@ export default function Organizations() {
             {o.archived_at && <span className="ml-2 text-xs text-slate-500">archived</span>}
           </li>
         ))}
-        {list.data?.items.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">No organizations.</li>}
+        {list.data?.items.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">No clients.</li>}
       </ul>
     </div>
   );

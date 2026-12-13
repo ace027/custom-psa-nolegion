@@ -78,6 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Service desk
   { id: "dashboard", section: "service", label: "Dashboard", short: "Dashboard", route: "/dashboard", permission: "ticket:read", keywords: ["home", "overview"], icon: "home" },
   { id: "tickets", section: "service", label: "Tickets", short: "Tickets", route: "/tickets", permission: "ticket:read", keywords: ["queue", "issues", "helpdesk"], icon: "ticket" },
+  { id: "search", section: "service", label: "Search", short: "Search", route: "/search", permission: "ticket:read", keywords: ["find", "lookup", "contacts", "devices"], icon: "search" },
   { id: "projects", section: "service", label: "Projects", short: "Projects", route: "/projects", permission: "ticket:read", keywords: ["jobs", "tasks"], icon: "folder" },
   // Scheduling
   { id: "dispatch", section: "scheduling", label: "Dispatch", short: "Dispatch", route: "/dispatch", permission: "schedule:read", keywords: ["calendar", "board", "appointments"], icon: "calendar" },
@@ -85,7 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "timesheet", section: "scheduling", label: "My timesheet", short: "Timesheet", route: "/timesheet", permission: "time:write", keywords: ["hours", "time"], icon: "clock" },
   { id: "expenses", section: "scheduling", label: "My expenses", short: "Expenses", route: "/expenses", permission: "time:write", keywords: ["mileage", "receipts"], icon: "receipt" },
   // Clients & sales
-  { id: "organizations", section: "clients", label: "Organizations", short: "Organizations", route: "/organizations", permission: "org:read", keywords: ["clients", "customers", "companies", "contacts"], icon: "building" },
+  { id: "organizations", section: "clients", label: "Clients", short: "Clients", route: "/organizations", permission: "org:read", keywords: ["organizations", "customers", "companies", "contacts"], icon: "building" },
   { id: "pipeline", section: "clients", label: "Pipeline", short: "Pipeline", route: "/crm/pipeline", permission: "crm:read", keywords: ["sales", "crm", "opportunities", "deals"], icon: "trend" },
   { id: "leads", section: "clients", label: "Leads", short: "Leads", route: "/crm/leads", permission: "crm:read", keywords: ["sales", "crm", "prospects"], icon: "trend" },
   { id: "forecast", section: "clients", label: "Forecast", short: "Forecast", route: "/crm/forecast", permission: "crm:read", keywords: ["sales", "crm"], icon: "trend" },

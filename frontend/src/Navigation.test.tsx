@@ -21,7 +21,7 @@ const PERMS: Record<string, string[]> = {
   ],
 };
 
-const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Organizations", "Pipeline", "Leads", "Forecast", "Renewals", "Quotes", "Rate card"];
+const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Clients", "Pipeline", "Leads", "Forecast", "Renewals", "Quotes", "Rate card", "Search"];
 const FINANCE_INVOICES = ["Monthly runs", "Invoices", "Receivables", "Client emails", "Payments", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Billing reports"];
 const PROCUREMENT = ["Orders and vendors", "Inventory", "Markup rules"];
 const REPORTS = ["SLA report", "Utilisation report", "Aging report", "Profitability report", "Report schedules", "Warranty"];

@@ -14,6 +14,7 @@ const PERMS: Record<string, string[]> = {
 };
 
 let puts: string[][] = [];
+let searchCalls: string[] = [];
 
 function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>;
@@ -21,6 +22,7 @@ function Where() {
 
 function go(role: string, saved: string[] | null = ["tickets", "dispatch"]) {
   puts = [];
+  searchCalls = [];
   sessionStorage.clear();
   vi.stubGlobal(
     "fetch",
@@ -35,6 +37,16 @@ function go(role: string, saved: string[] | null = ["tickets", "dispatch"]) {
       if (url === "/api/v1/me/bookmarks") return Promise.resolve(new Response(JSON.stringify({ items: saved })));
       if (url === "/api/v1/tickets?q=123&limit=5")
         return Promise.resolve(new Response(JSON.stringify({ items: [{ id: 77, number: 123, subject: "Printer jam" }] })));
+      if (url === "/api/v1/search?q=printer") {
+        searchCalls.push(url);
+        const hits = [
+          ...[1, 2, 3, 4].map((n) => ({ kind: "ticket", id: n, title: `Printer ticket ${n}`, subtitle: "Contoso", organization_id: 5 })),
+          { kind: "organization", id: 5, title: "Printer Co", subtitle: null, organization_id: null },
+        ];
+        return Promise.resolve(new Response(JSON.stringify({ q: "printer", hits })));
+      }
+      if (url === "/api/v1/search?q=zzz") return Promise.resolve(new Response(JSON.stringify({ q: "zzz", hits: [] })));
+      if (url === "/api/v1/search?q=boom") return Promise.resolve(new Response('{"detail":"boom"}', { status: 500 }));
       return Promise.resolve(new Response("{}", { status: 404 }));
     }),
   );
@@ -114,8 +126,8 @@ describe("command palette", () => {
     await screen.findByRole("option", { name: /Tickets/ });
     expect(within(dialog()).queryByText("Actions")).toBeNull();
     type("zzz");
-    expect(options()).toEqual(['Search tickets for "zzz"']);
-    expect(within(dialog()).getByText("No matches")).toBeInTheDocument();
+    expect(options()).toEqual(['Search everything for "zzz"']);
+    expect(await within(dialog()).findByText("No matches", {}, { timeout: 2000 })).toBeInTheDocument();
   });
 
   it("jumps to a ticket by number", async () => {
@@ -152,7 +164,7 @@ describe("command palette", () => {
     await open("tech");
     await screen.findByRole("option", { name: /Dispatch/ });
     for (const g of ["Bookmarked", "Recent", "Actions"]) expect(within(dialog()).getByText(g)).toBeInTheDocument();
-    expect(options().some((o) => o.startsWith("Organizations"))).toBe(true); // recent: the page we are on
+    expect(options().some((o) => o.startsWith("Clients"))).toBe(true); // recent: the page we are on
     expect(options().filter((o) => o.startsWith("Tickets"))).toHaveLength(1); // bookmarked, so not repeated in Recent
     expect(box()).toHaveAttribute("aria-describedby", "cp-hints");
   });
@@ -184,5 +196,48 @@ describe("command palette", () => {
     type("holidays");
     fireEvent.click(within(dialog()).getByRole("option", { name: /Settings: Scheduling/ }));
     expect(where()).toBe("/admin/settings/scheduling");
+  });
+
+  it("shows up to 3 live hits per kind after a pause, and See all results", async () => {
+    await open("tech");
+    type("printer");
+    expect(searchCalls).toEqual([]); // debounced: nothing sent yet
+    await screen.findByRole("option", { name: /Printer ticket 1/ }, { timeout: 2000 });
+    expect(options().filter((o) => o.startsWith("Printer ticket"))).toHaveLength(3);
+    expect(within(dialog()).getByText("Matching tickets")).toBeInTheDocument();
+    expect(searchCalls).toHaveLength(1);
+    fireEvent.click(within(dialog()).getByRole("option", { name: "Printer Co" }));
+    expect(where()).toBe("/organizations/5");
+  });
+
+  it("opens /search from the See all results row", async () => {
+    await open("tech");
+    type("printer");
+    fireEvent.click(await screen.findByRole("option", { name: /See all results/ }, { timeout: 2000 }));
+    expect(where()).toBe("/search");
+  });
+
+  it("does not search for a single character", async () => {
+    await open("tech");
+    type("p");
+    await new Promise((r) => setTimeout(r, 400));
+    expect(searchCalls).toEqual([]);
+    expect(options().some((o) => o.startsWith("Search everything"))).toBe(true);
+  });
+
+  it("shows pages and a Search unavailable row when the search fails", async () => {
+    await open("tech");
+    type("boom");
+    expect(await screen.findByRole("option", { name: "Search unavailable" }, { timeout: 2000 })).toHaveAttribute("aria-disabled", "true");
+    expect(options().some((o) => o.startsWith("Search everything"))).toBe(true);
+    expect(dialog()).toBeInTheDocument();
+  });
+
+  it("opens New ticket with the form requested", async () => {
+    await open("tech");
+    type("new ticket");
+    const row = within(dialog()).getByRole("option", { name: /New ticket/ });
+    fireEvent.click(row);
+    expect(where()).toBe("/tickets");
   });
 });

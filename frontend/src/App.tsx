@@ -94,7 +94,11 @@ function Layout() {
   const allButton = useRef<HTMLButtonElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closeAll = useCallback(() => setAllOpen(false), []);
-  useEffect(closeAll, [pathname, closeAll]); // any navigation closes the panel
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    closeAll(); // any navigation closes the panel and the phone menu
+    setMoreOpen(false);
+  }, [pathname, closeAll]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -113,6 +117,8 @@ function Layout() {
   const page = itemForPath(pathname);
   const current = page && canOpen(me, page) ? page : undefined;
   const section = NAV_SECTIONS.find((s) => s.id === current?.section);
+  const listPage = !!current && pathname.replace(/\/$/, "") === current.route;
+  const starred = !!current && bookmarks.isBookmarked(current.id);
   if (!me) return null;
   return (
     <div className="min-h-screen md:flex">
@@ -127,46 +133,105 @@ function Layout() {
         allButtonRef={allButton}
         onGoTo={() => setPaletteOpen(true)}
       />
-      <CommandPalette me={me} bookmarks={bookmarks} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      {/* A palette error must not blank the app; its fallback sits over the page, out of the flex layout. */}
+      <div className="fixed inset-x-4 top-4 z-50 md:left-24">
+        <ErrorBoundary>
+          <CommandPalette me={me} bookmarks={bookmarks} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        </ErrorBoundary>
+      </div>
       {allOpen && <AllPages me={me} bookmarks={bookmarks} onClose={closeAll} returnFocus={allButton} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 md:px-8">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 md:flex-wrap md:px-8">
           {current && (
-            <>
-              <span className="text-sm text-slate-500">
-                <span className="hidden sm:inline">{section?.label} › </span>
-                <b className="font-semibold text-slate-900">{current.label}</b>
-              </span>
+            <span className="min-w-0 truncate text-sm text-slate-500">
+              <span className="hidden sm:inline">{section?.label} › </span>
+              <b className="font-semibold text-slate-900">{current.label}</b>
+            </span>
+          )}
+          {/* Detail pages (a ticket, a client) have nothing of their own to bookmark. */}
+          {listPage && current && (
+            <button
+              type="button"
+              aria-pressed={starred}
+              onClick={() => bookmarks.toggle(current.id)}
+              className={`hidden items-center gap-1 rounded-lg border bg-surface px-2 py-0.5 text-xs md:inline-flex ${starred ? "border-amber-700 text-amber-700" : "border-slate-300 text-slate-600 hover:bg-slate-100"}`}
+            >
+              <Icon name="star" className="h-3.5 w-3.5" filled={starred} />
+              {starred ? "Bookmarked" : "Bookmark this page"}
+            </button>
+          )}
+          <div className="ml-auto flex items-center gap-3">
+            {can(me, "time:write") && <TimerBar />}
+            <div className="hidden [&>section]:mt-0 [&>section]:py-1 sm:block">
+              <OnCallWidget />
+            </div>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label="Search"
+              onClick={() => setPaletteOpen(true)}
+              className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
+            >
+              <Icon name="search" />
+            </button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={() => setPaletteOpen(true)}
+              className="hidden w-64 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-left text-sm text-slate-500 hover:bg-slate-100 md:flex"
+            >
+              <Icon name="search" className="h-4 w-4" />
+              Go to (Ctrl K)
+            </button>
+            <button type="button" className="hidden text-sm text-blue-700 hover:underline md:block" onClick={() => logout.mutate()}>Sign out</button>
+            <div className="relative md:hidden">
               <button
                 type="button"
-                aria-pressed={bookmarks.isBookmarked(current.id)}
-                onClick={() => bookmarks.toggle(current.id)}
-                className={`inline-flex items-center gap-1 rounded-lg border bg-surface px-2 py-0.5 text-xs ${bookmarks.isBookmarked(current.id) ? "border-amber-700 text-amber-700" : "border-slate-300 text-slate-600 hover:bg-slate-100"}`}
+                aria-label="More"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((o) => !o)}
+                className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
               >
-                <Icon name="star" className="h-3.5 w-3.5" filled={bookmarks.isBookmarked(current.id)} />
-                Bookmark this page
+                <Icon name="more" />
               </button>
-            </>
-          )}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="Control+K Meta+K"
-            onClick={() => setPaletteOpen(true)}
-            className="ml-auto flex w-full max-w-xs flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-1.5 text-left text-sm text-slate-500 hover:bg-slate-100 sm:w-auto"
-          >
-            <Icon name="search" className="h-4 w-4" />
-            Go to (Ctrl K)
-          </button>
-          <div className="[&>section]:mt-0 [&>section]:py-1">
-            <OnCallWidget />
+              {moreOpen && (
+                <ul
+                  role="menu"
+                  aria-label="More"
+                  className="absolute right-0 top-full z-30 w-48 rounded-lg border border-slate-200 bg-surface p-1 text-slate-700 shadow-card"
+                  onKeyDown={(e) => e.key === "Escape" && setMoreOpen(false)}
+                >
+                  {listPage && current && (
+                    <li role="none">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-slate-100"
+                        onClick={() => {
+                          bookmarks.toggle(current.id);
+                          setMoreOpen(false);
+                        }}
+                      >
+                        <Icon name="star" className="h-4 w-4" filled={starred} />
+                        {starred ? "Bookmarked" : "Bookmark this page"}
+                      </button>
+                    </li>
+                  )}
+                  <li role="none">
+                    <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm hover:bg-slate-100" onClick={() => logout.mutate()}>
+                      Sign out
+                    </button>
+                  </li>
+                </ul>
+              )}
+            </div>
           </div>
-          <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => logout.mutate()}>Sign out</button>
         </header>
         <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-x-auto p-4 pb-24 focus:outline-none md:p-8">
           <div className="mx-auto max-w-6xl">
             {bookmarks.error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bookmarks.error}</p>}
-            {can(me, "time:write") && <TimerBar />}
             <ErrorBoundary><Outlet /></ErrorBoundary>
           </div>
         </main>

@@ -39,7 +39,7 @@ describe("App", () => {
     renderApp();
     expect(await screen.findByText("Acme")).toBeInTheDocument();
     expect(screen.queryByText("Audit log")).not.toBeInTheDocument();
-    expect(screen.getByText("New organization")).toBeInTheDocument(); // techs may write
+    expect(screen.getByText("New client")).toBeInTheDocument(); // techs may write
   });
 
   it("hides write controls from read-only users", async () => {
@@ -48,7 +48,7 @@ describe("App", () => {
       "/api/v1/organizations?limit=200&include_archived=false&q=": json({ items: [], total: 0, limit: 200, offset: 0 }),
     });
     renderApp();
-    expect(await screen.findByText("No organizations.")).toBeInTheDocument();
-    expect(screen.queryByText("New organization")).not.toBeInTheDocument();
+    expect(await screen.findByText("No clients.")).toBeInTheDocument();
+    expect(screen.queryByText("New client")).not.toBeInTheDocument();
   });
 });

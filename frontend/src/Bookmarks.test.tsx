@@ -9,7 +9,7 @@ const TECH = ["org:read", "user:read", "ticket:read", "billing:read", "quote:rea
 
 let puts: string[][] = [];
 
-function go(saved: string[] | null, { failPut = false } = {}) {
+function go(saved: string[] | null, { failPut = false, path = "/organizations" } = {}) {
   puts = [];
   vi.stubGlobal(
     "fetch",
@@ -28,7 +28,7 @@ function go(saved: string[] | null, { failPut = false } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/organizations"]}>
+      <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -47,7 +47,7 @@ async function loaded(names: string[]) {
 describe("bookmarks", () => {
   it("shows the role defaults when nothing is saved", async () => {
     go(null);
-    await loaded(["Tickets", "Dispatch", "My timesheet", "Organizations"]);
+    await loaded(["Tickets", "Dispatch", "My timesheet", "Clients"]);
   });
 
   it("adds a starred page to the end and saves", async () => {
@@ -66,8 +66,45 @@ describe("bookmarks", () => {
     go(["tickets"]);
     await loaded(["Tickets"]);
     fireEvent.click(screen.getByRole("button", { name: "Bookmark this page" }));
-    await loaded(["Tickets", "Organizations"]);
+    await loaded(["Tickets", "Clients"]);
     expect(puts).toEqual([["tickets", "organizations"]]);
+  });
+
+  it("labels a bookmarked page 'Bookmarked'", async () => {
+    go(["tickets", "organizations"]);
+    await loaded(["Tickets", "Clients"]);
+    const star = screen.getByRole("button", { name: "Bookmarked" });
+    expect(star).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Bookmark this page" })).toBeNull();
+  });
+
+  it("has no bookmark control on a detail page", async () => {
+    go(["tickets"], { path: "/organizations/9" });
+    await loaded(["Tickets"]);
+    expect(screen.queryByRole("button", { name: /Bookmark this page|^Bookmarked$/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menuitem", { name: /Bookmark/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+  });
+
+  it("puts Bookmark and Sign out in the phone menu on a list page", async () => {
+    go(["tickets"]);
+    await loaded(["Tickets"]);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Bookmark this page" }));
+    await loaded(["Tickets", "Clients"]);
+    expect(puts).toEqual([["tickets", "organizations"]]);
+  });
+
+  it("closes All pages with the Close button and the backdrop", async () => {
+    go(["tickets"]);
+    await loaded(["Tickets"]);
+    fireEvent.click(screen.getByRole("button", { name: "All pages" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "All pages" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All pages" }));
+    fireEvent.click(document.querySelector("[aria-hidden].bg-slate-900\\/40")!);
+    expect(screen.queryByRole("region", { name: "All pages" })).toBeNull();
   });
 
   it("refuses a 9th bookmark with a message", async () => {
@@ -83,27 +120,27 @@ describe("bookmarks", () => {
 
   it("moves down from the menu, with Move up disabled at the top and Move down at the bottom", async () => {
     go(["tickets", "dispatch", "organizations"]);
-    await loaded(["Tickets", "Dispatch", "Organizations"]);
-    fireEvent.click(screen.getByRole("button", { name: "Options for Organizations" }));
+    await loaded(["Tickets", "Dispatch", "Clients"]);
+    fireEvent.click(screen.getByRole("button", { name: "Options for Clients" }));
     expect(screen.getByRole("menuitem", { name: "Move down" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Options for Organizations" })); // close
+    fireEvent.click(screen.getByRole("button", { name: "Options for Clients" })); // close
     fireEvent.click(screen.getByRole("button", { name: "Options for Tickets" }));
     expect(screen.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
-    await loaded(["Dispatch", "Tickets", "Organizations"]);
+    await loaded(["Dispatch", "Tickets", "Clients"]);
     expect(puts).toEqual([["dispatch", "tickets", "organizations"]]);
     expect(screen.getByText("Tickets moved to position 2 of 3")).toBeInTheDocument();
   });
 
   it("moves with Alt+ArrowUp and keeps focus on the moved bookmark", async () => {
     go(["tickets", "dispatch", "organizations"]);
-    await loaded(["Tickets", "Dispatch", "Organizations"]);
-    link("Organizations").focus();
-    fireEvent.keyDown(link("Organizations"), { key: "ArrowUp", altKey: true });
-    await loaded(["Tickets", "Organizations", "Dispatch"]);
-    expect(link("Organizations")).toHaveFocus();
+    await loaded(["Tickets", "Dispatch", "Clients"]);
+    link("Clients").focus();
+    fireEvent.keyDown(link("Clients"), { key: "ArrowUp", altKey: true });
+    await loaded(["Tickets", "Clients", "Dispatch"]);
+    expect(link("Clients")).toHaveFocus();
     expect(puts).toEqual([["tickets", "organizations", "dispatch"]]);
-    expect(screen.getByText("Organizations moved to position 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Clients moved to position 2 of 3")).toBeInTheDocument();
     // the first item cannot move up
     link("Tickets").focus();
     fireEvent.keyDown(link("Tickets"), { key: "ArrowUp", altKey: true });
@@ -112,12 +149,12 @@ describe("bookmarks", () => {
 
   it("moves on a drop", async () => {
     go(["tickets", "dispatch", "organizations"]);
-    await loaded(["Tickets", "Dispatch", "Organizations"]);
+    await loaded(["Tickets", "Dispatch", "Clients"]);
     const dataTransfer = { setData: () => {}, getData: () => "", effectAllowed: "", dropEffect: "" };
     fireEvent.dragStart(screen.getByTestId("bookmark-tickets"), { dataTransfer });
     fireEvent.dragOver(screen.getByTestId("bookmark-organizations"), { dataTransfer });
     fireEvent.drop(screen.getByTestId("bookmark-organizations"), { dataTransfer });
-    await loaded(["Dispatch", "Organizations", "Tickets"]);
+    await loaded(["Dispatch", "Clients", "Tickets"]);
     expect(puts).toEqual([["dispatch", "organizations", "tickets"]]);
   });
 

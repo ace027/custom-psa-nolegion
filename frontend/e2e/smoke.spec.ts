@@ -7,7 +7,8 @@ test("sign in, browse and edit an organization, see it in the audit log", async 
   await page.getByRole("button", { name: "Dev login" }).click();
 
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // landing page
-  await page.getByRole("link", { name: "Clients" }).click();
+  await page.getByRole("button", { name: "All pages" }).click();
+  await page.getByRole("link", { name: "Clients", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
   await page.getByRole("link", { name: "Contoso Dental" }).click();
   await expect(page.getByRole("heading", { name: "Contoso Dental" })).toBeVisible();
@@ -17,6 +18,7 @@ test("sign in, browse and edit an organization, see it in the audit log", async 
   await page.getByLabel("Notes").fill(notes);
   await page.getByRole("button", { name: "Save" }).click();
 
+  await page.getByRole("button", { name: "All pages" }).click();
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByText("organization.update").first()).toBeVisible();
 
@@ -28,12 +30,14 @@ test("ticket lifecycle: create, note, time (rounded up), status, dashboard", asy
   await page.goto("/");
   await page.getByLabel("Email").fill("tech@example.com");
   await page.getByRole("button", { name: "Dev login" }).click();
-  await page.getByRole("link", { name: "Tickets" }).click();
+  await page.getByRole("link", { name: "Tickets", exact: true }).click();
+  await page.getByRole("button", { name: "New ticket" }).click();
 
   const subject = `E2E ticket ${Date.now()}`;
-  await page.getByLabel("Organization").selectOption({ label: "Contoso Dental" });
-  await page.getByLabel("Subject", { exact: true }).fill(subject);
-  await page.getByRole("button", { name: "Create ticket" }).click();
+  const dialog = page.getByRole("dialog", { name: "New ticket" });
+  await dialog.getByLabel("Client").selectOption({ label: "Contoso Dental" });
+  await dialog.getByLabel("Subject").fill(subject);
+  await dialog.getByRole("button", { name: "Create ticket" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(subject) })).toBeVisible();
 
   await page.getByLabel("Add a note").fill("Internal: looks like DNS");
@@ -43,13 +47,16 @@ test("ticket lifecycle: create, note, time (rounded up), status, dashboard", asy
   await page.getByLabel("Work type").selectOption({ label: "Remote" });
   await page.getByLabel("Minutes").fill("20");
   await page.getByRole("button", { name: "Log time" }).click();
-  await expect(page.getByText("20 min")).toBeVisible(); // actual
-  await expect(page.getByText("30 min").first()).toBeVisible(); // billable: 20 rounds UP to 30
+  await expect(page.getByRole("cell", { name: "0h 20m", exact: true })).toBeVisible(); // actual
+  await expect(page.getByRole("cell", { name: "0h 30m", exact: true })).toBeVisible(); // billable: 20 rounds UP to 30
 
-  await page.getByLabel("Status").selectOption({ label: "Resolved" });
-  await expect(page.getByLabel("Status")).toHaveValue("resolved");
+  const details = page.getByRole("complementary", { name: "Ticket details" });
+  await details.getByLabel("Status").selectOption({ label: "Resolved" });
+  await expect(details.getByText("Saved")).toBeVisible();
+  await expect(details.getByLabel("Status").locator("option:checked")).toHaveText("Resolved");
 
-  await page.getByRole("link", { name: "Dashboard" }).click();
+  await page.getByRole("button", { name: "All pages" }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText(subject)).toHaveCount(0); // resolved tickets leave the open lists
 });
