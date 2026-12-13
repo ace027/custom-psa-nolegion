@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 20 of 13 (planned)
-- **Status**: Phase 20 planned -- 10 plans across 3 waves
-- **Last Activity**: Phase 20 planning (2026-12-13)
+- **Phase**: 20 of 13 (executing)
+- **Status**: Phase 20 executing — Plan 20-04 failed
+- **Last Activity**: Plan 20-04 execution (2026-12-13)
 
 ## Progress
 ```
-[##################..] 94% — 66/70 plans complete
+[#################...] 85% — 67/78 plans complete
 ```
 
 ## Recent Decisions
@@ -208,3 +208,5 @@ Run `/triad:build` to execute Phase 20: UI review: daily service desk
 - Plan 20-01 (Wave 1): Reusable UI review capture spec — FAILED: Verification failed: test -f frontend/e2e/ui-review-groups.ts && grep -q "'service-desk'" frontend/e2e/ui-review-groups.ts
 - Plan 20-01 (Wave 1): Reusable UI review capture spec — Complete
 - Plan 20-02 (Wave 2): Service desk findings and proposals — Complete with Warnings
+- Plan 20-03 (Wave 1): Shared UI kit for C1-C9 — Complete with Warnings
+- Plan 20-04 (Wave 1): App shell, palette and Clients rename — PARTIAL: All three tasks are implemented. Typecheck is clean for my files, the full vitest suite passes (460 tests), and `palette.spec.ts` passes in Chromium. I did not look at the phone-width shell in a brows
