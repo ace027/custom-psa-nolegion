@@ -26,4 +26,4 @@ outputs:
   passed: 10
   failed: 0
 gate: architecture
-gate_status: pending
+gate_status: passed
