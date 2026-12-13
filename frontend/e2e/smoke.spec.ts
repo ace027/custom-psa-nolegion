@@ -7,8 +7,8 @@ test("sign in, browse and edit an organization, see it in the audit log", async 
   await page.getByRole("button", { name: "Dev login" }).click();
 
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // landing page
-  await page.getByRole("link", { name: "Organizations" }).click();
-  await expect(page.getByRole("heading", { name: "Organizations" })).toBeVisible();
+  await page.getByRole("link", { name: "Clients" }).click();
+  await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
   await page.getByRole("link", { name: "Contoso Dental" }).click();
   await expect(page.getByRole("heading", { name: "Contoso Dental" })).toBeVisible();
   await expect(page.getByText("Dana Contoso")).toBeVisible();
