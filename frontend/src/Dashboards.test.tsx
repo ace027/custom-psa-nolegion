@@ -42,7 +42,7 @@ describe("role dashboards", () => {
   it("shows a technician My week but not Business", async () => {
     go("/dashboard", "tech", TECH);
     expect(await screen.findByRole("heading", { name: "My week" })).toBeInTheDocument();
-    expect(await screen.findByText("62.50%")).toBeInTheDocument();
+    expect(await screen.findByText("63%")).toBeInTheDocument();
     expect(screen.getByText("25h 00m")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Business" })).not.toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("/api/v1/reports/dashboard"))).toBe(false);
@@ -51,14 +51,28 @@ describe("role dashboards", () => {
   it("shows a billing user the Business section with percentages and n", async () => {
     go("/dashboard", "billing", BILLING, { "/api/v1/reports/dashboard": json(manager) });
     expect(await screen.findByRole("heading", { name: "Business" })).toBeInTheDocument();
-    expect(await screen.findByText("92.50% (n=40)")).toBeInTheDocument();
-    expect(screen.getByText("$12,345.00")).toBeInTheDocument();
-    expect(screen.getByText("32.40%")).toBeInTheDocument();
-    expect(screen.getByText("75.00%")).toBeInTheDocument();
-    // a null percentage is a dash, never 0%
-    expect(screen.getByText("-")).toBeInTheDocument();
+    expect(await screen.findByText("93% of 40")).toBeInTheDocument();
+    expect(screen.getByText("$12,345")).toBeInTheDocument();
+    expect(screen.getByText("32%")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
+    // a null percentage reads "No data yet", never 0%
+    expect(screen.getByText("No data yet")).toBeInTheDocument();
     expect(screen.getByText("SLA first response met, 30 days").closest("a")).toHaveAttribute("href", "/reports/sla");
     expect(screen.getByRole("heading", { name: "My week" })).toBeInTheDocument();
+  });
+
+  it("puts work first, hides an empty SLA card, and links tiles with filters", async () => {
+    go("/dashboard", "tech", TECH);
+    expect(await screen.findByRole("heading", { name: "My open tickets" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "SLA at risk or breached" })).not.toBeInTheDocument();
+    expect(screen.getByText("Nothing at risk.")).toBeInTheDocument();
+    const mineH = screen.getByRole("heading", { name: "My open tickets" });
+    const weekH = screen.getByRole("heading", { name: "My week" });
+    expect(mineH.compareDocumentPosition(weekH) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Unassigned", { selector: "div" }).closest("a")).toHaveAttribute("href", "/tickets?assignee=none");
+    expect(screen.getByText("Needs triage").closest("a")).toHaveAttribute("href", "/tickets?triage=true");
+    expect(screen.getByText("Billable this week").closest("a")).toBeNull();
+    expect(within(screen.getByRole("main")).getByRole("button", { name: "More" })).toBeInTheDocument();
   });
 
   it("shows the Reports nav group only with report:read", async () => {

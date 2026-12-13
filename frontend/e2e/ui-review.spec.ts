@@ -40,6 +40,9 @@ function unnamedControls(): string[] {
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.locator("h1, h2").first().waitFor({ timeout: 10_000 });
+  // Screenshots wait for loaded content: no skeleton or "Loading…" placeholder may be left.
+  await page.locator('[role="status"]:has-text("Loading")').first().waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
+  await expect(page.getByText(/^Loading…?$/)).toHaveCount(0, { timeout: 10_000 }).catch(() => {});
 }
 
 async function run(page: Page, c: Capture, width: number, dir: string, f: Finding) {

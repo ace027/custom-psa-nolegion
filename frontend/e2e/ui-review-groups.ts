@@ -31,7 +31,10 @@ export const GROUPS: Record<string, Group> = {
       { slug: "ticket-detail", label: "Ticket detail", path: "/tickets", open: 'a[href^="/tickets/"]' },
       // The composer is always rendered; clicking the "Add a note" field is the key state.
       { slug: "ticket-detail-note", label: "Ticket detail, note composer", path: "/tickets", open: 'a[href^="/tickets/"]', action: { click: "Add a note" } },
+      { slug: "tickets-new", label: "New ticket dialog", path: "/tickets?new=1" },
       { slug: "dispatch", label: "Dispatch board", path: "/dispatch" },
+      // The To schedule panel is desktop only; "Book" on its first ticket opens the prefilled booking dialog.
+      { slug: "dispatch-to-schedule", label: "Dispatch, To schedule panel Book", path: "/dispatch", action: { click: "Book #" }, only: 1280 },
       { slug: "oncall", label: "On call", path: "/oncall" },
       { slug: "timesheet", label: "Timesheet", path: "/timesheet" },
       { slug: "expenses", label: "Expenses", path: "/expenses" },

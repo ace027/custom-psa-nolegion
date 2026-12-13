@@ -15035,6 +15035,39 @@
       },
       "SearchHit": {
         "properties": {
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -15053,6 +15086,17 @@
               }
             ],
             "title": "Organization Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "subtitle": {
             "anyOf": [
@@ -15082,6 +15126,14 @@
       },
       "SearchOut": {
         "properties": {
+          "capped": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "default": {},
+            "title": "Capped",
+            "type": "object"
+          },
           "hits": {
             "items": {
               "$ref": "#/components/schemas/SearchHit"
@@ -42576,6 +42628,18 @@
             "schema": {
               "default": false,
               "title": "Needs Triage",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Open tickets that are unassigned or have no upcoming (non-cancelled) visit",
+            "in": "query",
+            "name": "unscheduled",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open tickets that are unassigned or have no upcoming (non-cancelled) visit",
+              "title": "Unscheduled",
               "type": "boolean"
             }
           },
