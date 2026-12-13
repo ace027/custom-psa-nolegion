@@ -25,6 +25,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      # pg_dump/pg_restore must match the server's major version (16, as in production); the
+      # runner image's default client can be newer and emits settings 16 does not know.
+      - name: PostgreSQL 16 client tools
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_restore ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y -q postgresql-client-16
+          fi
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - name: Create runtime DB role (non-owner, RLS applies)
         run: psql -h localhost -U psa_owner -d psa_test -c "CREATE ROLE psa_app LOGIN PASSWORD 'app_dev' NOSUPERUSER NOBYPASSRLS"
       - run: pip install -e ".[dev]" pip-audit -c constraints.txt
