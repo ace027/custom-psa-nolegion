@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 20 of 13 (executing)
-- **Status**: Phase 20 executing — Plan 20-04 complete
-- **Last Activity**: Plan 20-04 execution (2026-12-13)
+- **Status**: Phase 20 executing — Plan 20-09 failed
+- **Last Activity**: Plan 20-09 execution (2026-12-13)
 
 ## Progress
 ```
@@ -211,3 +211,8 @@ Run `/triad:build` to execute Phase 20: UI review: daily service desk
 - Plan 20-03 (Wave 1): Shared UI kit for C1-C9 — Complete with Warnings
 - Plan 20-04 (Wave 1): App shell, palette and Clients rename — PARTIAL: All three tasks are implemented. Typecheck is clean for my files, the full vitest suite passes (460 tests), and `palette.spec.ts` passes in Chromium. I did not look at the phone-width shell in a brows
 - Plan 20-04 (Wave 1): App shell, palette and Clients rename — Complete
+- Plan 20-05 (Wave 2): Search page and richer search hits — PARTIAL: Search API now returns status, client_name, assignee_name, detail and a per-kind capped map, filled by one IN query per lookup. The Search page is rebuilt on the 20-03 kit. One existing test outside m
+- Plan 20-06 (Wave 2): Tickets list and New ticket dialog — FAILED: Verification failed: cd frontend && npx vitest run
+- Plan 20-07 (Wave 2): Ticket detail layout and actions — PARTIAL: All three tasks are done. Ticket detail now puts the work first (Description, Notes, Time), with Details in a right sidebar from 1024 px; links and duplicates are in a section that starts collapsed. V
+- Plan 20-08 (Wave 2): Dispatch board: To schedule panel and phone view — PARTIAL: All three tasks are built and Dispatch.test.tsx passes 17 of 17. The full `npx vitest run` fails 1 test because of my change: `src/OutlookSync.test.tsx` checks that the old always-on legend shows "Out
+- Plan 20-09 (Wave 2): On-call, Timesheet and Expenses — PARTIAL: On-call strip and empty state, Timesheet (I1-I5) and Expenses (I1-I4) are implemented. The OnCall, Timesheet and Expenses tests pass, typecheck exits 0 and the service-desk capture spec passes. The fu
