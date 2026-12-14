@@ -1103,7 +1103,9 @@ class AgreementOut(ORM):
     organization_name: str
     name: str
     type: AgreementType
-    unit_price_cents: int
+    unit_price_cents: int | None = Field(
+        description="Withheld (null) for people without invoice:read"
+    )
     quantity: int
     taxable: bool
     start_date: date
@@ -1113,7 +1115,10 @@ class AgreementOut(ORM):
     all_inclusive: bool
     rollover: Rollover
     rollover_cap_minutes: int | None
-    monthly_amount_cents: int  # unit price x quantity (block: the price), before tax
+    monthly_amount_cents: int | None = Field(
+        description="Unit price x quantity (block: the price), before tax."
+        " Null without invoice:read",
+    )
 
 
 class QuantityLogOut(ORM):
@@ -1188,7 +1193,7 @@ class LinePatch(BaseModel):
         default=None, decimal_places=4, ge=Decimal(-100000), le=Decimal(100000)
     )
     unit_price_cents: int | None = Field(default=None, ge=-1_000_000_00, le=1_000_000_00)
-    tax_rate_bp: int | None = Field(default=None, ge=0, le=10000)
+    taxable: bool | None = Field(default=None, description="Taxed at the client's rate when true")
 
 
 class InvoiceOut(BaseModel):

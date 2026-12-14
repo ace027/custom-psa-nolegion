@@ -164,7 +164,7 @@ function PriceIt({ survey }: { survey: Survey }) {
             <Field label="Reprice an existing flat-fee agreement?">
               <select className={inputCls} value={agreementId} onChange={(e) => setAgreementId(e.target.value)}>
                 <option value="">No, this is a new contract</option>
-                {flat.map((a) => <option key={a.id} value={a.id}>{a.name} ({money(a.unit_price_cents)}/month)</option>)}
+                {flat.map((a) => <option key={a.id} value={a.id}>{a.name}{a.unit_price_cents !== null && ` (${money(a.unit_price_cents)}/month)`}</option>)}
               </select>
             </Field>
             {agreementId && <Field label="New price starts (first of a month)"><input className={inputCls} type="date" value={eff} onChange={(e) => setEff(e.target.value)} /></Field>}

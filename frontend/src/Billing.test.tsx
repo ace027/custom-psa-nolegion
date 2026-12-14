@@ -43,7 +43,7 @@ describe("invoice page", () => {
     expect(screen.getByLabelText("Line description")).toHaveValue("Managed Services: 25 users x $12.00 (Sep 2026)");
     expect(screen.getByLabelText("Line quantity")).toHaveValue("25");
     expect(screen.getByLabelText("Line unit price")).toHaveValue("12.00");
-    expect(screen.getByLabelText("Line tax percent")).toHaveValue("8.25");
+    expect(screen.getByLabelText("Managed Services: 25 users x $12.00 (Sep 2026) taxable")).toBeChecked();
     expect(screen.getByText("$324.75")).toBeInTheDocument(); // total
     expect(screen.getByRole("button", { name: "Finalize invoice" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add line" })).toBeInTheDocument();

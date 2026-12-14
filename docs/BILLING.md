@@ -5,7 +5,7 @@
 2. **Time**: billable minutes = actual minutes **rounded up** to the billing increment (Settings; default 15), fixed on each time entry when it is logged. Non-billable entries bill 0.
 3. **Each invoice line**: `amount = round(quantity x unit price)`, then `tax = round(amount x tax rate)`. Ties round **half up, away from zero**, so a credit is the exact mirror of a charge. Tax is computed **per line on the rounded amount**.
 4. **Invoice totals are plain sums of the lines** (subtotal = sum of amounts, tax = sum of line taxes). The invoice can never disagree with its own lines by a penny. (A single tax calculation over the whole subtotal could differ from the sum of line taxes by a few cents; the per-line rule is the one we follow.)
-5. **Tax rate is a snapshot on the line** (basis points; 825 = 8.25%). Changing a client's rate later never changes existing drafts or finalized invoices. Each client has ONE rate; a line is taxed if its source is marked taxable (agreement / product / work type).
+5. **Tax rate is a snapshot on the line** (basis points; 825 = 8.25%). Changing a client's rate later never changes existing drafts or finalized invoices. Each client has ONE rate; a line is taxed if its source is marked taxable (agreement / product / work type). Manual lines, and edits to any draft line, take a Taxable checkbox: taxable means the client's rate, never a typed rate.
 6. **Finalized invoices are immutable**, enforced by database triggers as well as the app. Corrections = **void and reissue**, or a **credit line** (negative manual line) on the next invoice.
 7. **Invoice numbers** are `INV-YYYY-NNNN`, gap-free within a year, assigned only at finalize. The year comes from the invoice date. A voided invoice keeps its number (never reused).
 8. **A month can be run once.** Only one non-cancelled billing run per month can exist, so an agreement period cannot be billed twice. (A database rule also forbids two live invoice lines for the same agreement and month.)
@@ -63,7 +63,7 @@ Billing > Invoices > *New one-off invoice for*: a draft that pulls in the client
 | Business time zone, billing increment | Settings | admin |
 | Hourly rate and taxability per work type | Billing > Rates | admin, billing |
 | Client payment terms, tax rate, rate overrides | Organization page > Billing | admin, billing |
-| Agreements (per user / per device / flat / block hours with included hours) | Billing > Agreements | admin, billing |
+| Agreements (per user / per device / flat / block hours with included hours) | Billing > Agreements | admin, billing (unit price and monthly amount are withheld from roles without `invoice:read`; they see the coverage) |
 | Work types *Not covered by blocks* | Billing > Rates | admin, billing |
 | Product catalog (price, cost) | Billing > Products | admin, billing (cost is hidden from other roles) |
 | Sell a product on a ticket | Ticket page > Parts and products | admin, tech, billing |

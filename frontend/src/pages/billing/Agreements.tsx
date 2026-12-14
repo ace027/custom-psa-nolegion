@@ -26,18 +26,19 @@ export default function Agreements() {
     },
     onSuccess: () => { setF(blank); qc.invalidateQueries({ queryKey: ["agreements"] }); },
   });
-  const total = (list.data ?? []).filter((a) => !a.end_date).reduce((s, a) => s + a.monthly_amount_cents, 0);
+  const priced = (list.data ?? []).every((a) => a.monthly_amount_cents !== null);
+  const total = (list.data ?? []).filter((a) => !a.end_date).reduce((s, a) => s + (a.monthly_amount_cents ?? 0), 0);
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">Recurring monthly charges. Per-user and per-device quantities are entered by hand here (and later can be filled by integrations). The monthly run bills the quantity <b>as it is on the day you start the run</b>. An agreement that starts or ends mid-month is billed in full plus a separate negative <b>proration</b> line for the calendar days not covered.</p>
       <ErrorMsg error={list.error} />
       <table className="w-full rounded-lg border border-slate-200 bg-surface text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">Client</th><th>Agreement</th><th>Type</th><th className="text-right">Unit</th><th>Qty</th><th className="text-right">Monthly</th><th>Dates</th>{canWrite && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+        <thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">Client</th><th>Agreement</th><th>Type</th>{priced && <th className="text-right">Unit</th>}<th>Qty</th>{priced && <th className="text-right">Monthly</th>}<th>Dates</th>{canWrite && <th><span className="sr-only">Actions</span></th>}</tr></thead>
         <tbody>
           {list.data?.map((a) => <Row key={a.id} a={a} canWrite={canWrite} />)}
           {list.data?.length === 0 && <tr><td colSpan={8} className="p-3 text-slate-500">No agreements.</td></tr>}
         </tbody>
-        <tfoot><tr><td colSpan={5} className="p-2 text-right text-slate-500">Active monthly recurring (before tax)</td><td className="text-right font-semibold">{money(total)}</td><td colSpan={2} /></tr></tfoot>
+        {priced && <tfoot><tr><td colSpan={5} className="p-2 text-right text-slate-500">Active monthly recurring (before tax)</td><td className="text-right font-semibold">{money(total)}</td><td colSpan={2} /></tr></tfoot>}
       </table>
       {canWrite && (
         <form className="grid gap-2 rounded-lg border border-slate-200 bg-surface p-4 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
@@ -114,7 +115,7 @@ function Row({ a, canWrite }: { a: Agreement; canWrite: boolean }) {
             </span>
           ) : a.rollover === "roll" && <span className="text-slate-500"> (rolls over{a.rollover_cap_minutes != null ? `, cap ${a.rollover_cap_minutes / 60} h` : ""})</span>)}
         </td>
-        <td className="text-right">{money(a.unit_price_cents)}</td>
+        {a.unit_price_cents !== null && <td className="text-right">{money(a.unit_price_cents)}</td>}
         <td>{canWrite && a.type !== "flat" && a.type !== "block" ? (
           <span className="flex items-center gap-1"><input aria-label={`${a.name} quantity`} className={inputCls + " w-20"} type="number" min={0} value={qtyText} onChange={(e) => setQty(e.target.value)} />
             {Number(qtyText) !== a.quantity && <><input aria-label={`${a.name} reason`} placeholder="why?" className={inputCls + " w-32"} value={reason} onChange={(e) => setReason(e.target.value)} /><Button aria-label={`Save ${a.name} quantity`} onClick={() => save.mutate()}>Save</Button></>}</span>
@@ -122,7 +123,7 @@ function Row({ a, canWrite }: { a: Agreement; canWrite: boolean }) {
           <span className="flex items-center gap-1"><input aria-label={`${a.name} included hours`} className={inputCls + " w-20"} type="number" min={0} step={0.25} value={hoursText} onChange={(e) => setHours(e.target.value)} /><span>h included</span>
             {Math.round(Number(hoursText) * 60) !== a.block_minutes && <Button aria-label={`Save ${a.name} included hours`} onClick={() => saveHours.mutate()}>Save</Button>}</span>
         ) : a.quantity}</td>
-        <td className="text-right">{money(a.monthly_amount_cents)}</td>
+        {a.monthly_amount_cents !== null && <td className="text-right">{money(a.monthly_amount_cents)}</td>}
         <td className="whitespace-nowrap">{a.start_date} → {a.end_date ?? "ongoing"}</td>
         <td className="whitespace-nowrap">
           <button aria-expanded={showLog} aria-label={`History ${a.name}`} className="text-blue-700 hover:underline" onClick={() => setShowLog(!showLog)}>history</button>

@@ -1129,9 +1129,11 @@ def _line_and_invoice(ctx: Ctx, line_id: int) -> tuple[InvoiceLine, Invoice]:
 def update_line(ctx: Ctx, line_id: int, data: dict) -> InvoiceLine:
     line, invoice = _line_and_invoice(ctx, line_id)
     before = audit.snapshot(line)
-    for key in ("description", "unit_price_cents", "tax_rate_bp"):
+    for key in ("description", "unit_price_cents"):
         if data.get(key) is not None:
             setattr(line, key, data[key])
+    if data.get("taxable") is not None:  # one rule for every line: the client's rate, or none
+        line.tax_rate_bp = invoice.organization.tax_rate_bp if data["taxable"] else 0
     if data.get("quantity") is not None:
         line.quantity = to_qty(data["quantity"])
     if line.kind != "manual" and (line.quantity <= 0 or line.unit_price_cents < 0):

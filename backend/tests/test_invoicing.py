@@ -184,19 +184,29 @@ def test_manual_lines_credits_and_line_edits_recalculate(admin, biller, org_ctx)
         json={
             "quantity": "0.5",
             "unit_price_cents": 33333,
-            "tax_rate_bp": 1000,
+            "taxable": True,
             "description": "Onboarding (half)",
         },
     ).json()
-    assert (edited["amount_cents"], edited["tax_cents"]) == (16667, 1667)  # 16666.5 -> 16667
+    # 16666.5 -> 16667; tax at the client's rate (8.25%), the one rule for every line
+    assert (edited["amount_cents"], edited["tax_rate_bp"], edited["tax_cents"]) == (
+        16667,
+        825,
+        1375,
+    )
+    untaxed = biller.patch(
+        f"/api/v1/invoice-lines/{credit['id']}", json={"taxable": False, "description": "Credit"}
+    ).json()
+    assert (untaxed["tax_rate_bp"], untaxed["tax_cents"]) == (0, 0)
     cur = biller.get(f"/api/v1/invoices/{inv['id']}").json()
-    assert cur["subtotal_cents"] == 16667 - 10000 and cur["tax_cents"] == 1667
+    assert cur["subtotal_cents"] == 16667 - 10000 and cur["tax_cents"] == 1375
     assert cur["total_cents"] == cur["subtotal_cents"] + cur["tax_cents"]
     assert (
         biller.patch(f"/api/v1/invoices/{inv['id']}", json={"memo": "PO 1234"}).json()["memo"]
         == "PO 1234"
     )
-    audit = admin.get("/api/v1/audit", params={"action": "invoice.line_update"}).json()["items"][0]
+    audits = admin.get("/api/v1/audit", params={"action": "invoice.line_update"}).json()["items"]
+    audit = next(x for x in audits if x["after"]["description"] == "Onboarding (half)")
     assert audit["before"]["amount_cents"] == 50000 and audit["after"]["amount_cents"] == 16667
     assert biller.delete(f"/api/v1/invoice-lines/{credit['id']}").status_code == 204
     assert biller.get(f"/api/v1/invoices/{inv['id']}").json()["subtotal_cents"] == 16667

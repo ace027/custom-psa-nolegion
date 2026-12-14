@@ -249,3 +249,19 @@ def test_agreement_change_mid_period(biller, acme, wt, log, owner):
     assert entry(owner, on_block["id"]) == (120, block_line)
     assert entry(owner, loose["id"]) == (60, block_line)
     assert entry(owner, on_flat["id"]) == (0, None)
+
+
+def test_agreement_prices_are_withheld_from_people_without_invoice_read(login, biller, org_ctx):
+    """Owner decision (phase 21): techs see coverage, not what the client pays."""
+    a = agreement(biller, org_ctx["org"], type="per_user", quantity=4, unit_price_cents=2500)
+    assert (a["unit_price_cents"], a["monthly_amount_cents"]) == (2500, 10000)
+    tech = login("tech")
+    listed = next(x for x in tech.get("/api/v1/agreements").json() if x["id"] == a["id"])
+    one = tech.get(f"/api/v1/agreements/{a['id']}").json()
+    for out in (listed, one):
+        assert (out["unit_price_cents"], out["monthly_amount_cents"]) == (None, None)
+        assert (out["quantity"], out["type"], out["name"]) == (4, "per_user", "Flat plan")
+    p = biller.post("/api/v1/products", json={"name": "Dock", "unit_price_cents": 19900})
+    assert p.status_code == 201, p.text
+    seen = next(x for x in tech.get("/api/v1/products").json() if x["id"] == p.json()["id"])
+    assert seen["unit_price_cents"] == 19900  # sell prices stay visible to techs (they quote)

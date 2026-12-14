@@ -352,8 +352,16 @@
             "type": "integer"
           },
           "monthly_amount_cents": {
-            "title": "Monthly Amount Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unit price x quantity (block: the price), before tax. Null without invoice:read",
+            "title": "Monthly Amount Cents"
           },
           "name": {
             "title": "Name",
@@ -421,8 +429,16 @@
             "type": "string"
           },
           "unit_price_cents": {
-            "title": "Unit Price Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Withheld (null) for people without invoice:read",
+            "title": "Unit Price Cents"
           }
         },
         "required": [
@@ -6687,18 +6703,17 @@
             ],
             "title": "Quantity"
           },
-          "tax_rate_bp": {
+          "taxable": {
             "anyOf": [
               {
-                "maximum": 10000.0,
-                "minimum": 0.0,
-                "type": "integer"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Tax Rate Bp"
+            "description": "Taxed at the client's rate when true",
+            "title": "Taxable"
           },
           "unit_price_cents": {
             "anyOf": [

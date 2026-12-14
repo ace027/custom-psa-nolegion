@@ -500,13 +500,13 @@ export interface Agreement {
   name: string;
   type: "per_user" | "per_device" | "flat" | "block";
   block_minutes: number | null;
-  unit_price_cents: number;
+  unit_price_cents: number | null; // null for people without invoice:read
   quantity: number;
   taxable: boolean;
   start_date: string;
   end_date: string | null;
   notes: string | null;
-  monthly_amount_cents: number;
+  monthly_amount_cents: number | null; // null for people without invoice:read
   all_inclusive?: boolean;
   rollover?: "expire" | "roll";
   rollover_cap_minutes?: number | null;

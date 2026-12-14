@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { InvoiceDetail, InvoiceLine, Invoice, Organization, Page, api } from "../../api";
 import { can, useMe } from "../../auth";
-import { money, parseMoney, parsePercent, percent, qty } from "../../money";
+import { money, parseMoney, percent, qty } from "../../money";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../ui";
 import { StatusPill } from "./Runs";
 
@@ -143,13 +143,13 @@ export function InvoicePage() {
 }
 
 function LineRow({ line, editable, onDone }: { line: InvoiceLine; editable: boolean; onDone: () => void }) {
-  const [f, setF] = useState({ description: line.description, quantity: qty(line.quantity), price: money(line.unit_price_cents).replace("$", ""), tax: percent(line.tax_rate_bp).replace("%", "") });
+  const [f, setF] = useState({ description: line.description, quantity: qty(line.quantity), price: money(line.unit_price_cents).replace("$", ""), taxable: line.tax_rate_bp > 0 });
   const [err, setErr] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () => {
-      const cents = parseMoney(f.price), bp = parsePercent(f.tax);
-      if (cents === null || bp === null) throw new Error("Enter valid amounts");
-      return api(`/invoice-lines/${line.id}`, { method: "PATCH", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, tax_rate_bp: bp } });
+      const cents = parseMoney(f.price);
+      if (cents === null) throw new Error("Enter a valid price");
+      return api(`/invoice-lines/${line.id}`, { method: "PATCH", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, taxable: f.taxable } });
     },
     onSuccess: () => { setErr(null); onDone(); },
     onError: (e) => setErr((e as Error).message),
@@ -170,7 +170,7 @@ function LineRow({ line, editable, onDone }: { line: InvoiceLine; editable: bool
       <td className="p-1"><input aria-label="Line quantity" className={inputCls + " w-20 text-right"} value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></td>
       <td className="p-1"><input aria-label="Line unit price" className={inputCls + " w-24 text-right"} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></td>
       <td className="p-1 text-right">{money(line.amount_cents)}</td>
-      <td className="p-1"><input aria-label="Line tax percent" className={inputCls + " w-16 text-right"} value={f.tax} onChange={(e) => setF({ ...f, tax: e.target.value })} /> %</td>
+      <td className="p-1"><label className="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" aria-label={`${line.description} taxable`} checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} /> Taxable</label></td>
       <td className="whitespace-nowrap p-1"><Button variant="secondary" onClick={() => save.mutate()}>Save</Button> <button className="text-red-700 hover:underline" onClick={() => del.mutate()}>Remove</button></td>
     </tr>
   );
@@ -191,7 +191,7 @@ function AddLine({ invoiceId, onDone }: { invoiceId: number; onDone: () => void 
       <div className="w-72"><Field label="Add a line (or a credit)"><input className={inputCls} required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
       <div className="w-20"><Field label="Qty"><input className={inputCls} value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></Field></div>
       <div className="w-28"><Field label="Unit price ($)"><input className={inputCls} required value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field></div>
-      <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} />Taxable</label>
+      <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" aria-label="Line taxable" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} />Taxable</label>
       <Button type="submit">Add line</Button>
       <ErrorMsg error={add.error} />
     </form>
