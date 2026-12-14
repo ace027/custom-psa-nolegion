@@ -238,6 +238,77 @@ def seed_billing(db) -> None:
     )
 
 
+def seed_invoices(db) -> None:
+    """Demo billing history so the finance pages have something to show: last month's run
+    finalized 40 days ago (overdue), one invoice paid, one part-paid, a credit memo, and this
+    month's run left as a draft. Uses the app's own billing code; no amounts are set here
+    except the payment and credit amounts."""
+    from datetime import timedelta
+
+    from app import credits, payments
+    from app.models import BillingRun
+
+    if db.execute(select(func.count()).select_from(BillingRun)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    t = billing.today(ctx)
+    last = (t.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    run = billing.create_run(ctx, last)
+    billing.review_run(ctx, run.id)
+    billing.finalize_run(ctx, run.id, t - timedelta(days=40))
+    invoices = {
+        i.organization.name: i
+        for i in billing.run_invoices(ctx.db, ctx.scope, run.id, include_void=False)
+    }
+    if (inv := invoices.get("Fabrikam Engineering")) is not None:
+        payments.create_payment(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "amount_cents": inv.total_cents,
+                "received_on": t - timedelta(days=12),
+                "method": "ach",
+                "reference": "ACH 55102",
+                "applications": [{"invoice_id": inv.id, "amount_cents": inv.total_cents}],
+            },
+        )
+    if (inv := invoices.get("Northwind Legal")) is not None:
+        part = inv.total_cents // 2
+        payments.create_payment(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "amount_cents": part,
+                "received_on": t - timedelta(days=5),
+                "method": "check",
+                "reference": "Check 1042",
+                "applications": [{"invoice_id": inv.id, "amount_cents": part}],
+            },
+        )
+    if (inv := invoices.get("Contoso Dental")) is not None:
+        credits.create_memo(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "reason": "Service credit for the email outage",
+                "invoice_id": inv.id,
+                "lines": [
+                    {
+                        "description": "Service credit: email outage",
+                        "quantity": 1,
+                        "unit_price_cents": 5000,
+                        "taxable": False,
+                    }
+                ],
+                "applications": [{"invoice_id": inv.id, "amount_cents": 5000}],
+            },
+        )
+    billing.create_run(ctx, t.strftime("%Y-%m"))
+
+
 def seed_assets(db) -> None:
     """A handful of demo devices (not from any vendor) so the warranty views have something to
     show before NinjaOne/Hudu are connected."""
@@ -371,6 +442,7 @@ def run() -> None:
             print("Organizations already exist; skipping organizations and users.")
             seed_tickets(db)
             seed_billing(db)
+            seed_invoices(db)
             seed_assets(db)
             seed_projects(db)
             db.commit()
@@ -441,6 +513,7 @@ def run() -> None:
                 )
         seed_tickets(db)
         seed_billing(db)
+        seed_invoices(db)
         seed_assets(db)
         seed_projects(db)
         db.commit()

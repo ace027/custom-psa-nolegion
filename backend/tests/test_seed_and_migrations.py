@@ -21,9 +21,19 @@ def test_seed_is_idempotent_and_usable(login, owner):
     assert owner.execute(text("SELECT count(*) FROM agreements")).scalar_one() == 4
     assert owner.execute(text("SELECT count(*) FROM product_charges")).scalar_one() == 1
     assert owner.execute(text("SELECT count(*) FROM assets")).scalar_one() == 5
+    # billing history: last month finalized (one paid, one part-paid, a credit memo), this month draft
+    runs = dict(
+        owner.execute(text("SELECT status, count(*) FROM billing_runs GROUP BY status")).all()
+    )
+    assert runs == {"finalized": 1, "draft": 1}
+    assert owner.execute(text("SELECT count(*) FROM payments")).scalar_one() == 2
+    assert owner.execute(text("SELECT count(*) FROM credit_memos")).scalar_one() == 1
     biller = login("billing", "billing@example.com")
-    r = biller.post("/api/v1/billing-runs", json={"period": biz_today().strftime("%Y-%m")})
-    assert r.status_code == 201 and r.json()["invoice_count"] >= 3
+    runs_api = biller.get("/api/v1/billing-runs").json()
+    items = runs_api["items"] if isinstance(runs_api, dict) else runs_api
+    draft = next(r for r in items if r["status"] == "draft")
+    assert draft["period_start"].startswith(biz_today().strftime("%Y-%m"))
+    assert draft["invoice_count"] >= 3
 
 
 def test_seed_refuses_production(monkeypatch):
