@@ -1,7 +1,7 @@
 # Plan 21-01 Summary: Billing capture groups
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 1
 **Agent**: engineering-frontend-developer
 **Completed**: 2026-12-14
@@ -10,7 +10,7 @@
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 10 | 2.2 | 12.2 | mandatory |
+| engineering-frontend-developer | — | 10 | 2.22 | 12.22 | mandatory |
 | testing-qa-verification-specialist | — | 16 | 1.55 | 17.55 | heuristic |
 | engineering-senior-developer | — | 15 | 1.56 | 16.56 | heuristic |
 
@@ -21,10 +21,10 @@
 
 ## Completed Tasks
 - [x] Task 1: Add billing groups (done)
-- [ ] Task 2: Run the captures (partial)
+- [x] Task 2: Run the captures (done)
 
 ## Files Modified
-- `frontend/e2e/ui-review-groups.ts`
+(none)
 
 ## Verification Results
 7/7 verification commands passed (run by Triad after the agent finished).
@@ -41,29 +41,22 @@
 | `grep -q '"billing-tech"' frontend/e2e/ui-review-groups.ts` | 0 | PASS |
 
 ## Key Decisions
-- I dropped `run-detail` and `invoice-detail`. An `open` click with no matching link waits until the 300 s test timeout, so the whole group failed with no `findings.json` and only one PNG. I left a comment in the file saying to add them once runs and invoices are seeded.
-- The create forms for agreements and credit memos are inline on their pages, so the list captures already show them. I added `payments-new` using `/billing/payments?new=1`, the link the invoice and receivables pages use.
-- The payments, credit memos and late-fees pages had no data issues in these captures; I did not inspect the PNG contents beyond runs-1280.
+- Left the existing group definitions unchanged, because they already meet the plan.
 
 ## Issues Encountered
-- Postgres was down in the sandbox, so `scripts/e2e.sh` failed on its first run. I ran `service postgresql start`, which changed nothing in the repo.
-- The 26-PNG minimum is met exactly (13 distinct captures at two widths, palette included).
+(none)
 
 ## Escalations
-| # | Severity | Type | Decision | Status | Resolution |
-|---|----------|------|----------|--------|------------|
-| 1 | info | decision | Should the seed or the spec change so the run and invoice detail pages can be captured? | pending | INVALID: type "decision" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-
-- #1 context: There are two options. Seed at least one billing run and one invoice, or give `open` in `ui-review.spec.ts` a short timeout so a missing link records an error row instead of hanging. Both are outside this plan's files. The plan's own edge case says to report this and not add seed data.
+(none)
 
 ## Handoff Context
-- **Key outputs**: frontend/e2e/ui-review-groups.ts
-- **Decisions made**: I dropped `run-detail` and `invoice-detail`. An `open` click with no matching link waits until the 300 s test timeout, so the whole group failed with no `findings.json` and only one PNG. I left a comment in the file saying to add them once runs and invoices are seeded.; The create forms for agreements and credit memos are inline on their pages, so the list captures already show them. I added `payments-new` using `/billing/payments?new=1`, the link the invoice and receivables pages use.; The payments, credit memos and late-fees pages had no data issues in these captures; I did not inspect the PNG contents beyond runs-1280.
+- **Key outputs**: (none)
+- **Decisions made**: Left the existing group definitions unchanged, because they already meet the plan.
 - **Open questions**: (none)
-- **Conventions established**: Plan 21-02 has no screens for run detail or invoice detail. It should list those as not reviewable until the seed has runs and invoices, or the owner decides how to seed them. I did not touch seed data or the spec.; Output is in `/home/user/custom-psa-nolegion/.triad/ui/review/billing/` and `/home/user/custom-psa-nolegion/.triad/ui/review/billing-tech/` (PNGs, `findings.json`, `findings.md`).; The spec has no action timeout. That is a spec weakness, but `ui-review.spec.ts` is out of my scope.
+- **Conventions established**: Screens are in `/home/user/custom-psa-nolegion/.triad/ui/review/billing/` and `/home/user/custom-psa-nolegion/.triad/ui/review/billing-tech/`, named `<slug>-<1280|390>.png`, with `findings.md` and `findings.json` beside them.; The billing group has two invoice detail captures: `invoice-detail` is invoice 6 (draft) and `invoice-detail-final` is invoice 3 (finalized, owes money). `run-detail` is run 2.; `payments-new` uses `?new=1`.; `shell-command-palette` is captured at both widths.; `billing-tech` is the three pages a tech sees (agreements, products, rates).; I did not write `21-01-SUMMARY.md`, since Triad writes it.
 
 ## Requirements Covered
 - R21-1
 
 ## Token Usage
-15 requests, 563307 input tokens (435070 cached), 6342 output tokens, $0.4710
+6 requests, 199806 input tokens (162467 cached), 2003 output tokens, $0.1459

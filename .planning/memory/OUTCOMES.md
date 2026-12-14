@@ -290,3 +290,5 @@ verification: 4/4 passed
 | O-197 | 2026-12-13 | dev | 20 | 20-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 20 review PASSED in 4 cycle(s), 10 finding(s) |
 | O-198 | 2026-12-13 | dev | 20 | 20-00 | engineering-frontend-developer | quality-review | success | 4 | review, engineering | Phase 20 review PASSED in 4 cycle(s), 10 finding(s) |
 | O-199 | 2026-12-13 | dev | 20 | 20-00 | design-ui-designer | quality-review | success | 4 | review, design | Phase 20 review PASSED in 4 cycle(s), 10 finding(s) |
+| O-200 | 2026-12-14 | dev | 21 | 21-01 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing capture groups: Partial |
+| O-201 | 2026-12-14 | dev | 21 | 21-01 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Billing capture groups: Complete |
