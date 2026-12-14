@@ -36,7 +36,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 | Phase | Group | Pages | Document |
 |---|---|---|---|
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
-| 21 | Billing and finance | Monthly runs, invoices, receivables, payments, credit memos, late fees, agreements, products, rates, procurement | _to come_ |
+| 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement not captured, see the document) | [21-billing.md](21-billing.md), In review |
 | 22 | Clients and sales | Organizations, organization detail, pipeline, leads, forecast, renewals, quotes, rate card | _to come_ |
 | 23 | Projects, reports, knowledge and admin | Projects, reports, audit, settings, users, integrations, automation | _to come_ |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
@@ -156,3 +156,143 @@ DESIGN.md already requires colour to come with text.
 - **B.** Keep the browser locale for dates but drop seconds. Use "h m" for all durations. Trade-off: smaller change, and dates still differ between users.
 
 **Agreed (2026-12-13):** A, one app-wide format: 'Sat 12 Dec 2026', 'Sat 12 Dec, 14:30' (24-hour, no seconds), relative times in lists with the full date on hover; durations '1h 05m', decimal hours only in billing columns labelled 'hours'.
+
+## Billing conventions (proposed)
+
+Phase 21 adds these on top of C1-C9. They apply to the billing and finance pages ([21-billing.md](21-billing.md)), and to money shown anywhere else (dashboard tiles, client pages, the portal in phase 24). Each gives what the app does today, the options, and a recommendation. No convention changes how amounts are calculated, rounded or taxed. They are about display, wording and confirmation only.
+
+### B1. Money display
+
+**Today:** one formatter, `money()` in `frontend/src/money.ts`, gives "$1,234.56". Around it:
+- **Negatives:** a hyphen ("-$50.00") from `money()`, but a true minus ("−$1,440") on the Dashboard tiles. Invoice credits are negative lines ("negative for a credit"); credit memos are entered as positive amounts.
+- **Zero:** shown four ways:
+  - "–" (an en dash) on Receivables, Payments, Credit memos and the Invoices balance;
+  - "$0.00" on Billing reports;
+  - blank on Products cost and Runs warnings;
+  - "$0" on the Dashboard.
+
+  On Receivables the en dash sits right against the next amount, so "– $750.00" reads as "–$750.00", and the totals row reads "–$855.88".
+- **Alignment:** money is right-aligned in most tables, but left-aligned on Monthly runs ("Total"). Tabular figures are used only on Billing reports. Columns touch on Agreements ("$1,500.001", "$144.002026-01-01") and Products ("$720.00taxable").
+- **Totals rows:** Receivables, Invoice detail, Agreements and Billing reports have one. Run detail, which is the page where totals are checked before finalizing, has none.
+- **Precision:** Dashboard tiles round to whole dollars ("$856"); billing shows cents ("$855.88") for the same balance.
+
+- **A (Recommended).**
+  - **Format:** every amount in billing tables, forms and summaries is "$1,234.56": currency symbol, thousands separator, two decimals.
+  - **Negatives:** a true minus ("−$50.00"). Where a negative means a credit to the client, add the word ("Credit −$50.00", or a "Credit" label on the line).
+  - **Zero:** "$0.00" in light grey where zero is a real value (aging buckets, totals); "—" (em dash, grey, with the screen-reader text "none") only where no value applies (a draft's balance). Never an en dash, never blank.
+  - **Alignment:** amounts are right-aligned with tabular figures and never wrap, with at least 16 px before the next column.
+  - **Totals rows:** any table whose money columns are summed (run invoices, aging, revenue, unbilled, agreements) ends with a "Total" row with a top border, in semibold, under the same columns.
+  - **Dashboard tiles** may round to whole dollars, with the exact amount on hover and in the screen-reader label.
+
+  Trade-off: `money()` changes its minus sign and gains a zero style. Every billing table moves to `DataTable` with `numeric` columns, which C2 already requires.
+- **B.** As A, but negatives in accounting style: "($50.00)". Trade-off: familiar to accountants, but less obvious to everyone else, and harder to read on phones.
+- **C.** Keep today's formatter and fix only the column gaps and the Receivables dash. Trade-off: least work, and the four zero styles and two minus signs stay.
+
+**Agreed:** _To be agreed with the owner._
+
+### B2. Invoice, run, payment and email statuses
+
+**Today:** billing has its own lowercase pills (`StatusPill` in `Runs.tsx`, `PayPill` in `Invoices.tsx`), not the shared `StatusBadge` (C8).
+- **Words:** the same idea is "final" for invoices and "finalized" for runs. Draft is amber, though C8 lists Draft as neutral.
+- **Invoices list:** shows up to three pills per row in two columns ("final" | "partial" "10d overdue").
+- **Strikethrough:** voided payments, voided credit memos and archived products are only struck through, with no word.
+- **Client emails:** kinds and statuses are grey chips or plain text ("Reminder: Stage 1", "sent … · email delivered").
+
+- **A (Recommended).** One `StatusBadge` map for billing, sentence case, the same word everywhere:
+
+  | Thing | Status → tone |
+  |---|---|
+  | Run | Draft → neutral · Reviewed → info · Finalized → success · Cancelled → neutral |
+  | Invoice (one combined badge) | Draft → neutral · Unpaid → info · Partly paid → info · Paid → success · Written off → neutral · Void → neutral |
+  | Invoice flag (beside the badge) | Overdue 10 d → danger |
+  | Payment, credit memo | Void → neutral (active ones show no badge) |
+  | Product | Archived → neutral |
+  | Client email | Pending review → warning · Sent → success · Dismissed → neutral · Expired → neutral |
+  | Client email flags | Blocked → danger · Out of date → warning |
+
+  A finalized invoice shows its payment state, because "final" is implied by its number. Voided and archived rows are grey with the badge, not struck through. Trade-off: the Invoices list loses its separate lifecycle column.
+- **B.** As A, but invoices keep two badges (lifecycle: Draft / Finalized / Void; payment: Unpaid / Partly paid / Paid / Written off), in two columns. Trade-off: more precise, but busier rows.
+
+**Agreed:** _To be agreed with the owner._
+
+### B3. Irreversible and destructive finance actions
+
+**Today:** three patterns, none of them C5's.
+- **`window.confirm`:** Finalize all invoices and Cancel run (Run detail), Finalize invoice and Discard draft (Invoice detail).
+- **`window.prompt` for a reason:**
+  - Void invoice, Write off balance, undo payment and reverse write-off (Invoice detail);
+  - Void payment and void refund (Payments);
+  - Void credit memo and undo application (Credit memos);
+  - End agreement, which asks for a typed "YYYY-MM-DD" date (Agreements).
+- **No confirmation:**
+  - Remove invoice line;
+  - Charge N late fees;
+  - Approve & send and Send N selected (Client emails);
+  - Issue credit memo;
+  - the All-inclusive and rollover controls on Agreements, which save on change.
+
+The one in-page pattern that works is Dismiss on Client emails (reason field, then "Confirm dismiss").
+
+- **A (Recommended).** Three tiers, all in the page (C5 A), never browser dialogs:
+  1. **Client-facing or permanent:** finalize (run or invoice), send or bulk-send an email, issue a credit memo, charge late fees, void a finalized invoice, write off a balance. An in-page confirmation panel (`ConfirmInline`, extended with an optional summary and reason field) says what will happen, with count, client and amount ("Finalize 3 invoices for December 2026, total $4,843.88. Invoices are numbered and can no longer be edited."). The confirm button repeats verb and object ("Finalize 3 invoices"). Focus starts on Cancel. A required reason is a field inside the panel.
+  2. **Reversible with a record:** void a payment, refund or memo; undo an application; reverse a write-off; end an agreement; change a rate. The same panel with the reason or date field, and no summary when the item is already named on screen.
+  3. **Draft edits:** remove an invoice line, discard a draft, archive a product. An Undo toast for about 10 seconds where the server allows it. Otherwise a short inline confirmation.
+
+  Destructive actions are in danger style and sit apart from the primary action (in a "⋯" menu or at the far end), never next to it. Trade-off: every finance action above changes, but they all use one extended shared part.
+- **B.** As A, but tier 1 uses a centred modal dialog instead of an in-page panel. Trade-off: more weight for the few actions that deserve it, at the cost of a second confirmation style in the app.
+
+**Agreed:** _To be agreed with the owner._
+
+### B4. Create forms on billing pages
+
+**Today:** each create form is always open, in a different place:
+- Payments ("Record a payment") and Credit memos ("Issue a credit memo"): above the list;
+- Agreements ("New agreement") and Products (the add row): below the list;
+- Invoices ("New one-off invoice for"): inside the filter row;
+- Monthly runs ("Month (YYYY-MM)" + "Start billing run"): inline above the table.
+
+On phones the open forms push the list 450-700 px down. `?new=1` on Payments, used by every "Record payment" link, changes nothing, because the form is always open.
+
+- **A (Recommended).** The create action is the page's primary button in the page header (C1 A): "Record payment", "Issue credit memo", "New agreement", "Add product", "New invoice", "Start billing run". It opens the form in a panel above the list, full screen on phones. `?new=1` (with `org=`, `invoice=` where relevant) opens it directly, so links from Receivables and Invoice detail keep working. After saving, the panel closes, a toast names what was created, and the new row is highlighted. Trade-off: one click before typing, except when arriving from a link.
+- **B.** Keep forms inline but collapsed to a one-line bar ("+ Record a payment") in the same place on every page (above the list). Trade-off: no header action, so the pages differ from phase 20.
+
+**Agreed:** _To be agreed with the owner._
+
+### B5. Money inputs and edits that change billing
+
+**Today:**
+- **Labels:** money fields put the unit in the label ("Amount received ($)", "Unit price ($)", "Price ($)") or the column header ("Hourly rate ($)"). Inputs are plain, left-aligned text boxes, mostly full width (the rate box is about 480 px wide).
+- **Validation:** parsing is careful (`parseMoney`), but errors appear in one message under the form ("Enter valid amounts"). Only Rates shows the error under the field.
+- **Silent saves:** controls that change what a client is billed save silently (Rates on blur, Agreements' All-inclusive and rollover on change). Others need a per-row "Save" that appears only after a change (Agreements quantity, invoice lines).
+
+- **A (Recommended).**
+  - **Inputs:** money inputs are narrow (about 9 characters), right-aligned, with a "$" prefix inside the field (and a suffix where useful: "/ h", "per user"). The label has no unit. The value is shown formatted ("1,500.00") after leaving the field.
+  - **Errors:** shown under the field (C6 A).
+  - **Edits that change billing** (rates, quantities, included hours, rollover, all-inclusive, line prices) are never silent:
+    - single controls save on change with `SaveStatus` ("Saved" / "Could not save") and an Undo toast;
+    - multi-field edits use an explicit row "Edit" → "Save / Cancel", with a one-line effect where it can be shown ("Monthly: $240.00 → $256.00 from the next run").
+
+  Trade-off: a small money-input variant of `inputCls`, and Agreements and Invoice detail move from always-open inputs to an edit mode.
+- **B.** Keep today's inputs and add only `SaveStatus` to the silent saves. Trade-off: fixes the silent saves, and the forms still look and validate unevenly.
+
+**Agreed:** _To be agreed with the owner._
+
+### B6. Billing periods and dates in tables
+
+**Today:**
+- **ISO dates:** billing shows ISO dates everywhere ("2026-11-04" on Invoices, Payments, Credit memos, Late fees, Agreements). Periods and months are "2026-12" (Monthly runs, Billing reports).
+- **Timestamps:** footnotes use the browser locale with seconds ("Created 12/14/2026, 5:45:13 PM").
+- **Phones:** two ISO dates side by side break into "2026-2026- / 11-04 12-04" on Invoices.
+
+C9 is agreed, but no billing page uses `format.ts`.
+
+- **A (Recommended).** Apply C9:
+  - **Detail pages and footnotes:** "Wed 4 Nov 2026", or "Mon 14 Dec, 17:45" for times.
+  - **Dense money tables** (invoice, due, received and memo dates): the same format without the weekday ("4 Nov 2026"), so columns stay narrow.
+  - **Billing periods and months:** "Dec 2026" in tables and "December 2026" in titles ("December 2026 run").
+  - **Due dates:** keep the date, with the overdue state as a badge (B2) rather than red text.
+
+  Trade-off: one small extra format (`fmtDateShort`, `fmtMonth`) in `format.ts`.
+- **B.** Use the full C9 format everywhere, weekday included. Trade-off: one format only, and date columns get about 30 % wider.
+
+**Agreed:** _To be agreed with the owner._
