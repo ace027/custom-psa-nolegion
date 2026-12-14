@@ -307,7 +307,7 @@
 | 18 | 4 | 4 | Complete |
 | 19 | 4 | 4 | Complete |
 | 20 | 10 | 10 | Complete |
-| 21 | 2 | 1 | In Progress |
+| 21 | 2 | 2 | Executed |
 | 22 | 1 | 0 | Pending |
 | 23 | 1 | 0 | Pending |
 | 24 | 1 | 0 | Pending |
