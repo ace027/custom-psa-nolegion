@@ -156,7 +156,7 @@ def seed_tickets(db) -> None:
 
 def seed_billing(db) -> None:
     """Demo rates, agreements and a product sale so a billing run has something to show."""
-    from datetime import date
+    from datetime import date, timedelta
 
     from app.models import Agreement, Settings
 
@@ -197,7 +197,8 @@ def seed_billing(db) -> None:
                 "unit_price_cents": price,
                 "quantity": qty,
                 "taxable": taxable,
-                "start_date": date(2026, 1, 1),
+                # from last month, when the demo billing history (seed_invoices) starts
+                "start_date": (date.today().replace(day=1) - timedelta(days=1)).replace(day=1),
                 "end_date": None,
                 "notes": None,
             },
@@ -442,9 +443,9 @@ def run() -> None:
             print("Organizations already exist; skipping organizations and users.")
             seed_tickets(db)
             seed_billing(db)
-            seed_invoices(db)
             seed_assets(db)
             seed_projects(db)
+            seed_invoices(db)
             db.commit()
             return
         for email, name, role in USERS:
@@ -513,9 +514,9 @@ def run() -> None:
                 )
         seed_tickets(db)
         seed_billing(db)
-        seed_invoices(db)
         seed_assets(db)
         seed_projects(db)
+        seed_invoices(db)
         db.commit()
         print(
             f"Seeded {len(USERS)} users, {len(ORGS)} organizations, demo tickets, billing, "
