@@ -43,6 +43,39 @@ export const GROUPS: Record<string, Group> = {
       { slug: "shell-mobile-nav", label: "Phone nav menu", path: "/dashboard", action: { click: "All pages" }, only: 390 },
     ],
   },
+  billing: {
+    user: "billing@example.com",
+    captures: [
+      { slug: "runs", label: "Billing runs", path: "/billing/runs" },
+      // The dev seed has last month's finalized run and this month's draft run (app/seed.py seed_invoices).
+      { slug: "run-detail", label: "Billing run detail (first run listed)", path: "/billing/runs", open: 'a[href^="/billing/runs/"]' },
+      { slug: "invoices", label: "Invoices", path: "/billing/invoices" },
+      { slug: "invoice-detail", label: "Invoice detail (draft, first listed)", path: "/billing/invoices", open: 'a[href^="/billing/invoices/"]' },
+      // ?pay=open lists only finalized invoices that still owe money (the seed's overdue ones).
+      { slug: "invoice-detail-final", label: "Invoice detail (finalized, owes money)", path: "/billing/invoices?pay=open", open: 'a[href^="/billing/invoices/"]' },
+      { slug: "receivables", label: "Receivables", path: "/billing/receivables" },
+      { slug: "reminders", label: "Client emails", path: "/billing/reminders" },
+      { slug: "payments", label: "Payments", path: "/billing/payments" },
+      // The record-payment form opens from ?new=1 (the link used on invoices and receivables); nothing is submitted.
+      { slug: "payments-new", label: "Payments, record form open", path: "/billing/payments?new=1" },
+      // The new agreement and credit memo forms are inline on their pages, so the list captures show them.
+      { slug: "credit-memos", label: "Credit memos", path: "/billing/credit-memos" },
+      { slug: "late-fees", label: "Late fees", path: "/billing/late-fees" },
+      { slug: "agreements", label: "Agreements", path: "/billing/agreements" },
+      { slug: "products", label: "Products", path: "/billing/products" },
+      { slug: "rates", label: "Rates", path: "/billing/rates" },
+      { slug: "reports", label: "Billing reports", path: "/billing/reports" },
+      palette,
+    ],
+  },
+  "billing-tech": {
+    user: "tech@example.com",
+    captures: [
+      { slug: "agreements", label: "Agreements (tech)", path: "/billing/agreements" },
+      { slug: "products", label: "Products (tech)", path: "/billing/products" },
+      { slug: "rates", label: "Rates (tech)", path: "/billing/rates" },
+    ],
+  },
   "service-desk-admin": {
     user: "admin@example.com",
     captures: [{ slug: "dashboard", label: "Dashboard (admin nav)", path: "/dashboard" }, palette],
