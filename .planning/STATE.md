@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 21 of 13 (planned)
-- **Status**: Phase 21 planned -- 2 plans across 2 waves
-- **Last Activity**: Phase 21 planning (2026-12-14)
+- **Phase**: 21 of 13 (executing)
+- **Status**: Phase 21 executing — Plan 21-01 failed
+- **Last Activity**: Plan 21-01 execution (2026-12-14)
 
 ## Progress
 ```
-[##################..] 94% — 74/78 plans complete
+[##################..] 93% — 74/79 plans complete
 ```
 
 ## Recent Decisions
@@ -223,3 +223,7 @@ Run `/triad:build` to execute Phase 21: UI review: billing and finance
 - Plan 20-08 (Wave 2): Dispatch board: To schedule panel and phone view — Complete
 - Plan 20-09 (Wave 2): On-call, Timesheet and Expenses — Complete
 - Plan 20-10 (Wave 3): Dashboard and final capture — Complete
+
+## Phase 21 Results
+(build started 2026-12-14)
+- Plan 21-01 (Wave 1): Billing capture groups — PARTIAL: I added the `billing` and `billing-tech` groups. Both capture runs pass and `findings.json` exists for each. The billing group has no run-detail or invoice-detail capture, because the e2e seed has no 
