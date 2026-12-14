@@ -50,7 +50,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | info | scope | Where procurement (orders and vendors, inventory, markup rules) gets reviewed: a follow-up capture in phase 21 or a move to phase 23. | pending |  |
+| 1 | info | scope | Where procurement (orders and vendors, inventory, markup rules) gets reviewed: a follow-up capture in phase 21 or a move to phase 23. | approved | Owner 2026-12-14: procurement is reviewed in phase 22 (clients and sales), whose roadmap pages already list it. |
 
 - #1 context: The README group table listed procurement for phase 21, but the 21-01 capture groups and the 21-02 success criteria leave it out. The README row now says "procurement not captured, see the document", and 21-billing.md lists it under Out of scope item 6.
 

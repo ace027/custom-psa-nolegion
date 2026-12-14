@@ -36,7 +36,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 | Phase | Group | Pages | Document |
 |---|---|---|---|
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
-| 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement not captured, see the document) | [21-billing.md](21-billing.md), In review |
+| 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
 | 22 | Clients and sales | Organizations, organization detail, pipeline, leads, forecast, renewals, quotes, rate card | _to come_ |
 | 23 | Projects, reports, knowledge and admin | Projects, reports, audit, settings, users, integrations, automation | _to come_ |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
@@ -188,7 +188,7 @@ Phase 21 adds these on top of C1-C9. They apply to the billing and finance pages
 - **B.** As A, but negatives in accounting style: "($50.00)". Trade-off: familiar to accountants, but less obvious to everyone else, and harder to read on phones.
 - **C.** Keep today's formatter and fix only the column gaps and the Receivables dash. Trade-off: least work, and the four zero styles and two minus signs stay.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (one format: '$1,234.56'; true minus, 'Credit' where a credit; '$0.00' grey for real zero, '—' only where no value applies; right-aligned tabular figures; Total row on summed tables; dashboard tiles may round with exact value on hover).
 
 ### B2. Invoice, run, payment and email statuses
 
@@ -213,7 +213,7 @@ Phase 21 adds these on top of C1-C9. They apply to the billing and finance pages
   A finalized invoice shows its payment state, because "final" is implied by its number. Voided and archived rows are grey with the badge, not struck through. Trade-off: the Invoices list loses its separate lifecycle column.
 - **B.** As A, but invoices keep two badges (lifecycle: Draft / Finalized / Void; payment: Unpaid / Partly paid / Paid / Written off), in two columns. Trade-off: more precise, but busier rows.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (one StatusBadge map, sentence case; invoices show one combined badge Draft/Unpaid/Partly paid/Paid/Written off/Void plus an 'Overdue n d' danger flag; runs Draft/Reviewed/Finalized/Cancelled; emails Pending review/Sent/Dismissed/Expired; void rows grey, not struck through).
 
 ### B3. Irreversible and destructive finance actions
 
@@ -241,7 +241,7 @@ The one in-page pattern that works is Dismiss on Client emails (reason field, th
   Destructive actions are in danger style and sit apart from the primary action (in a "⋯" menu or at the far end), never next to it. Trade-off: every finance action above changes, but they all use one extended shared part.
 - **B.** As A, but tier 1 uses a centred modal dialog instead of an in-page panel. Trade-off: more weight for the few actions that deserve it, at the cost of a second confirmation style in the app.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (three tiers in the page, no browser popups: client-facing or permanent actions get a ConfirmInline panel with count, client, amount and reason where needed; reversible removals confirm inline; small edits get an Undo toast).
 
 ### B4. Create forms on billing pages
 
@@ -256,7 +256,7 @@ On phones the open forms push the list 450-700 px down. `?new=1` on Payments, us
 - **A (Recommended).** The create action is the page's primary button in the page header (C1 A): "Record payment", "Issue credit memo", "New agreement", "Add product", "New invoice", "Start billing run". It opens the form in a panel above the list, full screen on phones. `?new=1` (with `org=`, `invoice=` where relevant) opens it directly, so links from Receivables and Invoice detail keep working. After saving, the panel closes, a toast names what was created, and the new row is highlighted. Trade-off: one click before typing, except when arriving from a link.
 - **B.** Keep forms inline but collapsed to a one-line bar ("+ Record a payment") in the same place on every page (above the list). Trade-off: no header action, so the pages differ from phase 20.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (primary header button opens the create form in a panel, full screen on phones; ?new=1 with org/invoice keeps working).
 
 ### B5. Money inputs and edits that change billing
 
@@ -275,7 +275,7 @@ On phones the open forms push the list 450-700 px down. `?new=1` on Payments, us
   Trade-off: a small money-input variant of `inputCls`, and Agreements and Invoice detail move from always-open inputs to an edit mode.
 - **B.** Keep today's inputs and add only `SaveStatus` to the silent saves. Trade-off: fixes the silent saves, and the forms still look and validate unevenly.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (narrow right-aligned '$' money inputs, errors under the field, billing-changing edits never silent: SaveStatus and Undo for single controls, Edit → Save/Cancel with the effect shown for multi-field edits).
 
 ### B6. Billing periods and dates in tables
 
@@ -295,4 +295,4 @@ C9 is agreed, but no billing page uses `format.ts`.
   Trade-off: one small extra format (`fmtDateShort`, `fmtMonth`) in `format.ts`.
 - **B.** Use the full C9 format everywhere, weekday included. Trade-off: one format only, and date columns get about 30 % wider.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** A (C9 formats; periods 'Dec 2026' in tables, 'December 2026 run' in titles).

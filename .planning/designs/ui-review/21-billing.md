@@ -71,7 +71,7 @@ Severity:
   - **B.** Drop "Aging" from the default billing rail bookmarks. Trade-off: the owner may use it for exports.
 - **I6.** Loading on detail pages: **A (Recommended).** Apply C4 A: a `Skeleton` in the shape of the header and the table, never a red box. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (C1 PageHeader per page with its primary action; 'Billing' is no longer the h1). I2 A (phone: full-width 'Billing page: … ▾' select with badges). I3 A (one row in groups: Daily Invoices, Receivables, Payments, Client emails · Month end Monthly runs, Credit memos, Late fees · Setup Agreements, Products, Rates · Reports; thin dividers, no labels). I4 A (breadcrumb and phone title for any page the user can open). I5 A (Receivables is the working page; Aging report subtitle links to it). I6 A (Skeleton, never a red Loading box).
 
 ## Monthly runs (/billing/runs)
 
@@ -104,7 +104,7 @@ Severity:
 - **I2-I4.** Table: **A (Recommended).** Move to `DataTable` (C2 A): right-align Invoices and Total with tabular figures (B1), status as `StatusBadge` (B2: Draft neutral, Reviewed info, Finalized success, Cancelled neutral), period as "Dec 2026", and Warnings as an amber "2 warnings" badge, shown only when there are any. Trade-off: none.
 - **I5.** Phone: **A (Recommended).** Covered by C2 A (own scroll, sticky Period column) and C7 A (full-width button under the field). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A ('Start billing run' header button, panel with month select of this and the previous two months, one-line explanation that nothing is sent or numbered until finalize). I2-I4 A (DataTable, right-aligned money, B2 badges, 'Dec 2026', amber 'n warnings' badge only when present). I5 A.
 
 ## Run detail (/billing/runs/:id)
 
@@ -142,7 +142,7 @@ Severity:
 - **I5-I6.** Header and dates: **A (Recommended).** `PageHeader` titled "December 2026 run", with the status badge and subtitle "3 invoices · $4,843.88", and the back link "← Monthly runs". Dates per C9. The invoice date field shows today's date prefilled ("Invoice date: Mon 14 Dec 2026", changeable), and drafts link as "Draft #6". Trade-off: none.
 - **I1.** Loading: covered by Billing navigation I6 A.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (Skeleton). I2 A (Finalize all invoices is the one primary header action with a B3 panel stating count, month, total and invoice date; Cancel run in a ⋯ menu with its own confirm). I3-I4 A (totals row; Warnings column with an amber badge that expands the warning text in place). I5-I6 A ('December 2026 run' title with status and '3 invoices · $4,843.88'; C9 dates; invoice date prefilled with today).
 
 ## Invoices (/billing/invoices)
 
@@ -178,7 +178,7 @@ Severity:
 - **I3.** Filters: **A (Recommended).** Apply C3 A: a search box (number or client) and the Status and Payment selects in a `FilterBar`, values in the URL via `useUrlState`, "Reset filters" when changed. Add paging or "Show more" past 100 (C2). Trade-off: none.
 - **I4-I5.** Table: **A (Recommended).** `DataTable` with a sticky Number column and no wrapping in number and date cells (C2 A). Dates per C9 in a compact table form (see B6), and money per B1. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A ('New invoice' header button opening a client panel). I2 A (one Status badge Draft/Unpaid/Partly paid/Paid/Written off/Void plus 'Overdue n d' danger flag; drafts show '—'). I3 A (search by number or client, Status and Payment in a FilterBar with URL state, Reset, 'Show more' past 100). I4-I5 A (DataTable, sticky Number column, no wrapping, C9 dates, B1 money).
 
 ## Invoice detail (/billing/invoices/:id)
 
@@ -233,7 +233,7 @@ Severity:
   - **B.** Keep the actions where they are, but make only one of them filled per state, and turn the payment line into the summary block. Trade-off: less to learn, and the actions stay scattered.
 - **I5-I6.** **A (Recommended).** C9 dates, client name as a link, sentence-case badges (B2). "Add unbilled" shows a toast with what was added ("Added 3 lines, $450.00", or "Nothing unbilled for Northwind Legal"). "Prepare email" shows a toast with a link ("Email prepared. Review it in Client emails"), instead of navigating away. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (read-only lines with a per-row Edit → fields, live amount, Save/Cancel; cards on phones). I2 A (B3 in-page confirms naming invoice, client and amount; reason is a field in the confirmation; line remove and payment undo via inline confirm or Undo toast). I3-I4 A (PageHeader with number, badge, client link, invoice and due dates with terms; one primary per state: draft Finalize invoice or the run link, unpaid Record payment, paid none; the rest in a '⋯ More' menu, destructive last in red; Total/Paid/Credits/Balance summary block). I5-I6 A (C9 dates, client link, toasts for Add unbilled and Prepare email).
 
 ## Receivables (/billing/receivables)
 
@@ -269,7 +269,7 @@ Severity:
 - **I3.** Phone: **A (Recommended).** On phones show one card per client ("Northwind Legal · owes $750.00 · oldest 10 d late", with the non-zero buckets listed under it and "Record payment" full width). Tiles as a 2 × 2 grid of the shared `StatTile`. Trade-off: a second layout, justified because this is the page someone checks on the go.
 - **I4.** **A (Recommended).** Use `StatTile`. Show "Current" instead of "Outstanding" when the two would match, or keep Outstanding and drop the repeated Past due. C9 for the date. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (B1 grey '$0.00' zeros, no minus on past due). I2 A ('Record payment' visible; statements in a ⋯ menu). I3 A (phone cards per client with full-width Record payment; 2 × 2 shared StatTiles). I4 A (StatTile; no duplicate Outstanding/Past due tile; C9 date).
 
 ## Client emails (/billing/reminders)
 
@@ -308,7 +308,7 @@ Severity:
   - **B.** Keep the editors open, but cap them at 6 rows that grow on focus. Trade-off: still a long page.
 - **I5.** **A (Recommended).** `StatusBadge` for kind and status (B2), C9 dates, relative time in the list ("prepared 2 h ago"). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (empty state names overdue clients; 'Prepare…' header menu). I2 A (segmented filter with counts, value in URL). I3 A (single 'Approve & send' stays one click with a ~10 s Undo toast if the server can hold the send, otherwise an in-page confirm naming client and amount; bulk send always confirms with who and how much). I4 A (collapsed cards with summary; 'Review' expands a normal-font editor). I5 A (StatusBadges, C9 and relative dates).
 
 ## Payments (/billing/payments)
 
@@ -349,7 +349,7 @@ Severity:
 - **I3.** **A (Recommended).** Apply B3 A: void and refund-void confirm in the page, naming the payment ("Void $750.00 check 1042 from Northwind Legal? Its $750.00 on INV-2026-0003 is unapplied.") with the reason as a required field. Trade-off: none beyond B3.
 - **I4-I5.** List: **A (Recommended).** `DataTable` with a Status column (`StatusBadge`: Void neutral; active payments show nothing), methods in display case ("Check", "ACH", "Card"), Unapplied per B1, and the row opening a detail panel (or page) with applications, refunds and actions as small tables. C9 dates. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A ('Record payment' header button opens the form panel; ?new=1 opens it; success toast). I2 A (Client → Amount → Date (today) → Method → Reference → Apply to invoices → Notes; B5 money inputs). I3 A (B3 in-page void and refund-void confirms naming payment and what is unapplied; reason required). I4-I5 A (DataTable, Void badge, display-case methods, B1 zeros, detail panel).
 
 ## Credit memos (/billing/credit-memos)
 
@@ -380,7 +380,7 @@ Severity:
 - **I3.** **A (Recommended).** Lines as a small editable table (Description, Qty, Unit price, Taxable, Amount, remove "×"), with "Add line" under it. Trade-off: none.
 - **I4.** **A (Recommended).** Same as Payments I4 A: `DataTable`, Status badge, B1 zeros, B3 confirmations, and a detail panel with lines and applications as tables. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A with owner rule: no tax math in the browser; the form and confirm show 'Credit $50.00 plus tax at the client's rate (8.25%) where lines are taxable', and after issuing a toast shows the exact total from the server; issue confirms in the page per B3. I2 A (header button opens the panel). I3 A (lines as a small table with remove ×). I4 A (as Payments I4 A).
 
 ## Late fees (/billing/late-fees)
 
@@ -412,7 +412,7 @@ Severity:
   - **B.** Keep the button under the table, but add the total to its label and a confirmation. Trade-off: on a long list the button is out of sight.
 - **I4.** **A (Recommended).** `DataTable` (C2 A), C9 dates, Days late and money right-aligned with tabular figures (B1). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (no rule: empty state 'Late fees are off…' with a 'Set up late fees' link, no table). I2-I3 A (select-all and a sticky bar 'n selected · $x in fees · Charge late fees' with an in-page B3 confirm; fee amounts come from the server as today). I4 A (DataTable, C9 dates, B1 money).
 
 ## Agreements (/billing/agreements)
 
@@ -456,7 +456,7 @@ Severity:
   - **A (Recommended).** For users without billing write, show a "Coverage" view: Client · Agreement · Type · Included hours and rollover · All-inclusive · Dates, with no prices or totals. Trade-off: two column sets for one table. Hiding prices only in the UI is cosmetic while the API still returns them. That is a permission decision for the owner (last section).
   - **B.** Keep the same table for the tech, fixed per I1. Trade-off: no new view, and the tech keeps seeing all contract prices.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (DataTable, padding, B1 money, C9 dates, row actions last). I2-I3 A (read-only rows; 'Edit' panel with Save/Cancel and the effect shown; 'End agreement' with a date field and B3 confirm). I4 A (NinjaOne suggestion only for a positive device count; 0 shows 'NinjaOne reports no devices for this client. Check the integration.'). I5 A ('New agreement' header button). I6 owner decision: users without invoice:read get a Coverage view (client, agreement, type, included hours, rollover, all-inclusive, dates) and the API stops sending agreement unit price, monthly amount and the recurring total to them; product sell prices stay visible to techs (they sell parts and quote); auth change, its own plan with permission tests on the main model.
 
 ## Products (/billing/products)
 
@@ -488,7 +488,7 @@ Severity:
 - **I4.** **A (Recommended).** Hide the Cost (and Margin) columns entirely for users who cannot see cost. Trade-off: none.
 - Add form: "Add product" as a header action opening the form (B4), money inputs per B5.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1, I3, I5 A (DataTable; Price, Cost and a new Margin % column right-aligned; 'Taxable' badge; sticky Name column on phones). I2 A ('Show archived' filter; archived grey with badge; Archive/Restore as text actions with an Undo toast). I4 A (Cost and Margin hidden for users who cannot see cost).
 
 ## Rates (/billing/rates)
 
@@ -522,7 +522,7 @@ Severity:
   - **A (Recommended).** For read-only users, show the rate as text ("$150.00 / h") and the flags as "Yes / No", not disabled controls. Add a subtitle: "Read only. Ask billing to change rates." Trade-off: a second rendering for read-only users, as with Agreements I6.
   - **B.** Keep disabled inputs, but style them clearly disabled (grey fill). Trade-off: less work, and still looks like a form.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (save on blur with per-row SaveStatus and an Undo toast naming old and new rate). I2 A (positive 'Covered by block hours'). I3, I5 A (narrow '$ … / h' inputs, short headers). I4 A (read-only users see text and Yes/No with 'Read only. Ask billing to change rates.').
 
 ## Billing reports (/billing/reports)
 
@@ -556,7 +556,7 @@ Severity:
 - **I3.** **A (Recommended).** Preset ranges as a select ("This month", "Last month", "This quarter", "Last 12 months", "Custom…") with the dates shown, one shared range for the whole page, and the CSV links using the range on screen. Trade-off: none.
 - **I4-I5.** **A (Recommended).** `DataTable` with a sticky Client or Month column (C2 A). Months as "Jan 2026" (B6). Fix the empty row span, and use real `h2` headings per report. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-14):** I1 A (sub-tabs Revenue · Unbilled · Recurring · Export in the URL, each with its own Download CSV). I2 A (all-zero columns behind 'Show all columns'; empty months as a thin 'No invoices' row). I3 A (one shared preset range used by the CSVs too). I4-I5 A (DataTable, sticky first column, 'Jan 2026', h2 per report).
 
 ---
 
@@ -570,3 +570,10 @@ Calculation, rule and permission questions seen during the review. None are judg
 4. **Unbilled vs the December run (probably fine, please confirm).** Billing reports "Unbilled work" shows Fabrikam Engineering 5.00 h / $750.00 unbilled up to 2026-12-14. A December draft for Fabrikam (draft #5, $2,113.00) already exists in the run started earlier. The run footnote says time logged after a run starts is excluded, which would explain it.
 5. **Recurring revenue uses today's quantities for past months.** "Contracted" shows $1,884.00 for every month January-October 2026 against $0.00 invoiced. That is the stated rule ("applies today's quantity and price to every month"), but read as a chart it suggests ten months of missed billing. Is that the intended reading?
 6. **Procurement is not in this group.** README lists procurement (orders and vendors, inventory, markup rules) under phase 21. The 21-01 capture groups do not include those pages, so they are not reviewed here. They need a home: a follow-up capture in this phase, or phase 23.
+
+**Owner decisions (2026-12-14):**
+1. NinjaOne zero count: settled by Agreements I4 A (only positive counts are offered).
+2. Tax model: manual line edits use the Taxable checkbox at the client's rate, as new lines and credit memos do; the rate shows read-only. Billing logic, its own plan on the main model.
+3. Tech access to prices: agreement prices and the recurring total are withheld from users without invoice:read in the API; product sell prices stay visible (see Agreements Agreed I6).
+4. and 5. Unbilled vs the December run, and Contracted for Jan-Oct: Claude checks these against the seed and the report rules before the build plans; any real issue comes back to the owner.
+6. Procurement: reviewed in phase 22 (clients and sales).
