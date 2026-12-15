@@ -293,3 +293,5 @@ verification: 4/4 passed
 | O-200 | 2026-12-14 | dev | 21 | 21-01 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing capture groups: Partial |
 | O-201 | 2026-12-14 | dev | 21 | 21-01 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Billing capture groups: Complete |
 | O-202 | 2026-12-14 | dev | 21 | 21-02 | design-ui-designer | design | success | 2 | ui-review-billing-and-finance, design | Billing findings and proposals: Complete |
+| O-203 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Partial |
+| O-204 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Complete |
