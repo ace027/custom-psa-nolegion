@@ -79,3 +79,8 @@ export function fmtPeriodLong(iso: string): string {
   const p = periodParts(iso);
   return p ? `${MONTHS[p[1] - 1]} ${p[0]}` : DASH;
 }
+
+/** Today's date as YYYY-MM-DD in a time zone (the business zone; the browser's when not given). */
+export function isoDateIn(zone?: string, now: Date = new Date()): string {
+  return format(now, "yyyy-MM-dd", opts(zone));
+}

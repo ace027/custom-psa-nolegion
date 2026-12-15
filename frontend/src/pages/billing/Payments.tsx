@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import useBusinessToday from "../../useBusinessToday";
 import { Invoice, METHODS, Organization, Page, Payment, PaymentDetail, PaymentMethod, api } from "../../api";
 import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -17,11 +18,6 @@ import { money, parseMoney } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
 
 export const methodLabel = (m: string) => (m === "ach" ? "ACH" : m.charAt(0).toUpperCase() + m.slice(1));
-/** Today as YYYY-MM-DD in the browser's calendar. */
-const isoToday = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 const MethodSelect = ({ value, onChange }: { value: PaymentMethod; onChange: (m: PaymentMethod) => void }) => (
   <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value as PaymentMethod)}>
     {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
@@ -71,7 +67,9 @@ function RecordPayment({ initialOrg, initialInvoice, onClose }: { initialOrg: st
   const [orgId, setOrgId] = useState(initialOrg);
   const [amount, setAmount] = useState("");
   const [alloc, setAlloc] = useState<Record<number, string>>({});
-  const [f, setF] = useState({ received_on: isoToday(), method: "check" as PaymentMethod, reference: "", notes: "" });
+  // Blank = the business date (the server's today); shown prefilled, sent only when changed.
+  const today = useBusinessToday();
+  const [f, setF] = useState({ received_on: "", method: "check" as PaymentMethod, reference: "", notes: "" });
   const open = useQuery({
     queryKey: ["open-invoices", orgId],
     enabled: !!orgId,
@@ -122,7 +120,7 @@ function RecordPayment({ initialOrg, initialInvoice, onClose }: { initialOrg: st
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Client"><select className={inputCls} required value={orgId} onChange={(e) => { setOrgId(e.target.value); setAlloc({}); }}><option value="">Select…</option>{orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
           <MoneyInput label="Amount received" value={amount} onChange={setAmount} />
-          <Field label="Date received"><input className={inputCls} type="date" required value={f.received_on} onChange={(e) => setF({ ...f, received_on: e.target.value })} /></Field>
+          <Field label="Date received"><input className={inputCls} type="date" required value={f.received_on || today} onChange={(e) => setF({ ...f, received_on: e.target.value })} /></Field>
           <Field label="Method"><MethodSelect value={f.method} onChange={(method) => setF({ ...f, method })} /></Field>
           <Field label="Reference (check #, ACH id)"><input className={inputCls} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
         </div>

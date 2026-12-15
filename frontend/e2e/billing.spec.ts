@@ -59,18 +59,19 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.goto(page.url()); // stay on the finalized invoice
   await expect(page.getByText("Unpaid", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "Record payment" }).first().click();
-  await expect(page.getByRole("heading", { name: "Record a payment" })).toBeVisible();
-  await page.getByLabel("Reference (check #, ACH id)").fill("E2E-1001");
-  await expect(page.getByText("Fully applied.")).toBeVisible(); // prefilled from the invoice balance
-  await page.getByRole("button", { name: "Record payment" }).click();
+  const form = page.getByRole("region", { name: "Record payment" });
+  await expect(form.getByRole("heading", { name: "Record payment" })).toBeVisible();
+  await form.getByLabel("Reference (check #, ACH id)").fill("E2E-1001");
+  await expect(form.getByText("Fully applied.")).toBeVisible(); // prefilled from the invoice balance
+  await form.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByRole("cell", { name: "E2E-1001" })).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: "Invoices" }).click();
-  await page.getByLabel("Payment").selectOption("paid");
+  await page.goto("/billing/invoices");
+  await page.getByRole("combobox", { name: "Payment", exact: true }).selectOption("paid");
   await expect(page.getByRole("link", { name: numbers[0] })).toBeVisible();
-  await page.getByLabel("Payment").selectOption("open");
+  await page.getByRole("combobox", { name: "Payment", exact: true }).selectOption("open");
   await expect(page.getByRole("link", { name: numbers[0] })).toHaveCount(0);
 
-  await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: /^Receivables/ }).click();
+  await page.goto("/billing/receivables");
   await expect(page.getByText("Outstanding", { exact: true })).toBeVisible();
 });

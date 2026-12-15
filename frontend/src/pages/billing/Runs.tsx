@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import useBusinessToday from "../../useBusinessToday";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Invoice, Run, RunDetail, api } from "../../api";
@@ -16,11 +17,6 @@ import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 
 const linkCls = "font-medium text-blue-700 hover:underline";
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-/** Today as YYYY-MM-DD in the browser's calendar. */
-const isoToday = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 /** invoiceBadge for an API invoice (whose balance is null on drafts). */
 export const badgeOf = (inv: Invoice) => invoiceBadge({ ...inv, balance_cents: inv.balance_cents ?? undefined });
@@ -160,7 +156,9 @@ export function RunPage() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["run", id], queryFn: () => api<RunDetail>(`/billing-runs/${id}`) });
-  const [date, setDate] = useState(isoToday);
+  // Blank = the business date (the server's today); shown prefilled, sent only when changed.
+  const today = useBusinessToday();
+  const [date, setDate] = useState("");
   const [confirm, setConfirm] = useState<null | "finalize" | "cancel">(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const act = useMutation({
@@ -255,7 +253,7 @@ export function RunPage() {
             <div className="space-y-2">
               <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">
                 Invoice date
-                <input type="date" required className={`${inputCls} w-auto`} value={date} onChange={(e) => setDate(e.target.value)} />
+                <input type="date" required className={`${inputCls} w-auto`} value={date || today} onChange={(e) => setDate(e.target.value)} />
               </label>
               <p>Invoices are numbered and can no longer be edited.</p>
             </div>
