@@ -1,0 +1,13 @@
+wave: A
+phase: 21
+status: failed
+timestamp: "2026-12-15T01:20:13Z"
+service_groups:
+  frontend:
+    status: partial
+    plans: [21-01, 21-03, 21-04, 21-05, 21-06, 21-07, 21-08]
+    files: [frontend/src/components/BillingKit.test.tsx, frontend/src/components/ConfirmInline.tsx, frontend/src/components/Money.tsx, frontend/src/components/MoneyInput.tsx, frontend/src/components/Panel.tsx, frontend/src/components/StatusBadge.tsx, frontend/src/format.ts, frontend/src/money.ts]
+  default:
+    status: failed
+    plans: [21-02]
+    files: []

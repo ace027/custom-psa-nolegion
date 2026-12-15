@@ -59,7 +59,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | blocker | quality | Resolve: AssertionError: expected '−$25.00' to be '-$25.00' // Object.is equality | pending |  |
+| 1 | blocker | quality | Resolve: AssertionError: expected '−$25.00' to be '-$25.00' // Object.is equality | approved | Owner approved updating money.test.ts to the agreed B1 true minus (−$25.00); the file was added to 21-03 files_modified. |
 
 - #1 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.
 
