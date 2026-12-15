@@ -58,3 +58,24 @@ export function fmtPercent(n: number | null | undefined): string {
   const r = Math.round(n);
   return r < 0 ? `${MINUS}${-r}%` : `${r === 0 ? 0 : r}%`;
 }
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// Split the string rather than new Date(iso): a UTC-midnight date would shift a month back west of UTC.
+function periodParts(iso: string): [number, number] | null {
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  const month = m ? Number(m[2]) : 0;
+  return m && month >= 1 && month <= 12 ? [Number(m[1]), month] : null;
+}
+
+/** Period start '2026-12-01' -> 'Dec 2026'. */
+export function fmtPeriod(iso: string): string {
+  const p = periodParts(iso);
+  return p ? `${MONTHS[p[1] - 1].slice(0, 3)} ${p[0]}` : DASH;
+}
+
+/** Period start '2026-12-01' -> 'December 2026'. */
+export function fmtPeriodLong(iso: string): string {
+  const p = periodParts(iso);
+  return p ? `${MONTHS[p[1] - 1]} ${p[0]}` : DASH;
+}

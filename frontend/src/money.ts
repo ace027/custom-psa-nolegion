@@ -1,6 +1,6 @@
 /** Money is integer cents everywhere. Parsing avoids floating point: "12.34" -> 1234. */
 export function money(cents: number): string {
-  const sign = cents < 0 ? "-" : "";
+  const sign = cents < 0 ? "−" : "";
   const abs = Math.abs(cents);
   const dollars = Math.trunc(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${sign}$${dollars}.${String(abs % 100).padStart(2, "0")}`;
@@ -8,7 +8,7 @@ export function money(cents: number): string {
 
 /** "1,234.5" -> 123450; returns null for anything that is not a plain amount. */
 export function parseMoney(text: string): number | null {
-  const m = /^(-?)\s*\$?\s*(\d[\d,]*)?(?:\.(\d{0,2}))?$/.exec(text.trim());
+  const m = /^([-−]?)\s*\$?\s*(\d[\d,]*)?(?:\.(\d{0,2}))?$/.exec(text.trim());
   if (!m || (m[2] === undefined && m[3] === undefined)) return null;
   const dollars = Number((m[2] ?? "0").replace(/,/g, ""));
   const cents = Number((m[3] ?? "").padEnd(2, "0"));
