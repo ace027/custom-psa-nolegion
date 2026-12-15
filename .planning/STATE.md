@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 21 of 13 (planned)
-- **Status**: Phase 21 planned -- 8 plans across 3 waves
-- **Last Activity**: Phase 21 planning (2026-12-14)
+- **Phase**: 21 of 13 (executing)
+- **Status**: Phase 21 executing — Plan 21-03 failed
+- **Last Activity**: Plan 21-03 execution (2026-12-15)
 
 ## Progress
 ```
-[###################.] 96% — 76/79 plans complete
+[#################...] 89% — 76/85 plans complete
 ```
 
 ## Recent Decisions
@@ -229,3 +229,4 @@ Run `/triad:build` to execute Phase 21: UI review: billing and finance
 - Plan 21-01 (Wave 1): Billing capture groups — PARTIAL: I added the `billing` and `billing-tech` groups. Both capture runs pass and `findings.json` exists for each. The billing group has no run-detail or invoice-detail capture, because the e2e seed has no 
 - Plan 21-01 (Wave 1): Billing capture groups — Complete
 - Plan 21-02 (Wave 2): Billing findings and proposals — Complete
+- Plan 21-03 (Wave 1): Billing kit: money, badges, confirm, panel, inputs, periods — PARTIAL: All planned files are written and typecheck passes. `npx vitest run` has 1 failure in `frontend/src/money.test.ts`, which is outside my file list. It expects `-$25.00` and now gets `−$25.00`, because 
