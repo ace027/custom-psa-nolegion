@@ -64,7 +64,8 @@ export interface NavItem {
   /** Any one of these opens the page. */
   permission: string | string[];
   /** Also required just to list the page (catalog pages appear under Finance only for roles that
-   *  see invoices; techs still reach the catalog from tickets and quotes). */
+   *  see invoices; techs still reach the catalog from tickets and quotes). Not needed to open it,
+   *  so the breadcrumb and phone title still name the page for them. */
   listedWith?: string;
   keywords: string[];
   icon: IconName;
@@ -129,12 +130,16 @@ export const NAV_ITEMS: NavItem[] = [
 const BY_ID = new Map(NAV_ITEMS.map((i) => [i.id, i]));
 export const navItem = (id: string) => BY_ID.get(id);
 
+/** The person may open the page (the header breadcrumb and phone title use this). */
 export function canOpen(me: Me | null | undefined, item: NavItem): boolean {
   const any = typeof item.permission === "string" ? [item.permission] : item.permission;
-  return any.some((p) => can(me, p)) && (!item.listedWith || can(me, item.listedWith));
+  return any.some((p) => can(me, p));
 }
 
-export const visibleItems = (me: Me | null | undefined) => NAV_ITEMS.filter((i) => canOpen(me, i));
+/** The page is listed in the rail, All pages and the palette for this person. */
+export const isListed = (me: Me | null | undefined, item: NavItem) => canOpen(me, item) && (!item.listedWith || can(me, item.listedWith));
+
+export const visibleItems = (me: Me | null | undefined) => NAV_ITEMS.filter((i) => isListed(me, i));
 
 /** Sections with the pages this person may open; an empty section is left out. */
 export function visibleSections(me: Me | null | undefined): (NavSection & { items: NavItem[] })[] {

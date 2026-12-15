@@ -6,12 +6,14 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.goto("/");
   await page.getByLabel("Email").fill("billing@example.com");
   await page.getByRole("button", { name: "Dev login" }).click();
-  await page.getByRole("link", { name: "Billing", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
+  await page.getByRole("link", { name: "Monthly runs", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Monthly runs" })).toBeVisible();
 
-  // start the run for the current month
+  // start the run for the current month (the panel preselects it)
   await page.getByRole("button", { name: "Start billing run" }).click();
-  await expect(page.getByRole("heading", { name: /Billing run \d{4}-\d{2}/ })).toBeVisible();
+  await expect(page.getByText("Nothing is sent or numbered until you finalize.")).toBeVisible();
+  await page.getByRole("button", { name: "Start run" }).click();
+  await expect(page.getByRole("heading", { name: /^[A-Z][a-z]+ \d{4} run/ })).toBeVisible();
   for (const client of ["Contoso Dental", "Fabrikam Engineering", "Northwind Legal"]) {
     await expect(page.getByRole("cell", { name: client })).toBeVisible();
   }
@@ -19,20 +21,22 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   // review it, then adjust a draft: the review must be undone
   await page.getByRole("button", { name: "Mark reviewed" }).click();
   await expect(page.getByRole("button", { name: "Finalize all invoices" })).toBeVisible();
-  await page.getByRole("link", { name: "draft" }).first().click();
-  await page.getByLabel("Line description").last().waitFor();
+  await page.getByRole("link", { name: /^Draft #\d+$/ }).first().click();
+  await expect(page.getByText(/finalize it from the run/)).toBeVisible();
   await page.getByLabel("Add a line (or a credit)").fill("Goodwill credit");
-  await page.getByLabel("Unit price ($)").fill("-10.00");
+  await page.getByLabel("Unit price").fill("-10.00");
   await page.getByRole("button", { name: "Add line" }).click();
-  await expect(page.getByText("-$10.00").first()).toBeVisible();
-  await page.getByRole("link", { name: "Billing run" }).click();
+  await expect(page.getByRole("cell", { name: "Goodwill credit" })).toBeVisible();
+  await page.getByRole("link", { name: "Open billing run" }).click();
   await expect(page.getByRole("button", { name: "Mark reviewed" })).toBeVisible(); // review was invalidated
 
   // review again and finalize everything
   await page.getByRole("button", { name: "Mark reviewed" }).click();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Finalize all invoices" }).click();
-  await expect(page.getByText("finalized").first()).toBeVisible();
+  const confirm = page.getByRole("group", { name: "Confirm" });
+  await expect(confirm.getByLabel("Invoice date")).not.toHaveValue(""); // prefilled with today
+  await confirm.getByRole("button", { name: /^Finalize \d+ invoices?$/ }).click();
+  await expect(page.getByText("Finalized", { exact: true }).first()).toBeVisible();
   const links = page.getByRole("link", { name: /^INV-\d{4}-\d{4}$/ });
   await expect(links).toHaveCount(3);
   const numbers = await links.allInnerTexts();
@@ -43,6 +47,7 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.getByRole("link", { name: numbers[0] }).click();
   await expect(page.getByText(/This invoice is frozen/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add line" })).toHaveCount(0);
+  await page.getByRole("button", { name: "More actions" }).click();
   const href = await page.getByRole("link", { name: "Download PDF" }).getAttribute("href");
   const pdf = await page.request.get(href!);
   expect(pdf.status()).toBe(200);
@@ -51,7 +56,7 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
 
   // ---- payments: record a payment against this invoice, see it paid, and see receivables move ----
   await page.goto(page.url()); // stay on the finalized invoice
-  await expect(page.getByText("unpaid").first()).toBeVisible();
+  await expect(page.getByText("Unpaid", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "Record payment" }).first().click();
   await expect(page.getByRole("heading", { name: "Record a payment" })).toBeVisible();
   await page.getByLabel("Reference (check #, ACH id)").fill("E2E-1001");
@@ -59,13 +64,12 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByRole("cell", { name: "E2E-1001" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: "Invoices" }).click();
   await page.getByLabel("Payment").selectOption("paid");
   await expect(page.getByRole("link", { name: numbers[0] })).toBeVisible();
   await page.getByLabel("Payment").selectOption("open");
   await expect(page.getByRole("link", { name: numbers[0] })).toHaveCount(0);
 
-  await page.getByRole("link", { name: /^Receivables/ }).click();
-  await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: /^Receivables/ }).click();
   await expect(page.getByText("Outstanding", { exact: true })).toBeVisible();
 });

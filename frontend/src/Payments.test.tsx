@@ -56,28 +56,42 @@ describe("invoice payment section", () => {
   it("shows status, balance, payments and the actions for billing", async () => {
     go("/billing/invoices/5", { "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/invoices/5": json(inv()) });
     expect(await screen.findByText("INV-2026-0001")).toBeInTheDocument();
-    expect(screen.getByText("partial")).toBeInTheDocument();
-    expect(screen.getByText("30d overdue")).toBeInTheDocument();
-    expect(screen.getByText("$224.75")).toBeInTheDocument(); // balance
-    expect(screen.getByText(/\$100.00 · 2026-09-01 · check #1042/)).toBeInTheDocument();
+    expect(screen.getByText("Partly paid")).toBeInTheDocument();
+    expect(screen.getByText("Overdue 30 d")).toBeInTheDocument();
+    expect(screen.getByText("$224.75")).toBeInTheDocument(); // balance due
+    const payment = screen.getByRole("row", { name: /Check 1042/ });
+    expect(payment).toHaveTextContent("$100.00");
+    expect(payment).toHaveTextContent("1 Sep 2026");
     expect(screen.getByRole("link", { name: "Record payment" })).toHaveAttribute("href", "/billing/payments?new=1&org=1&invoice=5");
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByRole("button", { name: "Write off balance" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "undo" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo payment of $100.00" }));
+    expect(screen.getByRole("group", { name: "Confirm" })).toHaveTextContent("Undo the $100.00 payment on INV-2026-0001 for Acme Corp?");
   });
 
   it("hides every payment action from read-only users but still shows the balance", async () => {
     go("/billing/invoices/5", { "/api/v1/auth/me": json(me("read_only", READ)), "/api/v1/invoices/5": json(inv()) });
     expect(await screen.findByText("$224.75")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Record payment" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.queryByRole("button", { name: "Write off balance" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "undo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Undo payment/ })).not.toBeInTheDocument();
   });
 
-  it("shows no balance actions on a paid invoice, and strikes through undone payments", async () => {
-    go("/billing/invoices/5", { "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/invoices/5": json(inv({ paid_cents: 32475, balance_cents: 0, payment_status: "paid", is_overdue: false, days_past_due: 0 })) });
-    expect(await screen.findByText("paid")).toBeInTheDocument();
+  it("shows no balance actions on a paid invoice, and marks undone payments", async () => {
+    go("/billing/invoices/5", {
+      "/api/v1/auth/me": json(me("billing", BILL)),
+      "/api/v1/invoices/5": json(inv({
+        paid_cents: 32475, balance_cents: 0, payment_status: "paid", is_overdue: false, days_past_due: 0,
+        payments: [{ application_id: 8, payment_id: 2, amount_cents: 5000, received_on: "2026-08-15", method: "ach", reference: null, voided_at: "2026-08-16T00:00:00Z", void_reason: "bounced" }],
+      })),
+    });
+    expect(await screen.findByText("Paid", { selector: "span" })).toBeInTheDocument(); // the badge
     expect(screen.queryByRole("link", { name: "Record payment" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.queryByRole("button", { name: "Write off balance" })).not.toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Undone/ })).toHaveTextContent("bounced");
+    expect(screen.queryByRole("button", { name: /Undo payment/ })).not.toBeInTheDocument();
   });
 });
 

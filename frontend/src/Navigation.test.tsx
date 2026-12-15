@@ -156,6 +156,35 @@ describe("routes", () => {
   });
 });
 
+describe("billing navigation", () => {
+  it("names a billing page a tech can open in the header, though it is not listed for them", async () => {
+    go("/billing/agreements", "tech");
+    await settled();
+    const header = screen.getAllByRole("banner")[0];
+    expect(within(header).getByText("Agreements", { selector: "b" })).toBeInTheDocument();
+    expect(within(header).getByText(/Finance ›/)).toBeInTheDocument();
+  });
+
+  it("groups the billing tabs: daily, month end, setup, reports", async () => {
+    go("/billing/invoices", "billing");
+    const tabs = await screen.findByRole("navigation", { name: "Billing" });
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Invoices", "Receivables", "Payments", "Client emails", "Monthly runs", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Reports",
+    ]);
+    expect(screen.queryByRole("heading", { name: "Billing" })).toBeNull();
+  });
+
+  it("shows a labelled page select instead of tabs on phones", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} }));
+    go("/billing/runs/3", "billing");
+    const select = await screen.findByRole("combobox", { name: "Billing page" });
+    expect(select).toHaveValue("/billing/runs");
+    expect(screen.queryByRole("navigation", { name: "Billing" })).toBeNull();
+    fireEvent.change(select, { target: { value: "/billing/payments" } });
+    expect(screen.getByTestId("where")).toHaveTextContent("/billing/payments");
+  });
+});
+
 describe("All pages panel", () => {
   it("closes on Esc and returns focus to its button", async () => {
     go("/organizations", "tech");

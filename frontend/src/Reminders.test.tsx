@@ -84,6 +84,7 @@ describe("reminder review queue", () => {
       [PENDING]: json(page([notice(), notice({ id: 8 })])),
     });
     expect(await screen.findByText("2 to review")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Client emails 2 to review" })).toHaveAttribute("href", "/billing/reminders");
   });
 
   it("labels invoice emails and lists them with the other client emails", async () => {

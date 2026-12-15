@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { AgingRow, reportsApi } from "../../api";
+import { can, useMe } from "../../auth";
+import PageHeader from "../../components/PageHeader";
 import { money } from "../../money";
 import { Card } from "../../ui";
 import { QueryStatus, ReportTable, dl, num } from "./SlaReport";
@@ -17,9 +20,23 @@ function Cells({ r }: { r: AgingRow }) {
 export default function AgingReport() {
   const q = useQuery({ queryKey: ["report", "aging"], queryFn: reportsApi.aging });
   const d = q.data;
+  const { data: me } = useMe();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Receivables aging</h1>
+      <PageHeader
+        title="Receivables aging"
+        subtitle={
+          <>
+            The same balances, for export and history.
+            {can(me, "invoice:read") && (
+              <>
+                {" "}
+                <Link className="text-blue-700 underline hover:text-blue-900" to="/billing/receivables">Work these on Receivables</Link>
+              </>
+            )}
+          </>
+        }
+      />
       <Card title={d ? `Open balances as of ${d.as_of}` : "Open balances"} actions={<a className={dl} href={reportsApi.csv("aging")}>Download CSV</a>}>
         <QueryStatus q={q} />
         <p className="mb-2 text-xs text-slate-500">Always as of today; there is no date range. Buckets are days past due. Overdue/open shows invoice counts.</p>

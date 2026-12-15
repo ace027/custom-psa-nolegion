@@ -295,3 +295,4 @@ verification: 4/4 passed
 | O-202 | 2026-12-14 | dev | 21 | 21-02 | design-ui-designer | design | success | 2 | ui-review-billing-and-finance, design | Billing findings and proposals: Complete |
 | O-203 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Partial |
 | O-204 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Complete |
+| O-205 | 2026-12-15 | dev | 21 | 21-04 | engineering-frontend-developer | implementation | partial | 3 | ui-review-billing-and-finance, engineering | Billing navigation, monthly runs, run detail and invoices: Complete with Warnings |
