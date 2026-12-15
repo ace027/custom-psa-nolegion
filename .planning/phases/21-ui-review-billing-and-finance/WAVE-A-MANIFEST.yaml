@@ -1,13 +1,13 @@
 wave: A
 phase: 21
 status: failed
-timestamp: "2026-12-15T01:20:13Z"
+timestamp: "2026-12-15T01:26:22Z"
 service_groups:
   frontend:
     status: partial
     plans: [21-01, 21-03, 21-04, 21-05, 21-06, 21-07, 21-08]
-    files: [frontend/src/components/BillingKit.test.tsx, frontend/src/components/ConfirmInline.tsx, frontend/src/components/Money.tsx, frontend/src/components/MoneyInput.tsx, frontend/src/components/Panel.tsx, frontend/src/components/StatusBadge.tsx, frontend/src/format.ts, frontend/src/money.ts]
+    files: [frontend/e2e/billing.spec.ts, frontend/src/Billing.test.tsx, frontend/src/Navigation.test.tsx, frontend/src/Payments.test.tsx, frontend/src/Reminders.test.tsx, frontend/src/nav/navConfig.ts, frontend/src/pages/billing/BillingLayout.tsx, frontend/src/pages/billing/Invoices.tsx, frontend/src/pages/billing/Runs.tsx, frontend/src/pages/reports/AgingReport.tsx, frontend/src/AgreementAttachment.test.tsx, frontend/src/BillingSetup.test.tsx, frontend/src/Block.test.tsx, frontend/src/pages/billing/Agreements.tsx, frontend/src/pages/billing/Products.tsx, frontend/src/pages/billing/Rates.tsx, frontend/src/Reports.test.tsx, frontend/src/pages/billing/Reports.tsx]
   default:
-    status: failed
+    status: complete
     plans: [21-02]
     files: []
