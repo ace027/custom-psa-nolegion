@@ -296,3 +296,6 @@ verification: 4/4 passed
 | O-203 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Partial |
 | O-204 | 2026-12-15 | dev | 21 | 21-03 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Billing kit: money, badges, confirm, panel, inputs, periods: Complete |
 | O-205 | 2026-12-15 | dev | 21 | 21-04 | engineering-frontend-developer | implementation | partial | 3 | ui-review-billing-and-finance, engineering | Billing navigation, monthly runs, run detail and invoices: Complete with Warnings |
+| O-206 | 2026-12-15 | dev | 21 | 21-05 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Agreements, products and rates: Partial |
+| O-207 | 2026-12-15 | dev | 21 | 21-06 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing reports: Partial |
+| O-208 | 2026-12-15 | dev | 21 | 21-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Receivables, payments, credit memos and late fees: Complete |

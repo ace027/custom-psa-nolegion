@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ToastProvider } from "./components/Toast";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = { id: 1, email: "b@example.com", display_name: "Bea Biller", role: "billing", permissions: ["org:read", "user:read", "ticket:read", "billing:read", "invoice:read", "billing:write", "billing:finalize", "payment:write"] };
@@ -26,7 +27,7 @@ function mount(path: string, extra: Record<string, (init?: RequestInit) => Respo
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      <ToastProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -43,6 +44,10 @@ describe("late fees", () => {
     expect(await screen.findByText("INV-2026-0042")).toBeTruthy();
     expect(screen.getByText("$25.00")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Charge INV-2026-0042"));
+    expect(await screen.findByText("1 selected · $25.00 in fees")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Charge late fees" }));
+    expect(screen.getByRole("group", { name: "Confirm" })).toHaveTextContent("Charge 1 late fee totalling $25.00?");
+    expect(posts).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Charge 1 late fee" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(JSON.parse(posts[0])).toEqual({ invoice_ids: [9] });
@@ -52,6 +57,8 @@ describe("late fees", () => {
     mount("/billing/late-fees", {
       "/api/v1/late-fees/preview": json({ configured: false, percent_bp: 0, flat_cents: 0, grace_days: 15, max_per_invoice: 1, rows: [] }),
     });
-    expect(await screen.findByText(/No late-fee rule is set/)).toBeTruthy();
+    expect(await screen.findByText(/Late fees are off/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Set up late fees" })).toHaveAttribute("href", "/admin/settings/billing");
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });

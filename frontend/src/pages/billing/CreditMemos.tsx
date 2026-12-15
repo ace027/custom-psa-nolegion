@@ -1,127 +1,214 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { CreditMemo, CreditMemoDetail, Invoice, Organization, Page, api } from "../../api";
+import { ReactNode, useState } from "react";
+import { CreditMemo, CreditMemoDetail, Invoice, Organization, OrgBilling, Page, api } from "../../api";
 import { can, useMe } from "../../auth";
-import { money, parseMoney } from "../../money";
-import { Button, ErrorMsg, Field, fmt, inputCls } from "../../ui";
+import { clientApiPath } from "../../clientScope";
+import ConfirmInline from "../../components/ConfirmInline";
+import DataTable, { Column } from "../../components/DataTable";
+import Money from "../../components/Money";
+import MoneyInput from "../../components/MoneyInput";
+import PageHeader from "../../components/PageHeader";
+import Panel from "../../components/Panel";
+import { ErrorState } from "../../components/States";
+import StatusBadge from "../../components/StatusBadge";
+import { useToast } from "../../components/Toast";
+import { fmtDate } from "../../format";
+import { money, parseMoney, percent } from "../../money";
+import { Button, ErrorMsg, Field, inputCls } from "../../ui";
 
 const blankLine = { description: "", quantity: "1", price: "", taxable: false };
 
 export default function CreditMemos() {
   const { data: me } = useMe();
   const canIssue = can(me, "billing:finalize");
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["credit-memos"], queryFn: () => api<Page<CreditMemo>>("/credit-memos?limit=100") });
+  const grey = (m: CreditMemo, node: ReactNode) => (m.status === "void" ? <span className="text-slate-400">{node}</span> : node);
+  const columns: Column<CreditMemo>[] = [
+    { key: "number", header: "Number", cell: (m) => grey(m, <b>{m.number}</b>) },
+    { key: "date", header: "Date", cell: (m) => grey(m, fmtDate(m.memo_date)) },
+    { key: "client", header: "Client", cell: (m) => grey(m, m.organization_name) },
+    { key: "reason", header: "Reason", cell: (m) => grey(m, m.reason) },
+    { key: "total", header: "Total", numeric: true, cell: (m) => <Money cents={m.total_cents} className={m.status === "void" ? "text-slate-400" : ""} /> },
+    { key: "unapplied", header: "Unapplied", numeric: true, cell: (m) => <Money cents={m.unapplied_cents} /> },
+    { key: "status", header: "Status", cell: (m) => m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge> },
+    { key: "details", header: "Details", cell: (m) => <button type="button" className="font-medium text-blue-700 hover:underline" aria-label={`Details of ${m.number}`} onClick={() => setSelected(m.id)}>Details</button> },
+  ];
+  const current = list.data?.items.find((m) => m.id === selected);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">A credit memo is a numbered, permanent credit to a client, used to correct an invoice after it was finalized. Apply it to open invoices; whatever is not applied stays as <b>credit on the client&apos;s account</b>. Memos are never edited: void one (with a reason) and issue a new one.</p>
-      {canIssue && <IssueMemo />}
-      <ErrorMsg error={list.error} />
-      <table className="w-full rounded-lg border border-slate-200 bg-surface text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">Number</th><th>Date</th><th>Client</th><th>Reason</th><th className="text-right">Total</th><th className="text-right">Unapplied</th><th /></tr></thead>
-        <tbody>
-          {list.data?.items.map((m) => <MemoRow key={m.id} m={m} />)}
-          {list.data?.items.length === 0 && <tr><td colSpan={7} className="p-3 text-slate-500">No credit memos.</td></tr>}
-        </tbody>
-      </table>
+    <div>
+      <PageHeader
+        title="Credit memos"
+        subtitle="A credit memo is a numbered, permanent credit to a client, used to correct an invoice after it was finalized. Apply it to open invoices; whatever is not applied stays as credit on the client's account. Memos are never edited: void one (with a reason) and issue a new one."
+        actions={canIssue && !open && <Button onClick={() => setOpen(true)}>Issue credit memo</Button>}
+      />
+      <div className="space-y-4">
+        {canIssue && open && <IssueMemo onClose={() => setOpen(false)} />}
+        {current && <MemoPanel m={current} onClose={() => setSelected(null)} />}
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+        {!list.error && <DataTable caption="Credit memos" columns={columns} rows={list.data?.items ?? []} loading={list.isLoading} rowKey={(m) => m.id} empty="No credit memos." />}
+      </div>
     </div>
   );
 }
 
-function IssueMemo() {
+function IssueMemo({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const orgs = useQuery({ queryKey: ["orgs", "", false], queryFn: () => api<Page<Organization>>("/organizations?limit=200&include_archived=false&q=") });
   const [orgId, setOrgId] = useState("");
   const [reason, setReason] = useState("");
   const [lines, setLines] = useState([{ ...blankLine }]);
   const [invoiceId, setInvoiceId] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const open = useQuery({
     queryKey: ["open-invoices", orgId],
     enabled: !!orgId,
     queryFn: () => api<Page<Invoice>>(`/invoices?organization_id=${orgId}&payment_status=open&limit=200`),
   });
+  // The tax rate is only quoted to the user; the server works out the tax and returns the total.
+  const billing = useQuery({ queryKey: ["org-billing", orgId], enabled: !!orgId, queryFn: () => api<OrgBilling>(clientApiPath(Number(orgId), "billing")) });
   const setLine = (i: number, patch: Partial<typeof blankLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const entered = lines.reduce((s, l) => s + Math.round((parseMoney(l.price) ?? 0) * (Number(l.quantity) || 0)), 0);
+  const bp = billing.data?.tax_rate_bp;
+  const creditNote = bp === 0
+    ? `Credit ${money(entered)}. This client's tax rate is 0%, so no tax applies`
+    : `Credit ${money(entered)} plus tax at the client's rate${bp ? ` (${percent(bp)})` : ""} where lines are taxable`;
+  const who = orgs.data?.items.find((o) => String(o.id) === orgId)?.name ?? "the client";
+  const parsed = () => lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), taxable: l.taxable }));
+  const check = () => {
+    if (!orgId) return "Choose a client";
+    if (parsed().some((l) => !l.description || !l.unit_price_cents || l.unit_price_cents <= 0)) return "Every line needs a description and a positive price";
+    return null;
+  };
   const issue = useMutation({
     mutationFn: () => {
-      if (!orgId) throw new Error("Choose a client");
-      const parsed = lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), taxable: l.taxable }));
-      if (parsed.some((l) => !l.description || !l.unit_price_cents || l.unit_price_cents <= 0)) throw new Error("Every line needs a description and a positive price");
-      return api("/credit-memos", { method: "POST", json: { organization_id: Number(orgId), reason, lines: parsed, invoice_id: invoiceId ? Number(invoiceId) : null } });
+      const bad = check();
+      if (bad) throw new Error(bad);
+      return api<CreditMemo>("/credit-memos", { method: "POST", json: { organization_id: Number(orgId), reason, lines: parsed(), invoice_id: invoiceId ? Number(invoiceId) : null } });
     },
-    onSuccess: () => { setReason(""); setLines([{ ...blankLine }]); setInvoiceId(""); qc.invalidateQueries(); },
+    onSuccess: (m) => {
+      toast({ message: `Issued ${m.number} for ${who}: ${money(m.total_cents)} including tax.` });
+      qc.invalidateQueries();
+      onClose();
+    },
   });
   return (
-    <form className="space-y-3 rounded-lg border border-slate-200 bg-surface p-4" onSubmit={(e) => { e.preventDefault(); issue.mutate(); }}>
-      <h2 className="font-semibold">Issue a credit memo</h2>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Client"><select className={inputCls} required value={orgId} onChange={(e) => { setOrgId(e.target.value); setInvoiceId(""); }}><option value="">Select…</option>{orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
-        <Field label="Reason (shown on the memo)"><input className={inputCls} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        <Field label="Corrects invoice (optional)"><select className={inputCls} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}><option value="">None</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></Field>
-      </div>
-      {lines.map((l, i) => (
-        <div key={i} className="grid gap-2 sm:grid-cols-6">
-          <div className="sm:col-span-3"><Field label={`Line ${i + 1} description`}><input className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></Field></div>
-          <Field label="Quantity"><input className={inputCls} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></Field>
-          <Field label="Unit price ($)"><input className={inputCls} value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></Field>
-          <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} />Taxable</label>
+    <Panel title="Issue credit memo" onClose={onClose}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!check()) setConfirming(true); else issue.mutate(); }}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Client"><select className={inputCls} required value={orgId} onChange={(e) => { setOrgId(e.target.value); setInvoiceId(""); setConfirming(false); }}><option value="">Select…</option>{orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+          <Field label="Reason (shown on the memo)"><input className={inputCls} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Corrects invoice (optional)"><select className={inputCls} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}><option value="">None</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></Field>
         </div>
-      ))}
-      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => setLines([...lines, { ...blankLine }])}>Add line</Button></div>
-      <p className="text-xs text-slate-500">Amounts are positive; the memo reduces what the client owes. Tax uses the client&apos;s rate on taxable lines.</p>
-      <ErrorMsg error={issue.error} />
-      <Button type="submit" disabled={issue.isPending}>Issue credit memo</Button>
-    </form>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-500"><tr><th>Description</th><th className="w-20">Quantity</th><th className="w-32 text-right">Unit price</th><th className="w-20">Taxable</th><th className="w-10"><span className="sr-only">Remove</span></th></tr></thead>
+            <tbody>
+              {lines.map((l, i) => (
+                <tr key={i} className="border-t border-slate-100">
+                  <td className="py-1 pr-2"><input aria-label={`Line ${i + 1} description`} className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
+                  <td className="pr-2"><input aria-label={`Line ${i + 1} quantity`} className={`${inputCls} text-right tabular-nums`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
+                  <td className="pr-2"><input aria-label={`Line ${i + 1} unit price ($)`} inputMode="decimal" className={`${inputCls} text-right tabular-nums`} value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></td>
+                  <td><input type="checkbox" aria-label={`Line ${i + 1} taxable`} checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /></td>
+                  <td>{lines.length > 1 && <button type="button" aria-label={`Remove line ${i + 1}`} className="min-h-11 px-2 text-slate-500 hover:text-red-700 sm:min-h-0" onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => { setLines([...lines, { ...blankLine }]); setConfirming(false); }}>Add line</Button></div>
+        <p className="text-xs text-slate-500">Amounts are positive; the memo reduces what the client owes. {creditNote}.</p>
+        <ErrorMsg error={issue.error} />
+        {confirming ? (
+          <ConfirmInline
+            prompt={`Issue a credit memo to ${who}?`}
+            summary={`${creditNote}. The server works out the tax; the total is shown once issued.`}
+            confirmLabel="Issue credit memo"
+            onConfirm={() => issue.mutate()}
+            onCancel={() => setConfirming(false)}
+          />
+        ) : (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="submit" disabled={issue.isPending}>Issue credit memo</Button>
+            <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          </div>
+        )}
+      </form>
+    </Panel>
   );
 }
 
-function MemoRow({ m }: { m: CreditMemo }) {
+type Confirm = { kind: "void" } | { kind: "unapply"; id: number; amount: number };
+
+function MemoPanel({ m, onClose }: { m: CreditMemo; onClose: () => void }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
-  const [show, setShow] = useState(false);
-  const detail = useQuery({ queryKey: ["credit-memo", m.id], enabled: show, queryFn: () => api<CreditMemoDetail>(`/credit-memos/${m.id}`) });
+  const toast = useToast();
+  const detail = useQuery({ queryKey: ["credit-memo", m.id], queryFn: () => api<CreditMemoDetail>(`/credit-memos/${m.id}`) });
   const [target, setTarget] = useState({ invoice_id: "", amount: "" });
-  const open = useQuery({ queryKey: ["open-invoices", String(m.organization_id)], enabled: show && m.unapplied_cents > 0, queryFn: () => api<Page<Invoice>>(`/invoices?organization_id=${m.organization_id}&payment_status=open&limit=200`) });
+  const open = useQuery({ queryKey: ["open-invoices", String(m.organization_id)], enabled: m.unapplied_cents > 0, queryFn: () => api<Page<Invoice>>(`/invoices?organization_id=${m.organization_id}&payment_status=open&limit=200`) });
   const refresh = () => qc.invalidateQueries();
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [reason, setReason] = useState("");
+  const done = (message: string) => { setConfirm(null); setReason(""); toast({ message }); refresh(); };
   const apply = useMutation({
     mutationFn: () => { const c = parseMoney(target.amount); if (!c) throw new Error("Enter an amount"); return api(`/credit-memos/${m.id}/apply`, { method: "POST", json: { invoice_id: Number(target.invoice_id), amount_cents: c } }); },
-    onSuccess: () => { setTarget({ invoice_id: "", amount: "" }); refresh(); },
+    onSuccess: () => { setTarget({ invoice_id: "", amount: "" }); toast({ message: "Credit applied." }); refresh(); },
   });
-  const voidMemo = useMutation({ mutationFn: (reason: string) => api(`/credit-memos/${m.id}/void`, { method: "POST", json: { reason } }), onSuccess: refresh });
-  const unapply = useMutation({ mutationFn: (v: { id: number; reason: string }) => api(`/credit-memo-applications/${v.id}/void`, { method: "POST", json: { reason: v.reason } }), onSuccess: refresh });
+  const voidMemo = useMutation({ mutationFn: (why: string) => api(`/credit-memos/${m.id}/void`, { method: "POST", json: { reason: why } }), onSuccess: () => done(`${m.number} voided.`) });
+  const unapply = useMutation({ mutationFn: (v: { id: number; reason: string }) => api(`/credit-memo-applications/${v.id}/void`, { method: "POST", json: { reason: v.reason } }), onSuccess: () => done("Application undone.") });
+  const finalize = can(me, "billing:finalize");
   return (
-    <>
-      <tr className={`border-b border-slate-100 ${m.status === "void" ? "text-slate-400 line-through" : ""}`}>
-        <td className="p-2 font-medium">{m.number}</td><td>{m.memo_date}</td><td>{m.organization_name}</td><td>{m.reason}</td>
-        <td className="text-right">{money(m.total_cents)}</td><td className="text-right">{m.unapplied_cents ? money(m.unapplied_cents) : "–"}</td>
-        <td><button className="text-blue-700 hover:underline" onClick={() => setShow(!show)}>{show ? "hide" : "details"}</button></td>
-      </tr>
-      {show && (
-        <tr><td colSpan={7} className="space-y-2 bg-slate-50 p-3 text-sm">
-          {m.status === "void" && <p>Voided: {m.void_reason}</p>}
-          {detail.data?.lines.map((l) => <div key={l.position}>{l.description}: {l.quantity} × {money(l.unit_price_cents)} = {money(l.amount_cents)}{l.tax_cents ? ` + tax ${money(l.tax_cents)}` : ""}</div>)}
-          {detail.data?.applications.map((a) => (
-            <div key={a.id} className={a.voided_at ? "text-slate-400 line-through" : ""}>
-              {money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}
-              {!a.voided_at && can(me, "billing:finalize") && <button className="ml-2 text-red-700 hover:underline" onClick={() => { const why = window.prompt("Reason for undoing this application:"); if (why) unapply.mutate({ id: a.id, reason: why }); }}>undo</button>}
-            </div>
-          ))}
-          {m.status === "active" && can(me, "payment:write") && m.unapplied_cents > 0 && (
-            <div className="flex flex-wrap items-end gap-2">
-              <Field label={`Apply credit (${money(m.unapplied_cents)} available)`}>
-                <select className={inputCls} value={target.invoice_id} onChange={(e) => { const i = open.data?.items.find((x) => String(x.id) === e.target.value); setTarget({ invoice_id: e.target.value, amount: i ? (Math.min(i.balance_cents ?? 0, m.unapplied_cents) / 100).toFixed(2) : "" }); }}>
-                  <option value="">Choose an invoice…</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number} (owes {money(i.balance_cents ?? 0)})</option>)}
-                </select>
-              </Field>
-              <div className="w-28"><Field label="Amount ($)"><input className={inputCls} value={target.amount} onChange={(e) => setTarget({ ...target, amount: e.target.value })} /></Field></div>
-              <Button disabled={!target.invoice_id} onClick={() => apply.mutate()}>Apply</Button>
-            </div>
-          )}
-          <ErrorMsg error={apply.error ?? voidMemo.error ?? unapply.error} />
-          {m.status === "active" && can(me, "billing:finalize") && (
-            <Button variant="danger" onClick={() => { const r = window.prompt("Reason for voiding this credit memo:"); if (r) voidMemo.mutate(r); }}>Void credit memo</Button>
-          )}
-          <p className="text-xs text-slate-400">Issued {fmt(m.created_at)}</p>
-        </td></tr>
-      )}
-    </>
+    <Panel title={`Credit memo ${m.number}`} onClose={onClose}>
+      <div className="space-y-2 text-sm">
+        <p>{money(m.total_cents)} to {m.organization_name} on {fmtDate(m.memo_date)}: {m.reason} {m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
+        {m.status === "void" && <p>Voided: {m.void_reason}</p>}
+        {detail.data?.lines.map((l) => <div key={l.position}>{l.description}: {l.quantity} × {money(l.unit_price_cents)} = {money(l.amount_cents)}{l.tax_cents ? ` + tax ${money(l.tax_cents)}` : ""}</div>)}
+        {detail.data?.applications.map((a) => (
+          <div key={a.id} className={a.voided_at ? "text-slate-400 line-through" : ""}>
+            {money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}
+            {!a.voided_at && finalize && <button type="button" className="ml-2 text-red-700 hover:underline" onClick={() => { setReason(""); setConfirm({ kind: "unapply", id: a.id, amount: a.amount_cents }); }}>Undo</button>}
+          </div>
+        ))}
+        {m.status === "active" && can(me, "payment:write") && m.unapplied_cents > 0 && (
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={`Apply credit (${money(m.unapplied_cents)} available)`}>
+              <select className={inputCls} value={target.invoice_id} onChange={(e) => { const i = open.data?.items.find((x) => String(x.id) === e.target.value); setTarget({ invoice_id: e.target.value, amount: i ? (Math.min(i.balance_cents ?? 0, m.unapplied_cents) / 100).toFixed(2) : "" }); }}>
+                <option value="">Choose an invoice…</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number} (owes {money(i.balance_cents ?? 0)})</option>)}
+              </select>
+            </Field>
+            <MoneyInput label="Amount" value={target.amount} onChange={(v) => setTarget({ ...target, amount: v })} />
+            <Button disabled={!target.invoice_id} onClick={() => apply.mutate()}>Apply</Button>
+          </div>
+        )}
+        <ErrorMsg error={apply.error ?? voidMemo.error ?? unapply.error} />
+        {confirm?.kind === "void" && (
+          <ConfirmInline
+            danger
+            prompt={`Void ${m.number} (${money(m.total_cents)}) for ${m.organization_name}?`}
+            summary={m.applied_cents > 0 ? `${money(m.applied_cents)} applied to invoices is taken off them and those invoices owe it again.` : "It is not applied to any invoice."}
+            reason={{ label: "Reason for voiding", value: reason, onChange: setReason, required: true }}
+            confirmLabel="Void credit memo"
+            onConfirm={() => voidMemo.mutate(reason.trim())}
+            onCancel={() => setConfirm(null)}
+          />
+        )}
+        {confirm?.kind === "unapply" && (
+          <ConfirmInline
+            danger
+            prompt={`Undo the ${money(confirm.amount)} applied from ${m.number}?`}
+            summary={`${money(confirm.amount)} becomes unapplied credit on the memo again.`}
+            reason={{ label: "Reason for undoing", value: reason, onChange: setReason, required: true }}
+            confirmLabel="Undo application"
+            onConfirm={() => unapply.mutate({ id: confirm.id, reason: reason.trim() })}
+            onCancel={() => setConfirm(null)}
+          />
+        )}
+        {m.status === "active" && finalize && !confirm && <Button variant="danger" onClick={() => { setReason(""); setConfirm({ kind: "void" }); }}>Void credit memo</Button>}
+        <p className="text-xs text-slate-400">Issued {fmtDate(m.created_at)}</p>
+      </div>
+    </Panel>
   );
 }

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ToastProvider } from "./components/Toast";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = (role: string, permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "Una User", role, permissions });
@@ -30,7 +31,7 @@ function go(path: string, handlers: Record<string, () => Response>) {
     return Promise.resolve((handlers[key] ?? handlers[url])?.() ?? new Response("{}", { status: 404 }));
   }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -107,7 +108,7 @@ describe("record payment", () => {
 
   it("auto-applies oldest first and says how much becomes credit", async () => {
     go("/billing/payments?new=1&org=1", handlers());
-    const amount = await screen.findByLabelText("Amount received ($)");
+    const amount = await screen.findByLabelText("Amount received");
     await screen.findByText("INV-1");
     fireEvent.change(amount, { target: { value: "120.00" } });
     fireEvent.click(screen.getByRole("button", { name: /Auto-apply/ }));
@@ -119,7 +120,7 @@ describe("record payment", () => {
 
   it("warns when more is applied than was received", async () => {
     go("/billing/payments?new=1&org=1", handlers());
-    fireEvent.change(await screen.findByLabelText("Amount received ($)"), { target: { value: "50.00" } });
+    fireEvent.change(await screen.findByLabelText("Amount received"), { target: { value: "50.00" } });
     await screen.findByText("INV-1");
     fireEvent.change(screen.getByLabelText("Apply to INV-1"), { target: { value: "60.00" } });
     expect(await screen.findByText(/Over-applied by \$10.00/)).toBeInTheDocument();
@@ -129,5 +130,31 @@ describe("record payment", () => {
     go("/billing/payments", { ...handlers(), "/api/v1/auth/me": json(me("read_only", READ)) });
     expect(await screen.findByText(/Record money received/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Record payment" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Record payment" })).not.toBeInTheDocument();
+  });
+
+  it("opens the form from the header button, with today's date, and needs a reason to void", async () => {
+    const posts: string[] = [];
+    const payment = { id: 3, organization_id: 1, organization_name: "Acme Corp", amount_cents: 10000, received_on: "2026-09-01", method: "ach", reference: null, notes: null, status: "active", applied_cents: 4000, refunded_cents: 0, unapplied_cents: 6000, void_reason: null, created_at: "2026-09-01T12:00:00Z" };
+    go("/billing/payments", handlers({
+      "/api/v1/payments?limit=100": json({ items: [payment], total: 1, limit: 100, offset: 0 }),
+      "/api/v1/payments/3": json({ ...payment, applications: [], refunds: [] }),
+      "POST /api/v1/payments/3/void": () => { posts.push("void"); return new Response("{}"); },
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record payment" }));
+    expect(await screen.findByLabelText("Date received")).toHaveValue(new Date().toLocaleDateString("en-CA"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("ACH")).toBeInTheDocument(); // display-case method
+    fireEvent.click(screen.getByRole("button", { name: /Details of \$100.00 payment/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Void payment" }));
+    const group = screen.getByRole("group", { name: "Confirm" });
+    expect(group).toHaveTextContent("Void the $100.00 payment from Acme Corp");
+    expect(group).toHaveTextContent("$40.00 applied to invoices becomes unapplied");
+    const confirm = screen.getByRole("button", { name: "Void payment" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(group).getByLabelText(/^Reason/), { target: { value: "check bounced" } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(posts).toEqual(["void"]));
   });
 });
