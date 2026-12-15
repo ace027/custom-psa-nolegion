@@ -81,6 +81,7 @@ describe("agreement settings", () => {
   const BILL = ["org:read", "billing:read", "billing:write"];
   it("offers all-inclusive only for flat agreements", async () => {
     run("/billing/agreements", BILL, {});
+    fireEvent.click(await screen.findByRole("button", { name: "New agreement" }));
     const type = await screen.findByLabelText("Type");
     expect(screen.queryByLabelText(/All-inclusive/)).not.toBeInTheDocument();
     fireEvent.change(type, { target: { value: "flat" } });
@@ -92,16 +93,17 @@ describe("agreement settings", () => {
 
   it("converts the rollover cap from hours to minutes", async () => {
     const calls = run("/billing/agreements", BILL, { "/api/v1/agreements": (r) => (r.method === "PATCH" ? json({}) : json([agr(1, "block", { rollover: "roll" })])) });
-    const cap = await screen.findByLabelText("Plan 1 rollover cap hours");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Plan 1" }));
+    const cap = await screen.findByLabelText("Rollover cap (hours, optional)");
     fireEvent.change(cap, { target: { value: "2.5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Plan 1 rollover cap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && JSON.parse(c.body!).rollover_cap_minutes === 150)).toBe(true));
   });
 
   it("shows settings read-only without billing:write", async () => {
     run("/billing/agreements", ["org:read", "billing:read"], { "/api/v1/agreements": () => json([agr(1, "block", { rollover: "roll", rollover_cap_minutes: 120 })]) });
-    expect(await screen.findByText(/rolls over, cap 2 h/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Plan 1 unused hours")).not.toBeInTheDocument();
+    expect(await screen.findByText(/Rolls over, cap 2 h/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Plan 1" })).not.toBeInTheDocument();
   });
 });
 

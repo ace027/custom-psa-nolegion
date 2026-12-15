@@ -24,6 +24,7 @@ function mount(path: string, handlers: Record<string, (init?: RequestInit) => Re
 }
 
 async function fillBlock() {
+  fireEvent.click(await screen.findByRole("button", { name: "New agreement" }));
   const type = await screen.findByLabelText("Type");
   await screen.findByRole("option", { name: "Acme" });
   fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "1" } });
@@ -35,6 +36,7 @@ async function fillBlock() {
 describe("block agreements", () => {
   it("shows Included hours and hides quantity for Block hours", async () => {
     mount("/billing/agreements", {});
+    fireEvent.click(await screen.findByRole("button", { name: "New agreement" }));
     fireEvent.change(await screen.findByLabelText("Type"), { target: { value: "block" } });
     expect(screen.getByLabelText("Included hours")).toBeInTheDocument();
     expect(screen.queryByLabelText("Users")).not.toBeInTheDocument();
@@ -73,7 +75,7 @@ describe("block agreements", () => {
       "/api/v1/billing/work-types": json([wt]),
       "/api/v1/billing/work-types/3": (init) => { patches.push(String(init?.body)); return new Response(JSON.stringify(wt)); },
     });
-    fireEvent.click(await screen.findByLabelText("Onsite not covered by blocks"));
+    fireEvent.click(await screen.findByLabelText("Onsite covered by block hours"));
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(JSON.parse(patches[0])).toEqual({ block_covered: false });
   });
