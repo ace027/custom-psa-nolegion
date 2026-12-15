@@ -38,10 +38,15 @@ describe("reminder review queue", () => {
       [PENDING]: json(page([notice()])), "POST /api/v1/billing-notices/7/send": json(notice({ status: "sent" })),
     }, calls);
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Past due invoice")).toBeInTheDocument();
     expect(screen.getByText(/To: pat@acme.com/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByDisplayValue("Past due invoice")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /approve & send/i }));
+    expect(screen.getByText(/Send to pat@acme.com for \$100.00 \(Acme Corp\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /approve & send/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Send email" }));
     await waitFor(() => expect(calls).toContain("POST /api/v1/billing-notices/7/send"));
   });
 
@@ -52,7 +57,9 @@ describe("reminder review queue", () => {
     });
     expect(await screen.findByText(/No billing or primary contact/)).toBeInTheDocument();
     expect(screen.getByText(/Balances have changed/)).toBeInTheDocument();
-    for (const b of screen.getAllByRole("button", { name: /approve & send/i })) expect(b).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /approve & send/i })).toBeNull();
+    for (const b of screen.getAllByRole("button", { name: "Review" })) fireEvent.click(b);
+    expect(screen.getByRole("button", { name: /approve & send/i })).toBeDisabled();
   });
 
   it("needs a reason to dismiss", async () => {
@@ -61,9 +68,10 @@ describe("reminder review queue", () => {
       "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/receivables": json({ as_of: "2026-09-30", rows: [], totals: {} }),
       [PENDING]: json(page([notice()])), "POST /api/v1/billing-notices/7/dismiss": json(notice({ status: "dismissed" })),
     }, calls);
-    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.getByRole("button", { name: /confirm dismiss/i })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Dismiss reason"), { target: { value: "spoke by phone" } });
+    fireEvent.change(screen.getByLabelText(/Dismiss reason/), { target: { value: "spoke by phone" } });
     fireEvent.click(screen.getByRole("button", { name: /confirm dismiss/i }));
     await waitFor(() => expect(calls).toContain("POST /api/v1/billing-notices/7/dismiss"));
   });
@@ -93,6 +101,38 @@ describe("reminder review queue", () => {
       [PENDING]: json(page([notice({ kind: "invoice", stage_name: null, subject: "Invoice INV-2026-0001 from Acme MSP" })])),
     });
     expect(await screen.findByText("Invoice")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Invoice INV-2026-0001 from Acme MSP")).toBeInTheDocument();
+    expect(screen.getByText("Invoice INV-2026-0001 from Acme MSP")).toBeInTheDocument();
+  });
+
+  it("shows a count on each segment and confirms a bulk send", async () => {
+    const calls: string[] = [];
+    const base = "/api/v1/billing-notices?status=";
+    go("/billing/reminders", {
+      "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/receivables": json({ as_of: "2026-09-30", rows: [], totals: {} }),
+      [PENDING]: json(page([notice(), notice({ id: 8, organization_name: "Beta LLC", total_due_cents: 5000 })])),
+      [`${base}pending&limit=1`]: json({ items: [], total: 2, limit: 1, offset: 0 }), [`${base}sent&limit=1`]: json({ items: [], total: 24, limit: 1, offset: 0 }),
+      [`${base}dismissed&limit=1`]: json({ items: [], total: 3, limit: 1, offset: 0 }), [`${base}expired&limit=1`]: json({ items: [], total: 0, limit: 1, offset: 0 }),
+      "POST /api/v1/billing-notices/send": json([]),
+    }, calls);
+    expect(await screen.findByRole("button", { name: "Pending review 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Sent 24" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Expired 0" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Select all ready" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send 2 selected" }));
+    expect(screen.getByText(/Send 2 emails totalling \$150.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Beta LLC \$50.00/)).toBeInTheDocument();
+    expect(calls).not.toContain("POST /api/v1/billing-notices/send");
+    fireEvent.click(screen.getByRole("button", { name: "Send 2" }));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/billing-notices/send"));
+  });
+
+  it("names the overdue clients when nothing is pending", async () => {
+    go("/billing/reminders", {
+      "/api/v1/auth/me": json(me("billing", BILL)),
+      "/api/v1/receivables": json({ as_of: "2026-09-30", rows: [{ organization_name: "Acme Corp", overdue_invoice_count: 2 }, { organization_name: "Calm Co", overdue_invoice_count: 0 }], totals: {} }),
+      [PENDING]: json(page([])),
+    });
+    expect(await screen.findByText(/1 client has overdue invoices: Acme Corp/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prepare reminders" })).toBeInTheDocument();
   });
 });
