@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Requires a FRESHLY seeded database (python -m app.seed): it starts and finalizes the run for
-// the current month, which can only happen once per month.
+// Requires a FRESHLY seeded database (python -m app.seed): the seed leaves a draft run for the
+// current month, which this test reviews and finalizes (once per seed).
 test("monthly billing run: build, review, adjust, re-review, finalize, PDF", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Email").fill("billing@example.com");
@@ -9,10 +9,11 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.getByRole("link", { name: "Monthly runs", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Monthly runs" })).toBeVisible();
 
-  // start the run for the current month (the panel preselects it)
+  // the start panel explains itself; the seeded current-month draft is the run to work on
   await page.getByRole("button", { name: "Start billing run" }).click();
   await expect(page.getByText("Nothing is sent or numbered until you finalize.")).toBeVisible();
-  await page.getByRole("button", { name: "Start run" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("row").filter({ hasText: "Draft" }).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: /^[A-Z][a-z]+ \d{4} run/ })).toBeVisible();
   for (const client of ["Contoso Dental", "Fabrikam Engineering", "Northwind Legal"]) {
     await expect(page.getByRole("cell", { name: client })).toBeVisible();
@@ -26,7 +27,7 @@ test("monthly billing run: build, review, adjust, re-review, finalize, PDF", asy
   await page.getByLabel("Add a line (or a credit)").fill("Goodwill credit");
   await page.getByLabel("Unit price").fill("-10.00");
   await page.getByRole("button", { name: "Add line" }).click();
-  await expect(page.getByRole("cell", { name: "Goodwill credit" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Goodwill credit" }).first()).toBeVisible(); // table row (the phone card is hidden)
   await page.getByRole("link", { name: "Open billing run" }).click();
   await expect(page.getByRole("button", { name: "Mark reviewed" })).toBeVisible(); // review was invalidated
 
