@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Quote, api, crmApi } from "../../api";
 import { can, useMe } from "../../auth";
 import { money, parseMoney, percent } from "../../money";
+import ConfirmInline from "../../components/ConfirmInline";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 import { Badge } from "./QuotesList";
 
@@ -53,6 +54,7 @@ export default function QuotePage() {
   const [reason, setReason] = useState("");
   const [priceError, setPriceError] = useState("");
   const [note, setNote] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [email, setEmail] = useState(false);
   const [to, setTo] = useState("");
   const [start, setStart] = useState("");
@@ -63,6 +65,8 @@ export default function QuotePage() {
   });
   const q = quote.data;
   if (!q) return <ErrorMsg error={quote.error} />;
+  const changes = q.snapshot.factors.filter((f) => f.applies && f.bp > 0);
+  const nothing = q.snapshot.factors.filter((f) => !(f.applies && f.bp > 0));
   const adjusted = q.final_price_cents !== q.computed_price_cents;
   const editable = ["draft", "needs_approval", "approved"].includes(q.status);
   const adjust = () => {
@@ -101,12 +105,14 @@ export default function QuotePage() {
           </tbody>
         </table>
         <ul className="mt-3 space-y-1 text-sm">
-          {q.snapshot.factors.map((f) => (
-            <li key={f.key} className={f.applies ? "" : "text-slate-400"}>
-              <b>{f.applies ? `+${percent(f.bp)}` : "no uplift"}</b> {f.label}: {f.reason}
-            </li>
-          ))}
+          {changes.map((f) => <li key={f.key}><b>+{percent(f.bp)}</b> {f.label}: {f.reason}</li>)}
         </ul>
+        {nothing.length > 0 && (
+          <details className="mt-2 text-sm text-slate-500">
+            <summary className="cursor-pointer">{nothing.length} {nothing.length === 1 ? "check" : "checks"} added nothing</summary>
+            <ul className="mt-1 space-y-1">{nothing.map((f) => <li key={f.key}>{f.label}: {f.reason}</li>)}</ul>
+          </details>
+        )}
         <p className="mt-2 text-sm text-slate-600">Total uplift {percent(q.uplift_bp)} (uplifts add). Computed price {money(q.computed_price_cents)}.</p>
         <p className="mt-1 text-sm"><Link className="text-blue-700 hover:underline" to={`/quotes/surveys/${q.survey_id}`}>View the survey</Link></p>
       </Card>
@@ -160,7 +166,8 @@ export default function QuotePage() {
           {write && ["sent", "declined", "draft", "needs_approval", "approved"].includes(q.status) && (
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <Button variant="secondary" onClick={() => act.mutate({ path: "/revise" })}>Revise at today's rates</Button>
-              {q.status !== "declined" && <Button variant="danger" onClick={() => { if (window.confirm("Cancel this quote?")) act.mutate({ path: "/cancel", json: {} }); }}>Cancel quote</Button>}
+              {q.status !== "declined" && !confirmCancel && <Button variant="danger" onClick={() => setConfirmCancel(true)}>Cancel quote</Button>}
+              {confirmCancel && <ConfirmInline danger prompt={`Cancel quote ${q.number} for ${q.organization_name}? This cannot be undone.`} confirmLabel="Cancel quote" onConfirm={() => { setConfirmCancel(false); act.mutate({ path: "/cancel", json: {} }); }} onCancel={() => setConfirmCancel(false)} />}
             </div>
           )}
           {["accepted", "cancelled"].includes(q.status) && <p className="text-sm text-slate-500">This quote is closed.</p>}

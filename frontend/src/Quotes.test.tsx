@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -49,7 +49,7 @@ describe("quotes", () => {
     expect(await screen.findByTestId("price")).toHaveTextContent("$1,575.00");
     expect(screen.getByText(/5 of 9 priced devices \(56%\) are out of warranty/)).toBeInTheDocument();
     expect(screen.getByText("+25%")).toBeInTheDocument();
-    expect(screen.getByText("no uplift")).toBeInTheDocument();
+    expect(screen.getByText("1 check added nothing")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve for sending" })).toBeInTheDocument();
   });
 
@@ -70,6 +70,21 @@ describe("quotes", () => {
     await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/quotes/7/approve" && c.init?.method === "POST")).toBe(true));
   });
 
+  it("cancelling a quote needs a confirmation", async () => {
+    go("/quotes/7", "tech", { "/api/v1/quotes/7": json(quote()), "POST /api/v1/quotes/7/cancel": json(quote({ status: "cancelled" })) });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel quote" }));
+    expect(calls.some((c) => c.url.endsWith("/cancel"))).toBe(false);
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm" })).getByRole("button", { name: "Cancel quote" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/quotes/7/cancel" && c.init?.method === "POST")).toBe(true));
+  });
+
+  it("lists only uplifts that change the price and collapses the rest", async () => {
+    go("/quotes/7", "tech", { "/api/v1/quotes/7": json(quote()) });
+    await screen.findByTestId("price");
+    expect(screen.getByText("+25%")).toBeInTheDocument();
+    expect(screen.getByText("1 check added nothing").closest("details")).not.toHaveAttribute("open");
+  });
+
   it("read-only users see the quote but no actions", async () => {
     go("/quotes/7", "read_only", { "/api/v1/quotes/7": json(quote({ status: "approved" })) });
     await screen.findByTestId("price");
@@ -85,6 +100,26 @@ describe("quotes", () => {
       const c = calls.find((x) => x.url === "/api/v1/quotes/7/accept");
       expect(JSON.parse(String(c?.init?.body))).toEqual({ start_date: "2026-11-01" });
     });
+  });
+});
+
+const zeroRates = { per_user_rate_cents: 0, workstation_rate_cents: 0, server_rate_cents: 0, network_rate_cents: 0, other_rate_cents: 0, hardware_uplift_bp: 0, server_uplift_bp: 0, legacy_app_uplift_bp: 0, term_months: 12, valid_days: 30, agreement_taxable: false, intro_text: null };
+
+describe("quotes list", () => {
+  const h = { "/api/v1/quotes": json([quote()]), "/api/v1/surveys": json([]) };
+  it("warns and links to the rate card when every base rate is $0", async () => {
+    go("/quotes", "tech", { ...h, "/api/v1/quotes/settings": json(zeroRates) });
+    expect(await screen.findByRole("link", { name: "Set your rate card before pricing quotes" })).toHaveAttribute("href", "/quotes/rates");
+  });
+  it("shows no warning once a rate is set", async () => {
+    go("/quotes", "tech", { ...h, "/api/v1/quotes/settings": json({ ...zeroRates, per_user_rate_cents: 100 }) });
+    await screen.findByRole("link", { name: "Q-7" });
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/quotes/settings")).toBe(true));
+    expect(screen.queryByText(/Set your rate card/)).toBeNull();
+  });
+  it("flags an expired quote", async () => {
+    go("/quotes", "tech", { "/api/v1/quotes": json([quote({ is_expired: true, status: "sent" })]), "/api/v1/surveys": json([]) });
+    expect(await screen.findByText("Expired")).toBeInTheDocument();
   });
 });
 
@@ -119,8 +154,22 @@ describe("survey form", () => {
       "/api/v1/agreements?organization_id=3": json([]),
     });
     expect(await screen.findByRole("button", { name: "Create quote" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Users")).toBeDisabled();
+    expect(screen.queryByLabelText("Users")).toBeNull();
+    expect(screen.getByText("Workstation (1)")).toBeInTheDocument();
+    expect(screen.getByText("PC1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("warns on the pricing step when every base rate is $0", async () => {
+    go("/quotes/surveys/5", "tech", {
+      "/api/v1/surveys/5": json(survey({ status: "completed" })),
+      "/api/v1/quotes?organization_id=3": json([]),
+      "/api/v1/organizations/3": json({ id: 3, name: "Newco", status: "prospect" }),
+      "/api/v1/agreements?organization_id=3": json([]),
+      "/api/v1/quotes/settings": json(zeroRates),
+    });
+    expect(await screen.findByRole("link", { name: "Set your rate card before pricing quotes" })).toHaveAttribute("href", "/quotes/rates");
   });
 });
 
@@ -128,9 +177,9 @@ describe("rate card", () => {
   const settings = { per_user_rate_cents: 10000, workstation_rate_cents: 2000, server_rate_cents: 10000, network_rate_cents: 0, other_rate_cents: 0, hardware_uplift_bp: 2500, server_uplift_bp: 0, legacy_app_uplift_bp: 1500, term_months: 12, valid_days: 30, agreement_taxable: false, intro_text: null };
   it("shows percentages and is read-only for non-admins", async () => {
     go("/quotes/rates", "tech", { "/api/v1/quotes/settings": json(settings) });
-    expect(await screen.findByLabelText("Hardware uplift")).toHaveValue("25");
-    expect(screen.getByLabelText("Legacy application uplift")).toHaveValue("15");
-    expect(screen.getByLabelText("Hardware uplift")).toBeDisabled();
+    expect(await screen.findByText("25 %")).toBeInTheDocument();
+    expect(screen.getByText("15 %")).toBeInTheDocument();
+    expect(screen.getByText(/Read only. Ask an admin/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save rate card" })).toBeNull();
   });
   it("an admin saves dollars and percentages as cents and basis points", async () => {
