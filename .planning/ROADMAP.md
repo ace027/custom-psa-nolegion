@@ -309,5 +309,5 @@
 | 20 | 10 | 10 | Complete |
 | 21 | 8 | 8 | Complete |
 | 22 | 8 | 8 | Complete |
-| 23 | 1 | 0 | Pending |
+| 23 | 2 | 0 | Planned |
 | 24 | 1 | 0 | Pending |
