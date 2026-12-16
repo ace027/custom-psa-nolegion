@@ -108,11 +108,12 @@ function RecordPayment({ initialOrg, initialInvoice, onClose }: { initialOrg: st
   });
   // preselect the invoice we came from, once, when its list has loaded
   const [seeded, setSeeded] = useState(false);
-  if (!seeded && initialInvoice && invoices.some((i) => String(i.id) === initialInvoice)) {
-    const inv = invoices.find((i) => String(i.id) === initialInvoice)!;
+  const seedInvoice = initialInvoice ? invoices.find((i) => String(i.id) === initialInvoice) : undefined;
+  if (!seeded && seedInvoice) {
+    const balance = ((seedInvoice.balance_cents ?? 0) / 100).toFixed(2);
     setSeeded(true);
-    setAmount(((inv.balance_cents ?? 0) / 100).toFixed(2));
-    setAlloc({ [inv.id]: ((inv.balance_cents ?? 0) / 100).toFixed(2) });
+    setAmount(balance);
+    setAlloc({ [seedInvoice.id]: balance });
   }
   return (
     <Panel title="Record payment" onClose={onClose}>
