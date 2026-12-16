@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useRef, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useAllOrgs } from "../../lookups";
 import { Asset, AppSettings, InventoryItem, InventoryStatus, Organization, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
 import { money } from "../../money";
@@ -42,8 +43,7 @@ export default function Inventory() {
     (el.isConnected ? el : pageRef.current)?.focus();
   }, [delivering, confirm]);
   const settings = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { default_markup_bp: number }>("/settings") });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations?limit=200") });
-  const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
+  const orgList = useAllOrgs();
   const q = useQuery({
     queryKey: ["procurement", "inventory", status, f.org, f.q],
     queryFn: () => procurement.inventory({ status, organization_id: f.org ? Number(f.org) : "", q: f.q.trim() }),

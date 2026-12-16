@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Opportunity, Organization, Stage, api, crmApi } from "../../api";
+import { useAllOrgs } from "../../lookups";
+import { Opportunity, Stage, crmApi } from "../../api";
 import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
 import MoneyInput from "../../components/MoneyInput";
@@ -108,8 +109,7 @@ function OppCard({ o, stages, write }: { o: Opportunity; stages: Stage[]; write:
 function NewOpportunity({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
-  const list = (Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? []).filter((x) => !x.archived_at);
+  const list = useAllOrgs().filter((x) => !x.archived_at);
   const [org, setOrg] = useState("");
   const [name, setName] = useState("");
   const [monthly, setMonthly] = useState("");

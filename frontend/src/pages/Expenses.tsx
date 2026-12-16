@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { Expense, Lookup, Organization, api } from "../api";
+import { useAllOrgs } from "../lookups";
+import { Expense, Lookup, api } from "../api";
 import ConfirmInline from "../components/ConfirmInline";
 import FilePicker from "../components/FilePicker";
 import PageHeader from "../components/PageHeader";
@@ -26,8 +27,7 @@ export default function Expenses() {
   const [confirming, setConfirming] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["expenses"], queryFn: () => api<Expense[]>("/expenses") });
   const cats = useQuery({ queryKey: ["lookup", "expense-categories"], queryFn: () => api<Lookup[]>("/expense-categories") });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
-  const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
+  const orgList = useAllOrgs();
   const [f, setF] = useState(blank());
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

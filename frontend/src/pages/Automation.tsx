@@ -2,12 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
   AutomationRule,
-  Organization,
   RuleAction,
   RuleBody,
   RuleCondition,
   RuleTestResult,
-  api,
   archiveRule,
   createRule,
   listRuleRuns,
@@ -16,7 +14,7 @@ import {
   testRule,
   updateRule,
 } from "../api";
-import { useLookups } from "../lookups";
+import { useAllOrgs, useLookups } from "../lookups";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 
 const TRIGGERS: [string, string][] = [
@@ -86,12 +84,8 @@ const blank = (): Draft => ({ id: null, name: "", trigger: "ticket.created", ena
 type Opt = [string, string];
 function useOptions() {
   const l = useLookups();
-  const orgs = useQuery({
-    queryKey: ["orgs-all"],
-    queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations"),
-  });
+  const orgList = useAllOrgs();
   const hooks = useQuery({ queryKey: ["webhooks"], queryFn: listWebhooks });
-  const orgList = Array.isArray(orgs.data) ? orgs.data : (orgs.data?.items ?? []);
   const lk = (rows: { id: number; name: string }[]): Opt[] => rows.map((r) => [String(r.id), r.name]);
   const byKind: Record<string, Opt[]> = {
     org: lk(orgList),

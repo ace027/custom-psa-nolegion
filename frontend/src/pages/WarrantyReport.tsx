@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Asset, Organization, Page, WARRANTY_LABEL, WarrantyReport as Report, WarrantyState, api } from "../api";
+import { useAllOrgs } from "../lookups";
+import { Asset, WARRANTY_LABEL, WarrantyReport as Report, WarrantyState, api } from "../api";
 import DataTable, { Column } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import PageHeader from "../components/PageHeader";
@@ -19,7 +20,7 @@ export default function WarrantyReport() {
   const [f, set, reset] = useUrlState({ org: "", within: "", status: "" });
   const qs = new URLSearchParams({ ...(f.org ? { organization_id: f.org } : {}), ...(f.within ? { within_days: f.within } : {}), ...(f.status ? { status: f.status } : {}) }).toString();
   const suffix = qs ? `?${qs}` : "";
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Page<Organization>>("/organizations?limit=200") });
+  const orgList = useAllOrgs();
   const q = useQuery({ queryKey: ["warranty", qs], queryFn: () => api<Report>(`/reports/warranty${suffix}`) });
   const rows = q.data?.rows ?? [];
   const summary = q.data
@@ -46,7 +47,7 @@ export default function WarrantyReport() {
         <Field label="Client">
           <select className={inputCls} value={f.org} onChange={(e) => set({ org: e.target.value })}>
             <option value="">All clients</option>
-            {orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            {orgList.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </Field>
         <Field label="Expiring within">

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Organization, PO_STATUS_LABEL, PoLineInput, PoStatus, Product, PurchaseOrder, api, bpPercent, procurement } from "../../api";
+import { useAllOrgs } from "../../lookups";
+import { PO_STATUS_LABEL, PoLineInput, PoStatus, Product, PurchaseOrder, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
 import { money, parseMoney } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
@@ -82,9 +83,8 @@ function NewPo({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const vendors = useQuery({ queryKey: ["procurement", "vendors", false], queryFn: () => procurement.vendors(false) });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations?limit=200") });
   const products = useQuery({ queryKey: ["products"], queryFn: () => api<Product[]>("/products"), enabled: can(me, "billing:read") });
-  const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
+  const orgList = useAllOrgs();
   const [f, setF] = useState({ vendor_id: "", organization_id: "", expected_on: "", vendor_reference: "", notes: "" });
   const [lines, setLines] = useState<LineDraft[]>([{ ...blankLine }]);
   const [bad, setBad] = useState("");
