@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 21 of 13 (executing)
-- **Status**: Phase 21 executing — Plan 21-08 complete
-- **Last Activity**: Plan 21-08 execution (2026-12-15)
+- **Status**: Phase 21 executing — Plan 21-06 complete
+- **Last Activity**: Plan 21-06 execution (2026-12-16)
 
 ## Progress
 ```
-[##################..] 94% — 80/85 plans complete
+[###################.] 96% — 82/85 plans complete
 ```
 
 ## Recent Decisions
@@ -236,3 +236,5 @@ Run `/triad:build` to execute Phase 21: UI review: billing and finance
 - Plan 21-06 (Wave 2): Billing reports — PARTIAL: Reports is now split into URL sub-tabs with one shared range, and its own tests pass. The full vitest run has 4 failures, all in `frontend/src/BillingSetup.test.tsx`, which belongs to a parallel plan.
 - Plan 21-07 (Wave 3): Receivables, payments, credit memos and late fees — Complete
 - Plan 21-08 (Wave 3): Client emails — Complete
+- Plan 21-05 (Wave 2): Agreements, products and rates — Complete
+- Plan 21-06 (Wave 2): Billing reports — Complete
