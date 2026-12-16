@@ -487,16 +487,22 @@ Header: deal name, "Qualify · 10%" badge, "New" (kind). Cards: Details (client,
 - **O2.** The Deal form saves only on Save, with no sign that it saved. Proposal A: autosave with SaveStatus and Undo, as agreed for the client page (B5). B: keep Save and add SaveStatus.
 - **O3.** Kind "New" reads as a status. Proposal: a label map (S3) badge "New business" / "Renewal".
 
+**Agreed (2026-12-16):** O1 A: Move to ▾ in the header, Stage card dropped; O2 A: autosave with SaveStatus and Undo; O3 kind badge via the label map.
+
 ### Quote detail (/quotes/:id)
 Cards: Monthly flat fee ($1,800.00, PDF link, opportunity), How the price is built (per-line rates, base, uplift checks), Adjust the price (new price + required reason), Next step (Approve for sending; Revise at today's rates; Cancel quote).
 - **Q1.** The status shows as plain "draft". Proposal: the agreed quote status badges.
 - **Q2.** Uplift checks that do not apply still print ("no uplift Hardware out of warranty: 2 of 14…", "+0% Legacy…"). Proposal A: list only uplifts that change the price, then one muted line "3 checks added nothing" that expands. B: keep every line.
 - **Q3.** "Cancel quote" acts on one click next to "Revise". Proposal: Cancel behind ConfirmInline; Approve stays primary.
 
+**Agreed (2026-12-16):** Q1 status badge; Q2 A: only uplifts that change the price, plus an expandable 'N checks added nothing' line; Q3 Cancel quote behind ConfirmInline.
+
 ### Site survey (/quotes/surveys/:id)
 A completed survey still renders the full edit form, disabled: 14 device cards with selects, dates and "Remove" links, about 3,200 px tall at desktop width.
 - **SV1.** Proposal A: a completed survey shows a read-only summary: the environment line (14 users, 1 site, notes), a device table (Type, Name, Make/model, Warranty ends, Status, Covered) grouped by type with counts, and apps. Phones get cards. The edit form only shows while the survey is open. B: keep the disabled form.
 - **SV2.** While a survey is open, each device takes a 2-row card. Proposal A: one compact row per device on desktop (cards stay on phones, where surveys are done on site). B: keep cards everywhere.
+
+**Agreed (2026-12-16):** SV1 A: read-only summary for completed surveys (cards on phones); SV2 A: compact row per device on desktop while open, cards on phones.
 
 ### Purchase order detail (/procurement/purchase-orders/:id)
 Header: "Draft #1", Draft badge, Order, Cancel order. Details card; Lines table (description, received/ordered, unit cost, markup, flags, Remove).
@@ -504,6 +510,11 @@ Header: "Draft #1", Draft badge, Order, Cancel order. Details card; Lines table 
 - **P2.** The lines table is misaligned at desktop (Unit cost runs into Markup) and clipped on phones. Already agreed: compact line table. Proposal adds: Markup shows the effective rate ("20 % hardware rule" / "15 % default") instead of "Rules"; flags become small badges.
 - **P3.** "Cancel order" acts on one click; dates show as ISO (2026-12-22). Proposal: ConfirmInline on Cancel order; dates through the shared date format.
 
+**Agreed (2026-12-16):** P1 fix (organization_name on the detail response); P2 compact table, effective markup rate, flag badges; P3 ConfirmInline on Cancel order, shared date format.
+
 ### Vendors (/procurement → Vendors)
 Name, Account, Contact (email), Website, Edit, Archive. Already agreed: its own URL `/procurement/vendors`.
 - **V1.** Proposal A: DataTable with Name, Account, Contact (email and phone in one cell), open-PO count; Edit and Archive in a ⋯ menu, Archive with Undo. B: keep the plain table, add ConfirmInline on Archive.
+
+**Agreed (2026-12-16):** V1 A: DataTable with combined contact (email and phone) and open-PO count; Edit and Archive in a ⋯ menu, Archive with Undo; own URL /procurement/vendors.
+
