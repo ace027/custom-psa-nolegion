@@ -4416,6 +4416,7 @@
         "type": "object"
       },
       "ForecastBucket": {
+        "description": "Money columns leave out renewal amounts the viewer may not see (no invoice:read);\ncount still includes those opportunities.",
         "properties": {
           "contract_value_cents": {
             "title": "Contract Value Cents",
@@ -8235,8 +8236,16 @@
             "title": "Lost Reason"
           },
           "monthly_cents": {
-            "title": "Monthly Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a renewal opportunity for viewers without invoice:read (the amount is copied from the agreement)",
+            "title": "Monthly Cents"
           },
           "name": {
             "title": "Name",
@@ -12151,6 +12160,17 @@
             ],
             "title": "Organization Id"
           },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
           "status": {
             "enum": [
               "draft",
@@ -12161,6 +12181,12 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "total_cost_cents": {
+            "default": 0,
+            "description": "Sum of quantity x unit cost over the lines; no tax or freight",
+            "title": "Total Cost Cents",
+            "type": "integer"
           },
           "updated_at": {
             "format": "date-time",
@@ -27092,6 +27118,68 @@
         ]
       }
     },
+    "/api/v1/crm/renewals/{reminder_id}/reopen": {
+      "post": {
+        "operationId": "reopen_renewal_api_v1_crm_renewals__reminder_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reminder_id",
+            "required": true,
+            "schema": {
+              "title": "Reminder Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen a dismissed renewal reminder (undo a dismiss)",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
     "/api/v1/crm/stages": {
       "get": {
         "operationId": "list_stages_api_v1_crm_stages_get",
@@ -32069,7 +32157,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Archive an organization (soft delete)",
+        "summary": "Archive an organization (soft delete; admins only)",
         "tags": [
           "organizations"
         ]
@@ -33116,7 +33204,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Restore an archived organization",
+        "summary": "Restore an archived organization (admins only)",
         "tags": [
           "organizations"
         ]

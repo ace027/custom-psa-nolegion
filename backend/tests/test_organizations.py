@@ -107,6 +107,19 @@ def test_only_portal_admins_set_the_tenant_id(admin, make_org, login):
     assert tech.patch(url, json={"entra_tenant_id": None}).json()["entra_tenant_id"] is None
 
 
+def test_only_admins_archive_a_client_but_techs_still_edit_it(admin, make_org, login):
+    org = make_org("Acme Corp")
+    tech = login("tech", "tech@example.com")
+    url = f"/api/v1/organizations/{org['id']}"
+    assert tech.post(f"{url}/archive").status_code == 403
+    assert admin.post(f"{url}/archive").json()["archived_at"]
+    assert tech.post(f"{url}/unarchive").status_code == 403
+    assert admin.post(f"{url}/unarchive").json()["archived_at"] is None
+    assert tech.patch(url, json={"notes": "Edited by a tech"}).status_code == 200
+    assert "org:archive" in admin.get("/api/v1/auth/me").json()["permissions"]
+    assert "org:archive" not in tech.get("/api/v1/auth/me").json()["permissions"]
+
+
 def test_contact_entra_link_flag_and_unlink(admin, make_org, owner):
     from sqlalchemy import text
 

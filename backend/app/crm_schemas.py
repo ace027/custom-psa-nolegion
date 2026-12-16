@@ -114,7 +114,10 @@ class OpportunityOut(_ORM):
     probability_bp: int
     owner_id: int | None
     owner_name: str | None = None
-    monthly_cents: int
+    monthly_cents: int | None = Field(
+        description="Null on a renewal opportunity for viewers without invoice:read "
+        "(the amount is copied from the agreement)"
+    )
     term_months: int
     expected_close_date: date | None
     quote_id: int | None
@@ -155,6 +158,9 @@ class StageOut(_ORM):
 
 # ---- forecast ----
 class ForecastBucket(BaseModel):
+    """Money columns leave out renewal amounts the viewer may not see (no invoice:read);
+    count still includes those opportunities."""
+
     key: str
     label: str
     count: int

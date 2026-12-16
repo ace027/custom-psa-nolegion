@@ -107,6 +107,11 @@ def get_po(ctx: Ctx, po_id: int, *, lock: bool = False) -> PurchaseOrder:
     return po
 
 
+def po_total_cents(po: PurchaseOrder) -> int:
+    """Quantity x unit cost over the lines, in integer cents; no tax or freight."""
+    return sum(line.quantity * line.unit_cost_cents for line in po.lines)
+
+
 def list_pos(
     ctx: Ctx,
     status: str | None = None,

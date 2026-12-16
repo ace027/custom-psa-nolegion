@@ -124,6 +124,7 @@ class PurchaseOrderOut(_ORM):
     vendor_id: int
     vendor_name: str | None = None
     organization_id: int | None
+    organization_name: str | None = None
     status: POStatus
     ordered_on: date | None
     expected_on: date | None
@@ -133,6 +134,9 @@ class PurchaseOrderOut(_ORM):
     created_at: datetime
     updated_at: datetime
     lines: list[PurchaseOrderLineOut] = []
+    total_cost_cents: int = Field(
+        default=0, description="Sum of quantity x unit cost over the lines; no tax or freight"
+    )
 
 
 # ---- receiving, inventory, delivery ----

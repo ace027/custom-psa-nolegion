@@ -16,6 +16,8 @@ A vendor has a name, account number, email, phone, website and notes. Add and ed
 | Received | Every line fully received | Read only |
 | Cancelled | Dropped | Read only |
 
+Every purchase order in the API carries `total_cost_cents`: quantity x unit cost summed over its lines, in whole cents, with no tax or freight (0 for a PO with no lines). The client name comes as `organization_name` on the list and the detail. The browser shows these and does no money maths.
+
 A line is either a catalog product (description, unit cost and taxable default from the product) or free text (description and unit cost required). Each line also has: quantity, **serialised** (each unit has its own serial number), **billable** (becomes a client charge) and an optional markup percent. A PO may name a client; its stock is then reserved for that client and its billable lines are **billed when the PO is ordered** (one charge per line, for the full quantity; cancelling the order voids them while uninvoiced). Billable stock bought with no client is billed when delivered.
 
 ## Receiving and serial numbers

@@ -2,6 +2,7 @@
 
 ORG_READ = "org:read"
 ORG_WRITE = "org:write"  # organizations, sites, contacts
+ORG_ARCHIVE = "org:archive"  # archive / restore a client (admins; techs keep org:write)
 USER_READ = "user:read"
 USER_MANAGE = "user:manage"
 AUDIT_READ = "audit:read"
@@ -76,6 +77,7 @@ MATRIX: dict[str, frozenset[str]] = {
             PROCUREMENT_READ,
             SERVICE_CONFIGURE,
             ORG_WRITE,
+            ORG_ARCHIVE,
             USER_MANAGE,
             AUDIT_READ,
             TICKET_WRITE,

@@ -23,6 +23,8 @@ An opportunity belongs to a client and has a name, a kind, an owner, a monthly a
 - **renewal**: created by the renewal scan for an agreement that is ending.
 - **upsell**: more services for an existing client.
 
+A renewal opportunity's monthly amount is copied from the agreement, which is finance data. Roles without `invoice:read` (tech, read-only) get `monthly_cents: null` for renewal opportunities in the list, the detail and every write response, and a `monthly_cents` they send in a PATCH to a renewal is ignored. New and upsell amounts stay visible to everyone with `crm:read`.
+
 Move a deal with the stage select on its card (or on the opportunity page). Moving to a lost stage needs a reason; the form will not send without one. A closed (won or lost) opportunity is read-only until moved back to an open stage.
 
 ## Linking a quote
@@ -37,6 +39,8 @@ Only open opportunities are forecast, grouped by expected close month. Past date
 - **Contract value** = monthly x term in months, per opportunity, summed.
 - **Won this month / this quarter** = monthly amounts of opportunities won in that period (business time zone).
 
+For roles without `invoice:read`, renewal opportunities still count in each bucket's `count`, but add nothing to monthly, weighted, contract value or the won totals.
+
 Example: $1,500.00 a month at 50% weighs $750.00 and has a contract value of $18,000.00 over 12 months.
 
 ## Renewals
@@ -44,12 +48,13 @@ The worker scans agreements that have an end date. Settings > Sales holds:
 - **Renewal reminder days**: up to 5 different numbers of days before the end date (for example 90, 60, 30).
 - **Renewal reminder email**: where the reminder email goes. Blank means no email.
 
-When today reaches the end date minus a reminder day, the scan creates one reminder for that agreement and day (never twice) and, if the agreement has no open renewal opportunity, creates one (kind renewal, closing on the end date, monthly amount from the agreement, 12-month term). It queues one email per new reminder when an address is set. Reminders show on Sales > Renewals and the Dashboard "Renewals due" card, nearest end date first. A reminder becomes done when its renewal opportunity is won or lost. **Dismiss** removes a reminder you do not need.
+When today reaches the end date minus a reminder day, the scan creates one reminder for that agreement and day (never twice) and, if the agreement has no open renewal opportunity, creates one (kind renewal, closing on the end date, monthly amount from the agreement, 12-month term). It queues one email per new reminder when an address is set. Reminders show on Sales > Renewals and the Dashboard "Renewals due" card, nearest end date first. A reminder becomes done when its renewal opportunity is won or lost. **Dismiss** removes a reminder you do not need. **Reopen** (`POST /api/v1/crm/renewals/{id}/reopen`, the Undo for a dismiss) sets a dismissed reminder back to open; reopening one that is not dismissed answers 409. Both are audited (`renewal_reminder.dismiss`, `renewal_reminder.reopen`).
 
 ## Permissions
 | Action | Permission |
 | --- | --- |
 | See leads, pipeline, forecast, renewals, the client Opportunities card | `crm:read` |
-| Add or edit leads and opportunities, convert, move stages, link quotes, dismiss reminders | `crm:write` |
+| See or change a renewal opportunity's amount | `crm:read` / `crm:write` plus `invoice:read` |
+| Add or edit leads and opportunities, convert, move stages, link quotes, dismiss and reopen reminders | `crm:write` |
 | Edit stages | `config:manage` |
 | Renewal days and email | `config:manage` (Settings) |

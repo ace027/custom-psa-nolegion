@@ -237,7 +237,7 @@ def list_reminders(ctx: Ctx, status: str | None = None) -> list[dict]:
     ]
 
 
-def dismiss(ctx: Ctx, reminder_id: int) -> dict:
+def _set_status(ctx: Ctx, reminder_id: int, current: str, new: str, action: str) -> dict:
     reminder = ctx.db.execute(
         ctx.scope.apply(
             select(RenewalReminder).where(RenewalReminder.id == reminder_id),
@@ -246,18 +246,27 @@ def dismiss(ctx: Ctx, reminder_id: int) -> dict:
     ).scalar_one_or_none()
     if reminder is None:
         raise NotFound("Reminder not found")
-    if reminder.status != "open":
+    if reminder.status != current:
         raise Conflict(f"This reminder is already {reminder.status}")
     before = audit.snapshot(reminder)
-    reminder.status = "dismissed"
+    reminder.status = new
     ctx.db.flush()
     audit.record(
         ctx.db,
         ctx.user,
-        "renewal_reminder.dismiss",
+        action,
         reminder,
         before=before,
         after=audit.snapshot(reminder),
         organization_id=reminder.organization_id,
     )
     return next(r for r in list_reminders(ctx) if r["id"] == reminder.id)
+
+
+def dismiss(ctx: Ctx, reminder_id: int) -> dict:
+    return _set_status(ctx, reminder_id, "open", "dismissed", "renewal_reminder.dismiss")
+
+
+def reopen(ctx: Ctx, reminder_id: int) -> dict:
+    """Undo a dismiss. Only a dismissed reminder reopens; a done one stays done."""
+    return _set_status(ctx, reminder_id, "dismissed", "open", "renewal_reminder.reopen")

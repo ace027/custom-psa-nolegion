@@ -218,6 +218,30 @@ def test_a_dismissed_reminder_is_not_recreated(run, owner, org):
             renewals.dismiss(ctx, 99999)
 
 
+def test_reopen_undoes_a_dismiss_and_only_a_dismiss(run, owner, org):
+    agreement(owner, org)
+    with run() as ctx:
+        renewals.scan(ctx, END - timedelta(days=89))
+        [r] = reminders(ctx)
+        with pytest.raises(Conflict, match="open"):
+            renewals.reopen(ctx, r.id)
+        renewals.dismiss(ctx, r.id)
+        out = renewals.reopen(ctx, r.id)
+        assert out["status"] == "open" and out["agreement_name"] == "Managed services"
+        with pytest.raises(NotFound):
+            renewals.reopen(ctx, 99999)
+    with run() as ctx:
+        assert renewals.scan(ctx, END - timedelta(days=89))["reminders"] == 0
+        assert [x.status for x in reminders(ctx)] == ["open"]
+        before, after = owner.execute(
+            text(
+                "SELECT before->>'status', after->>'status' FROM audit_log "
+                "WHERE action = 'renewal_reminder.reopen'"
+            )
+        ).one()
+        assert (before, after) == ("dismissed", "open")
+
+
 def test_email_is_set_but_no_mailbox_so_the_reminder_exists_without_an_email(run, owner, org):
     agreement(owner, org)
     owner.execute(text("UPDATE settings SET renewal_email = 'boss@msp.example'"))

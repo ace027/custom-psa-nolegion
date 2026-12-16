@@ -92,9 +92,9 @@ def update_organization(org_id: int, body: OrganizationPatch, ctx: Ctx = require
     "/organizations/{org_id}/archive",
     response_model=OrganizationOut,
     responses=ERR,
-    summary="Archive an organization (soft delete)",
+    summary="Archive an organization (soft delete; admins only)",
 )
-def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
+def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_ARCHIVE)):
     return services.set_organization_archived(ctx, org_id, True)
 
 
@@ -102,9 +102,9 @@ def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
     "/organizations/{org_id}/unarchive",
     response_model=OrganizationOut,
     responses=ERR,
-    summary="Restore an archived organization",
+    summary="Restore an archived organization (admins only)",
 )
-def unarchive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
+def unarchive_organization(org_id: int, ctx: Ctx = require(P.ORG_ARCHIVE)):
     return services.set_organization_archived(ctx, org_id, False)
 
 

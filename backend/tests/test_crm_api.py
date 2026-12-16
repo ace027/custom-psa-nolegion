@@ -204,6 +204,39 @@ def test_forecast_route(admin, reader, make_org, stages):
     assert by["no_date"]["count"] == 1 and no_date["id"]
 
 
+def test_renewal_amounts_are_withheld_without_invoice_read(
+    admin, tech, biller, reader, make_org, stages
+):
+    org = make_org("Renewal Client")["id"]
+    soon = (biz_today() + timedelta(days=3)).isoformat()
+    ren = new_opp(admin, org, kind="renewal", monthly_cents=99_900, expected_close_date=soon)
+    plain = new_opp(admin, org, monthly_cents=500)  # no expected close date: the no_date bucket
+    url = f"/api/v1/crm/opportunities/{ren['id']}"
+    for who in (tech, reader):
+        listed = {x["id"]: x["monthly_cents"] for x in who.get("/api/v1/crm/opportunities").json()}
+        assert listed == {ren["id"]: None, plain["id"]: 500}
+        assert who.get(url).json()["monthly_cents"] is None
+    for who in (admin, biller):
+        assert who.get(url).json()["monthly_cents"] == 99_900
+    f = tech.get("/api/v1/crm/forecast").json()
+    assert (f["total"]["count"], f["total"]["monthly_cents"]) == (2, 500)
+    assert f["total"]["contract_value_cents"] == 500 * 12
+    by = {b["key"]: b for b in f["buckets"]}
+    assert by["no_date"]["monthly_cents"] == 500
+    assert sum(b["monthly_cents"] for b in f["buckets"]) == 500
+    assert admin.get("/api/v1/crm/forecast").json()["total"]["monthly_cents"] == 100_400
+    # a tech can edit the renewal but not overwrite the amount it cannot see
+    p = tech.patch(url, json={"monthly_cents": 1, "name": "Renewal (tech)"})
+    assert p.status_code == 200 and p.json()["monthly_cents"] is None
+    assert admin.get(url).json()["monthly_cents"] == 99_900
+    assert admin.get(url).json()["name"] == "Renewal (tech)"
+    p = tech.patch(f"/api/v1/crm/opportunities/{plain['id']}", json={"monthly_cents": 700})
+    assert p.json()["monthly_cents"] == 700
+    tech.post(f"{url}/stage", json={"stage_id": stages["Won"]["id"]})
+    assert tech.get("/api/v1/crm/forecast").json()["won_this_month"]["monthly_cents"] == 0
+    assert biller.get("/api/v1/crm/forecast").json()["won_this_month"]["monthly_cents"] == 99_900
+
+
 # ---- permissions ------------------------------------------------------------------------------
 def test_read_only_can_read_but_not_write(admin, reader, anon, make_org, stages):
     org = make_org("Readable")["id"]
@@ -230,6 +263,7 @@ def test_read_only_can_read_but_not_write(admin, reader, anon, make_org, stages)
         ),
         ("post", f"/api/v1/crm/opportunities/{o['id']}/quote", {"quote_id": 1}),
         ("post", "/api/v1/crm/renewals/1/dismiss", {}),
+        ("post", "/api/v1/crm/renewals/1/reopen", {}),
         ("post", "/api/v1/crm/stages", {"name": "x", "position": 1, "probability_bp": 1}),
     ]
     for method, path, body in writes:
@@ -265,6 +299,18 @@ def test_renewal_routes_and_the_worker_job(admin, reader, owner, make_org):
     assert [
         r["id"] for r in admin.get("/api/v1/crm/renewals", params={"status": "open"}).json()
     ] == [rows[1]["id"]]
+    # reopen undoes a dismiss; an open reminder cannot be reopened
+    assert admin.post(f"/api/v1/crm/renewals/{rows[1]['id']}/reopen").status_code == 409
+    assert admin.post("/api/v1/crm/renewals/9999/reopen").status_code == 404
+    back = admin.post(f"/api/v1/crm/renewals/{rows[0]['id']}/reopen")
+    assert back.status_code == 200 and back.json()["status"] == "open"
+    assert back.json()["agreement_name"] == "Gold plan"
+    assert admin.post(f"/api/v1/crm/renewals/{rows[0]['id']}/reopen").status_code == 409
+    [action] = owner.execute(
+        text("SELECT action FROM audit_log WHERE action = 'renewal_reminder.reopen'")
+    ).scalars()
+    assert action == "renewal_reminder.reopen"
+    admin.post(f"/api/v1/crm/renewals/{rows[0]['id']}/dismiss")
     assert admin.get("/api/v1/crm/renewals", params={"status": "bogus"}).status_code == 422
 
 

@@ -45,6 +45,15 @@ def test_crm_permissions():
     assert not {P.CRM_READ, P.CRM_WRITE} & P.KEY_FORBIDDEN
 
 
+def test_org_archive_admin_only():
+    assert P.ORG_ARCHIVE == "org:archive"
+    for role in ROLES:
+        assert P.has_permission(role, P.ORG_ARCHIVE) is (role == "admin"), role
+    for role in ("admin", "manager", "tech"):  # techs still edit clients, sites and contacts
+        assert P.has_permission(role, P.ORG_WRITE)
+    assert P.ORG_ARCHIVE not in P.KEY_FORBIDDEN
+
+
 def test_procurement_permissions():
     assert P.PROCUREMENT_READ == "procurement:read"
     assert P.PROCUREMENT_WRITE == "procurement:write"
@@ -100,8 +109,8 @@ def calls(ids):
         ("GET", "/api/v1/auth/me", None, "any"),
         ("POST", "/api/v1/organizations", {"name": "New"}, "write"),
         ("PATCH", f"/api/v1/organizations/{o}", {"notes": "n"}, "write"),
-        ("POST", f"/api/v1/organizations/{o}/archive", None, "write"),
-        ("POST", f"/api/v1/organizations/{o}/unarchive", None, "write"),
+        ("POST", f"/api/v1/organizations/{o}/archive", None, "admin"),
+        ("POST", f"/api/v1/organizations/{o}/unarchive", None, "admin"),
         ("POST", f"/api/v1/organizations/{o}/sites", {"name": "S2"}, "write"),
         ("PATCH", f"/api/v1/sites/{s}", {"city": "x"}, "write"),
         ("POST", f"/api/v1/sites/{s}/archive", None, "write"),

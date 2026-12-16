@@ -15,6 +15,7 @@ from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.models import Agreement, Lead, Opportunity, OpportunityStage, Quote, User
 from app.money import BP, round_cents
+from app.permissions import INVOICE_READ, has_permission
 from app.ticket_services import calendar, now
 
 LEAD_EDITABLE = ("name", "company", "email", "phone", "source", "status", "owner_id", "notes")
@@ -35,6 +36,12 @@ def _flush(ctx: Ctx, message: str) -> None:
     except IntegrityError as exc:
         ctx.db.rollback()
         raise Conflict(message) from exc
+
+
+def renewal_amounts_visible(ctx: Ctx) -> bool:
+    """A renewal opportunity's amount is copied from the agreement, which is finance data: people
+    without invoice:read neither see it nor change it. New and upsell amounts stay visible."""
+    return ctx.user is None or has_permission(ctx.user.role, INVOICE_READ)
 
 
 def _check_owner(ctx: Ctx, owner_id: int | None) -> None:
@@ -298,6 +305,8 @@ def create_opportunity(ctx: Ctx, data: dict) -> Opportunity:
 def update_opportunity(ctx: Ctx, opp_id: int, data: dict) -> Opportunity:
     opp = get_opportunity(ctx, opp_id, lock=True)
     _check_owner(ctx, data.get("owner_id"))
+    if opp.kind == "renewal" and not renewal_amounts_visible(ctx):
+        data = {k: v for k, v in data.items() if k != "monthly_cents"}
     before = audit.snapshot(opp)
     for key, value in data.items():
         if key in OPP_EDITABLE:
@@ -463,7 +472,9 @@ def _add(bucket: dict, monthly: int, weighted: int, term: int) -> None:
 
 
 def forecast(ctx: Ctx, today: date) -> dict:
-    """Open opportunities by expected close month: overdue, the next 12 months, later, no date."""
+    """Open opportunities by expected close month: overdue, the next 12 months, later, no date.
+    Renewal amounts the viewer may not see are counted but add nothing to the money columns."""
+    priced = renewal_amounts_visible(ctx)
     buckets = {"overdue": _bucket("overdue", "Overdue")}
     for i in range(BUCKET_MONTHS):
         y, m = divmod(today.month - 1 + i, 12)
@@ -486,15 +497,16 @@ def forecast(ctx: Ctx, today: date) -> dict:
     quarter_start = date(today.year, 3 * ((today.month - 1) // 3) + 1, 1)
     won_month, won_quarter = _bucket("month", "This month"), _bucket("quarter", "This quarter")
     for opp, bp, kind in rows:
+        monthly = opp.monthly_cents if priced or opp.kind != "renewal" else 0
         if kind == "won" and opp.closed_at is not None:
             closed = opp.closed_at.astimezone(tz).date()
             for start, target in ((month_start, won_month), (quarter_start, won_quarter)):
                 if start <= closed <= today:
-                    _add(target, opp.monthly_cents, opp.monthly_cents, opp.term_months)
+                    _add(target, monthly, monthly, opp.term_months)
             continue
         if kind != "open":
             continue
-        weighted = round_cents(Decimal(opp.monthly_cents) * bp / BP)
+        weighted = round_cents(Decimal(monthly) * bp / BP)
         d = opp.expected_close_date
         if d is None:
             key = "no_date"
@@ -502,8 +514,8 @@ def forecast(ctx: Ctx, today: date) -> dict:
             key = "overdue"
         else:
             key = _month_key(d) if _month_key(d) in buckets else "later"
-        _add(buckets[key], opp.monthly_cents, weighted, opp.term_months)
-        _add(total, opp.monthly_cents, weighted, opp.term_months)
+        _add(buckets[key], monthly, weighted, opp.term_months)
+        _add(total, monthly, weighted, opp.term_months)
     return {
         "buckets": list(buckets.values()),
         "total": total,

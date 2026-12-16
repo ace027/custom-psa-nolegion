@@ -54,6 +54,7 @@ def _opp_outs(ctx: Ctx, opps: list[Opportunity]) -> list[OpportunityOut]:
     orgs = names(Organization, Organization.name, [o.organization_id for o in opps])
     owners = names(User, User.display_name, [o.owner_id for o in opps])
     agreements = names(Agreement, Agreement.name, [o.agreement_id for o in opps])
+    priced = svc.renewal_amounts_visible(ctx)
     return [
         OpportunityOut(
             id=o.id,
@@ -67,7 +68,7 @@ def _opp_outs(ctx: Ctx, opps: list[Opportunity]) -> list[OpportunityOut]:
             probability_bp=stages[o.stage_id].probability_bp,
             owner_id=o.owner_id,
             owner_name=owners.get(o.owner_id),
-            monthly_cents=o.monthly_cents,
+            monthly_cents=o.monthly_cents if priced or o.kind != "renewal" else None,
             term_months=o.term_months,
             expected_close_date=o.expected_close_date,
             quote_id=o.quote_id,
@@ -255,3 +256,13 @@ def list_renewals(status: ReminderStatus | None = None, ctx: Ctx = require(P.CRM
 )
 def dismiss_renewal(reminder_id: int, ctx: Ctx = require(P.CRM_WRITE)):
     return renewals.dismiss(ctx, reminder_id)
+
+
+@router.post(
+    "/crm/renewals/{reminder_id}/reopen",
+    response_model=ReminderOut,
+    responses=ERR,
+    summary="Reopen a dismissed renewal reminder (undo a dismiss)",
+)
+def reopen_renewal(reminder_id: int, ctx: Ctx = require(P.CRM_WRITE)):
+    return renewals.reopen(ctx, reminder_id)

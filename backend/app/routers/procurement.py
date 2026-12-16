@@ -32,23 +32,32 @@ ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
 VENDOR_NOT_NULL = ("name",)
 
 
+def _org_names(ctx: Ctx, rows) -> dict[int, str]:
+    ids = {r.organization_id for r in rows if r.organization_id is not None}
+    if not ids:
+        return {}
+    stmt = select(Organization.id, Organization.name).where(Organization.id.in_(ids))
+    return dict(ctx.db.execute(stmt).all())
+
+
+def _po_outs(ctx: Ctx, pos: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
+    names = _org_names(ctx, pos)
+    outs = []
+    for po in pos:
+        out = PurchaseOrderOut.model_validate(po)
+        out.vendor_name = po.vendor.name if po.vendor is not None else None
+        out.organization_name = names.get(po.organization_id)
+        out.total_cost_cents = svc.po_total_cents(po)
+        outs.append(out)
+    return outs
+
+
 def _po_out(ctx: Ctx, po: PurchaseOrder) -> PurchaseOrderOut:
-    out = PurchaseOrderOut.model_validate(po)
-    out.vendor_name = po.vendor.name if po.vendor is not None else None
-    return out
+    return _po_outs(ctx, [po])[0]
 
 
 def _item_outs(ctx: Ctx, items: list[InventoryItem]) -> list[InventoryItemOut]:
-    ids = {i.organization_id for i in items if i.organization_id is not None}
-    names = (
-        dict(
-            ctx.db.execute(
-                select(Organization.id, Organization.name).where(Organization.id.in_(ids))
-            ).all()
-        )
-        if ids
-        else {}
-    )
+    names = _org_names(ctx, items)
     outs = []
     for item in items:
         out = InventoryItemOut.model_validate(item)
@@ -99,7 +108,7 @@ def list_pos(
     organization_id: int | None = None,
     ctx: Ctx = require(P.PROCUREMENT_READ),
 ):
-    return [_po_out(ctx, p) for p in svc.list_pos(ctx, status, vendor_id, organization_id)]
+    return _po_outs(ctx, svc.list_pos(ctx, status, vendor_id, organization_id))
 
 
 @router.post(

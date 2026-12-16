@@ -185,3 +185,22 @@ def test_deliver_without_quantity_delivers_whole_row(admin, vendor, org_ctx):
     assert r.json()["delivered_on"] is not None
     rows = admin.get(f"{P}/inventory").json()
     assert not [x for x in rows if x["delivered_on"] is None and x["id"] != item["id"]]
+
+
+def test_po_total_cost_and_client_name_come_from_the_server(admin, reader, vendor, org_ctx):
+    empty = make_po(admin, vendor)
+    assert (empty["total_cost_cents"], empty["organization_name"]) == (0, None)
+    po = make_po(
+        admin,
+        vendor,
+        [line(quantity=3, unit_cost_cents=12_345), line(quantity=2, unit_cost_cents=1)],
+        organization_id=org_ctx["org"],
+    )
+    assert po["total_cost_cents"] == 3 * 12_345 + 2
+    detail = reader.get(f"{P}/purchase-orders/{po['id']}").json()
+    assert detail["organization_name"] == "Acme Corp"
+    assert detail["total_cost_cents"] == 37_037
+    rows = {r["id"]: r for r in reader.get(f"{P}/purchase-orders").json()}
+    assert rows[po["id"]]["total_cost_cents"] == 37_037
+    assert rows[po["id"]]["organization_name"] == "Acme Corp"
+    assert rows[empty["id"]]["total_cost_cents"] == 0

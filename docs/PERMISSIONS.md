@@ -1,0 +1,13 @@
+# Permissions
+
+Roles and what they may do live in one place, `backend/app/permissions.py` (`MATRIX`). Default is deny. `/api/v1/auth/me` returns the signed-in user's permission list, so the UI hides actions the user cannot take; the server enforces them regardless.
+
+## Clients (organizations)
+| Action | Permission | Roles |
+| --- | --- | --- |
+| See clients, sites and contacts | `org:read` | every staff role |
+| Add and edit clients, sites and contacts (including archiving a site or contact) | `org:write` | admin, manager, tech |
+| Archive or restore a client (`POST /organizations/{id}/archive`, `/unarchive`) | `org:archive` | admin |
+
+## Finance data shown outside billing
+Agreement prices and the amount of a renewal opportunity (copied from the agreement) need `invoice:read` (admin, manager, billing). Other roles get `null` for those amounts, and the CRM forecast leaves withheld renewal amounts out of its money totals. See CRM.md.
