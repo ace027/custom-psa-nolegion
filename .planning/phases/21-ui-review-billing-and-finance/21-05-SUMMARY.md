@@ -1,16 +1,16 @@
 # Plan 21-05 Summary: Agreements, products and rates
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 2
 **Agent**: engineering-frontend-developer
-**Completed**: 2026-12-15
+**Completed**: 2026-12-16
 
 ## Agent Selection Rationale
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 11 | 2.26 | 13.26 | mandatory |
+| engineering-frontend-developer | — | 11 | 2.36 | 13.36 | mandatory |
 | engineering-senior-developer | — | 19 | 1.56 | 20.56 | heuristic |
 | testing-qa-verification-specialist | — | 17 | 1.55 | 18.55 | heuristic |
 
@@ -25,12 +25,7 @@
 - [x] Task 3: Tests (done)
 
 ## Files Modified
-- `frontend/src/AgreementAttachment.test.tsx`
-- `frontend/src/BillingSetup.test.tsx`
-- `frontend/src/Block.test.tsx`
-- `frontend/src/pages/billing/Agreements.tsx`
-- `frontend/src/pages/billing/Products.tsx`
-- `frontend/src/pages/billing/Rates.tsx`
+(none)
 
 ## Verification Results
 4/4 verification commands passed (run by Triad after the agent finished).
@@ -44,22 +39,19 @@
 | `node -e "const f=require('./.triad/ui/review/billing-tech/findings.json');const r=f.rows\|\|f;process.exit(r.some(x=>(x.consoleErrors\|\|[]).length\|\|(x.failedRequests\|\|[]).length\|\|x.overflow\|\|x.error)?1:0)"` | 0 | PASS |
 
 ## Key Decisions
-- Row actions (Edit, End agreement, History) open Panels above the table, because DataTable has no expandable rows.
-- Agreement dates are formatted with fmtDate in UTC so date-only strings do not shift a day.
-- The Edit panel sends one PATCH with only the changed fields, which the AgreementPatch schema allows.
+(none)
 
 ## Issues Encountered
-- Postgres was not running, so e2e.sh first failed with "could not drop database". I started it with `service postgresql start` and the e2e run then passed.
-- The full vitest run fails only in files owned by the parallel plans 21-04 and 21-06. Rerun it once those plans land.
+- The first e2e run failed with "could not drop database" because Postgres was not running. I started it and the re-run passed.
 
 ## Escalations
 (none)
 
 ## Handoff Context
-- **Key outputs**: frontend/src/AgreementAttachment.test.tsx; frontend/src/BillingSetup.test.tsx; frontend/src/Block.test.tsx; frontend/src/pages/billing/Agreements.tsx; frontend/src/pages/billing/Products.tsx; frontend/src/pages/billing/Rates.tsx
-- **Decisions made**: Row actions (Edit, End agreement, History) open Panels above the table, because DataTable has no expandable rows.; Agreement dates are formatted with fmtDate in UTC so date-only strings do not shift a day.; The Edit panel sends one PATCH with only the changed fields, which the AgreementPatch schema allows.
+- **Key outputs**: (none)
+- **Decisions made**: (none)
 - **Open questions**: (none)
-- **Conventions established**: Products exports marginPct.; The Rates Undo toast reuses the same mutation, and the RateInput key includes rate_cents so the text refreshes after Undo.
+- **Conventions established**: (none)
 
 ## Requirements Covered
 - Agreements Agreed I1-I6
@@ -67,4 +59,4 @@
 - Rates Agreed I1-I5
 
 ## Token Usage
-27 requests, 1993540 input tokens (1906911 cached), 26400 output tokens, $0.8619
+8 requests, 365465 input tokens (322418 cached), 2533 output tokens, $0.1974

@@ -300,3 +300,4 @@ verification: 4/4 passed
 | O-207 | 2026-12-15 | dev | 21 | 21-06 | engineering-frontend-developer | implementation | failed | 5 | ui-review-billing-and-finance, engineering | Billing reports: Partial |
 | O-208 | 2026-12-15 | dev | 21 | 21-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Receivables, payments, credit memos and late fees: Complete |
 | O-209 | 2026-12-15 | dev | 21 | 21-08 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Client emails: Complete |
+| O-210 | 2026-12-16 | dev | 21 | 21-05 | engineering-frontend-developer | implementation | success | 2 | ui-review-billing-and-finance, engineering | Agreements, products and rates: Complete |
