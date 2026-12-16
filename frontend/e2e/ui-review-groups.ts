@@ -76,6 +76,32 @@ export const GROUPS: Record<string, Group> = {
       { slug: "rates", label: "Rates (tech)", path: "/billing/rates" },
     ],
   },
+  "clients-sales": {
+    user: "admin@example.com",
+    captures: [
+      { slug: "organizations", label: "Organizations", path: "/organizations" },
+      { slug: "organization-detail", label: "Organization detail (first listed)", path: "/organizations", open: 'a[href^="/organizations/"]' },
+      { slug: "crm-pipeline", label: "CRM pipeline", path: "/crm/pipeline" },
+      { slug: "crm-leads", label: "CRM leads", path: "/crm/leads" },
+      { slug: "crm-forecast", label: "CRM forecast", path: "/crm/forecast" },
+      { slug: "crm-renewals", label: "CRM renewals", path: "/crm/renewals" },
+      { slug: "quotes", label: "Quotes", path: "/quotes" },
+      { slug: "quote-rates", label: "Quote rate card", path: "/quotes/rates" },
+      { slug: "procurement", label: "Purchase orders", path: "/procurement" },
+      { slug: "inventory", label: "Inventory", path: "/procurement/inventory" },
+      { slug: "markup", label: "Markup rules", path: "/procurement/markup" },
+      { slug: "warranty", label: "Warranty report", path: "/warranty" },
+    ],
+  },
+  "clients-sales-tech": {
+    user: "tech@example.com",
+    captures: [
+      { slug: "organizations", label: "Organizations (tech)", path: "/organizations" },
+      { slug: "organization-detail", label: "Organization detail (tech)", path: "/organizations", open: 'a[href^="/organizations/"]' },
+      { slug: "crm-renewals", label: "CRM renewals (tech)", path: "/crm/renewals" },
+      { slug: "quotes", label: "Quotes (tech)", path: "/quotes" },
+    ],
+  },
   "service-desk-admin": {
     user: "admin@example.com",
     captures: [{ slug: "dashboard", label: "Dashboard (admin nav)", path: "/dashboard" }, palette],
