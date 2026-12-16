@@ -37,7 +37,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 |---|---|---|---|
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
 | 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
-| 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Ready for review |
+| 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Agreed 2026-12-16 (detail pages and Vendors next, after a demo seed) |
 | 23 | Projects, reports, knowledge and admin | Projects, reports, audit, settings, users, integrations, automation | _to come_ |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
 
@@ -313,7 +313,7 @@ Phase 22 adds these on top of C1-C9 and B1-B6. Each one repeats on three or more
   Trade-off: Procurement gains a `/procurement/vendors` route.
 - **B.** Keep the section `h1` and add the page name as a subtitle; allow sub-tabs if their choice is in the URL. Trade-off: less change, and the title never matches the page.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (page name is the PageHeader title with its primary action; section name only in the breadcrumb; one tab row, each tab its own URL; phones get a full-width select; Procurement gains /procurement/vendors).
 
 ### S2. Percent inputs
 
@@ -328,7 +328,7 @@ Phase 22 adds these on top of C1-C9 and B1-B6. Each one repeats on three or more
   Read-only places show "15 %" as text. Trade-off: a small `PercentInput` beside `MoneyInput`.
 - **B.** Keep the plain inputs and only move "%" from the label into a suffix. Trade-off: smaller, and widths and alignment still vary.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (PercentInput beside MoneyInput: narrow, right-aligned, '%' suffix, no unit in the label, trailing zeros dropped, errors under the field; read-only shows '15 %').
 
 ### S3. Stored codes shown to users
 
@@ -343,4 +343,4 @@ Other pages already map codes to words ("Partly received", "Used internally", "I
 - **A (Recommended).** Every stored code reaches the screen through one label map, the same word everywhere, in sentence case ("Computer", "Network device", "Hardware", "Needs approval"). This covers select options, table cells, badges and CSV headers. The maps live next to the existing ones in `api.ts` (`WARRANTY_LABEL`, `PO_STATUS_LABEL`). Trade-off: a map per code list, set once.
 - **B.** Capitalise the code with CSS where it shows (`capitalize`, as Markup rules does). Trade-off: no maps, but "network" never becomes "Network device", and the underscore cases stay.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (one label map per code list next to WARRANTY_LABEL/PO_STATUS_LABEL in api.ts, sentence case, used in selects, tables, badges and CSV headers).

@@ -51,7 +51,7 @@ Severity:
   - **B.** Keep "Sales" / "Procurement" as the `h1` and add the page name as a subtitle; keep the pill sub-tabs but put the choice in the URL (`?tab=vendors`). Trade-off: less change, and the title still never matches the page.
 - **I4.** **A (Recommended).** No change here. Raise it in phase 23 with the rest of the navigation. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I3 A (S1; Procurement tabs Purchase orders · Vendors · Inventory · Markup rules). I4 A (menu placement of Procurement and Warranty goes to phase 23).
 
 ## Clients (/organizations)
 
@@ -81,7 +81,7 @@ Severity:
 - **I2, I4.** **A (Recommended).** "New client" becomes the `PageHeader` action (C1 A). It opens a small panel (name, status defaulting to Active) (B4 pattern). After saving, it goes straight to the new client page with a toast "Client created". Trade-off: one click before typing.
 - **I3.** **A (Recommended).** `FilterBar` with search and an "Archived" toggle in the URL (C3 A), and `Skeleton` rows while loading (C4 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (DataTable: Name, Status badge, Primary contact, Sites; the build checks the list API provides them). I2, I4 A ('New client' header action, panel with name and status, then the new client page with a toast). I3 A (FilterBar with search and Archived in the URL, Skeleton).
 
 ## Client page (/organizations/:id)
 
@@ -138,7 +138,7 @@ Severity:
 - **I6.** **A (Recommended).** Each card shows a `Skeleton` while loading, and its empty line after (C4 A). Trade-off: none.
 - **I7.** **A (Recommended).** Rate overrides as a small `DataTable` (Work type · Default · Override), with B5 money inputs ("$ … / h", placeholder showing the default) and S2 for the tax rate. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (PageHeader with back link, name, status/primary contact/site subtitle, 'New ticket'; URL tabs Overview · Devices · Billing · Sales · Settings, trimmed by permission). I2 A (contact role badges and one ⋯ menu; devices DataTable with sticky Device column, cards on phones). I3 A (B5: toggles and rate overrides save with SaveStatus and an Undo toast; terms and tax Edit → Save/Cancel; Details one Save on Settings). I4 A (Archive client on Settings behind ConfirmInline; site/contact archive and portal changes with an Undo toast). I5-I7 A.
 
 ## Pipeline (/crm/pipeline)
 
@@ -168,7 +168,7 @@ Severity:
 - **I3.** **A (Recommended).** `PageHeader` action "New opportunity" opening a panel with a client picker, name and monthly value (the same fields as the client page form). The empty state keeps its line plus that button (C4 A). Trade-off: none.
 - **I4.** **A (Recommended).** B1 money and C9 dates ("Close 31 Jan 2027"). On phones, a stage select at the top shows one lane at a time ("Stage: Proposal (3) ▾"). Trade-off: no overview on a phone; the Forecast tab gives that.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (open stages as visible lanes with count and monthly total; Won and Lost as summary chips opening filtered lists; lanes scroll sideways). I2 A (compact 'Move to ▾'; Won confirms in the page or gives Undo). I3 A ('New opportunity' header action and panel). I4 A (B1, C9; phones show one stage via a select).
 
 ## Leads (/crm/leads)
 
@@ -198,7 +198,7 @@ Severity:
 - **I3.** **A (Recommended).** Two empty states: "No leads yet." plus "Add lead" when nothing exists, and "No leads match these filters." plus "Reset filters" when filtered (C4 A). Trade-off: none.
 - **I4.** **A (Recommended).** B5 money input ("$ … / month"), errors under the field (C6 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A. I2 A (SaveStatus; Disqualified asks for a reason inline; if storing the reason needs a schema change, the build plan raises it first). I3 A. I4 A.
 
 ## Forecast (/crm/forecast)
 
@@ -226,7 +226,7 @@ Severity:
 - **I2.** **A (Recommended).** Four `StatTile`s: Won this month (monthly), Won this quarter (monthly), Open pipeline (weighted monthly), Open deals. Counts and contract value go in each tile's second line ("3 deals · $54,000.00 contract"). Drop the sentence. Trade-off: none.
 - **I3.** **A (Recommended).** `DataTable` with a sticky Close month column (C2 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (only buckets with opportunities plus Total; none shows the empty state with a Pipeline link). I2 A (four StatTiles, sentence dropped). I3 A.
 
 ## Renewals (/crm/renewals)
 
@@ -259,7 +259,7 @@ Severity:
 
 Renewal opportunities carry the agreement's monthly amount, so it reaches every CRM role. That is a permission question for the owner (last section, item 1).
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A ('Ends in' wording with Ended danger / ≤30 days warning badges). I2 A (Dismiss in a ⋯ menu with an Undo toast; if the server cannot undo a dismiss without a schema change, fall back to B: ConfirmInline naming client and agreement). I3 A.
 
 ## Quotes (/quotes)
 
@@ -294,7 +294,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
 - **I2.** **A (Recommended).** `DataTable` for both lists (C2 A), with Monthly right-aligned per B1 and padded, and dates per C9/B6. Trade-off: none.
 - **I3.** **A (Recommended).** One `StatusBadge` map for quotes: Draft → neutral · Needs approval → warning · Approved → info · Sent → info · Accepted → success · Declined → neutral · Cancelled → neutral, with an "Expired" flag beside it (C8 A, as B2 does for invoices). Sentence-case row actions ("Price it", "View"). "Client" wording, and C9 date pickers. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1, I4 A ('Schedule survey' header action with a panel, 'Rate card' secondary; Needs action first, then Quotes, then Surveys). I2 A. I3 A (one quote StatusBadge map plus Expired flag, sentence-case actions, 'Client' wording, C9 pickers).
 
 ## Quote rate card (/quotes/rates)
 
@@ -322,7 +322,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
 - **I2.** **A (Recommended).** "Added when **more** than half…" (bold, sentence case). Trade-off: none.
 - **I3.** **A (Recommended).** As agreed for billing Rates I4: read-only users see the values as text ("$12.00 / user / month", "25 %") with the subtitle "Read only. Ask an admin to change the rate card." Trade-off: a second rendering for read-only users.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1, I4 A. I2 A. I3 A (read-only users see values as text with 'Read only. Ask an admin to change the rate card.').
 
 ## Purchase orders and vendors (/procurement)
 
@@ -361,7 +361,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
 - **I3.** **A (Recommended).** `DataTable` (C2 A) with B1 money and C9/B6 dates. Status uses `StatusBadge`: Draft → neutral · Ordered → info · Partly received → warning · Received → success · Cancelled → neutral. Trade-off: none.
 - **I4.** **A (Recommended).** C4 A: `Skeleton` while loading; "No purchase orders yet." plus "New purchase order". When no vendor exists, the empty state says "Add a vendor before ordering." with an "Add vendor" button. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A. I2 A (compact line table with column headers and hidden per-line labels; a card per line on phones). I3 A. I4 A.
 
 ## Inventory (/procurement/inventory)
 
@@ -395,7 +395,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
   - **A (Recommended).** Open the deliver form, and the existing confirm panel, directly under the row it belongs to. On phones, open it full screen (the `Panel` part). Trade-off: none.
   - **B.** Keep the panel at the top, scroll to it and move focus there. Focus already moves, but nothing scrolls. Trade-off: the smallest fix.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A. I2-I3 A. I4 A (deliver form and confirm open under their row; full screen on phones).
 
 ## Markup rules (/procurement/markup)
 
@@ -424,7 +424,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
 - **I2-I3.** **A (Recommended).** S2 percent inputs ("15 %") and S3 labels ("Hardware"). Trade-off: none.
 - **I4.** **A (Recommended).** One "Rules" card holding both tables, with the empty line inside it, and "Add rule" as the card's action (C4 A, C1 A for the card). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A. I2-I3 A. I4 A.
 
 ## Warranty (/warranty)
 
@@ -452,7 +452,7 @@ Renewal opportunities carry the agreement's monthly amount, so it reaches every 
   - **B.** Sticky Device column and sideways scroll only (C2 A). Trade-off: the badge still needs a scroll to see.
 - **I2-I3.** **A (Recommended).** `PageHeader` "Warranty" with "Download CSV" as its action and the summary as the subtitle ("5 devices: 1 expired, 1 within 30 days…"). Drop the card title, put the filters in a `FilterBar` in the URL (C3 A), and apply C9 dates and S3 labels. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (sticky Device column; cards on phones). I2-I3 A.
 
 ---
 
@@ -467,3 +467,12 @@ Permission, pricing and data questions seen during the review. None are judged h
 5. **Purchase order "Total cost" is summed in the browser.** The list adds quantity × unit cost per line (`PurchaseOrders.tsx`); it has no tax or freight. Confirm that "Total cost" should mean exactly that, or whether the API should provide the PO total. No orders are seeded, so no value was seen.
 6. **Warranty "As of" date (probably fine, please confirm).** The capture on 2026-12-16 shows "As of 2026-12-15". If the server computes "today" in UTC rather than the company's time zone, warranty states can flip a day early or late around midnight.
 7. **Pages not reviewed: opportunity detail, quote detail, survey, purchase order detail, and Vendors.** The seed has no opportunity, quote, survey or purchase order, and phase 22 does not change the seed. Vendors is a sub-tab with no URL, so the capture cannot reach it. Options: add a small sales and procurement seed and capture these in a follow-up plan, or review them from the code in phase 23. The quote and survey pages carry the pricing a client sees, so they matter most.
+
+**Owner decisions (2026-12-16):**
+1. Renewal opportunities: the server stops sending the copied agreement amount to roles without `invoice:read` (Pipeline, client page, opportunity detail and Forecast follow); ordinary sales opportunities keep their value. Auth change on the main model, with permission tests.
+2. Quote rate card at $0: when every base rate is $0, Quotes and the pricing step show "Set your rate card before pricing quotes" with a link; the demo seed gets realistic rates.
+3. Default markup 0 %: the Markup page and the deliver panel warn "Default markup is 0 %: items bill at cost" until it is changed; the demo seed gets a typical default.
+4. Techs keep editing clients, contacts and sites; archiving a client needs an admin. Permission change on the main model, with permission tests.
+5. Purchase order totals come from the API (same rule, quantity × unit cost), so the browser does no money maths.
+6. Warranty "As of" checked by Claude: the report uses the business time zone (`billing.today`), so no change.
+7. Unseen pages: add a small sales and procurement demo seed (an opportunity, a survey and quote, a vendor and a purchase order), capture opportunity detail, quote detail, survey, purchase order detail and Vendors, and review them with the owner before phase 22's build plans.
