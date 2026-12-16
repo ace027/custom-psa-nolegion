@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 22 of 13 (planned)
-- **Status**: Phase 22 planned -- 8 plans across 3 waves
-- **Last Activity**: Phase 22 planning (2026-12-16)
+- **Phase**: 22 of 13 (executing)
+- **Status**: Phase 22 executing — Plan 22-03 failed
+- **Last Activity**: Plan 22-03 execution (2026-12-16)
 
 ## Progress
 ```
-[###################.] 97% — 84/86 plans complete
+[##################..] 91% — 84/92 plans complete
 ```
 
 ## Recent Decisions
@@ -244,3 +244,4 @@ Run `/triad:build` to execute Phase 22: UI review: clients and sales
 - Plan 22-01 (Wave 1): Clients and sales capture groups — PARTIAL: Added the clients-sales and clients-sales-tech groups. Both captures pass with no per-capture errors. I dropped 4 detail captures because the seed has no data for them, so clients-sales has 12 pages (
 - Plan 22-01 (Wave 1): Clients and sales capture groups — Complete
 - Plan 22-02 (Wave 2): Clients and sales findings and proposals — Complete with Warnings
+- Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — PARTIAL: Done: all three tasks are built and every pytest command in the plan passes (103 passed, 1 skipped).
