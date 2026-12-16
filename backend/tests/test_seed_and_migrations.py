@@ -49,6 +49,22 @@ def test_seed_is_idempotent_and_usable(login, owner):
         "purchase_orders": 1,
     }
     assert owner.execute(text("SELECT status FROM purchase_orders")).scalar_one() == "draft"
+    # admin demo: cost rates, one schedule, and a webhook and rule that are switched off
+    admin_counts = {
+        t: owner.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()  # noqa: S608
+        for t in ("report_schedules", "webhook_endpoints", "automation_rules", "api_keys")
+    }
+    assert admin_counts == {
+        "report_schedules": 1,
+        "webhook_endpoints": 1,
+        "automation_rules": 1,
+        "api_keys": 1,
+    }
+    assert not owner.execute(text("SELECT enabled FROM webhook_endpoints")).scalar_one()
+    assert not owner.execute(text("SELECT enabled FROM automation_rules")).scalar_one()
+    assert not owner.execute(
+        text("SELECT count(*) FROM users WHERE cost_rate_cents IS NULL AND role <> 'read_only'")
+    ).scalar_one()
     assert owner.execute(
         text("SELECT count(*) FROM quotes WHERE final_price_cents > 0")
     ).scalar_one()

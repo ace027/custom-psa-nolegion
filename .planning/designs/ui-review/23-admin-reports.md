@@ -658,3 +658,18 @@ Permission, figure, secret and email questions seen during the review. None are 
 8. See 3.
 9. Settings that silently disable a feature (mileage rate 0, late fees 0, empty SLA escalation address) warn until set.
 10. Add a small admin demo seed (cost rates for demo users, one report schedule, webhook, automation rule and API key), fix the capture for API keys, capture the uncaptured pages (API keys, Setup, project Board and Budget, the seeded lists) and review them with the owner before phase 23's build plans.
+
+## Follow-up: pages captured after the admin demo seed (decision 10)
+
+Captured 2026-12-16 at 1280 and 390 px as admin (and tech for projects) after `seed_admin` added cost rates, a "Weekly SLA" schedule, a disabled "Teams alerts" webhook, a disabled "Escalate critical alerts" rule and a "Monitoring script" key. No console errors, failed requests or overflow on any row (admin 48, tech 10). Setup is not captured: it is the first-run wizard and the demo is already set up. Screenshots: `.triad/ui/review/admin-reports/` and `admin-reports-tech/`.
+
+- **K1 API keys list.** One row: name, masked prefix `psa_5d46f359_…`, permissions, owner, state, expiry as "12/16/2027, 5:21:15 PM", last used "—", and a red Revoke. Proposal: show the expiry as a date only ("16 Dec 2027"), and confirm Revoke (it cannot be undone).
+- **K2 Create a key.** All 37 permissions appear as a flat three-column checkbox list in alphabetical order, including `audit:read` and `config:manage`. Proposal: drop those two (decision 6) and group the rest by area (Tickets, Clients, Billing, Sales, Admin), with "read only" presets.
+- **H1 Webhooks list.** The endpoint shows events in plain words, "Last success: —", and Send test, Rotate secret and Deliveries side by side. The "Enabled" checkbox saves at once. Proposal: put Rotate secret behind a confirm that states the 24-hour grace (decision 6), and show "Never sent" instead of "—".
+- **R1 Automation rules.** The rule shows its trigger, "Fired 0 times", "Last fired: —" and an "Enabled" checkbox that saves at once, but not its conditions or actions. Proposal: one summary line ("If severity is Critical → escalate"), and "Never fired".
+- **R2 New rule form.** The form starts with "Enabled" ticked, so a new rule runs as soon as it is saved. Proposal: start unticked, and suggest "Test rule" before enabling.
+- **S1 Report schedules.** One row, "Weekly SLA · SLA performance · Weekly, Monday · active · To: Ada Admin", with Runs, Edit and Deactivate. Fine as is; proposal: show the next run date ("Next: Mon 21 Dec").
+- **P1 Project Board.** Four columns (New 3, Open 0, Waiting 0, Resolved 0). Each card has a full-width status dropdown, and the "Blocked" badge shows. Fine as is; at 390 px the columns stack. Proposal: none beyond the agreed project changes.
+- **P2 Project Budget.** Six tiles (Estimated 8.0 h, Actual 5.0 h, Billable 5.0 h, Cost at rates $750.00, Billed $750.00, Remaining $250.00) plus "budget $1,000.00". Terry Tech sees the same money tiles and Cancel project, which confirms decision 1 is needed. Proposal: tech sees only the three hour tiles; the "Used" bar agreed for the list also goes on this tab.
+
+**Agreed:** pending owner review.

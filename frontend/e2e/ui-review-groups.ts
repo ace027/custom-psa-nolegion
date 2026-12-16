@@ -112,6 +112,8 @@ export const GROUPS: Record<string, Group> = {
     captures: [
       { slug: "projects", label: "Projects", path: "/projects" },
       { slug: "project-detail", label: "Project detail (first listed)", path: "/projects", open: 'a[href^="/projects/"]' },
+      { slug: "project-board", label: "Project board", path: "/projects", open: 'a[href^="/projects/"]', action: { click: "Board" } },
+      { slug: "project-budget", label: "Project budget", path: "/projects", open: 'a[href^="/projects/"]', action: { click: "Budget" } },
       { slug: "reports-sla", label: "SLA report", path: "/reports/sla" },
       { slug: "reports-utilisation", label: "Utilisation report", path: "/reports/utilisation" },
       { slug: "reports-aging", label: "Aging report", path: "/reports/aging" },
@@ -127,11 +129,11 @@ export const GROUPS: Record<string, Group> = {
       { slug: "settings-portal", label: "Settings, portal", path: "/admin/settings/portal" },
       { slug: "settings-sales", label: "Settings, sales", path: "/admin/settings/sales" },
       { slug: "settings-general", label: "Settings, general", path: "/admin/settings/general" },
-      { slug: "api-keys", label: "API keys", path: "/api-keys" },
+      // Reached by clicking: in dev the Vite proxy sends a direct load of /api-keys to the API.
+      { slug: "api-keys", label: "API keys", path: "/admin/users", open: 'a[href="/api-keys"]' },
       { slug: "webhooks", label: "Webhooks", path: "/webhooks" },
       { slug: "automation", label: "Automation", path: "/automation" },
       { slug: "integrations", label: "Integrations", path: "/integrations" },
-      { slug: "setup", label: "Setup", path: "/setup" },
       { slug: "profile", label: "Profile", path: "/profile" },
     ],
   },
@@ -140,6 +142,8 @@ export const GROUPS: Record<string, Group> = {
     captures: [
       { slug: "projects", label: "Projects (tech)", path: "/projects" },
       { slug: "project-detail", label: "Project detail (tech)", path: "/projects", open: 'a[href^="/projects/"]' },
+      { slug: "project-board", label: "Project board (tech)", path: "/projects", open: 'a[href^="/projects/"]', action: { click: "Board" } },
+      { slug: "project-budget", label: "Project budget (tech)", path: "/projects", open: 'a[href^="/projects/"]', action: { click: "Budget" } },
       { slug: "profile", label: "Profile (tech)", path: "/profile" },
     ],
   },

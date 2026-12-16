@@ -56,8 +56,9 @@ async function run(page: Page, c: Capture, width: number, dir: string, f: Findin
   const a = c.action;
   if (a?.fill) await page.locator(a.fill[0]).first().fill(a.fill[1]);
   if (a?.click) {
+    const tab = page.getByRole("tab", { name: a.click, exact: true });
     const byRole = page.getByRole("button", { name: a.click }).or(page.getByRole("link", { name: a.click }));
-    const target = (await byRole.count()) > 0 ? byRole.first() : page.getByLabel(a.click).first();
+    const target = (await tab.count()) > 0 ? tab.first() : (await byRole.count()) > 0 ? byRole.first() : page.getByLabel(a.click).first();
     await target.click({ timeout: 5_000 });
   }
   if (a?.press) await page.keyboard.press(a.press);

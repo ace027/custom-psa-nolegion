@@ -586,6 +586,61 @@ def seed_sales(db) -> None:
     )
 
 
+def seed_admin(db) -> None:
+    """Demo admin records so the admin pages have something to show: cost rates for the demo
+    staff, a weekly SLA report schedule, a webhook and an automation rule (both switched off, so
+    nothing is sent), and one read-only API key whose secret is thrown away."""
+    from app import api_keys, automation, report_schedules
+    from app.models import ReportSchedule, WebhookEndpoint
+
+    if db.execute(select(func.count()).select_from(ReportSchedule)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    rates = {"admin@example.com": 6000, "tech@example.com": 4500, "billing@example.com": 3800}
+    for email, cents in rates.items():
+        user = repo.get_user_by_email(db, email)
+        if user is not None and user.cost_rate_cents is None:
+            user.cost_rate_cents = cents
+    report_schedules.create_schedule(
+        ctx,
+        {
+            "name": "Weekly SLA",
+            "report": "sla",
+            "frequency": "weekly",
+            "weekday": 0,
+            "recipient_user_ids": [admin.id],
+            "active": True,
+        },
+    )
+    # Inserted directly: the app's URL check resolves the host, and this demo address must not.
+    hook = WebhookEndpoint(
+        name="Teams alerts",
+        kind="teams",
+        url="https://hooks.example.invalid/psa",
+        secret="demo-" + "0" * 32,
+        events=["ticket.sla_breached", "rmm_alert.opened"],
+        enabled=False,
+        created_by_id=admin.id,
+    )
+    db.add(hook)
+    db.flush()
+    automation.create(
+        ctx,
+        {
+            "name": "Escalate critical alerts",
+            "trigger": "rmm_alert.opened",
+            "enabled": False,
+            "conditions": [{"field": "alert_severity", "op": "eq", "value": "CRITICAL"}],
+            "actions": [{"type": "escalate"}],
+            "position": 0,
+        },
+    )
+    api_keys.create(ctx, "Monitoring script", ["ticket:read"], expires_in_days=365)
+
+
 def run() -> None:
     if get_settings().is_production:
         raise SystemExit("Refusing to seed demo data in production")
@@ -599,6 +654,7 @@ def run() -> None:
             seed_projects(db)
             seed_invoices(db)
             seed_sales(db)
+            seed_admin(db)
             db.commit()
             return
         for email, name, role in USERS:
@@ -671,6 +727,7 @@ def run() -> None:
         seed_projects(db)
         seed_invoices(db)
         seed_sales(db)
+        seed_admin(db)
         db.commit()
         print(
             f"Seeded {len(USERS)} users, {len(ORGS)} organizations, demo tickets, billing, "
