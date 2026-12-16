@@ -1,12 +1,12 @@
 wave: A
 phase: 22
 status: failed
-timestamp: "2026-12-16T05:54:16Z"
+timestamp: "2026-12-16T13:57:46Z"
 service_groups:
   frontend:
     status: partial
     plans: [22-01, 22-04, 22-05, 22-06, 22-07, 22-08]
-    files: [frontend/src/Integrations.test.tsx, frontend/src/PortalPolish.test.tsx]
+    files: []
   default:
     status: complete
     plans: [22-02]
