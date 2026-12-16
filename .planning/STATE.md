@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 22 of 13 (planned)
-- **Status**: Phase 22 planned -- 2 plans across 2 waves
-- **Last Activity**: Phase 22 planning (2026-12-16)
+- **Phase**: 22 of 13 (executing)
+- **Status**: Phase 22 executing — Plan 22-01 failed
+- **Last Activity**: Plan 22-01 execution (2026-12-16)
 
 ## Progress
 ```
-[###################.] 96% — 82/85 plans complete
+[###################.] 95% — 82/86 plans complete
 ```
 
 ## Recent Decisions
@@ -238,3 +238,7 @@ Run `/triad:build` to execute Phase 22: UI review: clients and sales
 - Plan 21-08 (Wave 3): Client emails — Complete
 - Plan 21-05 (Wave 2): Agreements, products and rates — Complete
 - Plan 21-06 (Wave 2): Billing reports — Complete
+
+## Phase 22 Results
+(build started 2026-12-16)
+- Plan 22-01 (Wave 1): Clients and sales capture groups — PARTIAL: Added the clients-sales and clients-sales-tech groups. Both captures pass with no per-capture errors. I dropped 4 detail captures because the seed has no data for them, so clients-sales has 12 pages (
