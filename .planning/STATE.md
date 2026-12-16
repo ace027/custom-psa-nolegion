@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 22 of 13 (executing)
-- **Status**: Phase 22 executing — Plan 22-03 complete
-- **Last Activity**: Plan 22-03 execution (2026-12-16)
+- **Status**: Phase 22 executing — Plan 22-04 failed
+- **Last Activity**: Plan 22-04 execution (2026-12-16)
 
 ## Progress
 ```
@@ -246,3 +246,4 @@ Run `/triad:build` to execute Phase 22: UI review: clients and sales
 - Plan 22-02 (Wave 2): Clients and sales findings and proposals — Complete with Warnings
 - Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — PARTIAL: Done: all three tasks are built and every pytest command in the plan passes (103 passed, 1 skipped).
 - Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — Complete
+- Plan 22-04 (Wave 2): Frontend foundations: types, label maps, PercentInput, page tabs and procurement navigation — PARTIAL: Types, label maps, PercentInput, PageHeader tabs and the /procurement/vendors route are done, and the full vitest run passes (558 tests). `npm run typecheck` fails with 3 errors in files I may not tou
