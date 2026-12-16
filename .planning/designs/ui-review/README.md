@@ -38,7 +38,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
 | 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
 | 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Agreed 2026-12-16 (all pages, including detail pages and Vendors) |
-| 23 | Projects, reports, knowledge and admin | Projects, reports, audit, settings, users, integrations, automation | _to come_ |
+| 23 | Projects, reports, knowledge and admin | Projects, project detail, SLA, utilisation, aging and profitability reports, report schedules, audit log, users, settings (index and seven sub-pages), API keys, webhooks, automation, integrations, setup, profile, Hudu articles (knowledge), menu placement of Procurement and Warranty (API keys and Setup judged from the code: no screenshot) | [23-admin-reports.md](23-admin-reports.md), In review |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
 
 ## Cross-page conventions (proposed)
@@ -344,3 +344,43 @@ Other pages already map codes to words ("Partly received", "Used internally", "I
 - **B.** Capitalise the code with CSS where it shows (`capitalize`, as Markup rules does). Trade-off: no maps, but "network" never becomes "Network device", and the underscore cases stay.
 
 **Agreed (2026-12-16):** A (one label map per code list next to WARRANTY_LABEL/PO_STATUS_LABEL in api.ts, sentence case, used in selects, tables, badges and CSV headers).
+
+## Projects, reports and admin conventions (proposed)
+
+Phase 23 adds these on top of C1-C9, B1-B6 and S1-S3. Each repeats on three or more pages that no earlier convention covers. As before, none changes a calculation or a permission.
+
+### A1. Settings lists and forms
+
+**Today:** settings pages repeat one list pattern and three save patterns.
+- **Lists:** Queues, Categories, Work types, Ticket statuses (Settings › Tickets), Internal time and Expense categories (Settings › Billing), Holidays (Settings › Scheduling) and Pipeline stages (Settings › Sales). Each is a card of names, each with a full outlined "Archive" button that acts on one click, then the name is struck through. An "Add" text box with its own filled "Add" button sits under each list, so Settings › Tickets shows six filled buttons. Rename uses `window.prompt`.
+- **Forms:** General, Sales and Mileage show "Save" only after a change and hide it again with no "Saved". Portal, Outlook sync, appointment emails and stage Active save on tick with no feedback.
+
+C5 and C6 cover the principles, but not the shape of these lists.
+
+- **A (Recommended).**
+  - **List rows:** name, an optional badge (Default, Archived, kind), and one "⋯" menu (Rename, Make default, Archive or Restore). Archived rows are grey with an "Archived" badge, not struck through (as B2), and hidden behind "Show archived (n)".
+  - **Rename:** edits the name in place (Edit → Save / Cancel), never a browser prompt.
+  - **Archive:** an Undo toast naming the item ("Category Hardware archived · Undo"), since Restore exists.
+  - **Add:** a "+ Add category" text action at the foot of the list opens one inline row with Save / Cancel; the card has no filled button.
+  - **Forms:** one card, one explicit "Save" under the fields, always visible and disabled until something changes, followed by `SaveStatus`. Single switches save on change with `SaveStatus` (C6 A); a switch that reaches clients or signs people out confirms first (C5 A).
+
+  Trade-off: every settings list changes, all through one shared list part.
+- **B.** Keep today's lists; only add `SaveStatus` and replace `window.prompt` with an inline edit. Trade-off: smaller, and the pages keep their wall of buttons.
+
+**Agreed:** _To be agreed with the owner._
+
+### A2. Report pages
+
+**Today:** the SLA, Utilisation, Aging and Profitability reports share one shape: an `h1` that differs from the breadcrumb ("SLA performance" vs "SLA report"), one card titled with a description of the data, From and To date pickers ("12/01/2026") in page memory, a footnote on how figures are computed, a wide table in a scroll box with no visible edge, a bold total row, and "Download CSV" as a text link in the card's corner. Percentages show two decimals with "(n=…)"; row labels are upper case; "-" marks no value.
+
+- **A (Recommended).**
+  - **Header:** `PageHeader` with the menu name as title ("SLA report"), the period as subtitle ("1–16 Dec 2026"), and "Download CSV" as the page's action (secondary, since reports are read, not acted on).
+  - **Filters:** a `FilterBar` with a period preset (This month, Last month, This quarter, Custom) that fills From and To; all values in the URL (C3 A), so a report link opens the same view.
+  - **Method note:** the footnote stays, under the filters, in one muted paragraph.
+  - **Table:** `DataTable` with a sticky first column and a scroll shadow (C2 A); labels in normal case through S3; percentages with one decimal and a space ("95.0 %"); n, when needed, as a muted second line ("of 20"); "—" for no value and grey "$0.00" for real zero (B1 A); a Total row.
+  - **Loading:** `Skeleton` rows on first load; on a filter change the old table stays with a small "Updating…" note (C4 A).
+
+  Trade-off: one shared report layout; Billing reports (agreed in 21) is moved onto it too.
+- **B.** As A, without presets. Trade-off: every period is typed as two dates.
+
+**Agreed:** _To be agreed with the owner._
