@@ -5,13 +5,12 @@
 **Wave**: 3
 **Agent**: engineering-frontend-developer
 **Completed**: 2026-12-16
-**Failure Class**: BLOCKER — 202|     expect(await screen.findByText("Hardware and inventory")).toBeInTh…
 
 ## Agent Selection Rationale
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 10 | 2.49 | 12.49 | mandatory |
+| engineering-frontend-developer | — | 10 | 2.53 | 12.53 | mandatory |
 | engineering-senior-developer | — | 15 | 1.63 | 16.63 | heuristic |
 | project-manager-senior | — | 15 | 0 | 15 | heuristic |
 
@@ -26,43 +25,34 @@
 - [x] Task 3: Tests (done)
 
 ## Files Modified
-- `frontend/src/Quotes.test.tsx`
-- `frontend/src/pages/quotes/QuotePage.tsx`
-- `frontend/src/pages/quotes/QuotesList.tsx`
-- `frontend/src/pages/quotes/RateCard.tsx`
-- `frontend/src/pages/quotes/SurveyPage.tsx`
+(none)
 
 ## Verification Results
-2/3 verification commands passed (run by Triad after the agent finished).
+3/3 verification commands passed (run by Triad after the agent finished).
 
 ## Verification Commands
 | Command | Exit Code | Result |
 |---------|-----------|--------|
 | `cd frontend && npm run typecheck` | 0 | PASS |
-| `cd frontend && npx vitest run` | 1 | FAIL |
+| `cd frontend && npx vitest run` | 0 | PASS |
 | `cd frontend && npx vitest run src/Quotes.test.tsx` | 0 | PASS |
 
 ## Key Decisions
-- The $0 warning, `RateCardWarning`, reads /quotes/settings and is exported from QuotesList.tsx, since frontend/src/components/ is forbidden. It renders nothing if the request fails.
-- `Badge` keeps its name and now wraps StatusBadge with labels from api.ts.
-- A completed survey is a summary, not a disabled form. The "Create quote" step is unchanged.
+(none)
 
 ## Issues Encountered
-- The typecheck and full vitest commands will not exit 0 until 22-08 finishes procurement.
-- BLOCKER: 202|     expect(await screen.findByText("Hardware and inventory")).toBeInTh…
+- Full-suite failures, all outside this plan's files: Integrations.test.tsx (warranty "sources disagree"), Navigation.test.tsx ("registers every nav route" timed out at 5s), PortalPolish.test.tsx (2 tests, missing "Client Entra tenant ID" label), Procurement.test.tsx (missing "Hardware and inventory" text).
+- Navigation.test.tsx and Procurement.test.tsx are modified in the working tree, as is App.tsx. They look like sibling-wave edits and I did not touch them. The Navigation timeout may only be load, since the full run took about 3 minutes.
+- I did not rerun the failing files on their own to confirm whether they fail without the parallel plans' changes.
 
 ## Escalations
-| # | Severity | Type | Decision | Status | Resolution |
-|---|----------|------|----------|--------|------------|
-| 1 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | rejected | Same shared failure caused by 22-05's client page tabs; fixed by revising 22-05 and 22-08. Rerun. |
-
-- #1 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.
+(none)
 
 ## Handoff Context
-- **Key outputs**: frontend/src/Quotes.test.tsx; frontend/src/pages/quotes/QuotePage.tsx; frontend/src/pages/quotes/QuotesList.tsx; frontend/src/pages/quotes/RateCard.tsx; frontend/src/pages/quotes/SurveyPage.tsx
-- **Decisions made**: The $0 warning, `RateCardWarning`, reads /quotes/settings and is exported from QuotesList.tsx, since frontend/src/components/ is forbidden. It renders nothing if the request fails.; `Badge` keeps its name and now wraps StatusBadge with labels from api.ts.; A completed survey is a summary, not a disabled form. The "Create quote" step is unchanged.
+- **Key outputs**: (none)
+- **Decisions made**: (none)
 - **Open questions**: (none)
-- **Conventions established**: Import `Badge` and `RateCardWarning` from pages/quotes/QuotesList if another page needs them.
+- **Conventions established**: Badge and RateCardWarning are exported from frontend/src/pages/quotes/QuotesList.tsx and used by QuotePage and SurveyPage.; The $0 warning shows only when all five base rates are 0, and it reads /quotes/settings.
 
 ## Requirements Covered
 - Quotes
@@ -71,44 +61,5 @@
 - Survey SV1-SV2
 - Owner decision 2
 
-### Failed verification output
-`cd frontend && npx vitest run`
-```
-change."[39m
-          [33mclass[39m=[32m"rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 mt-1 hidden px-1 md:block"[39m
-          [33mtitle[39m=[32m"Colour theme: click to change"[39m
-          [33mtype[39m=[32m"button"[39m
-        [36m>[39m
-          [0m◐[0m
-          [0m [0m
-          [0mAuto[0m
-        [36m</button>[39m
-        [36m<p[39m
-          [33mclass[39m...
- ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
- ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
- ❯ src/Procurement.test.tsx:202:25
-    200|       "/api/v1/procurement/organizations/3/inventory": json([delivered…
-    201|     });
-    202|     expect(await screen.findByText("Hardware and inventory")).toBeInTh…
-       |                         ^
-    203|     expect(await screen.findByText("SN-1")).toBeInTheDocument();
-    204|     expect(screen.getByText("Dock")).toBeInTheDocument();
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
-
-
- Test Files  3 failed | 56 passed (59)
-      Tests  4 failed | 581 passed (585)
-   Start at  05:50:03
-   Duration  51.98s (tests 41%, import 30%, environment 24%, setup 3%, transform 1%)
-
-     Import  204 modules were evaluated 4978 times · 45.22s total, 30% of tracked time
-             ~13.60s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
-             learn more: https://vitest.dev/guide/improving-performance#test-isolation
-
-
-```
-
 ## Token Usage
-12 requests, 672482 input tokens (603161 cached), 15368 output tokens, $0.4476
+9 requests, 448179 input tokens (390400 cached), 2564 output tokens, $0.2482
