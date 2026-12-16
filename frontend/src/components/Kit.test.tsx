@@ -8,6 +8,7 @@ import DataTable, { Column, Sort } from "./DataTable";
 import FilePicker from "./FilePicker";
 import FilterBar from "./FilterBar";
 import PageHeader from "./PageHeader";
+import PercentInput, { parseBp } from "./PercentInput";
 import SaveStatus from "./SaveStatus";
 import { EmptyState, ErrorState, Skeleton } from "./States";
 import StatusBadge from "./StatusBadge";
@@ -289,5 +290,64 @@ describe("FilePicker", () => {
     render(<PickerHarness />);
     expect(screen.getByRole("button", { name: "Take photo or choose file" })).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("PageHeader tabs", () => {
+  const tabs = [
+    { label: "Purchase orders", to: "/procurement" },
+    { label: "Vendors", to: "/procurement/vendors" },
+  ];
+  const at = (path: string) =>
+    render(<MemoryRouter initialEntries={[path]}><PageHeader title="Vendors" tabs={tabs} /></MemoryRouter>);
+
+  it("renders one flat row of links and marks only the current page", () => {
+    at("/procurement/vendors");
+    const nav = screen.getByRole("navigation", { name: "Page sections" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Vendors" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Purchase orders" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("shows a labelled select that navigates at phone width", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      at("/procurement");
+      const select = screen.getByRole("combobox", { name: "Page" });
+      expect(select).toHaveValue("/procurement");
+      fireEvent.change(select, { target: { value: "/procurement/vendors" } });
+      expect(select).toHaveValue("/procurement/vendors");
+      expect(screen.queryByRole("navigation", { name: "Page sections" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("PercentInput", () => {
+  it("parses whole, decimal and suffixed text to basis points and rejects the rest", () => {
+    expect(parseBp("15")).toBe(1500);
+    expect(parseBp("15.5")).toBe(1550);
+    expect(parseBp("15 %")).toBe(1500);
+    expect(parseBp("8.255")).toBe(826);
+    expect(parseBp("-5")).toBeNull();
+    expect(parseBp("abc")).toBeNull();
+    expect(parseBp("")).toBeNull();
+  });
+
+  it("reports basis points, flags bad text and renders read-only as text", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<PercentInput label="Markup" value={1500} onChange={onChange} />);
+    const input = screen.getByRole("textbox", { name: "Markup" });
+    expect(input).toHaveValue("15");
+    fireEvent.change(input, { target: { value: "15.5" } });
+    expect(onChange).toHaveBeenLastCalledWith(1550);
+    onChange.mockClear();
+    fireEvent.change(input, { target: { value: "-1" } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    rerender(<PercentInput label="Markup" value={1500} onChange={onChange} readOnly />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("15 %")).toBeInTheDocument();
   });
 });

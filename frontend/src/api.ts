@@ -1303,7 +1303,8 @@ export interface Opportunity {
   probability_bp: number;
   owner_id: number | null;
   owner_name: string | null;
-  monthly_cents: number;
+  /** null = withheld (a renewal, for a viewer without invoice:read); show "withheld", never $0. */
+  monthly_cents: number | null;
   term_months: number;
   expected_close_date: string | null;
   quote_id: number | null;
@@ -1387,7 +1388,23 @@ export const crmApi = {
   updateStage: (id: number, json: StageInput) => api<Stage>(`/crm/stages/${id}`, { method: "PATCH", json }),
   renewals: (status?: ReminderStatus) => api<RenewalReminder[]>(`/crm/renewals${enc({ status })}`),
   dismissRenewal: (id: number) => api<RenewalReminder>(`/crm/renewals/${id}/dismiss`, { method: "POST" }),
+  reopenRenewal: (id: number) => api<RenewalReminder>(`/crm/renewals/${id}/reopen`, { method: "POST" }),
 };
+
+// ---- label maps (S3): one place for the words a status or kind code is shown as ----
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
+  new: "New", contacted: "Contacted", qualified: "Qualified", disqualified: "Disqualified", converted: "Converted",
+};
+export const OPP_KIND_LABEL: Record<OppKind, string> = { new: "New business", renewal: "Renewal", upsell: "Upsell" };
+export const STAGE_KIND_LABEL: Record<StageKind, string> = { open: "Open", won: "Won", lost: "Lost" };
+export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
+  draft: "Draft", needs_approval: "Needs approval", approved: "Approved", sent: "Sent", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled",
+};
+export const SURVEY_STATUS_LABEL: Record<Survey["status"], string> = { scheduled: "Scheduled", in_progress: "In progress", completed: "Completed" };
+export const PO_STATUS_LABEL: Record<PoStatus, string> = {
+  draft: "Draft", ordered: "Ordered", partial: "Partly received", received: "Received", cancelled: "Cancelled",
+};
+export const CLIENT_STATUS_LABEL: Record<Organization["status"], string> = { active: "Active", inactive: "Inactive", prospect: "Prospect" };
 
 // ---- procurement (money = integer cents, markup = basis points) ----
 export type PoStatus = "draft" | "ordered" | "partial" | "received" | "cancelled";
@@ -1456,6 +1473,9 @@ export interface PurchaseOrder {
   vendor_id: number;
   vendor_name: string | null;
   organization_id: number | null;
+  organization_name: string | null;
+  /** quantity x unit cost, summed by the server */
+  total_cost_cents: number;
   status: PoStatus;
   ordered_on: string | null;
   expected_on: string | null;

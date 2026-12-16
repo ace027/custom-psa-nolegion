@@ -106,6 +106,16 @@ describe("routes", () => {
     }
   });
 
+  it("gives Vendors its own URL for roles with procurement:read, and keeps others out", async () => {
+    const { unmount } = go("/procurement/vendors", "billing");
+    await settled();
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/procurement\/vendors$/);
+    unmount();
+    go("/procurement/vendors", "tech");
+    await settled();
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/dashboard$/);
+  });
+
   it.each([
     ["/settings", "/admin/settings"],
     ["/users", "/admin/users"],

@@ -27,6 +27,7 @@ import Inventory from "./pages/procurement/Inventory";
 import MarkupRules from "./pages/procurement/MarkupRules";
 import PurchaseOrderPage from "./pages/procurement/PurchaseOrderPage";
 import PurchaseOrders from "./pages/procurement/PurchaseOrders";
+import Vendors from "./pages/procurement/Vendors";
 import Renewals from "./pages/crm/Renewals";
 import Sales from "./pages/crm/Sales";
 import CsatPage from "./portal/CsatPage";
@@ -314,6 +315,7 @@ function StaffApp() {
         {can(me, "procurement:read") && (
           <>
             <Route path="/procurement" element={<PurchaseOrders />} />
+            <Route path="/procurement/vendors" element={<Vendors />} />
             <Route path="/procurement/purchase-orders/:id" element={<PurchaseOrderPage />} />
             <Route path="/procurement/inventory" element={<Inventory />} />
             <Route path="/procurement/markup" element={<MarkupRules />} />
