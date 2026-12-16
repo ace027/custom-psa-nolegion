@@ -20,19 +20,22 @@ export default function Rates() {
   const [status, setStatus] = useState<Record<number, { state: SaveState; error?: unknown }>>({});
   const [reset, setReset] = useState<Record<number, number>>({});
   const patch = ({ id, json }: { id: number; json: object }) => api(`/billing/work-types/${id}`, { method: "PATCH", json });
+  type Vars = { id: number; json: object; done?: () => void; fail?: () => void };
   const save = useMutation({
-    mutationFn: patch,
+    mutationFn: ({ id, json }: Vars) => patch({ id, json }),
     onMutate: ({ id }) => setStatus((s) => ({ ...s, [id]: { state: "saving" } })),
-    onSuccess: (_d, { id }) => { setStatus((s) => ({ ...s, [id]: { state: "saved" } })); qc.invalidateQueries({ queryKey: ["wt-billing"] }); },
-    onError: (e, { id }) => setStatus((s) => ({ ...s, [id]: { state: "error", error: e } })),
+    onSuccess: (_d, { id, done }) => { setStatus((s) => ({ ...s, [id]: { state: "saved" } })); qc.invalidateQueries({ queryKey: ["wt-billing"] }); done?.(); },
+    onError: (e, { id, fail }) => { setStatus((s) => ({ ...s, [id]: { state: "error", error: e } })); fail?.(); },
   });
   const saveRate = (w: WorkTypeBilling, rate: number | null) => {
     const label = (c: number | null) => c === null ? "not set" : money(c);
     const undo = () => save.mutate({ id: w.id, json: { rate_cents: w.rate_cents } });
     // Toast only after the server accepted the change; on failure the input is remounted at the server value.
-    save.mutate({ id: w.id, json: { rate_cents: rate } }, {
-      onSuccess: () => toast({ message: `${w.name} rate changed ${label(w.rate_cents)} → ${label(rate)}`, undo }),
-      onError: () => setReset((r) => ({ ...r, [w.id]: (r[w.id] ?? 0) + 1 })),
+    // Callbacks ride in the variables: per-call mutate callbacks are dropped when a later mutate runs.
+    save.mutate({
+      id: w.id, json: { rate_cents: rate },
+      done: () => toast({ message: `${w.name} rate changed ${label(w.rate_cents)} → ${label(rate)}`, undo }),
+      fail: () => setReset((r) => ({ ...r, [w.id]: (r[w.id] ?? 0) + 1 })),
     });
   };
   const rows = (list.data ?? []).filter((w) => !w.archived_at);

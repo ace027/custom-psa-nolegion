@@ -42,7 +42,7 @@ export default function LateFees() {
     { key: "pick", header: "Select", cell: (r) => <input type="checkbox" aria-label={`Charge ${r.invoice_number}`} disabled={!canApply} checked={picked.has(r.invoice_id)} onChange={() => toggle(r.invoice_id)} /> },
     { key: "invoice", header: "Invoice", cell: (r) => <Link className="font-medium text-blue-700 hover:underline" to={`/billing/invoices/${r.invoice_id}`}>{r.invoice_number}</Link> },
     { key: "client", header: "Client", cell: (r) => r.organization_name },
-    { key: "due", header: "Due", cell: (r) => fmtDate(r.due_date) },
+    { key: "due", header: "Due", cell: (r) => fmtDate(r.due_date, "UTC") },
     { key: "late", header: "Days late", numeric: true, cell: (r) => r.days_overdue },
     { key: "balance", header: "Balance", numeric: true, cell: (r) => <Money cents={r.balance_cents} /> },
     { key: "fee", header: "Fee", numeric: true, cell: (r) => <><Money cents={r.fee_cents} className="font-medium" />{r.fees_so_far > 0 && <span className="text-xs text-slate-500">({r.fees_so_far} already)</span>}</> },

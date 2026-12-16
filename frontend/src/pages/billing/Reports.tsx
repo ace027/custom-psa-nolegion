@@ -112,7 +112,7 @@ function RevenueCard({ qs }: { qs: string }) {
             {(() => {
               const max = Math.max(1, ...d.months.map((m) => m.total_cents));
               return d.months.map((m) => m.invoices === 0 && m.total_cents === 0 ? (
-                <li key={m.month} className="flex items-center gap-2 text-xs text-slate-400"><span className="w-20">{fmtPeriod(m.month)}</span><span>No invoices</span></li>
+                <li key={m.month} className="flex items-center gap-2 text-xs text-slate-500"><span className="w-20">{fmtPeriod(m.month)}</span><span>No invoices</span></li>
               ) : (
                 <li key={m.month} className="flex items-center gap-2">
                   <span className="w-20 text-slate-500">{fmtPeriod(m.month)}</span>

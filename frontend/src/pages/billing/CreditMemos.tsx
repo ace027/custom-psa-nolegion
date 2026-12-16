@@ -24,13 +24,13 @@ export default function CreditMemos() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["credit-memos"], queryFn: () => api<Page<CreditMemo>>("/credit-memos?limit=100") });
-  const grey = (m: CreditMemo, node: ReactNode) => (m.status === "void" ? <span className="text-slate-400">{node}</span> : node);
+  const grey = (m: CreditMemo, node: ReactNode) => (m.status === "void" ? <span className="text-slate-500">{node}</span> : node);
   const columns: Column<CreditMemo>[] = [
     { key: "number", header: "Number", cell: (m) => grey(m, <b>{m.number}</b>) },
-    { key: "date", header: "Date", cell: (m) => grey(m, fmtDate(m.memo_date)) },
+    { key: "date", header: "Date", cell: (m) => grey(m, fmtDate(m.memo_date, "UTC")) },
     { key: "client", header: "Client", cell: (m) => grey(m, m.organization_name) },
     { key: "reason", header: "Reason", cell: (m) => grey(m, m.reason) },
-    { key: "total", header: "Total", numeric: true, cell: (m) => <Money cents={m.total_cents} className={m.status === "void" ? "text-slate-400" : ""} /> },
+    { key: "total", header: "Total", numeric: true, cell: (m) => <Money cents={m.total_cents} /> },
     { key: "unapplied", header: "Unapplied", numeric: true, cell: (m) => <Money cents={m.unapplied_cents} /> },
     { key: "status", header: "Status", cell: (m) => m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge> },
     { key: "details", header: "Details", cell: (m) => <button type="button" className="font-medium text-blue-700 hover:underline" aria-label={`Details of ${m.number}`} onClick={() => setSelected(m.id)}>Details</button> },
@@ -163,11 +163,11 @@ function MemoPanel({ m, onClose }: { m: CreditMemo; onClose: () => void }) {
   return (
     <Panel title={`Credit memo ${m.number}`} onClose={onClose}>
       <div className="space-y-2 text-sm">
-        <p>{money(m.total_cents)} to {m.organization_name} on {fmtDate(m.memo_date)}: {m.reason} {m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
+        <p>{money(m.total_cents)} to {m.organization_name} on {fmtDate(m.memo_date, "UTC")}: {m.reason} {m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
         {m.status === "void" && <p>Voided: {m.void_reason}</p>}
         {detail.data?.lines.map((l) => <div key={l.position}>{l.description}: {l.quantity} × {money(l.unit_price_cents)} = {money(l.amount_cents)}{l.tax_cents ? ` + tax ${money(l.tax_cents)}` : ""}</div>)}
         {detail.data?.applications.map((a) => (
-          <div key={a.id} className={a.voided_at ? "text-slate-400 line-through" : ""}>
+          <div key={a.id} className={a.voided_at ? "text-slate-500 line-through" : ""}>
             {money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}
             {!a.voided_at && finalize && <button type="button" className="ml-2 text-red-700 hover:underline" onClick={() => { setReason(""); setConfirm({ kind: "unapply", id: a.id, amount: a.amount_cents }); }}>Undo</button>}
           </div>
@@ -207,7 +207,7 @@ function MemoPanel({ m, onClose }: { m: CreditMemo; onClose: () => void }) {
           />
         )}
         {m.status === "active" && finalize && !confirm && <Button variant="danger" onClick={() => { setReason(""); setConfirm({ kind: "void" }); }}>Void credit memo</Button>}
-        <p className="text-xs text-slate-400">Issued {fmtDate(m.created_at)}</p>
+        <p className="text-xs text-slate-500">Issued {fmtDate(m.created_at)}</p>
       </div>
     </Panel>
   );

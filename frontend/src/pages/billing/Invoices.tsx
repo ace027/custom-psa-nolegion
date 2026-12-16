@@ -139,7 +139,7 @@ export function InvoiceList() {
           rows={rows}
           loading={list.isLoading}
           rowKey={(i) => i.id}
-          empty={active ? "No invoices match these filters." : <EmptyState message="No invoices yet. Start a monthly run, or create a one-off invoice." action={newButton} />}
+          empty={active ? (needle && list.hasNextPage ? `No loaded invoices match (searched ${loaded.length} of ${total}). Use Show more below to search the rest.` : "No invoices match these filters.") : <EmptyState message="No invoices yet. Start a monthly run, or create a one-off invoice." action={newButton} />}
         />
       )}
       {list.hasNextPage && (
@@ -513,7 +513,7 @@ function Payments({ inv, canVoid, onDone }: { inv: InvoiceDetail; canVoid: boole
   const unapply = useMutation({ mutationFn: ({ id, r }: { id: number; r: string }) => api(`/payment-applications/${id}/void`, { method: "POST", json: { reason: r } }), onSuccess: done });
   const voidWo = useMutation({ mutationFn: ({ id, r }: { id: number; r: string }) => api(`/write-offs/${id}/void`, { method: "POST", json: { reason: r } }), onSuccess: done });
   if (inv.payments.length === 0 && inv.write_offs.length === 0) return null;
-  const struck = (voided: string | null) => (voided ? "text-slate-400" : "");
+  const struck = (voided: string | null) => (voided ? "text-slate-500" : "");
   return (
     <Card title="Payments and write-offs">
       {pending && (

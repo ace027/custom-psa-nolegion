@@ -72,10 +72,10 @@ export default function Receivables() {
       <ErrorState error={q.error} onRetry={() => q.refetch()} />
       {d && (
         <div className="mb-4 grid max-w-2xl grid-cols-2 gap-3">
-          <StatTile label="Outstanding" value={money(d.totals.total_open_cents)} tone={d.totals.total_open_cents === 0 ? "text-slate-400" : ""} />
-          <StatTile label="Past due" value={money(pastDue(d.totals))} tone={pastDue(d.totals) > 0 ? "text-red-700" : "text-slate-400"} />
-          <StatTile label="Overdue invoices" value={String(d.totals.overdue_invoice_count)} tone={d.totals.overdue_invoice_count > 0 ? "text-red-700" : "text-slate-400"} />
-          <StatTile label="Unapplied credit" value={money(d.totals.credit_cents)} tone={d.totals.credit_cents === 0 ? "text-slate-400" : ""} />
+          <StatTile label="Outstanding" value={money(d.totals.total_open_cents)} tone={d.totals.total_open_cents === 0 ? "text-slate-500" : ""} />
+          <StatTile label="Past due" value={money(pastDue(d.totals))} tone={pastDue(d.totals) > 0 ? "text-red-700" : "text-slate-500"} />
+          <StatTile label="Overdue invoices" value={String(d.totals.overdue_invoice_count)} tone={d.totals.overdue_invoice_count > 0 ? "text-red-700" : "text-slate-500"} />
+          <StatTile label="Unapplied credit" value={money(d.totals.credit_cents)} tone={d.totals.credit_cents === 0 ? "text-slate-500" : ""} />
         </div>
       )}
       {!q.error && phone && d ? (
@@ -100,7 +100,7 @@ export default function Receivables() {
       ) : (
         !q.error && <DataTable caption="Receivables by client" columns={columns} rows={rows} loading={q.isLoading} rowKey={(r) => (r.isTotal ? "total" : r.organization_id)} empty="Nothing outstanding." />
       )}
-      {d && <p className="mt-2 text-xs text-slate-500">As of {fmtDate(d.as_of)} (your business time zone).</p>}
+      {d && <p className="mt-2 text-xs text-slate-500">As of {fmtDate(d.as_of, "UTC")} (your business time zone).</p>}
     </div>
   );
 }

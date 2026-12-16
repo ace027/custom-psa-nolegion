@@ -31,13 +31,13 @@ export default function Payments() {
   const [open, setOpen] = useState(params.has("new") || params.has("org") || params.has("invoice"));
   const [selected, setSelected] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["payments"], queryFn: () => api<Page<Payment>>("/payments?limit=100") });
-  const grey = (p: Payment, node: ReactNode) => (p.status === "void" ? <span className="text-slate-400">{node}</span> : node);
+  const grey = (p: Payment, node: ReactNode) => (p.status === "void" ? <span className="text-slate-500">{node}</span> : node);
   const columns: Column<Payment>[] = [
-    { key: "received", header: "Received", cell: (p) => grey(p, fmtDate(p.received_on)) },
+    { key: "received", header: "Received", cell: (p) => grey(p, fmtDate(p.received_on, "UTC")) },
     { key: "client", header: "Client", cell: (p) => grey(p, p.organization_name) },
     { key: "method", header: "Method", cell: (p) => grey(p, methodLabel(p.method)) },
     { key: "reference", header: "Reference", cell: (p) => grey(p, p.reference ?? "") },
-    { key: "amount", header: "Amount", numeric: true, cell: (p) => <Money cents={p.amount_cents} className={p.status === "void" ? "text-slate-400" : ""} /> },
+    { key: "amount", header: "Amount", numeric: true, cell: (p) => <Money cents={p.amount_cents} /> },
     { key: "unapplied", header: "Unapplied", numeric: true, cell: (p) => <Money cents={p.unapplied_cents} /> },
     { key: "status", header: "Status", cell: (p) => p.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge> },
     { key: "details", header: "Details", cell: (p) => <button type="button" className="font-medium text-blue-700 hover:underline" aria-label={`Details of ${money(p.amount_cents)} payment from ${p.organization_name}`} onClick={() => setSelected(p.id)}>Details</button> },
@@ -134,7 +134,7 @@ function RecordPayment({ initialOrg, initialInvoice, onClose }: { initialOrg: st
                   {invoices.map((i) => (
                     <tr key={i.id} className="border-t border-slate-100">
                       <td className="py-1">{i.number}</td>
-                      <td className={i.is_overdue ? "text-red-700" : ""}>{fmtDate(i.due_date)}{i.is_overdue ? ` (${i.days_past_due}d late)` : ""}</td>
+                      <td className={i.is_overdue ? "text-red-700" : ""}>{fmtDate(i.due_date, "UTC")}{i.is_overdue ? ` (${i.days_past_due}d late)` : ""}</td>
                       <td><Money cents={i.balance_cents ?? 0} /></td>
                       <td><input aria-label={`Apply to ${i.number}`} className={`${inputCls} text-right tabular-nums`} value={alloc[i.id] ?? ""} onChange={(e) => setAlloc({ ...alloc, [i.id]: e.target.value })} /></td>
                     </tr>
@@ -186,13 +186,13 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
     onSuccess: () => { setTarget({ invoice_id: "", amount: "" }); toast({ message: "Credit applied." }); refresh(); },
   });
   const finalize = can(me, "billing:finalize");
-  const what = `${money(p.amount_cents)} payment from ${p.organization_name} (${fmtDate(p.received_on)})`;
+  const what = `${money(p.amount_cents)} payment from ${p.organization_name} (${fmtDate(p.received_on, "UTC")})`;
   return (
     <Panel title={`Payment from ${p.organization_name}`} onClose={onClose}>
       <div className="space-y-2 text-sm">
         <p>{what}{p.reference ? `, ${methodLabel(p.method)} ${p.reference}` : `, ${methodLabel(p.method)}`} {p.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
         {p.status === "void" && <p>Voided: {p.void_reason}</p>}
-        {detail.data?.applications.map((a) => <div key={a.id} className={a.voided_at ? "text-slate-400 line-through" : ""}>{money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}</div>)}
+        {detail.data?.applications.map((a) => <div key={a.id} className={a.voided_at ? "text-slate-500 line-through" : ""}>{money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}</div>)}
         {p.notes && <div>Notes: {p.notes}</div>}
         {p.status === "active" && can(me, "payment:write") && p.unapplied_cents > 0 && (
           <div className="flex flex-wrap items-end gap-2">
@@ -206,8 +206,8 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
           </div>
         )}
         {detail.data?.refunds.map((r) => (
-          <div key={r.id} className={r.voided_at ? "text-slate-400 line-through" : ""}>
-            Refunded {money(r.amount_cents)} on {fmtDate(r.refunded_on)} ({methodLabel(r.method)}{r.reference ? ` ${r.reference}` : ""}): {r.reason}{r.voided_at ? ` (voided: ${r.void_reason})` : ""}
+          <div key={r.id} className={r.voided_at ? "text-slate-500 line-through" : ""}>
+            Refunded {money(r.amount_cents)} on {fmtDate(r.refunded_on, "UTC")} ({methodLabel(r.method)}{r.reference ? ` ${r.reference}` : ""}): {r.reason}{r.voided_at ? ` (voided: ${r.void_reason})` : ""}
             {!r.voided_at && finalize && <button type="button" className="ml-2 text-red-700 hover:underline" onClick={() => { setReason(""); setConfirm({ kind: "refund", id: r.id, amount: r.amount_cents }); }}>Void refund</button>}
           </div>
         ))}
@@ -245,7 +245,7 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
           />
         )}
         {p.status === "active" && finalize && !confirm && <Button variant="danger" onClick={() => { setReason(""); setConfirm({ kind: "void" }); }}>Void payment</Button>}
-        <p className="text-xs text-slate-400">Recorded {fmtDate(p.created_at)}</p>
+        <p className="text-xs text-slate-500">Recorded {fmtDate(p.created_at)}</p>
       </div>
     </Panel>
   );
