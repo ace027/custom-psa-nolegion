@@ -75,7 +75,7 @@ describe("new purchase order", () => {
     go("/procurement", "admin", WRITE, {
       "/api/v1/procurement/purchase-orders": json([]),
       "/api/v1/procurement/vendors": json([{ id: 1, name: "Acme Supply", account_number: null, email: null, phone: null, website: null, notes: null, archived_at: null, created_at: TS, updated_at: TS }]),
-      "/api/v1/organizations": json([]),
+      "/api/v1/organizations?limit=200": json([]),
       "POST /api/v1/procurement/purchase-orders": json(po({ id: 8, status: "draft", number: null }), 201),
       "/api/v1/procurement/purchase-orders/8": json(po({ id: 8, status: "draft", number: null })),
     });
@@ -155,7 +155,7 @@ describe("read-only user", () => {
 
   it("hides deliver, consume and undo on the inventory page", async () => {
     go("/procurement/inventory", "read_only", READ, {
-      "/api/v1/procurement/inventory": json([item(), delivered({ id: 22, serial_number: "SN-2" })]), "/api/v1/organizations": json([]),
+      "/api/v1/procurement/inventory": json([item(), delivered({ id: 22, serial_number: "SN-2" })]), "/api/v1/organizations?limit=200": json([]),
     });
     expect(await screen.findByText("SN-1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Deliver/ })).not.toBeInTheDocument();
@@ -194,7 +194,7 @@ describe("markup rules", () => {
 describe("inventory", () => {
   it("shows the already invoiced error when an undo is refused", async () => {
     go("/procurement/inventory", "admin", WRITE, {
-      "/api/v1/procurement/inventory": json([delivered()]), "/api/v1/organizations": json([]),
+      "/api/v1/procurement/inventory": json([delivered()]), "/api/v1/organizations?limit=200": json([]),
       "POST /api/v1/procurement/inventory/21/undo-delivery": json({ detail: "The charge is already invoiced; issue a credit memo instead" }, 409),
     });
     fireEvent.click(await screen.findByRole("button", { name: "Actions for Laptop SN-1" }));
@@ -204,13 +204,19 @@ describe("inventory", () => {
     expect(called("POST /api/v1/procurement/inventory/21/undo-delivery")).toBe(true);
   });
 
+  it("requests up to 200 clients so client 51 can be chosen", async () => {
+    const orgs = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Client ${i + 1}`, archived_at: null }));
+    go("/procurement/inventory", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations?limit=200": json(orgs) });
+    expect(await screen.findByRole("option", { name: "Client 51" })).toBeInTheDocument();
+  });
+
   it("shows an empty state", async () => {
-    go("/procurement/inventory", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations": json([]) });
+    go("/procurement/inventory", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations?limit=200": json([]) });
     expect(await screen.findByText(/No inventory yet/)).toBeInTheDocument();
   });
 
   it("explains a filtered empty list and resets the filters", async () => {
-    go("/procurement/inventory?status=consumed", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations": json([]) });
+    go("/procurement/inventory?status=consumed", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations?limit=200": json([]) });
     expect(await screen.findByText("No items match these filters.")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Reset filters" })[1]);
     expect(await screen.findByText(/No inventory yet/)).toBeInTheDocument();

@@ -42,7 +42,7 @@ export default function Inventory() {
     (el.isConnected ? el : pageRef.current)?.focus();
   }, [delivering, confirm]);
   const settings = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { default_markup_bp: number }>("/settings") });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
+  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations?limit=200") });
   const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
   const q = useQuery({
     queryKey: ["procurement", "inventory", status, f.org, f.q],

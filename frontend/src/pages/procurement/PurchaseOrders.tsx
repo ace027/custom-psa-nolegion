@@ -82,7 +82,7 @@ function NewPo({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const vendors = useQuery({ queryKey: ["procurement", "vendors", false], queryFn: () => procurement.vendors(false) });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
+  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations?limit=200") });
   const products = useQuery({ queryKey: ["products"], queryFn: () => api<Product[]>("/products"), enabled: can(me, "billing:read") });
   const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
   const [f, setF] = useState({ vendor_id: "", organization_id: "", expected_on: "", vendor_reference: "", notes: "" });
