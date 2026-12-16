@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 22 of 13 (partial — 1 plan(s) failed)
-- **Status**: Phase 22 partial — 22-01 failed, stopped after wave 1, review needed
+- **Phase**: 22 of 13 (executing)
+- **Status**: Phase 22 executing — Plan 22-01 complete
 - **Last Activity**: Plan 22-01 execution (2026-12-16)
 
 ## Progress
 ```
-[###################.] 95% — 82/86 plans complete
+[###################.] 96% — 83/86 plans complete
 ```
 
 ## Recent Decisions
@@ -242,3 +242,4 @@ Fix the failed plans and run `/triad:build` again (completed plans are kept), or
 ## Phase 22 Results
 (build started 2026-12-16)
 - Plan 22-01 (Wave 1): Clients and sales capture groups — PARTIAL: Added the clients-sales and clients-sales-tech groups. Both captures pass with no per-capture errors. I dropped 4 detail captures because the seed has no data for them, so clients-sales has 12 pages (
+- Plan 22-01 (Wave 1): Clients and sales capture groups — Complete
