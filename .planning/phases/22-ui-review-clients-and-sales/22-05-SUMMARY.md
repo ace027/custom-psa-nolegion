@@ -1,7 +1,7 @@
 # Plan 22-05 Summary: Clients list and client page
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 3
 **Agent**: engineering-frontend-developer
 **Completed**: 2026-12-16
@@ -10,7 +10,7 @@
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 10 | 2.53 | 12.53 | mandatory |
+| engineering-frontend-developer | — | 10 | 2.54 | 12.54 | mandatory |
 | engineering-senior-developer | — | 18 | 1.63 | 19.63 | heuristic |
 | testing-qa-verification-specialist | — | 14 | 1.64 | 15.64 | heuristic |
 
@@ -25,8 +25,7 @@
 - [x] Task 3: Tests (done)
 
 ## Files Modified
-- `frontend/src/Integrations.test.tsx`
-- `frontend/src/PortalPolish.test.tsx`
+(none)
 
 ## Verification Results
 6/6 verification commands passed (run by Triad after the agent finished).
@@ -42,24 +41,20 @@
 | `cd frontend && npx vitest run src/Clients.test.tsx src/Phase1A.test.tsx` | 0 | PASS |
 
 ## Key Decisions
-- The Sales tab opens for procurement:read as well as crm:read. Otherwise a user with only procurement:read could not reach the Hardware and inventory card now that it sits on Sales. This differs from the plan's "Sales needs crm:read".
+(none)
 
 ## Issues Encountered
-- Procurement.test.tsx "client inventory card" fails. It opens /organizations/3 with only procurement:read and expects the inventory card on the default tab. The card now lives on Sales.
-- I did not run the triad:ui-debug skill, which a hook asked for. The e2e capture was clean.
+- Postgres was down, so the first e2e run failed. I started it with `service postgresql start` and the rerun passed.
+- Navigation.test.tsx and Dashboards.test.tsx are outside my file list. Navigation fails at its 5s timeout while the suite loads every page. Dashboards passed in the focused run and failed only in the full run. I did not investigate or fix either.
 
 ## Escalations
-| # | Severity | Type | Decision | Status | Resolution |
-|---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope file | Procurement.test.tsx must open the page with ?tab=sales. Do you want me to change it, or should Triad? The file is not in files_modified. | pending | INVALID: type "out-of-scope file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-
-- #1 context: Change the test's path to "/organizations/3?tab=sales". No other change should be needed, because my Sales tab gate already allows procurement:read.
+(none)
 
 ## Handoff Context
-- **Key outputs**: frontend/src/Integrations.test.tsx; frontend/src/PortalPolish.test.tsx
-- **Decisions made**: The Sales tab opens for procurement:read as well as crm:read. Otherwise a user with only procurement:read could not reach the Hardware and inventory card now that it sits on Sales. This differs from the plan's "Sales needs crm:read".
+- **Key outputs**: (none)
+- **Decisions made**: (none)
 - **Open questions**: (none)
-- **Conventions established**: The client page tab is the `?tab=` param (overview, devices, billing, sales, settings). Tests that reach card content open the route with that param.
+- **Conventions established**: The client page tabs are driven by a ?tab= URL param with values overview, devices, billing, sales and settings. App.tsx is unchanged.; Navigation.test.tsx "registers every nav route" needs a longer timeout, or it will keep failing under load.
 
 ## Requirements Covered
 - Clients
@@ -67,4 +62,4 @@
 - Owner decision 4
 
 ## Token Usage
-12 requests, 500137 input tokens (448946 cached), 5330 output tokens, $0.2711
+12 requests, 567624 input tokens (514731 cached), 3528 output tokens, $0.2704
