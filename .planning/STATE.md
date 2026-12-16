@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 22 of 13 (executing)
-- **Status**: Phase 22 executing — Plan 22-04 complete
-- **Last Activity**: Plan 22-04 execution (2026-12-16)
+- **Status**: Phase 22 executing — Plan 22-08 failed
+- **Last Activity**: Plan 22-08 execution (2026-12-16)
 
 ## Progress
 ```
@@ -248,3 +248,7 @@ Run `/triad:build` to execute Phase 22: UI review: clients and sales
 - Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — Complete
 - Plan 22-04 (Wave 2): Frontend foundations: types, label maps, PercentInput, page tabs and procurement navigation — PARTIAL: Types, label maps, PercentInput, PageHeader tabs and the /procurement/vendors route are done, and the full vitest run passes (558 tests). `npm run typecheck` fails with 3 errors in files I may not tou
 - Plan 22-04 (Wave 2): Frontend foundations: types, label maps, PercentInput, page tabs and procurement navigation — Complete
+- Plan 22-05 (Wave 3): Clients list and client page — PARTIAL: Clients list and client page are built to the Agreed lines, and my own tests pass. Full vitest still fails 4 tests. Three of those fail only because they open the old single-page layout in test files 
+- Plan 22-06 (Wave 3): CRM: pipeline, leads, forecast, renewals and opportunity detail — PARTIAL: All five CRM pages and the opportunity detail are rebuilt on the shared kit, and typecheck and Crm.test.tsx (20 tests) pass. The full vitest run has 4 failures in organization-page tests (Integrations
+- Plan 22-07 (Wave 3): Quotes: list, rate card, quote detail and survey — PARTIAL: Quotes list, rate card, quote detail and survey are rebuilt per the Agreed lines, with the $0 rate-card warning on the list and on the pricing step. Quotes.test.tsx passes (16 tests). Full typecheck a
+- Plan 22-08 (Wave 3): Procurement, vendors and warranty — PARTIAL: Procurement pages, vendors, warranty and tests are done. My files typecheck clean, the clients-sales capture has no flags, and the Procurement tests pass except one outside my files. The full typechec
