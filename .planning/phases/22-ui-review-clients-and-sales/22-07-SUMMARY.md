@@ -1,7 +1,7 @@
 # Plan 22-07 Summary: Quotes: list, rate card, quote detail and survey
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 3
 **Agent**: engineering-frontend-developer
 **Completed**: 2026-12-16
@@ -10,7 +10,7 @@
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 10 | 2.54 | 12.54 | mandatory |
+| engineering-frontend-developer | — | 10 | 2.58 | 12.58 | mandatory |
 | engineering-senior-developer | — | 15 | 1.63 | 16.63 | heuristic |
 | project-manager-senior | — | 15 | 0 | 15 | heuristic |
 
@@ -25,7 +25,7 @@
 - [x] Task 3: Tests (done)
 
 ## Files Modified
-(none)
+- `frontend/src/pages/quotes/QuotesList.tsx`
 
 ## Verification Results
 3/3 verification commands passed (run by Triad after the agent finished).
@@ -38,20 +38,19 @@
 | `cd frontend && npx vitest run src/Quotes.test.tsx` | 0 | PASS |
 
 ## Key Decisions
-(none)
+- A completed survey counts as "to price" when it has no quote that is neither cancelled nor declined.
 
 ## Issues Encountered
-- The full-suite failures are in files outside this plan. They differ between runs, and the failing tests are 1 to 5 second timeouts. They look like load flakiness from the parallel wave-3 agents, but I did not confirm that. The failing test names (registers every nav route, Vendors URL, redirects) could also be caused by another plan's `App.tsx` or navigation changes.
-- I did not rerun the full suite on its own, because it takes about 4 minutes.
+- The checker could not reach the real Quotes page. The new Needs action block is checked by typecheck and the existing tests only, and I did not add a test for it.
 
 ## Escalations
 (none)
 
 ## Handoff Context
-- **Key outputs**: (none)
-- **Decisions made**: (none)
+- **Key outputs**: frontend/src/pages/quotes/QuotesList.tsx
+- **Decisions made**: A completed survey counts as "to price" when it has no quote that is neither cancelled nor declined.
 - **Open questions**: (none)
-- **Conventions established**: `Badge` (quote and survey status plus Expired flag) and `RateCardWarning` are exported from `pages/quotes/QuotesList.tsx`.; Rerun the full vitest suite once the wave-3 plans have settled, to confirm the `Navigation.test.tsx` and `Procurement.test.tsx` failures are flaky or belong to another plan.
+- **Conventions established**: (none)
 
 ## Requirements Covered
 - Quotes
@@ -61,4 +60,4 @@
 - Owner decision 2
 
 ## Token Usage
-10 requests, 538079 input tokens (476171 cached), 2838 output tokens, $0.2784
+8 requests, 541854 input tokens (461842 cached), 3159 output tokens, $0.3240

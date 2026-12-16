@@ -44,6 +44,7 @@ export default function QuotesList() {
   const needs = quotes.data?.filter((q) => q.status === "needs_approval").length ?? 0;
   // a completed survey with no open quote is waiting to be priced
   const openSurveyIds = new Set(quotes.data?.filter((q) => ["draft", "needs_approval", "approved", "sent"].includes(q.status)).map((q) => q.survey_id));
+  const toPrice = quotes.data && surveys.data ? surveys.data.filter((s) => s.status === "completed" && !quotes.data.some((q) => q.survey_id === s.id && q.status !== "cancelled" && q.status !== "declined")) : [];
   const link = "text-blue-700 hover:underline";
   const quoteCols: Column<Quote>[] = [
     { key: "number", header: "Quote", cell: (q) => <><Link className={link} to={`/quotes/${q.id}`}>{q.number}{q.version > 1 ? ` v${q.version}` : ""}</Link>{q.kind === "reprice" && <span className="ml-1 text-xs text-slate-500">reprice</span>}</> },
@@ -69,7 +70,12 @@ export default function QuotesList() {
       />
       <ErrorMsg error={quotes.error ?? surveys.error} />
       <RateCardWarning />
-      {needs > 0 && <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">{needs} quote{needs > 1 ? "s" : ""} waiting for approval.</p>}
+      {(needs > 0 || toPrice.length > 0) && (
+        <div className="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900" aria-label="Needs action">
+          {needs > 0 && <p>{needs} quote{needs > 1 ? "s" : ""} waiting for approval.</p>}
+          {toPrice.map((s) => <p key={s.id}>Survey for {s.organization_name} is done: <Link className="font-medium underline" to={`/quotes/surveys/${s.id}`}>Price it</Link></p>)}
+        </div>
+      )}
       {scheduling && <Panel title="Schedule a site survey" onClose={() => setScheduling(false)}><NewSurvey /></Panel>}
       <Card title="Quotes">
         <DataTable caption="Quotes" columns={quoteCols} rows={quotes.data ?? []} loading={quotes.isLoading} rowKey={(q) => q.id} empty="No quotes yet. Schedule a survey, fill it in on site, then price it." />
