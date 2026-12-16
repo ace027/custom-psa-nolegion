@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 22 of 13 (executing)
-- **Status**: Phase 22 executing — Plan 22-03 failed
+- **Status**: Phase 22 executing — Plan 22-03 complete
 - **Last Activity**: Plan 22-03 execution (2026-12-16)
 
 ## Progress
 ```
-[##################..] 91% — 84/92 plans complete
+[##################..] 92% — 85/92 plans complete
 ```
 
 ## Recent Decisions
@@ -245,3 +245,4 @@ Run `/triad:build` to execute Phase 22: UI review: clients and sales
 - Plan 22-01 (Wave 1): Clients and sales capture groups — Complete
 - Plan 22-02 (Wave 2): Clients and sales findings and proposals — Complete with Warnings
 - Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — PARTIAL: Done: all three tasks are built and every pytest command in the plan passes (103 passed, 1 skipped).
+- Plan 22-03 (Wave 1): Server: renewal amounts, client archive permission, PO totals and renewal reopen — Complete
