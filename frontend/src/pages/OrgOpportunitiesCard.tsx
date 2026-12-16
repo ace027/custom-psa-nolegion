@@ -3,6 +3,7 @@ import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { crmApi } from "../api";
 import { can, useMe } from "../auth";
+import { Skeleton } from "../components/States";
 import { money, parseMoney } from "../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 
@@ -50,6 +51,7 @@ export default function OrgOpportunitiesCard({ orgId }: { orgId: number }) {
   return (
     <Card title="Opportunities" actions={write ? <Button variant="secondary" onClick={() => setAdding(!adding)}>{adding ? "Close" : "New opportunity"}</Button> : undefined}>
       <ErrorMsg error={q.error} />
+      {q.isLoading && <Skeleton />}
       {write && adding && (
         <form onSubmit={submit} className="mb-3 grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
           <Field label="Opportunity name"><input required className={inputCls} value={name} onChange={(e) => setName(e.target.value)} /></Field>

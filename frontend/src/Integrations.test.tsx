@@ -94,7 +94,7 @@ describe("warranty", () => {
   });
 
   it("an org page lets a tech correct a date with a reason", async () => {
-    go("/organizations/3", "tech", TECH, {
+    go("/organizations/3?tab=devices", "tech", TECH, {
       "/api/v1/organizations/3": json({ id: 3, name: "Acme", status: "active", billing_address: null, notes: null, assets_published: false, archived_at: null }),
       "/api/v1/organizations/3/sites?include_archived=true": json([]),
       "/api/v1/organizations/3/contacts?include_archived=true": json([]),

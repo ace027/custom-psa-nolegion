@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { PROJECT_STATUS_LABEL, ProjectSummary, projectsApi } from "../api";
 import { money } from "../money";
+import { Skeleton } from "../components/States";
 import { Card, ErrorMsg } from "../ui";
 
 function Remaining({ p }: { p: ProjectSummary }) {
@@ -17,6 +18,7 @@ export default function OrgProjectsCard({ orgId }: { orgId: number }) {
   return (
     <Card title="Projects">
       <ErrorMsg error={list.error} />
+      {list.isLoading && <Skeleton />}
       {list.data && list.data.length === 0 && <p className="text-sm text-slate-500">No projects for this client.</p>}
       <ul className="divide-y divide-slate-100 text-sm">
         {(list.data ?? []).map((p) => (

@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { procurement } from "../api";
+import { Skeleton } from "../components/States";
+import { fmtDate } from "../format";
 import { ErrorMsg, Card } from "../ui";
 import { useClientScope } from "../clientScope";
 import { ITEM_STATUS_LABEL } from "./procurement/Inventory";
@@ -12,7 +14,7 @@ export default function OrgInventoryCard() {
   return (
     <Card title="Hardware and inventory">
       <ErrorMsg error={q.error} />
-      {q.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {q.isLoading && <Skeleton />}
       {q.data && rows.length === 0 && <p className="text-sm text-slate-500">No hardware delivered or reserved for this client.</p>}
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -30,7 +32,7 @@ export default function OrgInventoryCard() {
                   <td className="py-1.5">{i.description}{i.quantity > 1 ? ` × ${i.quantity}` : ""}</td>
                   <td className="break-all">{i.serial_number ?? "—"}</td>
                   <td>{ITEM_STATUS_LABEL[i.status]}</td>
-                  <td>{i.delivered_on ?? "—"}</td>
+                  <td>{i.delivered_on ? fmtDate(`${i.delivered_on}T12:00:00`) : "—"}</td>
                   <td>{i.asset_id ? `Asset record #${i.asset_id}` : "—"}</td>
                 </tr>
               ))}

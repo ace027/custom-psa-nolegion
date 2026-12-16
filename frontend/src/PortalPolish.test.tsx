@@ -185,9 +185,9 @@ describe("portal CSV exports", () => {
 describe("staff SSO fields", () => {
   const org = { id: 12, uuid: "u", rmm_client_id: null, name: "Acme", status: "active", billing_address: null, notes: null, assets_published: false, entra_tenant_id: null, archived_at: null };
   const contact = (over = {}) => ({ id: 1, uuid: "c", organization_id: 12, site_id: null, name: "Pat", email: "pat@acme.com", phone: null, title: null, is_primary: false, is_billing_contact: false, portal_access: true, portal_org_tickets: false, portal_assets: false, entra_linked: true, archived_at: null, ...over });
-  const staff = (contacts: unknown[], calls: string[], perms = ["org:write", "org:read", "portal:manage"]) => mount(
+  const staff = (contacts: unknown[], calls: string[], perms = ["org:write", "org:read", "portal:manage"], tab = "") => mount(
     <Routes><Route path="/organizations/:id" element={<OrganizationDetail />} /></Routes>,
-    "/organizations/12",
+    `/organizations/12${tab}`,
     {
       "/api/v1/auth/me": json({ id: 1, email: "a@x.com", display_name: "A", role: "admin", permissions: perms, notify_assigned: true, notify_sla: true, notify_reply: true }),
       "/api/v1/organizations/12": json(org),
@@ -201,7 +201,7 @@ describe("staff SSO fields", () => {
 
   it("saves the tenant id", async () => {
     const calls: string[] = [];
-    staff([], calls);
+    staff([], calls, undefined, "?tab=settings");
     const field = await screen.findByLabelText("Client Entra tenant ID");
     expect(screen.getByText(/enables portal Microsoft sign-in/)).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "11111111-2222-3333-4444-555555555555" } });
@@ -211,7 +211,7 @@ describe("staff SSO fields", () => {
 
   it("shows the tenant id read-only without portal:manage and does not send it", async () => {
     const calls: string[] = [];
-    staff([], calls, ["org:write", "org:read"]);
+    staff([], calls, ["org:write", "org:read"], "?tab=settings");
     const field = await screen.findByLabelText("Client Entra tenant ID");
     expect(field).toBeDisabled();
     fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
