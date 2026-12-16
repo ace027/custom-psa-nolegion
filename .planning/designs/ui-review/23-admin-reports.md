@@ -53,7 +53,7 @@ Severity:
   - **B.** As A without the Used bar. Trade-off: less to build, and budget use stays a mental sum.
 - **I4.** **A (Recommended).** `FilterBar` with Client and Status in the URL (C3 A) and C9 date pickers. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A, I2-I3 A with the 'Used' bar, I4 A.
 
 ## Project detail (/projects/:id)
 
@@ -86,7 +86,7 @@ Severity:
 - **I3.** **A (Recommended).** Task status as a `StatusBadge` after the subject, flags ("Blocked") beside it (C8 A); hours as "2h 00m / 4h 00m" (C9 A). On phones each task is a card with the Edit action as "⋯" (C7 A). Trade-off: none.
 - **I4-I5.** **A (Recommended).** One trail only: the client link moves into the subtitle ("Fabrikam Engineering · Active · Time & materials · 0/3 tasks done"). Tabs Tasks · Board · Budget each get a URL (`?tab=board` or `/projects/2/board`) (S1 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (one state-based primary action, hold/cancel in ⋯, Cancel via ConfirmInline, Delete phase with Undo), I2 A, I3 A, I4-I5 A.
 
 ## SLA report (/reports/sla)
 
@@ -112,7 +112,7 @@ Severity:
 - **I1-I4.** **A (Recommended).** Apply A2 (report pages): `PageHeader` "SLA report" with "Download CSV" as its action; a `FilterBar` with a period preset and From/To in the URL; `DataTable` with the sticky first column and a scroll shadow so p90 is clearly one swipe away. Labels through S3 ("Urgent"); percentages "100 %" with n as a muted second line ("of 1"); "—" where no value applies. Trade-off: none beyond A2.
 - **I1, alternative. B.** Split the table into two cards, First response and Resolution, each 7 columns wide, so nothing scrolls at 1280 px. Trade-off: two tables to compare instead of one row.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (A2 layout, one table with sticky Priority column and scroll shadow).
 
 ## Utilisation report (/reports/utilisation)
 
@@ -138,7 +138,7 @@ Severity:
 - **I1-I4.** **A (Recommended).** A2 for header, filters and CSV. Drop "(n=…)": capacity is already its own column. Names in normal case; percentages with one decimal ("5.3 %"); `DataTable` with a sticky Technician column. Trade-off: none.
 - **I1, alternative. B.** Keep n but say it: "of 108h 00m". Trade-off: repeats the Capacity column.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (drop '(n=…)', normal-case names, one decimal, sticky Technician column).
 
 ## Aging report (/reports/aging)
 
@@ -162,7 +162,7 @@ Severity:
 
 - **I1-I3.** **A (Recommended).** A2 header ("Aging report", CSV action, subtitle "As of Wed 16 Dec 2026 · Work these on Receivables"); `DataTable` with a sticky Client column; grey zeros (B1 A); names in normal case; "Overdue/open" becomes two columns, "Invoices" and "Overdue". Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A.
 
 ## Profitability report (/reports/profitability)
 
@@ -190,7 +190,7 @@ Severity:
   - **B.** Keep the footnote only and move "No cost rate" next to Labour. Trade-off: still easy to miss.
 - **I2-I4.** **A (Recommended).** A2 header and filters with "Group by: Client / Agreement" as a select in the `FilterBar`; `DataTable` with a sticky first column; B1 zeros and "—"; "Charges without cost" in full; names in normal case. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (amber line when time has no cost rate), I2-I4 A. Goods cost keeps counting on delivery; add a note under the table: 'Goods delivered but not yet invoiced lower the margin until billed.'
 
 ## Report schedules (/reports/schedules)
 
@@ -216,7 +216,7 @@ Severity:
 - **I1.** **A (Recommended).** Name the people: "…to everyone who can see reports (admins, managers and billing: 3 people)". The count comes from the users list. Trade-off: one small query. **B.** Name the roles only, without a count. Trade-off: no query.
 - **I2-I3.** **A (Recommended).** `PageHeader` "Report schedules" with "New schedule" as its action, the form in a panel (B4 pattern); empty state "No scheduled reports yet." plus "New schedule" (C4 A); the 1-28 rule as a hint under the field (C6 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (name the people with a count), I2-I3 A.
 
 ## Audit log (/audit)
 
@@ -245,7 +245,7 @@ Severity:
 - **I2.** **A (Recommended).** Past-tense verbs from a label map ("linked a quote to opportunity #1", "signed in") (S3 A). Trade-off: a map per action, set once.
 - **I3-I4.** **A (Recommended).** `FilterBar` (C3 A): Person, Record type and a period in the row; "Action" becomes a select of known actions under "Filters (n)" on phones; Reset only when changed. Trade-off: the action list comes from a fixed list in the frontend or an API call.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A, I2 A, I3-I4 A.
 
 ## Users (/admin/users)
 
@@ -273,7 +273,7 @@ Severity:
   - **B.** Keep inline role selects but add `SaveStatus` and an Undo toast; Deactivate gets `ConfirmInline`. Trade-off: less change, and the phone table still breaks.
 - **I4.** **A (Recommended).** The Cost rate column (above) shows the value or "Not set"; the form uses a B5 money input ("$ … / h"). Trade-off: none. Who may see cost rates is in Out of scope, item 5.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I3 A (DataTable with ⋯, ConfirmInline on role change and Deactivate, cards on phones), I4 A.
 
 ## Settings
 
@@ -294,7 +294,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
   - **B.** Keep the Settings tabs and drop the Admin sub-nav on settings pages; the rail and breadcrumb lead back. Trade-off: two different admin layouts.
 - **SI3-SI4.** **A (Recommended).** Apply A1 (settings lists and forms). Trade-off: none beyond A1.
 
-**Agreed (shared SI1-SI4):** _To be agreed with the owner._
+**Agreed (shared SI1-SI4, 2026-12-16):** SI1-SI2 A (one Admin side list with Settings sub-pages indented; tab row removed; breadcrumb names the page; one select on phones), SI3-SI4 A (A1).
 
 ### Settings index (/admin/settings)
 
@@ -309,7 +309,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1-I2.** **A (Recommended).** With SI1 A the tabs go, so the cards are the only list. Each card can carry one status badge where it matters ("Not configured" warning on Mail; "Off" on Portal). Trade-off: the index reads two status endpoints. **B.** Drop the index; /admin/settings opens Tickets. Trade-off: loses the one-line descriptions.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (cards with a status badge where it matters).
 
 ### Tickets (/admin/settings/tickets)
 
@@ -328,7 +328,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I3.** **A (Recommended).** Rename edits the name in place (Edit → Save / Cancel) (A1). Trade-off: none.
 - **I4.** **A (Recommended).** An in-page index at the top (Queues · Categories · Work types · Priorities · Statuses · Types · Canned responses) linking to each card; S3 labels. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I2 A (SLA targets as '4h 00m' with business-days equivalent), I3 A, I4 A.
 
 ### Scheduling (/admin/settings/scheduling)
 
@@ -343,7 +343,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1-I2.** **A (Recommended).** A1 list with C9 dates ("Fri 25 Dec 2026 · Christmas Day · Closed"); the add row as in A1. Trade-off: none. **B.** A plus a "Copy last year's holidays" action. Trade-off: one more endpoint.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (no copy-last-year action).
 
 ### Mail and calendar (/admin/settings/mail)
 
@@ -362,7 +362,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I3.** **A (Recommended).** One placeholder style across the app, shown as insertable chips under each template field. Which style wins (single or double braces) is a server question, listed in Out of scope, item 7. Trade-off: none here.
 - **I4.** **A (Recommended).** A1 forms. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I2 A (badges plus a next step; setup guides reachable from the app), I3 A (chips inserting {{x}}; the server accepts both {x} and {{x}}), I4 A. Turning a client-email switch on shows an inline confirm with a rendered preview.
 
 ### Billing (/admin/settings/billing)
 
@@ -381,7 +381,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I2-I3.** **A (Recommended).** B5 money inputs ("$ 0.67 / mile", "$ 25.00"), S2 percent input; plural fixed. Trade-off: mileage converts dollars to cents in the browser, which the build plan checks against the server's whole-cents rule.
 - **I4.** **A (Recommended).** A1. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (Invoice email, Payment reminders, Statements cards; staff-email switch moves to Mail and calendar), I2-I3 A (mileage as dollars per mile, converted to whole cents per the server rule), I4 A.
 
 ### Portal (/admin/settings/portal)
 
@@ -397,7 +397,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I1.** **A (Recommended).** Turning the portal on shows a warning when mail is not configured ("Clients cannot sign in until the mailbox is set up"); turning it off uses `ConfirmInline` ("Turn the portal off? 4 signed-in clients are signed out now."). `SaveStatus` after either. Trade-off: the count needs the server; without it the sentence drops the number.
 - **I2.** **A (Recommended).** "(Clients › contact)". Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (warn when mail is not configured; ConfirmInline on turning off, with the count if the server can give it), I2 A.
 
 ### Sales (/admin/settings/sales)
 
@@ -414,7 +414,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I1-I2.** **A (Recommended).** A1 rows: name, probability as "10 %" (S2), kind badge, Active switch; Edit → Save / Cancel per row; order by "Move up / Move down" in the row's "⋯" instead of position numbers. Trade-off: no drag and drop. **B.** Keep inputs, fix widths. Trade-off: the phone still crowds.
 - **I3.** **A (Recommended).** "Renewal reminders" card with days as small chips ("90 days", "30 days", "+ Add") and the email field with a hint "Leave empty for no email". Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I2 A (A1 rows, Move up/down), I3 A.
 
 ### General (/admin/settings/general)
 
@@ -430,7 +430,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1-I3.** **A (Recommended).** Three cards: **Business hours** (time zone as one searchable picker, days, opens, closes), **Service levels** ("At risk" as an S2 percent input), **Billing** (increment as "15 min" with a suffix). Fields one per row on phones (C7 A). Company details stays as is. Trade-off: one searchable picker. **B.** Fix the overflow only. Trade-off: smallest.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (Business hours, Service levels, Billing cards).
 
 ## API keys (/api-keys)
 
@@ -455,7 +455,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I2.** **A (Recommended).** Permissions grouped by area with words, codes in small grey text ("Tickets: read, write · Reports: read"), plus "Same as my role" as a quick choice. Trade-off: a permission label map (S3).
 - **I3.** **A (Recommended).** `PageHeader` with "Create key" (panel, B4 pattern); `DataTable`; state as `StatusBadge` (Active → success, Expired → warning, Revoked → neutral); Revoke in "⋯" with `ConfirmInline` naming the key and its last use; C9 dates. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 via Menus M3 A (/admin/api-keys with redirect), I2 A, I3 A. Keys may not carry config:manage or audit:read (server rule, with tests).
 
 ## Webhooks (/webhooks)
 
@@ -478,7 +478,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1-I2.** **A (Recommended).** `PageHeader` "Webhooks" with "Add webhook" (panel, B4 pattern); the disabled button gets a hint ("Name, URL and at least one event"); empty state "No webhooks yet." plus "Add webhook" (C4 A); Rotate secret behind `ConfirmInline` ("Replace the signing secret for Teams alerts? The old one stops working now."). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A. After 'Rotate secret' the old signing secret stays valid for 24 hours (server change).
 
 ## Automation (/automation)
 
@@ -502,7 +502,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I1.** **A (Recommended).** The list is the page: `PageHeader` with "New rule"; each rule opens in its own panel (full screen on phones), so editing one never overwrites another. Archive in the row's "⋯" with an Undo toast (C5 A). Trade-off: the builder needs a panel layout. **B.** Keep the card, add `ConfirmInline` for replace and archive. Trade-off: smallest change.
 - **I2.** **A (Recommended).** Order by "Move up / Move down" in the list, as Sales I1-I2 A. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (each rule in its own panel, archive with Undo), I2 A.
 
 ## Integrations (/integrations)
 
@@ -524,7 +524,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1.** **A (Recommended).** One card per available system (NinjaOne, Hudu) with its state (`StatusBadge`: Not connected / Connected / Error) and one action ("Connect" or "Manage"). Connecting opens the form in a panel. Call them "systems" or by name, never "vendors". Trade-off: none. **B.** Keep the form; move the empty line into a "Connections" card. Trade-off: smaller.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A (one card per system with status and Connect/Manage; never 'vendors'). Secret fields masked with a Show toggle.
 
 ## Setup (/setup)
 
@@ -541,7 +541,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I1-I2.** **A (Recommended).** List Setup only when it is enabled and the person can open it (the menu reads the same check as the route). When reached anyway, show a `PageHeader` "Setup" and the line as an empty state with a link to Settings. Trade-off: the menu needs the enabled flag from `/me` or the status call; the build plan checks which.
 - **I3.** **A (Recommended).** `ConfirmInline` ("Finish setup? Your account loses the setup permission. An admin can grant it again."). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1-I2 A, I3 A.
 
 ## Profile (/profile)
 
@@ -563,7 +563,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 **Proposals:**
 - **I1-I3.** **A (Recommended).** Title "My profile" with the name, email and role as subtitle (C1 A); `SaveStatus` beside each switch; when the company switch is off, an amber line "Your admin has turned staff emails off." Trade-off: Profile reads one company setting. **B.** `SaveStatus` only. Trade-off: the title mismatch and the hidden dependency stay.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A ('My profile', SaveStatus per switch, amber line when the company staff-email switch is off).
 
 ## Knowledge
 
@@ -593,7 +593,7 @@ Eight pages: the Settings index and seven sub-pages, each a tab. The admin sees 
 - **I3.** **A (Recommended).** Keep the redirect, and show a one-time toast "The knowledge base moved to Hudu. Related articles show on each ticket." Trade-off: none. **B.** Leave as is. Trade-off: none.
 - **I4.** **A (Recommended).** "No related articles. Search Hudu ↗" linking to the Hudu search for the ticket's client. Trade-off: needs the Hudu base URL, which the integration already stores.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** I1 A, I2 A (articles card on the client page Overview; the build plan checks for a per-client endpoint), I3 A, I4 A.
 
 ## Menus
 
@@ -628,7 +628,7 @@ Phase 22 left this here (Sales and procurement navigation I4, agreed A): where P
   - **B.** Keep URLs and show the sub-nav on those five pages too. Trade-off: no redirects, and the URLs stay mixed.
 - **M4.** **A (Recommended).** Reports get an S1 tab row (SLA · Utilisation · Aging · Profitability · Schedules), with the page name as `PageHeader` title. Billing reports stays under Finance. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** M1 A (one Finance entry 'Procurement'), M2 A (Warranty to Clients & sales after Clients), M3 A (admin pages under /admin/ with redirects), M4 A (Reports tab row).
 
 ---
 
@@ -646,3 +646,15 @@ Permission, figure, secret and email questions seen during the review. None are 
 8. **Cost rates are visible to every user manager.** Users shows a "Cost rate" (pay-related) button for each person to anyone with `user:manage`. Is that the right audience?
 9. **Defaults that silently disable features.** Mileage rate "0" ("At 0, mileage cannot be entered"), late fees 0 % and $0.00, and an empty SLA escalation address. Like the 0 % markup in 22 (decision 3), should these warn until set, or should the seed set them?
 10. **Pages not captured.** API keys and Setup (no screenshot, see their sections), the project Board and Budget tabs, and lists with no seed data (report schedules, webhooks, rules, integrations, keys). Options: fix the dev proxy and add a small admin seed (one schedule, webhook, rule and key), then capture them before the build plans, as done for phase 22's detail pages.
+
+**Owner decisions (2026-12-16):**
+1. Techs see project hours only: budget, fee, remaining and the Budget tab need `invoice:read`. Cancelling a project needs an admin; techs can still hold and complete. Server permission change on the main model, with tests.
+2. Techs can hold and complete projects (see 1).
+3. Report and audit audiences stay as they are; cost rates stay visible to user managers (item 8).
+4. Goods cost keeps counting on delivery; the Profitability report notes that uninvoiced goods lower the margin until billed. The admin demo seed gives demo users cost rates.
+5. Project "Remaining" checked by Claude: a time-and-materials budget is used at the client's billing rate per work type (`billing.hourly_rate`); the logged time is on a $150/h work type, so $250 is correct. No change.
+6. Secrets: integration secret fields are masked with a Show toggle; API keys may not carry `config:manage` or `audit:read`; a rotated webhook secret keeps the old one valid for 24 hours.
+7. Client-facing email switches confirm with a rendered preview when turned on; the server accepts both `{x}` and `{{x}}` placeholders and the UI inserts `{{x}}`.
+8. See 3.
+9. Settings that silently disable a feature (mileage rate 0, late fees 0, empty SLA escalation address) warn until set.
+10. Add a small admin demo seed (cost rates for demo users, one report schedule, webhook, automation rule and API key), fix the capture for API keys, capture the uncaptured pages (API keys, Setup, project Board and Budget, the seeded lists) and review them with the owner before phase 23's build plans.

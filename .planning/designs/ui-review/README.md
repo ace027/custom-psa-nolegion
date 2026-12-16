@@ -38,7 +38,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
 | 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
 | 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Agreed 2026-12-16 (all pages, including detail pages and Vendors) |
-| 23 | Projects, reports, knowledge and admin | Projects, project detail, SLA, utilisation, aging and profitability reports, report schedules, audit log, users, settings (index and seven sub-pages), API keys, webhooks, automation, integrations, setup, profile, Hudu articles (knowledge), menu placement of Procurement and Warranty (API keys and Setup judged from the code: no screenshot) | [23-admin-reports.md](23-admin-reports.md), In review |
+| 23 | Projects, reports, knowledge and admin | Projects, project detail, SLA, utilisation, aging and profitability reports, report schedules, audit log, users, settings (index and seven sub-pages), API keys, webhooks, automation, integrations, setup, profile, Hudu articles (knowledge), menu placement of Procurement and Warranty (API keys and Setup judged from the code: no screenshot) | [23-admin-reports.md](23-admin-reports.md), Agreed 2026-12-16 (uncaptured pages next, after an admin demo seed) |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
 
 ## Cross-page conventions (proposed)
@@ -367,7 +367,7 @@ C5 and C6 cover the principles, but not the shape of these lists.
   Trade-off: every settings list changes, all through one shared list part.
 - **B.** Keep today's lists; only add `SaveStatus` and replace `window.prompt` with an inline edit. Trade-off: smaller, and the pages keep their wall of buttons.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (rows with one ⋯ menu, inline rename, archive with Undo, 'Show archived (n)', inline '+ Add'; one always-visible Save + SaveStatus; switches save on change, client-reaching ones confirm).
 
 ### A2. Report pages
 
@@ -383,4 +383,4 @@ C5 and C6 cover the principles, but not the shape of these lists.
   Trade-off: one shared report layout; Billing reports (agreed in 21) is moved onto it too.
 - **B.** As A, without presets. Trade-off: every period is typed as two dates.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-16):** A (PageHeader with menu name, period subtitle, Download CSV action; period presets with dates in the URL; DataTable with sticky first column; '95.0 %' with muted n; '—' vs grey $0.00; 'Updating…' on change; Billing reports moves onto it).
