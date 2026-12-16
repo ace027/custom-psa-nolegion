@@ -40,7 +40,9 @@ def _tenant_needs_permission(ctx: Ctx, data: dict) -> None:
 
 
 # ---- organizations ----
-@router.get("/organizations", response_model=Page[OrganizationListOut], summary="List organizations")
+@router.get(
+    "/organizations", response_model=Page[OrganizationListOut], summary="List organizations"
+)
 def list_organizations(
     q: str | None = Query(None, description="Case-insensitive name search"),
     include_archived: bool = False,
