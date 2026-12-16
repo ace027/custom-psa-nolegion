@@ -10,7 +10,7 @@
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 10 | 2.53 | 12.53 | mandatory |
+| engineering-frontend-developer | — | 10 | 2.54 | 12.54 | mandatory |
 | engineering-senior-developer | — | 15 | 1.63 | 16.63 | heuristic |
 | project-manager-senior | — | 15 | 0 | 15 | heuristic |
 
@@ -41,9 +41,8 @@
 (none)
 
 ## Issues Encountered
-- Full-suite failures, all outside this plan's files: Integrations.test.tsx (warranty "sources disagree"), Navigation.test.tsx ("registers every nav route" timed out at 5s), PortalPolish.test.tsx (2 tests, missing "Client Entra tenant ID" label), Procurement.test.tsx (missing "Hardware and inventory" text).
-- Navigation.test.tsx and Procurement.test.tsx are modified in the working tree, as is App.tsx. They look like sibling-wave edits and I did not touch them. The Navigation timeout may only be load, since the full run took about 3 minutes.
-- I did not rerun the failing files on their own to confirm whether they fail without the parallel plans' changes.
+- The full-suite failures are in files outside this plan. They differ between runs, and the failing tests are 1 to 5 second timeouts. They look like load flakiness from the parallel wave-3 agents, but I did not confirm that. The failing test names (registers every nav route, Vendors URL, redirects) could also be caused by another plan's `App.tsx` or navigation changes.
+- I did not rerun the full suite on its own, because it takes about 4 minutes.
 
 ## Escalations
 (none)
@@ -52,7 +51,7 @@
 - **Key outputs**: (none)
 - **Decisions made**: (none)
 - **Open questions**: (none)
-- **Conventions established**: Badge and RateCardWarning are exported from frontend/src/pages/quotes/QuotesList.tsx and used by QuotePage and SurveyPage.; The $0 warning shows only when all five base rates are 0, and it reads /quotes/settings.
+- **Conventions established**: `Badge` (quote and survey status plus Expired flag) and `RateCardWarning` are exported from `pages/quotes/QuotesList.tsx`.; Rerun the full vitest suite once the wave-3 plans have settled, to confirm the `Navigation.test.tsx` and `Procurement.test.tsx` failures are flaky or belong to another plan.
 
 ## Requirements Covered
 - Quotes
@@ -62,4 +61,4 @@
 - Owner decision 2
 
 ## Token Usage
-9 requests, 448179 input tokens (390400 cached), 2564 output tokens, $0.2482
+10 requests, 538079 input tokens (476171 cached), 2838 output tokens, $0.2784

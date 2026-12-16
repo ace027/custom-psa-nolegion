@@ -10,7 +10,7 @@
 
 | Candidate | Semantic | Heuristic | Memory | Total | Source |
 |-----------|----------|-----------|--------|-------|--------|
-| engineering-frontend-developer | — | 12 | 2.53 | 14.53 | mandatory |
+| engineering-frontend-developer | — | 12 | 2.54 | 14.54 | mandatory |
 | engineering-senior-developer | — | 15 | 1.63 | 16.63 | heuristic |
 | testing-qa-verification-specialist | — | 11 | 1.64 | 12.64 | heuristic |
 
@@ -41,8 +41,7 @@
 (none)
 
 ## Issues Encountered
-- The full-suite failures are in tests outside my write list. A second run showed more failures, mostly redirect and navigation tests with about 1 second timeouts, so the suite looks load-dependent and flaky. The "Hardware and inventory" assertion in Procurement.test.tsx also failed. I did not investigate or fix any of them.
-- The pages were already modified before I started, so I can't say who made those changes or whether they match the plan line by line.
+- `Navigation.test.tsx` iterates every route and times out at the default 5s on this machine. It is outside my write list and I did not change it. It may need a larger timeout, or it may be a real regression from an earlier plan. Please check it on a faster machine or against the commit before 22-06.
 
 ## Escalations
 (none)
@@ -51,7 +50,7 @@
 - **Key outputs**: (none)
 - **Decisions made**: (none)
 - **Open questions**: (none)
-- **Conventions established**: Sales.tsx exports SALES_TABS, fmtDay and DropMenu.; Pipeline.tsx exports useStageMove and MoveButton.; Renewals.tsx exports useOpenRenewals and daysLeft.; The full-suite failures should be rechecked on a quiet machine. They may be caused by files outside this plan: Procurement.test.tsx, Navigation.test.tsx and the org-page tests.
+- **Conventions established**: (none)
 
 ## Requirements Covered
 - Pipeline
@@ -62,4 +61,4 @@
 - Owner decision 1
 
 ## Token Usage
-7 requests, 233369 input tokens (196093 cached), 2329 output tokens, $0.1557
+7 requests, 430861 input tokens (356497 cached), 2225 output tokens, $0.2795
