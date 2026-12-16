@@ -1,12 +1,12 @@
 wave: A
 phase: 22
 status: failed
-timestamp: "2026-12-16T05:29:05Z"
+timestamp: "2026-12-16T05:37:31Z"
 service_groups:
   frontend:
     status: partial
     plans: [22-01, 22-04, 22-05, 22-06, 22-07, 22-08]
-    files: [frontend/src/App.tsx, frontend/src/Navigation.test.tsx, frontend/src/api.ts, frontend/src/components/Kit.test.tsx, frontend/src/components/PageHeader.tsx, frontend/src/components/PercentInput.tsx]
+    files: [frontend/src/pages/OrgOpportunitiesCard.tsx, frontend/src/pages/crm/OpportunityPage.tsx, frontend/src/pages/crm/Pipeline.tsx, frontend/src/Clients.test.tsx, frontend/src/pages/OrgAssetsCard.tsx, frontend/src/pages/OrgBillingCard.tsx, frontend/src/pages/OrgInventoryCard.tsx, frontend/src/pages/OrgProjectsCard.tsx, frontend/src/pages/OrganizationDetail.tsx, frontend/src/pages/Organizations.tsx, frontend/src/Crm.test.tsx, frontend/src/pages/crm/Forecast.tsx, frontend/src/pages/crm/Leads.tsx, frontend/src/pages/crm/Renewals.tsx, frontend/src/pages/crm/Sales.tsx, frontend/src/Quotes.test.tsx, frontend/src/pages/quotes/QuotePage.tsx, frontend/src/pages/quotes/QuotesList.tsx, frontend/src/pages/quotes/RateCard.tsx, frontend/src/pages/quotes/SurveyPage.tsx, frontend/e2e/ui-review-groups.ts, frontend/src/Procurement.test.tsx, frontend/src/pages/WarrantyReport.tsx, frontend/src/pages/procurement/Inventory.tsx, frontend/src/pages/procurement/MarkupRules.tsx, frontend/src/pages/procurement/PurchaseOrderPage.tsx, frontend/src/pages/procurement/PurchaseOrders.tsx, frontend/src/pages/procurement/Vendors.tsx]
   default:
     status: complete
     plans: [22-02]

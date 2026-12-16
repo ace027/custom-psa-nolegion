@@ -54,7 +54,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | pending |  |
+| 1 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | rejected | Same shared failure caused by 22-05's client page tabs; fixed by revising 22-05 and 22-08. Rerun. |
 
 - #1 context: Verification failed (cd frontend && npx vitest run); a BLOCKER is not auto-fixed.
 

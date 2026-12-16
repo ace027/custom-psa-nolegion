@@ -68,7 +68,7 @@
 | 1 | warning | out-of-scope-files | Update PortalPolish.test.tsx, Integrations.test.tsx and Procurement.test.tsx, none of which are in my write list. Each opens the client page at the default tab, and the agreed tab layout moved the cards they assert on. | pending | INVALID: type "out-of-scope-files" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
 | 2 | warning | api-contract | Add primary contact and site count to the `/organizations` list response (backend and api.ts, both forbidden to me). | pending | INVALID: type "api-contract" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
 | 3 | warning | scope | frontend/src/Clients.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/Clients.test.tsx | pending |  |
-| 4 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | pending |  |
+| 4 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | rejected | Plan gap: the agreed client page tabs moved cards off Overview, breaking tests in Integrations, PortalPolish and Procurement test files. Plans revised (orchestrator, autonomous run): 22-05 updates Integrations/PortalPolish tests to open the right tab; 22-08 updates the inventory-card test in Procurement.test.tsx. Rerun. |
 
 - #1 context: The fix is a one-line path change per test, listed under issues above. Until then `npx vitest run` fails with those 4 tests.
 - #2 context: The Clients list needs them for the "Primary contact" and "Sites" columns. Right now it makes two small requests per visible row.

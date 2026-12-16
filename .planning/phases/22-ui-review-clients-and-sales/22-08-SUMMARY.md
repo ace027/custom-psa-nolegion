@@ -60,7 +60,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | pending |  |
+| 1 | blocker | api | Resolve: 202/     expect(await screen.findByText("Hardware and inventory")).toBeInTh… | rejected | Same shared failure; 22-08 now also updates the client inventory card test to open the Sales tab. Rerun. |
 
 - #1 context: Verification failed (cd frontend && npx vitest run; cd frontend && npx vitest run src/Procurement.test.tsx); a BLOCKER is not auto-fixed.
 
