@@ -308,6 +308,6 @@
 | 19 | 4 | 4 | Complete |
 | 20 | 10 | 10 | Complete |
 | 21 | 8 | 8 | Complete |
-| 22 | 1 | 0 | Pending |
+| 22 | 2 | 0 | Planned |
 | 23 | 1 | 0 | Pending |
 | 24 | 1 | 0 | Pending |
