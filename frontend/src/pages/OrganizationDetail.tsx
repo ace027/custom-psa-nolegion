@@ -320,6 +320,7 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
       toast({ message, undo: p.unlink_entra ? undefined : () => patch(c, back).then(onDone, onDone) });
     },
   });
+  const [unlinking, setUnlinking] = useState<Contact | null>(null);
   const { data: me } = useMe();
   const isAdmin = can(me, "portal:manage");
   const makePrimary = useMutation({
@@ -346,7 +347,7 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
     if (c.portal_access) items.push(["Remove portal access", () => setPortal(c, { portal_access: false, portal_org_tickets: false, portal_assets: false }, `Portal access removed for ${c.name}`)]);
     if (c.portal_access && isAdmin) items.push([c.portal_org_tickets ? "Own tickets only" : "See all company tickets", () => setPortal(c, { portal_org_tickets: !c.portal_org_tickets }, `Ticket visibility changed for ${c.name}`)]);
     if (c.portal_access && isAdmin) items.push([c.portal_assets ? "Hide devices" : "Show devices", () => setPortal(c, { portal_assets: !c.portal_assets }, `Device visibility changed for ${c.name}`)]);
-    if (c.entra_linked) items.push(["Unlink Microsoft", () => setPortal(c, { unlink_entra: true }, `Microsoft unlinked from ${c.name}`)]);
+    if (c.entra_linked) items.push(["Unlink Microsoft", () => setUnlinking(c)]);
     items.push([c.archived_at ? "Restore" : "Archive", () => toggle.mutate(c)]);
     return (
       <details className="relative shrink-0">
@@ -377,7 +378,8 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
       {!loading && contacts.length === 0 && <EmptyState message="No contacts yet." />}
       <ul className="divide-y divide-slate-100 text-sm">
         {contacts.map((c) => (
-          <li key={c.id} className="flex items-start justify-between gap-2 py-2">
+          <li key={c.id} className="py-2">
+            <div className="flex items-start justify-between gap-2">
             <div className={`min-w-0 break-words ${c.archived_at ? "text-slate-500" : ""}`}>
               <p>
                 <span className="font-medium">{c.name}</span>
@@ -387,6 +389,18 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
               {(c.email || c.phone) && <p className="text-slate-600">{[c.email, c.phone].filter(Boolean).join(" · ")}</p>}
             </div>
             {canWrite && menu(c)}
+            </div>
+            {unlinking?.id === c.id && (
+              <div className="mt-2">
+                <ConfirmInline
+                  danger
+                  prompt={`Unlink Microsoft from ${c.name}? They can no longer sign in to the portal with Microsoft, and this cannot be undone here.`}
+                  confirmLabel="Confirm unlink"
+                  onConfirm={() => { setUnlinking(null); setPortal(c, { unlink_entra: true }, `Microsoft unlinked from ${c.name}`); }}
+                  onCancel={() => setUnlinking(null)}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ul>

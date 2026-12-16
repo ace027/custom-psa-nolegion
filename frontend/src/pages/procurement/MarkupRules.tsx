@@ -3,13 +3,17 @@ import { FormEvent, useState } from "react";
 import { AppSettings, MarkupRule, PRODUCT_CATEGORIES, Product, ProductCategory, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
+import ConfirmInline from "../../components/ConfirmInline";
 import PageHeader from "../../components/PageHeader";
 import PercentInput from "../../components/PercentInput";
+import SaveStatus from "../../components/SaveStatus";
 import { Skeleton } from "../../components/States";
-import { PROCUREMENT_TABS } from "./PurchaseOrders";
+import { PROCUREMENT_TABS, pctLabel } from "./PurchaseOrders";
+import { RowMenu, itemCls } from "./Vendors";
 
 const MAX_BP = 100_000;
 const TOO_HIGH = "Enter a percent up to 1000.";
+const CATEGORY_LABEL: Record<ProductCategory, string> = { hardware: "Hardware", software: "Software", license: "License", other: "Other" };
 
 /** Owner decision 3: while the default markup is 0, delivered items bill at cost. */
 export function ZeroMarkupNote({ bp }: { bp: number | undefined }) {
@@ -24,22 +28,39 @@ export default function MarkupRules() {
   const rules = useQuery({ queryKey: ["procurement", "markup"], queryFn: procurement.markupRules });
   const products = useQuery({ queryKey: ["products"], queryFn: () => api<Product[]>("/products"), enabled: can(me, "billing:read") });
   const refresh = () => qc.invalidateQueries({ queryKey: ["procurement", "markup"] });
-  const remove = useMutation({ mutationFn: (id: number) => procurement.deleteMarkupRule(id), onSuccess: refresh });
+  const settings = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { default_markup_bp: number }>("/settings") });
+  const [deleting, setDeleting] = useState<MarkupRule | null>(null);
+  const remove = useMutation({ mutationFn: (id: number) => procurement.deleteMarkupRule(id), onSuccess: () => { setDeleting(null); refresh(); } });
   const name = (id: number) => products.data?.find((p) => p.id === id)?.name ?? `Product #${id}`;
   const byProduct = (rules.data ?? []).filter((r) => r.product_id !== null);
   const byCategory = (rules.data ?? []).filter((r) => r.category !== null);
   return (
     <div className="space-y-4">
-      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} />
+      <PageHeader title="Markup rules" breadcrumb="Procurement" tabs={PROCUREMENT_TABS} />
       <p className="text-sm text-slate-600">
         A delivered item is billed at cost plus markup. The markup comes from the first match: the line, then the product rule, then the category rule, then the default.
       </p>
       <DefaultMarkup write={write} />
       <ErrorMsg error={rules.error ?? remove.error} />
       {rules.isLoading && <Skeleton lines={3} />}
-      {rules.data && rules.data.length === 0 && <p className="text-sm text-slate-500">No markup rules yet. Everything uses the default markup.</p>}
-      <RuleTable title="Product rules" rules={byProduct} label={(r) => name(r.product_id as number)} write={write} onChange={refresh} onDelete={(r) => remove.mutate(r.id)} />
-      <RuleTable title="Category rules" rules={byCategory} label={(r) => r.category as string} write={write} onChange={refresh} onDelete={(r) => remove.mutate(r.id)} />
+      {rules.data && (
+        <Card title="Rules">
+          <div className="space-y-4">
+            {rules.data.length === 0 && <p className="text-sm text-slate-500">No markup rules yet. Everything uses the default markup.</p>}
+            {write && deleting && (
+              <ConfirmInline
+                danger
+                prompt={`Delete the ${deleting.product_id !== null ? name(deleting.product_id) : CATEGORY_LABEL[deleting.category as ProductCategory]} rule (${bpPercent(deleting.markup_bp)})? New deliveries fall back to the default markup${settings.data ? `, cost + ${pctLabel(settings.data.default_markup_bp)}` : ""}. Items already delivered keep their price.`}
+                confirmLabel="Confirm delete"
+                onConfirm={() => remove.mutate(deleting.id)}
+                onCancel={() => { setDeleting(null); remove.reset(); }}
+              />
+            )}
+            <RuleTable title="Product rules" rules={byProduct} label={(r) => name(r.product_id as number)} write={write} onChange={refresh} onDelete={setDeleting} />
+            <RuleTable title="Category rules" rules={byCategory} label={(r) => CATEGORY_LABEL[r.category as ProductCategory]} write={write} onChange={refresh} onDelete={setDeleting} />
+          </div>
+        </Card>
+      )}
       {write && <AddRule products={(products.data ?? []).filter((p) => !p.archived_at)} onDone={refresh} />}
     </div>
   );
@@ -63,8 +84,9 @@ function DefaultMarkup({ write }: { write: boolean }) {
         <form onSubmit={(e) => { e.preventDefault(); if (bp !== null && bp <= MAX_BP) save.mutate(bp); }} className="flex flex-wrap items-end gap-2">
           <PercentInput label="Default markup" value={shown} readOnly={!write} onChange={setBp} error={shown > MAX_BP ? TOO_HIGH : undefined} />
           {write && bp !== null && bp !== saved && <Button type="submit" disabled={save.isPending || bp > MAX_BP}>Save default</Button>}
+          <SaveStatus state={save.isPending ? "saving" : save.isSuccess ? "saved" : save.isError ? "error" : "idle"} error={save.error} />
         </form>
-        <ErrorMsg error={save.error} />
+        {saved > 0 && <p className="text-sm text-slate-600">New deliveries: cost + {pctLabel(saved)}</p>}
       </div>
     </Card>
   );
@@ -81,7 +103,8 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
   if (rules.length === 0) return null;
   const commit = (r: MarkupRule) => edit && edit.bp <= MAX_BP && save.mutate({ id: r.id, bp: edit.bp });
   return (
-    <Card title={title}>
+    <section>
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       <table className="w-full text-sm">
         <caption className="sr-only">{title}</caption>
         <thead>
@@ -92,7 +115,7 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
         <tbody>
           {rules.map((r) => (
             <tr key={r.id} className="border-b border-slate-100">
-              <td className="py-1.5 capitalize">{label(r)}</td>
+              <td className="py-1.5">{label(r)}</td>
               <td>
                 {write && edit?.id === r.id ? (
                   <PercentInput label={`Markup for ${label(r)}`} value={edit.bp} onChange={(bp) => setEdit({ id: r.id, bp })} error={edit.bp > MAX_BP ? TOO_HIGH : undefined} />
@@ -109,7 +132,9 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
                     ) : (
                       <Button variant="secondary" aria-label={`Edit ${label(r)} markup`} onClick={() => setEdit({ id: r.id, bp: r.markup_bp })}>Edit</Button>
                     )}
-                    <Button variant="danger" aria-label={`Delete ${label(r)} rule`} onClick={() => { if (window.confirm("Delete this rule? Items already delivered keep their price.")) onDelete(r); }}>Delete</Button>
+                    <RowMenu label={`Actions for ${label(r)} rule`}>
+                      {(close) => <button type="button" role="menuitem" className={itemCls} onClick={() => { close(); onDelete(r); }}>Delete</button>}
+                    </RowMenu>
                   </span>
                 )}
               </td>
@@ -118,7 +143,7 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
         </tbody>
       </table>
       <ErrorMsg error={save.error} />
-    </Card>
+    </section>
   );
 }
 
@@ -150,7 +175,7 @@ function AddRule({ products, onDone }: { products: Product[]; onDone: () => void
         {target === "category" ? (
           <Field label="Category">
             <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value as ProductCategory)}>
-              {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
             </select>
           </Field>
         ) : (

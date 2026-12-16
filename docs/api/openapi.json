@@ -8653,6 +8653,130 @@
         "title": "OrganizationIn",
         "type": "object"
       },
+      "OrganizationListOut": {
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "assets_published": {
+            "title": "Assets Published",
+            "type": "boolean"
+          },
+          "billing_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Address"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entra_tenant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entra Tenant Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "primary_contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Contact Name"
+          },
+          "rmm_client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Client Id"
+          },
+          "site_count": {
+            "default": 0,
+            "title": "Site Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "uuid",
+          "rmm_client_id",
+          "name",
+          "status",
+          "billing_address",
+          "notes",
+          "assets_published",
+          "entra_tenant_id",
+          "archived_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OrganizationListOut",
+        "type": "object"
+      },
       "OrganizationOut": {
         "properties": {
           "archived_at": {
@@ -9024,11 +9148,11 @@
         "title": "Page[NoticeOut]",
         "type": "object"
       },
-      "Page_OrganizationOut_": {
+      "Page_OrganizationListOut_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/OrganizationOut"
+              "$ref": "#/components/schemas/OrganizationListOut"
             },
             "title": "Items",
             "type": "array"
@@ -9052,7 +9176,7 @@
           "limit",
           "offset"
         ],
-        "title": "Page[OrganizationOut]",
+        "title": "Page[OrganizationListOut]",
         "type": "object"
       },
       "Page_PaymentOut_": {
@@ -21793,7 +21917,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Create a recurring agreement (per user, per device, flat fee, or block hours)",
@@ -21925,7 +22049,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Edit an agreement; quantity changes are logged with an optional reason",
@@ -22352,7 +22476,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Appointments overlapping from/to (required unless ticket_id is given); with_conflicts=true adds conflicts per item and needs from/to of at most 8 days",
@@ -22421,7 +22545,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Book a tech on a ticket; conflicts are returned as warnings, never blocking",
@@ -22493,7 +22617,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "One appointment, with its current conflicts",
@@ -22573,7 +22697,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Move, reassign or annotate a scheduled appointment (conflicts recomputed)",
@@ -22655,7 +22779,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Cancel a scheduled appointment (kept for the record)",
@@ -22727,7 +22851,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Retry a failed Outlook push (409 when the sync is not failed)",
@@ -23883,7 +24007,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Working hours, approved time off, appointments and free windows per tech (user_ids is comma-separated; omit for every active admin and tech)",
@@ -25008,7 +25132,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Outlook sync health: pending and failed pushes, newest failures, busy-cache age",
@@ -31363,7 +31487,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Who is on call right now, per active rotation",
@@ -31418,7 +31542,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Remove an on-call override",
@@ -31473,7 +31597,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "On-call rotations",
@@ -31532,7 +31656,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Create a weekly on-call rotation with its ordered members",
@@ -31604,7 +31728,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Edit a rotation; member_ids replaces the ordered member list",
@@ -31670,7 +31794,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Overrides of a rotation, by start",
@@ -31740,7 +31864,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Cover a period with someone else; wins over the rotation",
@@ -31817,7 +31941,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "On-call shifts between start and end (at most 31 days)",
@@ -31887,7 +32011,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_OrganizationOut_"
+                  "$ref": "#/components/schemas/Page_OrganizationListOut_"
                 }
               }
             },
@@ -34562,7 +34686,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "415": {
             "content": {
@@ -44497,7 +44621,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Time off overlapping a range, by start (reasons only for the owner and admins)",
@@ -44566,7 +44690,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Request time off (pending until an admin approves; an admin's entry is approved)",
@@ -44648,7 +44772,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Approve a pending time-off request",
@@ -44720,7 +44844,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Cancel time off: pending, or approved and not yet over (owner or admin)",
@@ -44802,7 +44926,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Reject a pending time-off request",
@@ -45797,7 +45921,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "A user's timezone and weekly working hours (yourself, or anyone for admins)",
@@ -45877,7 +46001,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Set a user's timezone and weekly working hours (null = the org defaults)",

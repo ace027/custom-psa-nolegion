@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "./components/Toast";
@@ -83,9 +83,11 @@ describe("new purchase order", () => {
     fireEvent.click(screen.getByRole("button", { name: "New purchase order" }));
     await screen.findByRole("option", { name: "Acme Supply" });
     fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Line 1 description"), { target: { value: "Switch" } });
-    fireEvent.change(screen.getByLabelText("Line 1 unit cost ($)"), { target: { value: "123.45" } });
-    fireEvent.change(screen.getByLabelText("Line 1 markup (%)"), { target: { value: "15" } });
+    const line = within(screen.getByRole("group", { name: "Line 1" }));
+    fireEvent.change(line.getByLabelText("Description"), { target: { value: "Switch" } });
+    fireEvent.change(line.getByLabelText("Unit cost"), { target: { value: "123.45" } });
+    fireEvent.click(line.getByRole("button", { name: "Set markup" }));
+    fireEvent.change(line.getByLabelText("Markup"), { target: { value: "15" } });
     fireEvent.click(screen.getByRole("button", { name: "Create purchase order" }));
     await waitFor(() => expect(called("POST /api/v1/procurement/purchase-orders", '"markup_bp":1500')).toBe(true));
     expect(called("POST /api/v1/procurement/purchase-orders", '"unit_cost_cents":12345')).toBe(true);
@@ -173,13 +175,30 @@ describe("read-only user", () => {
   });
 });
 
+describe("markup rules", () => {
+  it("confirms a delete in the page, naming the rule and the default it falls back to", async () => {
+    go("/procurement/markup", "admin", [...WRITE, "billing:write"], {
+      "/api/v1/procurement/markup-rules": json([{ id: 1, product_id: null, category: "hardware", markup_bp: 1500, created_at: TS, updated_at: TS }]),
+      "/api/v1/settings": json({ default_markup_bp: 2000 }),
+      "DELETE /api/v1/procurement/markup-rules/1": json({}, 204),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Hardware rule" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByText(/Delete the Hardware rule.*cost \+ 20 %/)).toBeInTheDocument();
+    expect(called("DELETE")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+    await waitFor(() => expect(called("DELETE /api/v1/procurement/markup-rules/1")).toBe(true));
+  });
+});
+
 describe("inventory", () => {
   it("shows the already invoiced error when an undo is refused", async () => {
     go("/procurement/inventory", "admin", WRITE, {
       "/api/v1/procurement/inventory": json([delivered()]), "/api/v1/organizations": json([]),
       "POST /api/v1/procurement/inventory/21/undo-delivery": json({ detail: "The charge is already invoiced; issue a credit memo instead" }, 409),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Undo delivery of Laptop SN-1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Laptop SN-1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Undo delivery" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm undo" }));
     expect(await screen.findByText(/already invoiced/)).toBeInTheDocument();
     expect(called("POST /api/v1/procurement/inventory/21/undo-delivery")).toBe(true);
@@ -187,7 +206,14 @@ describe("inventory", () => {
 
   it("shows an empty state", async () => {
     go("/procurement/inventory", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations": json([]) });
-    expect(await screen.findByText(/No inventory matches/)).toBeInTheDocument();
+    expect(await screen.findByText(/No inventory yet/)).toBeInTheDocument();
+  });
+
+  it("explains a filtered empty list and resets the filters", async () => {
+    go("/procurement/inventory?status=consumed", "admin", WRITE, { "/api/v1/procurement/inventory": json([]), "/api/v1/organizations": json([]) });
+    expect(await screen.findByText("No items match these filters.")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset filters" })[1]);
+    expect(await screen.findByText(/No inventory yet/)).toBeInTheDocument();
   });
 });
 

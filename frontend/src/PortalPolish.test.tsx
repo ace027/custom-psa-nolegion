@@ -224,6 +224,8 @@ describe("staff SSO fields", () => {
     staff([contact()], calls);
     expect(await screen.findByText("Microsoft linked")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unlink Microsoft" }));
+    expect(calls.some((c) => c.includes("unlink_entra"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm unlink" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("PATCH /api/v1/contacts/1") && c.includes('"unlink_entra":true'))).toBe(true));
   });
 

@@ -23,6 +23,29 @@ def list_organizations(db, scope: Scope, *, q, include_archived, limit, offset):
     return list(rows.scalars()), total
 
 
+def org_list_extras(db, org_ids: list[int]):
+    """Primary contact name and active site count per organization id, for the list page."""
+    sites = dict(
+        db.execute(
+            select(Site.organization_id, func.count())
+            .where(Site.organization_id.in_(org_ids), Site.archived_at.is_(None))
+            .group_by(Site.organization_id)
+        ).all()
+    )
+    contacts = dict(
+        db.execute(
+            select(Contact.organization_id, func.min(Contact.name))
+            .where(
+                Contact.organization_id.in_(org_ids),
+                Contact.is_primary.is_(True),
+                Contact.archived_at.is_(None),
+            )
+            .group_by(Contact.organization_id)
+        ).all()
+    )
+    return sites, contacts
+
+
 def get_organization(db, scope: Scope, org_id: int) -> Organization | None:
     stmt = scope.apply(select(Organization).where(Organization.id == org_id), Organization.id)
     return db.execute(stmt).scalar_one_or_none()

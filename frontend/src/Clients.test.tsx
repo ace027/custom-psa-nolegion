@@ -40,15 +40,13 @@ describe("clients list", () => {
   const handlers = (items: unknown[]) => ({
     "/api/v1/auth/me": json(meBody(["org:read", "org:write"])),
     "/api/v1/organizations?limit=200&include_archived=false&q=": json(list(items)),
-    "/api/v1/organizations/12/contacts": json([contact]),
-    "/api/v1/organizations/12/sites": json([site, { ...site, id: 6 }]),
   });
 
   it("shows name link, status badge, primary contact and site count", async () => {
-    mount(<Organizations />, "/organizations", "/organizations", handlers([org({ status: "prospect" })]));
+    mount(<Organizations />, "/organizations", "/organizations", handlers([org({ status: "prospect", primary_contact_name: "Dana", site_count: 2 })]));
     expect(await screen.findByRole("link", { name: "Acme" })).toHaveAttribute("href", "/organizations/12");
     expect(within(screen.getByRole("table")).getByText("Prospect")).toBeInTheDocument();
-    expect(await screen.findByText("Dana, Owner")).toBeInTheDocument();
+    expect(await screen.findByText("Dana")).toBeInTheDocument();
     expect(await screen.findByText("2")).toBeInTheDocument();
   });
 

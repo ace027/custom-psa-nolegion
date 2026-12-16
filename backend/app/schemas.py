@@ -94,6 +94,11 @@ class OrganizationOut(ORM):
     updated_at: datetime
 
 
+class OrganizationListOut(OrganizationOut):
+    primary_contact_name: str | None = None
+    site_count: int = 0
+
+
 # ---- sites ----
 class SiteIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)

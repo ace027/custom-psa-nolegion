@@ -135,3 +135,18 @@ def test_contact_entra_link_flag_and_unlink(admin, make_org, owner):
     assert r.status_code == 200 and r.json()["entra_linked"] is False
     r = admin.patch(f"/api/v1/contacts/{c['id']}", json={"unlink_entra": True})
     assert r.status_code == 200  # unlinking an unlinked contact is a no-op
+
+
+def test_list_carries_primary_contact_and_active_site_count(admin, make_org):
+    org = make_org("Acme Corp")
+    base = f"/api/v1/organizations/{org['id']}"
+    admin.post(f"{base}/contacts", json={"name": "Pat Primary", "is_primary": True})
+    admin.post(f"{base}/contacts", json={"name": "Other"})
+    admin.post(f"{base}/sites", json={"name": "HQ"})
+    gone = admin.post(f"{base}/sites", json={"name": "Old"}).json()
+    admin.post(f"/api/v1/sites/{gone['id']}/archive")
+    empty = make_org("Empty Co")
+    rows = {o["id"]: o for o in admin.get("/api/v1/organizations").json()["items"]}
+    assert rows[org["id"]]["primary_contact_name"] == "Pat Primary"
+    assert rows[org["id"]]["site_count"] == 1
+    assert rows[empty["id"]]["primary_contact_name"] is None and rows[empty["id"]]["site_count"] == 0

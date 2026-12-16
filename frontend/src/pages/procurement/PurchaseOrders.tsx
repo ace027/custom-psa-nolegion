@@ -3,10 +3,12 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Organization, PO_STATUS_LABEL, PoLineInput, PoStatus, Product, PurchaseOrder, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
-import { money, parseMoney, parsePercent } from "../../money";
+import { money, parseMoney } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
 import DataTable, { Column } from "../../components/DataTable";
 import PageHeader, { PageTab } from "../../components/PageHeader";
+import MoneyInput from "../../components/MoneyInput";
+import PercentInput from "../../components/PercentInput";
 import Panel from "../../components/Panel";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/States";
@@ -46,7 +48,7 @@ export default function PurchaseOrders() {
   ];
   return (
     <div className="space-y-4">
-      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setAdding(!adding)}>New purchase order</Button>} />
+      <PageHeader title="Purchase orders" breadcrumb="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setAdding(!adding)}>New purchase order</Button>} />
       {write && adding && <NewPo onClose={() => setAdding(false)} />}
       <Field label="Status">
         <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PoStatus | "")}>
@@ -72,7 +74,7 @@ export default function PurchaseOrders() {
   );
 }
 
-const blankLine = { product_id: "", description: "", quantity: "1", cost: "", serialised: false, billable: true, taxable: "", markup: "" };
+const blankLine = { product_id: "", description: "", quantity: "1", cost: "", serialised: false, billable: true, taxable: "", markup: null as number | null };
 type LineDraft = typeof blankLine;
 
 function NewPo({ onClose }: { onClose: () => void }) {
@@ -108,8 +110,7 @@ function NewPo({ onClose }: { onClose: () => void }) {
       const cost = l.cost.trim() === "" ? null : parseMoney(l.cost);
       if (cost !== null && cost < 0) return setBad(`Line ${n}: enter the unit cost, for example 123.45.`);
       if (l.cost.trim() !== "" && cost === null) return setBad(`Line ${n}: enter the unit cost, for example 123.45.`);
-      const markup = l.markup.trim() === "" ? null : parsePercent(l.markup);
-      if (l.markup.trim() !== "" && markup === null) return setBad(`Line ${n}: enter the markup as a percent, for example 15 or 8.25.`);
+      if (l.markup !== null && l.markup > 100_000) return setBad(`Line ${n}: enter a markup up to 1000 %.`);
       if (!l.product_id && !l.description.trim()) return setBad(`Line ${n}: pick a product or type a description.`);
       if (!l.product_id && cost === null) return setBad(`Line ${n}: a free-text line needs a unit cost.`);
       out.push({
@@ -120,7 +121,7 @@ function NewPo({ onClose }: { onClose: () => void }) {
         serialised: l.serialised,
         billable: l.billable,
         taxable: l.taxable === "" ? null : l.taxable === "yes",
-        markup_bp: markup,
+        markup_bp: l.markup,
       });
     }
     setBad("");
@@ -134,9 +135,11 @@ function NewPo({ onClose }: { onClose: () => void }) {
     });
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  // Per-line labels are visible on phones (a card per line) and hidden from lg up, where column headers replace them.
+  // Each line is a card on phones: a "Line N" heading, then plain visible labels. From lg up the
+  // heading and labels are hidden (column headers replace them) and the group name still says "Line N".
   const lineLabel = "text-xs text-slate-500 lg:sr-only";
-  const cols = "lg:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_4.5rem_6rem_6rem_7rem_auto_auto_auto]";
+  const hideLabel = "lg:[&_label]:sr-only [&_label]:text-xs [&_label]:font-normal [&_label]:text-slate-500";
+  const cols = "lg:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_4.5rem_8rem_7rem_7rem_auto_auto_auto]";
   return (
     <Panel title="New purchase order" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
@@ -165,32 +168,38 @@ function NewPo({ onClose }: { onClose: () => void }) {
             <span>Serialised</span><span>Billable</span><span />
           </div>
           {lines.map((l, i) => (
-            <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3 lg:items-center lg:border-0 lg:p-0 ${cols}`}>
-              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>{`Line ${i + 1} product`}
-                <select aria-label={`Line ${i + 1} product`} className={inputCls} value={l.product_id} onChange={(e) => pickProduct(i, e.target.value)}>
+            <div key={i} role="group" aria-labelledby={`po-line-${i}`} className={`grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3 lg:items-center lg:border-0 lg:p-0 ${cols}`}>
+              <p id={`po-line-${i}`} className="col-span-2 text-sm font-medium lg:sr-only">{`Line ${i + 1}`}</p>
+              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>Product
+                <select className={inputCls} value={l.product_id} onChange={(e) => pickProduct(i, e.target.value)}>
                   <option value="">Free text</option>
                   {(products.data ?? []).filter((p) => !p.archived_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
-              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>{`Line ${i + 1} description`}
+              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>Description
                 <input className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
               </label>
-              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} quantity`}
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>Quantity
                 <input className={inputCls} type="number" min={1} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
               </label>
-              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} unit cost ($)`}
-                <input className={inputCls} inputMode="decimal" value={l.cost} onChange={(e) => setLine(i, { cost: e.target.value })} />
-              </label>
-              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} markup (%)`}
-                <input className={inputCls} inputMode="decimal" placeholder="Rule default" value={l.markup} onChange={(e) => setLine(i, { markup: e.target.value })} />
-              </label>
-              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} taxable`}
-                <select aria-label={`Line ${i + 1} taxable`} className={inputCls} value={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.value })}>
+              <div className={hideLabel}><MoneyInput label="Unit cost" value={l.cost} onChange={(cost) => setLine(i, { cost })} /></div>
+              <div className={hideLabel}>
+                {l.markup === null ? (
+                  <button type="button" className="text-sm text-blue-700 underline" onClick={() => setLine(i, { markup: 0 })}>Set markup</button>
+                ) : (
+                  <>
+                    <PercentInput label="Markup" value={l.markup} onChange={(markup) => setLine(i, { markup })} />
+                    <button type="button" className="mt-1 text-xs text-blue-700 underline" onClick={() => setLine(i, { markup: null })}>Use rule default</button>
+                  </>
+                )}
+              </div>
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>Taxable
+                <select className={inputCls} value={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.value })}>
                   <option value="">From product</option><option value="yes">Yes</option><option value="no">No</option>
                 </select>
               </label>
-              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.serialised} onChange={(e) => setLine(i, { serialised: e.target.checked })} /><span className="lg:sr-only">Line {i + 1} serialised</span></label>
-              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.billable} onChange={(e) => setLine(i, { billable: e.target.checked })} /><span className="lg:sr-only">Line {i + 1} billable</span></label>
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.serialised} onChange={(e) => setLine(i, { serialised: e.target.checked })} /><span className="lg:sr-only">Serialised</span></label>
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.billable} onChange={(e) => setLine(i, { billable: e.target.checked })} /><span className="lg:sr-only">Billable</span></label>
               <div className="col-span-2 lg:col-span-1">
                 {lines.length > 1 && <Button type="button" variant="secondary" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</Button>}
               </div>

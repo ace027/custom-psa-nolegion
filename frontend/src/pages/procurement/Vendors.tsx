@@ -13,7 +13,7 @@ import { PROCUREMENT_TABS } from "./PurchaseOrders";
 const blank = { name: "", account_number: "", email: "", phone: "", website: "", notes: "" };
 
 /** Row actions behind one "⋯" button (Edit, Archive), opened inline so the table cell never clips them. Escape or a choice closes it. */
-function RowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+export function RowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="inline-flex items-center justify-end gap-1" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
@@ -22,7 +22,7 @@ function RowMenu({ label, children }: { label: string; children: (close: () => v
     </div>
   );
 }
-const itemCls = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50";
+export const itemCls = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50";
 
 export default function Vendors() {
   const { data: me } = useMe();
@@ -80,7 +80,7 @@ export default function Vendors() {
   ];
   return (
     <div className="space-y-4">
-      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setEditing("new")}>Add vendor</Button>} />
+      <PageHeader title="Vendors" breadcrumb="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setEditing("new")}>Add vendor</Button>} />
       {write && editing && (
         <VendorForm
           key={editing === "new" ? "new" : editing.id}

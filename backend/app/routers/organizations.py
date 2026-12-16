@@ -10,6 +10,7 @@ from app.schemas import (
     ContactPatch,
     ErrorOut,
     OrganizationIn,
+    OrganizationListOut,
     OrganizationOut,
     OrganizationPatch,
     Page,
@@ -39,7 +40,7 @@ def _tenant_needs_permission(ctx: Ctx, data: dict) -> None:
 
 
 # ---- organizations ----
-@router.get("/organizations", response_model=Page[OrganizationOut], summary="List organizations")
+@router.get("/organizations", response_model=Page[OrganizationListOut], summary="List organizations")
 def list_organizations(
     q: str | None = Query(None, description="Case-insensitive name search"),
     include_archived: bool = False,
@@ -50,6 +51,13 @@ def list_organizations(
     items, total = repo.list_organizations(
         ctx.db, ctx.scope, q=q, include_archived=include_archived, limit=limit, offset=offset
     )
+    sites, contacts = repo.org_list_extras(ctx.db, [o.id for o in items])
+    items = [
+        OrganizationListOut.model_validate(o).model_copy(
+            update={"site_count": sites.get(o.id, 0), "primary_contact_name": contacts.get(o.id)}
+        )
+        for o in items
+    ]
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
