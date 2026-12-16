@@ -89,7 +89,7 @@ export default function OpportunityPage() {
 function EditCard({ o, write, closed, onSaved }: { o: Opportunity; write: boolean; closed: boolean; onSaved: (o: Opportunity) => void }) {
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users"), enabled: write });
   const init = () => ({
-    name: o.name, monthly: (o.monthly_cents / 100).toFixed(2), term: String(o.term_months),
+    name: o.name, monthly: o.monthly_cents === null ? "" : (o.monthly_cents / 100).toFixed(2), term: String(o.term_months),
     close: o.expected_close_date ?? "", owner: o.owner_id ? String(o.owner_id) : "", notes: o.notes ?? "",
   });
   const [f, setF] = useState(init);

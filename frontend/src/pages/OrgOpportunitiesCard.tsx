@@ -42,7 +42,7 @@ export default function OrgOpportunitiesCard({ orgId }: { orgId: number }) {
       {items.map((o) => (
         <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
           <Link className="text-blue-700 hover:underline" to={`/crm/opportunities/${o.id}`}>{o.name}</Link>
-          <span className="text-slate-600">{o.stage_name} · {money(o.monthly_cents)}/mo</span>
+          <span className="text-slate-600">{o.stage_name} · {o.monthly_cents === null ? "\u2014" : `${money(o.monthly_cents)}/mo`}</span>
         </li>
       ))}
     </ul>

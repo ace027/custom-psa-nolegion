@@ -78,7 +78,7 @@ export default function Pipeline() {
                     <Link className="font-medium text-blue-700 hover:underline" to={`/crm/opportunities/${o.id}`}>{o.name}</Link>
                     <div className="text-xs text-slate-600">{o.organization_name}</div>
                     <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
-                      <span>{money(o.monthly_cents)}/mo</span>
+                      <span>{o.monthly_cents === null ? "\u2014" : `${money(o.monthly_cents)}/mo`}</span>
                       <span>{o.expected_close_date ? `Close ${o.expected_close_date}` : "No close date"}</span>
                       <span>{o.owner_name ?? "Unowned"}</span>
                     </div>
