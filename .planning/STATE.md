@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 21 of 13 (executed, pending review)
-- **Status**: Phase 21 under review — cycle 2/3, 0 blocker(s) remaining
-- **Last Activity**: Phase 21 review cycle 2 (2026-12-16)
+- **Phase**: 21 of 13 (complete)
+- **Status**: Phase 21 complete — review passed (3 cycle(s))
+- **Last Activity**: Phase 21 review (2026-12-16)
 
 ## Progress
 ```
@@ -26,7 +26,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 21: UI review: billing and finance
+Run `/triad:plan 22` to plan Phase 22: UI review: clients and sales
 
 ## Phase 1 Results
 (build started 2026-10-09)
