@@ -149,4 +149,6 @@ def test_list_carries_primary_contact_and_active_site_count(admin, make_org):
     rows = {o["id"]: o for o in admin.get("/api/v1/organizations").json()["items"]}
     assert rows[org["id"]]["primary_contact_name"] == "Pat Primary"
     assert rows[org["id"]]["site_count"] == 1
-    assert rows[empty["id"]]["primary_contact_name"] is None and rows[empty["id"]]["site_count"] == 0
+    assert (
+        rows[empty["id"]]["primary_contact_name"] is None and rows[empty["id"]]["site_count"] == 0
+    )
