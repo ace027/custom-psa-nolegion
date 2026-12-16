@@ -1,13 +1,25 @@
 wave: A
 phase: 21
-status: failed
-timestamp: "2026-12-15T01:26:22Z"
+status: complete
+timestamp: "2026-12-16T02:03:57Z"
 service_groups:
   frontend:
-    status: partial
+    status: complete
     plans: [21-01, 21-03, 21-04, 21-05, 21-06, 21-07, 21-08]
-    files: [frontend/e2e/billing.spec.ts, frontend/src/Billing.test.tsx, frontend/src/Navigation.test.tsx, frontend/src/Payments.test.tsx, frontend/src/Reminders.test.tsx, frontend/src/nav/navConfig.ts, frontend/src/pages/billing/BillingLayout.tsx, frontend/src/pages/billing/Invoices.tsx, frontend/src/pages/billing/Runs.tsx, frontend/src/pages/reports/AgingReport.tsx, frontend/src/AgreementAttachment.test.tsx, frontend/src/BillingSetup.test.tsx, frontend/src/Block.test.tsx, frontend/src/pages/billing/Agreements.tsx, frontend/src/pages/billing/Products.tsx, frontend/src/pages/billing/Rates.tsx, frontend/src/Reports.test.tsx, frontend/src/pages/billing/Reports.tsx]
+    files: []
   default:
     status: complete
     plans: [21-02]
     files: []
+analysis_findings:
+  count: 2
+  by_agent:
+    engineering-backend-architect: {blockers: 0, warnings: 2}
+    engineering-security-engineer: {blockers: 0, warnings: 0}
+outputs:
+  total_files: 0
+  total_plans: 8
+  passed: 8
+  failed: 0
+gate: architecture
+gate_status: passed
