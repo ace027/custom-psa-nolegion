@@ -1,97 +1,73 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Organization, PoLineInput, PoStatus, Product, api, bpPercent, procurement } from "../../api";
+import { Link, useNavigate } from "react-router-dom";
+import { Organization, PO_STATUS_LABEL, PoLineInput, PoStatus, Product, PurchaseOrder, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
 import { money, parseMoney, parsePercent } from "../../money";
-import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
-import Vendors from "./Vendors";
+import { Button, ErrorMsg, Field, inputCls } from "../../ui";
+import DataTable, { Column } from "../../components/DataTable";
+import PageHeader, { PageTab } from "../../components/PageHeader";
+import Panel from "../../components/Panel";
+import StatusBadge, { Tone } from "../../components/StatusBadge";
+import { EmptyState } from "../../components/States";
+import { fmtDate } from "../../format";
 
-export const PO_STATUS_LABEL: Record<PoStatus, string> = {
-  draft: "Draft", ordered: "Ordered", partial: "Partly received", received: "Received", cancelled: "Cancelled",
-};
 const STATUSES: PoStatus[] = ["draft", "ordered", "partial", "received", "cancelled"];
+export const PO_TONE: Record<PoStatus, Tone> = { draft: "neutral", ordered: "info", partial: "warning", received: "success", cancelled: "neutral" };
 
-/** Section links shared by every procurement page. */
-export function ProcurementNav() {
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `rounded-t px-3 py-1.5 text-sm ${isActive ? "border-b-2 border-blue-600 font-medium" : "text-slate-600 hover:bg-slate-100"}`;
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Procurement</h1>
-      <nav aria-label="Procurement sections" className="flex gap-1 border-b border-slate-200">
-        <NavLink end to="/procurement" className={tab}>Orders and vendors</NavLink>
-        <NavLink to="/procurement/inventory" className={tab}>Inventory</NavLink>
-        <NavLink to="/procurement/markup" className={tab}>Markup rules</NavLink>
-      </nav>
-    </div>
-  );
-}
+/** Tabs shared by every procurement page (S1). */
+export const PROCUREMENT_TABS: PageTab[] = [
+  { label: "Purchase orders", to: "/procurement" },
+  { label: "Vendors", to: "/procurement/vendors" },
+  { label: "Inventory", to: "/procurement/inventory" },
+  { label: "Markup rules", to: "/procurement/markup" },
+];
+
+/** basis points -> "15 %" (the style used in the procurement pages). */
+export const pctLabel = (bp: number) => `${bp / 100} %`;
+/** Date-only strings from the server: format in UTC so the day never shifts. */
+export const day = (d: string | null) => fmtDate(d, "UTC");
 
 export default function PurchaseOrders() {
-  const [tab, setTab] = useState<"orders" | "vendors">("orders");
-  const tabCls = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm ${on ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-600 hover:bg-slate-100"}`;
-  return (
-    <div className="space-y-4">
-      <ProcurementNav />
-      <div role="group" aria-label="Orders or vendors" className="flex gap-2">
-        <button type="button" aria-pressed={tab === "orders"} className={tabCls(tab === "orders")} onClick={() => setTab("orders")}>Purchase orders</button>
-        <button type="button" aria-pressed={tab === "vendors"} className={tabCls(tab === "vendors")} onClick={() => setTab("vendors")}>Vendors</button>
-      </div>
-      {tab === "orders" ? <OrderList /> : <Vendors />}
-    </div>
-  );
-}
-
-function OrderList() {
   const { data: me } = useMe();
   const write = can(me, "procurement:write");
   const [status, setStatus] = useState<PoStatus | "">("");
   const [adding, setAdding] = useState(false);
   const q = useQuery({ queryKey: ["procurement", "pos", status], queryFn: () => procurement.purchaseOrders({ status }) });
+  const vendors = useQuery({ queryKey: ["procurement", "vendors", false], queryFn: () => procurement.vendors(false) });
   const rows = q.data ?? [];
+  const columns: Column<PurchaseOrder>[] = [
+    { key: "number", header: "Number", cell: (p) => <Link className="text-blue-700 hover:underline" to={`/procurement/purchase-orders/${p.id}`}>{p.number ?? `Draft #${p.id}`}</Link> },
+    { key: "vendor", header: "Vendor", cell: (p) => p.vendor_name ?? "—" },
+    { key: "status", header: "Status", cell: (p) => <StatusBadge tone={PO_TONE[p.status]}>{PO_STATUS_LABEL[p.status]}</StatusBadge> },
+    { key: "ordered", header: "Ordered", cell: (p) => day(p.ordered_on) },
+    { key: "expected", header: "Expected", cell: (p) => day(p.expected_on) },
+    { key: "total", header: "Total cost", numeric: true, cell: (p) => money(p.total_cost_cents) },
+  ];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Status">
-          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PoStatus | "")}>
-            <option value="">All</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{PO_STATUS_LABEL[s]}</option>)}
-          </select>
-        </Field>
-        {write && <Button onClick={() => setAdding(!adding)}>{adding ? "Close" : "New purchase order"}</Button>}
-      </div>
-      {write && adding && <NewPo />}
+      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setAdding(!adding)}>New purchase order</Button>} />
+      {write && adding && <NewPo onClose={() => setAdding(false)} />}
+      <Field label="Status">
+        <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PoStatus | "")}>
+          <option value="">All</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{PO_STATUS_LABEL[s]}</option>)}
+        </select>
+      </Field>
       <ErrorMsg error={q.error} />
-      {q.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {q.data && rows.length === 0 && <p className="text-sm text-slate-500">No purchase orders yet.</p>}
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <caption className="sr-only">Purchase orders</caption>
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th scope="col" className="py-1.5">Number</th><th scope="col">Vendor</th><th scope="col">Status</th>
-                <th scope="col">Ordered</th><th scope="col">Expected</th><th scope="col" className="text-right">Total cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100">
-                  <td className="py-1.5">
-                    <Link className="text-blue-700 hover:underline" to={`/procurement/purchase-orders/${p.id}`}>{p.number ?? `Draft #${p.id}`}</Link>
-                  </td>
-                  <td>{p.vendor_name ?? "—"}</td>
-                  <td>{PO_STATUS_LABEL[p.status]}</td>
-                  <td>{p.ordered_on ?? "—"}</td>
-                  <td>{p.expected_on ?? "—"}</td>
-                  <td className="text-right">{money(p.lines.reduce((t, l) => t + l.quantity * l.unit_cost_cents, 0))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        caption="Purchase orders"
+        columns={columns}
+        rows={rows}
+        rowKey={(p) => p.id}
+        loading={q.isLoading}
+        empty={
+          <EmptyState
+            message={vendors.data && vendors.data.length === 0 ? "Add a vendor before ordering." : "No purchase orders yet."}
+            action={vendors.data && vendors.data.length === 0 && <Link className="text-blue-700 hover:underline" to="/procurement/vendors">Add vendor</Link>}
+          />
+        }
+      />
     </div>
   );
 }
@@ -99,7 +75,7 @@ function OrderList() {
 const blankLine = { product_id: "", description: "", quantity: "1", cost: "", serialised: false, billable: true, taxable: "", markup: "" };
 type LineDraft = typeof blankLine;
 
-function NewPo() {
+function NewPo({ onClose }: { onClose: () => void }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -158,8 +134,11 @@ function NewPo() {
     });
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  // Per-line labels are visible on phones (a card per line) and hidden from lg up, where column headers replace them.
+  const lineLabel = "text-xs text-slate-500 lg:sr-only";
+  const cols = "lg:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_4.5rem_6rem_6rem_7rem_auto_auto_auto]";
   return (
-    <Card title="New purchase order">
+    <Panel title="New purchase order" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Vendor">
@@ -179,32 +158,40 @@ function NewPo() {
           <div className="sm:col-span-2"><Field label="Notes"><input className={inputCls} value={f.notes} onChange={set("notes")} /></Field></div>
         </div>
         {vendors.data && vendors.data.length === 0 && <p className="text-sm text-slate-500">Add a vendor first (Vendors tab).</p>}
-        <fieldset className="space-y-3">
+        <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">Lines</legend>
+          <div aria-hidden="true" className={`hidden gap-2 text-xs font-semibold text-slate-500 lg:grid ${cols}`}>
+            <span>Product</span><span>Description</span><span>Qty</span><span>Unit cost ($)</span><span>Markup (%)</span><span>Taxable</span>
+            <span>Serialised</span><span>Billable</span><span />
+          </div>
           {lines.map((l, i) => (
-            <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-6">
-              <div className="sm:col-span-2">
-                <Field label={`Line ${i + 1} product`}>
-                  <select className={inputCls} value={l.product_id} onChange={(e) => pickProduct(i, e.target.value)}>
-                    <option value="">Free text</option>
-                    {(products.data ?? []).filter((p) => !p.archived_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </Field>
-              </div>
-              <div className="sm:col-span-2"><Field label={`Line ${i + 1} description`}><input className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></Field></div>
-              <Field label={`Line ${i + 1} quantity`}><input className={inputCls} type="number" min={1} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></Field>
-              <Field label={`Line ${i + 1} unit cost ($)`}><input className={inputCls} inputMode="decimal" value={l.cost} onChange={(e) => setLine(i, { cost: e.target.value })} /></Field>
-              <Field label={`Line ${i + 1} markup (%)`}><input className={inputCls} inputMode="decimal" placeholder="Rule default" value={l.markup} onChange={(e) => setLine(i, { markup: e.target.value })} /></Field>
-              <Field label={`Line ${i + 1} taxable`}>
-                <select className={inputCls} value={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.value })}>
+            <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3 lg:items-center lg:border-0 lg:p-0 ${cols}`}>
+              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>{`Line ${i + 1} product`}
+                <select aria-label={`Line ${i + 1} product`} className={inputCls} value={l.product_id} onChange={(e) => pickProduct(i, e.target.value)}>
+                  <option value="">Free text</option>
+                  {(products.data ?? []).filter((p) => !p.archived_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label className={`col-span-2 flex flex-col gap-1 lg:col-span-1 ${lineLabel}`}>{`Line ${i + 1} description`}
+                <input className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+              </label>
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} quantity`}
+                <input className={inputCls} type="number" min={1} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
+              </label>
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} unit cost ($)`}
+                <input className={inputCls} inputMode="decimal" value={l.cost} onChange={(e) => setLine(i, { cost: e.target.value })} />
+              </label>
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} markup (%)`}
+                <input className={inputCls} inputMode="decimal" placeholder="Rule default" value={l.markup} onChange={(e) => setLine(i, { markup: e.target.value })} />
+              </label>
+              <label className={`flex flex-col gap-1 ${lineLabel}`}>{`Line ${i + 1} taxable`}
+                <select aria-label={`Line ${i + 1} taxable`} className={inputCls} value={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.value })}>
                   <option value="">From product</option><option value="yes">Yes</option><option value="no">No</option>
                 </select>
-              </Field>
-              <div className="flex items-end gap-4 text-sm">
-                <label className="flex items-center gap-1"><input type="checkbox" checked={l.serialised} onChange={(e) => setLine(i, { serialised: e.target.checked })} />{`Line ${i + 1} serialised`}</label>
-                <label className="flex items-center gap-1"><input type="checkbox" checked={l.billable} onChange={(e) => setLine(i, { billable: e.target.checked })} />{`Line ${i + 1} billable`}</label>
-              </div>
-              <div className="flex items-end">
+              </label>
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.serialised} onChange={(e) => setLine(i, { serialised: e.target.checked })} /><span className="lg:sr-only">Line {i + 1} serialised</span></label>
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={l.billable} onChange={(e) => setLine(i, { billable: e.target.checked })} /><span className="lg:sr-only">Line {i + 1} billable</span></label>
+              <div className="col-span-2 lg:col-span-1">
                 {lines.length > 1 && <Button type="button" variant="secondary" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</Button>}
               </div>
             </div>
@@ -216,6 +203,6 @@ function NewPo() {
         <Button type="submit" disabled={create.isPending || !f.vendor_id}>Create purchase order</Button>
         <p className="text-xs text-slate-500">Markup is a percent such as 15 ({bpPercent(1500)}); leave it blank to use the markup rules.</p>
       </form>
-    </Card>
+    </Panel>
   );
 }

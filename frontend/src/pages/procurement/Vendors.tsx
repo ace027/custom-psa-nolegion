@@ -1,75 +1,99 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useState } from "react";
+import { FormEvent, ReactNode, useState } from "react";
 import { Vendor, procurement } from "../../api";
 import { can, useMe } from "../../auth";
-import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
+import DataTable, { Column } from "../../components/DataTable";
+import PageHeader from "../../components/PageHeader";
+import Panel from "../../components/Panel";
+import StatusBadge from "../../components/StatusBadge";
+import { useToast } from "../../components/Toast";
+import { Button, ErrorMsg, Field, inputCls } from "../../ui";
+import { PROCUREMENT_TABS } from "./PurchaseOrders";
 
 const blank = { name: "", account_number: "", email: "", phone: "", website: "", notes: "" };
+
+/** Row actions behind one "⋯" button (Edit, Archive), opened inline so the table cell never clips them. Escape or a choice closes it. */
+function RowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="inline-flex items-center justify-end gap-1" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      {open && <div role="menu" aria-label={label} className="flex gap-1">{children(() => setOpen(false))}</div>}
+      <Button variant="secondary" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</Button>
+    </div>
+  );
+}
+const itemCls = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50";
 
 export default function Vendors() {
   const { data: me } = useMe();
   const write = can(me, "procurement:write");
   const qc = useQueryClient();
+  const showToast = useToast();
   const [archived, setArchived] = useState(false);
   const [editing, setEditing] = useState<Vendor | "new" | null>(null);
   const q = useQuery({ queryKey: ["procurement", "vendors", archived], queryFn: () => procurement.vendors(archived) });
+  const pos = useQuery({ queryKey: ["procurement", "pos", ""], queryFn: () => procurement.purchaseOrders({ status: "" }) });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["procurement", "vendors"] });
   const toggle = useMutation({
     mutationFn: (v: Vendor) => procurement.updateVendor(v.id, { archived: !v.archived_at }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["procurement", "vendors"] }),
+    onSuccess: (_r, v) => {
+      refresh();
+      if (!v.archived_at) {
+        showToast({ message: `Archived ${v.name}`, undo: () => procurement.updateVendor(v.id, { archived: false }).then(refresh) });
+      }
+    },
   });
-  const rows = q.data ?? [];
+  const open = (v: Vendor) => (pos.data ?? []).filter((p) => p.vendor_id === v.id && ["draft", "ordered", "partial"].includes(p.status)).length;
+  const columns: Column<Vendor>[] = [
+    {
+      key: "name",
+      header: "Name",
+      cell: (v) => (
+        <span className={`font-medium ${v.archived_at ? "text-slate-600" : ""}`}>
+          {v.name}
+          {v.archived_at && <span className="ml-2"><StatusBadge tone="neutral">Archived</StatusBadge></span>}
+        </span>
+      ),
+    },
+    { key: "account", header: "Account", cell: (v) => v.account_number ?? "—" },
+    { key: "contact", header: "Contact", cell: (v) => [v.email, v.phone].filter(Boolean).join(" · ") || "—" },
+    { key: "open", header: "Open POs", numeric: true, cell: (v) => (pos.data ? open(v) : "—") },
+    ...(write
+      ? [{
+          key: "actions",
+          header: "Actions",
+          className: "text-right",
+          cell: (v: Vendor) => (
+            <RowMenu label={`Actions for ${v.name}`}>
+              {(close) => (
+                <>
+                  <button type="button" role="menuitem" className={itemCls} onClick={() => { close(); setEditing(v); }}>Edit</button>
+                  <button type="button" role="menuitem" className={itemCls} disabled={toggle.isPending} onClick={() => { close(); toggle.mutate(v); }}>
+                    {v.archived_at ? "Restore" : "Archive"}
+                  </button>
+                </>
+              )}
+            </RowMenu>
+          ),
+        }]
+      : []),
+  ];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex items-center gap-1 text-sm">
-          <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived
-        </label>
-        {write && <Button onClick={() => setEditing(editing === "new" ? null : "new")}>{editing === "new" ? "Close" : "Add vendor"}</Button>}
-      </div>
+      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} actions={write && <Button onClick={() => setEditing("new")}>Add vendor</Button>} />
       {write && editing && (
         <VendorForm
           key={editing === "new" ? "new" : editing.id}
           vendor={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["procurement", "vendors"] }); }}
+          onDone={() => { setEditing(null); refresh(); }}
         />
       )}
+      <label className="flex items-center gap-1 text-sm">
+        <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived
+      </label>
       <ErrorMsg error={q.error ?? toggle.error} />
-      {q.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {q.data && rows.length === 0 && <p className="text-sm text-slate-500">No vendors yet.</p>}
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <caption className="sr-only">Vendors</caption>
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th scope="col" className="py-1.5">Name</th><th scope="col">Account</th><th scope="col">Contact</th>
-                <th scope="col">Website</th><th scope="col"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((v) => (
-                <tr key={v.id} className="border-b border-slate-100 align-top">
-                  <td className={`py-1.5 font-medium ${v.archived_at ? "text-slate-600 line-through" : ""}`}>{v.name}{v.archived_at && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 no-underline inline-block">Archived</span>}</td>
-                  <td>{v.account_number ?? "—"}</td>
-                  <td className="break-words">{[v.email, v.phone].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className="break-words">{v.website ?? "—"}</td>
-                  <td className="text-right">
-                    {write && (
-                      <span className="flex justify-end gap-2">
-                        <Button variant="secondary" aria-label={`Edit ${v.name}`} onClick={() => setEditing(v)}>Edit</Button>
-                        <Button variant="secondary" aria-label={`${v.archived_at ? "Restore" : "Archive"} ${v.name}`} disabled={toggle.isPending} onClick={() => toggle.mutate(v)}>
-                          {v.archived_at ? "Restore" : "Archive"}
-                        </Button>
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable caption="Vendors" columns={columns} rows={q.data ?? []} rowKey={(v) => v.id} loading={q.isLoading} empty="No vendors yet." />
     </div>
   );
 }
@@ -97,7 +121,7 @@ function VendorForm({ vendor, onClose, onDone }: { vendor: Vendor | null; onClos
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   return (
-    <Card title={vendor ? `Edit ${vendor.name}` : "New vendor"} actions={<Button variant="secondary" onClick={onClose}>Cancel</Button>}>
+    <Panel title={vendor ? `Edit ${vendor.name}` : "New vendor"} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
         <Field label="Vendor name"><input required className={inputCls} value={f.name} onChange={set("name")} /></Field>
         <Field label="Account number"><input className={inputCls} value={f.account_number} onChange={set("account_number")} /></Field>
@@ -110,6 +134,6 @@ function VendorForm({ vendor, onClose, onDone }: { vendor: Vendor | null; onClos
           <Button type="submit" disabled={save.isPending || !f.name.trim()}>Save vendor</Button>
         </div>
       </form>
-    </Card>
+    </Panel>
   );
 }

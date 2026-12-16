@@ -1,14 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Asset, InventoryItem, InventoryStatus, Organization, api, bpPercent, procurement } from "../../api";
+import { Asset, AppSettings, InventoryItem, InventoryStatus, Organization, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
 import { money } from "../../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
-import { ProcurementNav } from "./PurchaseOrders";
+import ConfirmInline from "../../components/ConfirmInline";
+import PageHeader from "../../components/PageHeader";
+import StatusBadge, { Tone } from "../../components/StatusBadge";
+import { EmptyState, Skeleton } from "../../components/States";
+import { PROCUREMENT_TABS } from "./PurchaseOrders";
+import { ZeroMarkupNote } from "./MarkupRules";
 import { clientApiPath, clientRoute } from "../../clientScope";
 
 export const ITEM_STATUS_LABEL: Record<InventoryStatus, string> = { in_stock: "In stock", delivered: "Delivered", consumed: "Used internally" };
+
+const ITEM_TONE: Record<InventoryStatus, Tone> = { in_stock: "info", delivered: "success", consumed: "neutral" };
 
 export default function Inventory() {
   const { data: me } = useMe();
@@ -20,7 +27,6 @@ export default function Inventory() {
   const [delivering, setDelivering] = useState<InventoryItem | null>(null);
   const [confirm, setConfirm] = useState<{ item: InventoryItem; kind: "undo" | "consume" } | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
-  const confirmRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const remember = () => { triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; };
   const finish = () => { triggerRef.current = pageRef.current; };
@@ -31,7 +37,7 @@ export default function Inventory() {
     triggerRef.current = null;
     (el.isConnected ? el : pageRef.current)?.focus();
   }, [delivering, confirm]);
-  useEffect(() => { if (confirm) confirmRef.current?.focus(); }, [confirm]);
+  const settings = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { default_markup_bp: number }>("/settings") });
   const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations") });
   const orgList = Array.isArray(orgs.data) ? orgs.data : orgs.data?.items ?? [];
   const q = useQuery({
@@ -46,7 +52,7 @@ export default function Inventory() {
   const rows = q.data ?? [];
   return (
     <div ref={pageRef} tabIndex={-1} className="space-y-4 outline-none">
-      <ProcurementNav />
+      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Status">
           <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as InventoryStatus | "")}>
@@ -62,26 +68,9 @@ export default function Inventory() {
         </Field>
         <Field label="Search"><input type="search" className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Description or serial" /></Field>
       </div>
-      {write && delivering && (
-        <DeliverDialog key={delivering.id} item={delivering} orgs={orgList} onClose={() => setDelivering(null)}
-          onDone={() => { finish(); setDelivering(null); qc.invalidateQueries({ queryKey: ["procurement"] }); }} />
-      )}
-      {write && confirm && (
-        <div ref={confirmRef} tabIndex={-1} role="alertdialog" aria-label={confirm.kind === "undo" ? "Confirm undo delivery" : "Confirm consume"} aria-describedby="inventory-confirm-msg"
-          onKeyDown={(e) => { if (e.key === "Escape") { setConfirm(null); act.reset(); } }}
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500">
-          <span id="inventory-confirm-msg">
-            {confirm.kind === "undo"
-              ? `Take back ${confirm.item.description} from ${confirm.item.organization_name ?? "the client"}? Its charge is voided.`
-              : `Mark ${confirm.item.description} as used internally? It will never be billed.`}
-          </span>
-          <Button variant="danger" disabled={act.isPending} onClick={() => act.mutate(confirm)}>{confirm.kind === "undo" ? "Confirm undo" : "Confirm consume"}</Button>
-          <Button variant="secondary" onClick={() => { setConfirm(null); act.reset(); }}>Keep as is</Button>
-        </div>
-      )}
       <ErrorMsg error={q.error ?? act.error} />
-      {q.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {q.data && rows.length === 0 && <p className="text-sm text-slate-500">No inventory matches. Receive a purchase order to add stock.</p>}
+      {q.isLoading && <Skeleton lines={5} />}
+      {q.data && rows.length === 0 && <EmptyState message="No inventory matches. Receive a purchase order to add stock." />}
       {rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -95,14 +84,15 @@ export default function Inventory() {
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={i.id} className="border-b border-slate-100 align-top">
+                <Fragment key={i.id}>
+                <tr className="border-b border-slate-100 align-top">
                   <td className="py-1.5">{i.description}</td>
                   <td className="break-all">{i.serial_number ?? "—"}</td>
                   <td>{i.quantity}</td>
                   <td className="text-right">{money(i.unit_cost_cents)}</td>
                   <td>{i.markup_bp === null ? "—" : bpPercent(i.markup_bp)}</td>
                   <td>{i.organization_id ? <Link className="text-blue-700 hover:underline" to={clientRoute(i.organization_id)}>{i.organization_name}</Link> : "—"}</td>
-                  <td>{ITEM_STATUS_LABEL[i.status]}</td>
+                  <td><StatusBadge tone={ITEM_TONE[i.status]}>{ITEM_STATUS_LABEL[i.status]}</StatusBadge></td>
                   <td className="text-right">
                     {write && (
                       <span className="flex justify-end gap-2">
@@ -113,6 +103,26 @@ export default function Inventory() {
                     )}
                   </td>
                 </tr>
+                {write && delivering?.id === i.id && (
+                  <tr><td colSpan={8} className="py-2">
+                    <DeliverDialog item={i} orgs={orgList} defaultMarkupBp={settings.data?.default_markup_bp} onClose={() => setDelivering(null)}
+                      onDone={() => { finish(); setDelivering(null); qc.invalidateQueries({ queryKey: ["procurement"] }); }} />
+                  </td></tr>
+                )}
+                {write && confirm?.item.id === i.id && (
+                  <tr><td colSpan={8} className="py-2">
+                    <ConfirmInline
+                      danger
+                      prompt={confirm.kind === "undo"
+                        ? `Take back ${i.description} from ${i.organization_name ?? "the client"}? Its charge is voided.`
+                        : `Mark ${i.description} as used internally? It will never be billed.`}
+                      confirmLabel={confirm.kind === "undo" ? "Confirm undo" : "Confirm consume"}
+                      onConfirm={() => act.mutate(confirm)}
+                      onCancel={() => { setConfirm(null); act.reset(); }}
+                    />
+                  </td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -122,7 +132,7 @@ export default function Inventory() {
   );
 }
 
-function DeliverDialog({ item, orgs, onClose, onDone }: { item: InventoryItem; orgs: Organization[]; onClose: () => void; onDone: () => void }) {
+function DeliverDialog({ item, orgs, defaultMarkupBp, onClose, onDone }: { item: InventoryItem; orgs: Organization[]; defaultMarkupBp?: number; onClose: () => void; onDone: () => void }) {
   const [orgId, setOrgId] = useState(item.organization_id ? String(item.organization_id) : "");
   const [qtyText, setQtyText] = useState(String(item.quantity));
   const [assetMode, setAssetMode] = useState<"none" | "link" | "create">("none");
@@ -183,6 +193,7 @@ function DeliverDialog({ item, orgs, onClose, onDone }: { item: InventoryItem; o
             </Field>
           )}
         </div>
+        <ZeroMarkupNote bp={defaultMarkupBp} />
         {bad && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
         <ErrorMsg error={deliver.error ?? assets.error} />
         <Button type="submit" disabled={deliver.isPending}>Deliver</Button>

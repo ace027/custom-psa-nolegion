@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "./components/Toast";
 import App from "./App";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
@@ -15,7 +16,7 @@ const line = (over = {}) => ({
   received_quantity: 0, serialised: true, billable: true, taxable: true, markup_bp: 1500, ...over,
 });
 const po = (over = {}) => ({
-  id: 7, number: "PO-0007", vendor_id: 1, vendor_name: "Acme Supply", organization_id: null, status: "ordered", ordered_on: "2026-10-01",
+  id: 7, number: "PO-0007", vendor_id: 1, vendor_name: "Acme Supply", organization_id: null, organization_name: null, total_cost_cents: 24690, status: "ordered", ordered_on: "2026-10-01",
   expected_on: null, vendor_reference: null, notes: null, created_by: 1, created_at: TS, updated_at: TS, lines: [line()], ...over,
 });
 const item = (over = {}) => ({
@@ -34,7 +35,7 @@ function go(path: string, role: string, perms: string[], h: Record<string, () =>
     return Promise.resolve(handlers[key]?.() ?? new Response("{}", { status: 404 }));
   }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><ToastProvider><App /></ToastProvider></MemoryRouter></QueryClientProvider>);
 }
 const called = (prefix: string, part = "") => calls.some((c) => c.startsWith(prefix) && c.includes(part));
 beforeEach(() => { calls = []; });
@@ -91,6 +92,56 @@ describe("new purchase order", () => {
   });
 });
 
+describe("purchase order pages", () => {
+  it("shows the server total_cost_cents in the list, not a sum of the lines", async () => {
+    go("/procurement", "admin", WRITE, {
+      "/api/v1/procurement/purchase-orders": json([po({ total_cost_cents: 99900 })]),
+      "/api/v1/procurement/vendors": json([]),
+    });
+    expect(await screen.findByText("$999.00")).toBeInTheDocument();
+    expect(screen.queryByText("$246.90")).not.toBeInTheDocument();
+  });
+
+  it("shows the client name and the server total on the detail page", async () => {
+    go("/procurement/purchase-orders/7", "admin", WRITE, {
+      "/api/v1/procurement/purchase-orders/7": json(po({ organization_id: 3, organization_name: "Acme Corp", total_cost_cents: 55500 })),
+    });
+    expect(await screen.findByRole("link", { name: "Acme Corp" })).toBeInTheDocument();
+    expect(screen.getByText("$555.00")).toBeInTheDocument();
+    expect(screen.getByText("15 %")).toBeInTheDocument();
+  });
+
+  it("needs a confirmation before cancelling the order", async () => {
+    go("/procurement/purchase-orders/7", "admin", WRITE, {
+      "/api/v1/procurement/purchase-orders/7": json(po()),
+      "POST /api/v1/procurement/purchase-orders/7/cancel": json(po({ status: "cancelled" })),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+    expect(called("POST")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm cancel" }));
+    await waitFor(() => expect(called("POST /api/v1/procurement/purchase-orders/7/cancel")).toBe(true));
+  });
+});
+
+describe("vendors", () => {
+  const vendor = { id: 1, name: "Acme Supply", account_number: "A-1", email: "a@x.com", phone: "555", website: null, notes: null, archived_at: null, created_at: TS, updated_at: TS };
+
+  it("archives from the row menu and offers Undo, which restores the vendor", async () => {
+    go("/procurement/vendors", "admin", WRITE, {
+      "/api/v1/procurement/vendors": json([vendor]),
+      "/api/v1/procurement/purchase-orders": json([po({ vendor_id: 1 })]),
+      "PATCH /api/v1/procurement/vendors/1": json(vendor),
+    });
+    expect(await screen.findByText("a@x.com · 555")).toBeInTheDocument();
+    expect(await screen.findByText("1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Acme Supply" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
+    await waitFor(() => expect(called("PATCH /api/v1/procurement/vendors/1", '"archived":true')).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(called("PATCH /api/v1/procurement/vendors/1", '"archived":false')).toBe(true));
+  });
+});
+
 describe("read-only user", () => {
   it("hides write actions on the order page", async () => {
     go("/procurement/purchase-orders/7", "read_only", READ, { "/api/v1/procurement/purchase-orders/7": json(po({ status: "draft" })) });
@@ -116,6 +167,7 @@ describe("read-only user", () => {
       "/api/v1/settings": json({ default_markup_bp: 0 }),
     });
     expect(await screen.findByText("15.00%")).toBeInTheDocument();
+    expect(screen.getByText("Default markup is 0 %: items bill at cost")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add rule" })).not.toBeInTheDocument();
   });
@@ -141,7 +193,7 @@ describe("inventory", () => {
 
 describe("client inventory card", () => {
   it("lists the client's items on the organization page", async () => {
-    go("/organizations/3", "read_only", READ, {
+    go("/organizations/3?tab=sales", "read_only", READ, {
       "/api/v1/organizations/3": json({ id: 3, name: "Acme", status: "active", billing_address: null, notes: null, assets_published: false, archived_at: null }),
       "/api/v1/organizations/3/sites?include_archived=true": json([]),
       "/api/v1/organizations/3/contacts?include_archived=true": json([]),
@@ -150,6 +202,6 @@ describe("client inventory card", () => {
     expect(await screen.findByText("Hardware and inventory")).toBeInTheDocument();
     expect(await screen.findByText("SN-1")).toBeInTheDocument();
     expect(screen.getByText("Dock")).toBeInTheDocument();
-    expect(screen.getByText("2026-10-03")).toBeInTheDocument();
+    expect(screen.getByText("Sat 3 Oct 2026")).toBeInTheDocument();
   });
 });

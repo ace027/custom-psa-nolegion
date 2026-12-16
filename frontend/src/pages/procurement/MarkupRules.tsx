@@ -2,11 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { AppSettings, MarkupRule, PRODUCT_CATEGORIES, Product, ProductCategory, api, bpPercent, procurement } from "../../api";
 import { can, useMe } from "../../auth";
-import { parsePercent } from "../../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
-import { ProcurementNav } from "./PurchaseOrders";
+import PageHeader from "../../components/PageHeader";
+import PercentInput from "../../components/PercentInput";
+import { Skeleton } from "../../components/States";
+import { PROCUREMENT_TABS } from "./PurchaseOrders";
 
-const pctText = (bp: number) => (bp / 100).toFixed(2);
+const MAX_BP = 100_000;
+const TOO_HIGH = "Enter a percent up to 1000.";
+
+/** Owner decision 3: while the default markup is 0, delivered items bill at cost. */
+export function ZeroMarkupNote({ bp }: { bp: number | undefined }) {
+  if (bp !== 0) return null;
+  return <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Default markup is 0 %: items bill at cost</p>;
+}
 
 export default function MarkupRules() {
   const { data: me } = useMe();
@@ -21,13 +30,13 @@ export default function MarkupRules() {
   const byCategory = (rules.data ?? []).filter((r) => r.category !== null);
   return (
     <div className="space-y-4">
-      <ProcurementNav />
+      <PageHeader title="Procurement" tabs={PROCUREMENT_TABS} />
       <p className="text-sm text-slate-600">
         A delivered item is billed at cost plus markup. The markup comes from the first match: the line, then the product rule, then the category rule, then the default.
       </p>
       <DefaultMarkup write={write} />
       <ErrorMsg error={rules.error ?? remove.error} />
-      {rules.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+      {rules.isLoading && <Skeleton lines={3} />}
       {rules.data && rules.data.length === 0 && <p className="text-sm text-slate-500">No markup rules yet. Everything uses the default markup.</p>}
       <RuleTable title="Product rules" rules={byProduct} label={(r) => name(r.product_id as number)} write={write} onChange={refresh} onDelete={(r) => remove.mutate(r.id)} />
       <RuleTable title="Category rules" rules={byCategory} label={(r) => r.category as string} write={write} onChange={refresh} onDelete={(r) => remove.mutate(r.id)} />
@@ -39,32 +48,24 @@ export default function MarkupRules() {
 function DefaultMarkup({ write }: { write: boolean }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { default_markup_bp: number }>("/settings") });
-  const [text, setText] = useState<string | null>(null);
-  const [bad, setBad] = useState("");
+  const [bp, setBp] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: (bp: number) => api("/settings", { method: "PATCH", json: { default_markup_bp: bp } }),
-    onSuccess: () => { setText(null); qc.invalidateQueries(); },
+    onSuccess: () => { setBp(null); qc.invalidateQueries(); },
   });
   if (!q.data) return <ErrorMsg error={q.error} />;
-  const shown = text ?? pctText(q.data.default_markup_bp);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const bp = parsePercent(shown);
-    if (bp === null || bp > 100_000) return setBad("Enter a percent such as 15 or 8.25.");
-    setBad("");
-    save.mutate(bp);
-  };
+  const saved = q.data.default_markup_bp;
+  const shown = bp ?? saved;
   return (
     <Card title="Default markup">
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <div className="w-40">
-          <Field label="Default markup (%)"><input className={inputCls} inputMode="decimal" disabled={!write} value={shown} onChange={(e) => setText(e.target.value)} /></Field>
-        </div>
-        {write && text !== null && <Button type="submit" disabled={save.isPending}>Save default</Button>}
-        {!write && <span className="text-sm text-slate-500">Currently {bpPercent(q.data.default_markup_bp)}</span>}
-      </form>
-      {bad && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
-      <ErrorMsg error={save.error} />
+      <div className="space-y-3">
+        <ZeroMarkupNote bp={saved} />
+        <form onSubmit={(e) => { e.preventDefault(); if (bp !== null && bp <= MAX_BP) save.mutate(bp); }} className="flex flex-wrap items-end gap-2">
+          <PercentInput label="Default markup" value={shown} readOnly={!write} onChange={setBp} error={shown > MAX_BP ? TOO_HIGH : undefined} />
+          {write && bp !== null && bp !== saved && <Button type="submit" disabled={save.isPending || bp > MAX_BP}>Save default</Button>}
+        </form>
+        <ErrorMsg error={save.error} />
+      </div>
     </Card>
   );
 }
@@ -72,19 +73,13 @@ function DefaultMarkup({ write }: { write: boolean }) {
 function RuleTable({ title, rules, label, write, onChange, onDelete }: {
   title: string; rules: MarkupRule[]; label: (r: MarkupRule) => string; write: boolean; onChange: () => void; onDelete: (r: MarkupRule) => void;
 }) {
-  const [edit, setEdit] = useState<{ id: number; text: string } | null>(null);
-  const [bad, setBad] = useState("");
+  const [edit, setEdit] = useState<{ id: number; bp: number } | null>(null);
   const save = useMutation({
     mutationFn: ({ id, bp }: { id: number; bp: number }) => procurement.updateMarkupRule(id, bp),
-    onSuccess: () => { setEdit(null); setBad(""); onChange(); },
+    onSuccess: () => { setEdit(null); onChange(); },
   });
   if (rules.length === 0) return null;
-  const commit = (r: MarkupRule) => {
-    const bp = parsePercent(edit?.text ?? "");
-    if (bp === null || bp > 100_000) return setBad("Enter a percent such as 15 or 8.25.");
-    setBad("");
-    save.mutate({ id: r.id, bp });
-  };
+  const commit = (r: MarkupRule) => edit && edit.bp <= MAX_BP && save.mutate({ id: r.id, bp: edit.bp });
   return (
     <Card title={title}>
       <table className="w-full text-sm">
@@ -100,7 +95,7 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
               <td className="py-1.5 capitalize">{label(r)}</td>
               <td>
                 {write && edit?.id === r.id ? (
-                  <input aria-label={`Markup for ${label(r)} (%)`} aria-invalid={bad ? true : undefined} aria-describedby={bad ? `${title.replace(/\s+/g, "-")}-error` : undefined} className={inputCls + " max-w-[8rem]"} inputMode="decimal" value={edit.text} onChange={(e) => setEdit({ id: r.id, text: e.target.value })} />
+                  <PercentInput label={`Markup for ${label(r)}`} value={edit.bp} onChange={(bp) => setEdit({ id: r.id, bp })} error={edit.bp > MAX_BP ? TOO_HIGH : undefined} />
                 ) : bpPercent(r.markup_bp)}
               </td>
               <td className="text-right">
@@ -109,10 +104,10 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
                     {edit?.id === r.id ? (
                       <>
                         <Button aria-label={`Save ${label(r)}`} disabled={save.isPending} onClick={() => commit(r)}>Save</Button>
-                        <Button variant="secondary" aria-label={`Cancel editing ${label(r)}`} onClick={() => { setEdit(null); setBad(""); }}>Cancel</Button>
+                        <Button variant="secondary" aria-label={`Cancel editing ${label(r)}`} onClick={() => setEdit(null)}>Cancel</Button>
                       </>
                     ) : (
-                      <Button variant="secondary" aria-label={`Edit ${label(r)} markup`} onClick={() => { setBad(""); setEdit({ id: r.id, text: pctText(r.markup_bp) }); }}>Edit</Button>
+                      <Button variant="secondary" aria-label={`Edit ${label(r)} markup`} onClick={() => setEdit({ id: r.id, bp: r.markup_bp })}>Edit</Button>
                     )}
                     <Button variant="danger" aria-label={`Delete ${label(r)} rule`} onClick={() => { if (window.confirm("Delete this rule? Items already delivered keep their price.")) onDelete(r); }}>Delete</Button>
                   </span>
@@ -122,7 +117,6 @@ function RuleTable({ title, rules, label, write, onChange, onDelete }: {
           ))}
         </tbody>
       </table>
-      {bad && <p id={`${title.replace(/\s+/g, "-")}-error`} role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
       <ErrorMsg error={save.error} />
     </Card>
   );
@@ -132,16 +126,15 @@ function AddRule({ products, onDone }: { products: Product[]; onDone: () => void
   const [target, setTarget] = useState<"product" | "category">("category");
   const [productId, setProductId] = useState("");
   const [category, setCategory] = useState<ProductCategory>("hardware");
-  const [pct, setPct] = useState("");
+  const [bp, setBp] = useState(0);
   const [bad, setBad] = useState("");
   const add = useMutation({
     mutationFn: (json: Parameters<typeof procurement.createMarkupRule>[0]) => procurement.createMarkupRule(json),
-    onSuccess: () => { setPct(""); setProductId(""); onDone(); },
+    onSuccess: () => { setBp(0); setProductId(""); onDone(); },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const bp = parsePercent(pct);
-    if (bp === null || bp > 100_000) return setBad("Enter a percent such as 15 or 8.25.");
+    if (bp > MAX_BP) return setBad(TOO_HIGH);
     if (target === "product" && !productId) return setBad("Choose a product.");
     setBad("");
     add.mutate(target === "product" ? { product_id: Number(productId), markup_bp: bp } : { category, markup_bp: bp });
@@ -168,7 +161,7 @@ function AddRule({ products, onDone }: { products: Product[]; onDone: () => void
             </select>
           </Field>
         )}
-        <div className="w-36"><Field label="New rule markup (%)"><input className={inputCls} inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} /></Field></div>
+        <PercentInput label="New rule markup" value={bp} onChange={setBp} />
         <Button type="submit" disabled={add.isPending}>Add rule</Button>
       </form>
       {bad && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
