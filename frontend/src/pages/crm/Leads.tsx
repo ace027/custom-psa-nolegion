@@ -1,48 +1,67 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useState } from "react";
+import { FormEvent, Fragment, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lead, LeadStatus, User, api, isAssignable, crmApi } from "../../api";
+import { LEAD_STATUS_LABEL, Lead, LeadStatus, User, api, isAssignable, crmApi } from "../../api";
 import { can, useMe } from "../../auth";
+import ConfirmInline from "../../components/ConfirmInline";
+import FilterBar from "../../components/FilterBar";
+import MoneyInput from "../../components/MoneyInput";
+import PageHeader from "../../components/PageHeader";
+import Panel from "../../components/Panel";
+import SaveStatus from "../../components/SaveStatus";
+import { EmptyState, Skeleton } from "../../components/States";
+import useUrlState from "../../components/useUrlState";
 import { money, parseMoney } from "../../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 import { clientRoute } from "../../clientScope";
+import { SALES_TABS } from "./Sales";
 
-const STATUSES: Exclude<LeadStatus, "converted">[] = ["new", "contacted", "qualified", "disqualified"];
-const STATUS_LABEL: Record<LeadStatus, string> = {
-  new: "New", contacted: "Contacted", qualified: "Qualified", disqualified: "Disqualified", converted: "Converted",
-};
+type Open = Exclude<LeadStatus, "converted">;
+const STATUSES: Open[] = ["new", "contacted", "qualified", "disqualified"];
 
 export default function Leads() {
   const { data: me } = useMe();
   const write = can(me, "crm:write");
   const qc = useQueryClient();
-  const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
+  const [{ status, q: search }, setFilter, resetFilter] = useUrlState({ status: "", q: "" });
   const [adding, setAdding] = useState(false);
   const [converting, setConverting] = useState<Lead | null>(null);
+  // A lead being disqualified waits here until a reason is given.
+  const [disq, setDisq] = useState<Lead | null>(null);
+  const [reason, setReason] = useState("");
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users"), enabled: write });
   const leads = useQuery({ queryKey: ["crm", "leads", status, search], queryFn: () => crmApi.leads({ status, q: search }) });
   const setLeadStatus = useMutation({
-    mutationFn: ({ id, s }: { id: number; s: Exclude<LeadStatus, "converted"> }) => crmApi.updateLead(id, { status: s }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["crm", "leads"] }),
+    mutationFn: ({ lead, s, why }: { lead: Lead; s: Open; why?: string }) =>
+      crmApi.updateLead(lead.id, why ? { status: s, notes: [lead.notes, `Disqualified: ${why}`].filter(Boolean).join("\n") } : { status: s }),
+    onSuccess: () => { setDisq(null); setReason(""); qc.invalidateQueries({ queryKey: ["crm", "leads"] }); },
   });
   const rows = leads.data ?? [];
+  const active = (status ? 1 : 0) + (search ? 1 : 0);
+  const newBtn = write ? <Button onClick={() => setAdding(true)}>New lead</Button> : undefined;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Status">
-          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All</option>
-            {[...STATUSES, "converted" as const].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-          </select>
-        </Field>
-        <Field label="Search"><input type="search" className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, company or email" /></Field>
-        {write && <Button onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add lead"}</Button>}
+      <PageHeader title="Leads" tabs={SALES_TABS} actions={newBtn} />
+      <div>
+        <div className="mb-3 max-w-sm">
+          <Field label="Search"><input type="search" className={inputCls} value={search} onChange={(e) => setFilter({ q: e.target.value })} placeholder="Name, company or email" /></Field>
+        </div>
+        <FilterBar activeCount={active} onReset={resetFilter}>
+          <Field label="Status">
+            <select className={inputCls} value={status} onChange={(e) => setFilter({ status: e.target.value })}>
+              <option value="">All</option>
+              {[...STATUSES, "converted" as const].map((s) => <option key={s} value={s}>{LEAD_STATUS_LABEL[s]}</option>)}
+            </select>
+          </Field>
+        </FilterBar>
       </div>
-      {write && adding && <LeadForm users={users.data ?? []} onDone={() => { setAdding(false); qc.invalidateQueries({ queryKey: ["crm", "leads"] }); }} />}
+      {write && adding && <LeadForm users={users.data ?? []} onClose={() => setAdding(false)} onDone={() => { setAdding(false); qc.invalidateQueries({ queryKey: ["crm", "leads"] }); }} />}
       {write && converting && <ConvertForm lead={converting} onClose={() => setConverting(null)} />}
       <ErrorMsg error={leads.error ?? setLeadStatus.error} />
-      {leads.data && rows.length === 0 && <p className="text-sm text-slate-500">No leads yet.</p>}
+      {leads.isLoading && <Skeleton lines={4} />}
+      {leads.data && rows.length === 0 && (active > 0
+        ? <EmptyState message="No leads match these filters." action={<Button variant="secondary" onClick={resetFilter}>Reset filters</Button>} />
+        : <EmptyState message="No leads yet." action={write && !adding ? <Button variant="secondary" onClick={() => setAdding(true)}>New lead</Button> : undefined} />)}
       {rows.length > 0 && (
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -54,30 +73,56 @@ export default function Leads() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((l) => (
-              <tr key={l.id} className="border-b border-slate-100 align-top">
-                <td className="py-1.5 font-medium">{l.name}</td>
-                <td>{l.company ?? "—"}</td>
-                <td className="break-words">{[l.email, l.phone].filter(Boolean).join(" · ") || "—"}</td>
-                <td>{l.source ?? "—"}</td>
-                <td>{l.owner_name ?? "—"}</td>
-                <td>
-                  {write && l.status !== "converted" ? (
-                    <select aria-label={`Status of ${l.name}`} className={inputCls} value={l.status} disabled={setLeadStatus.isPending}
-                      onChange={(e) => setLeadStatus.mutate({ id: l.id, s: e.target.value as Exclude<LeadStatus, "converted"> })}>
-                      {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-                    </select>
-                  ) : STATUS_LABEL[l.status]}
-                </td>
-                <td className="text-right">
-                  {l.converted_organization_id ? (
-                    <Link className="text-blue-700 hover:underline" to={clientRoute(l.converted_organization_id)}>View client</Link>
-                  ) : write && l.status === "qualified" ? (
-                    <Button variant="secondary" onClick={() => setConverting(l)} aria-label={`Convert ${l.name}`}>Convert</Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
+            {rows.map((l) => {
+              const mine = setLeadStatus.variables?.lead.id === l.id;
+              return (
+                <Fragment key={l.id}>
+                  <tr className="border-b border-slate-100 align-top">
+                    <td className="py-1.5 font-medium">{l.name}</td>
+                    <td>{l.company ?? "—"}</td>
+                    <td className="break-words">{[l.email, l.phone].filter(Boolean).join(" · ") || "—"}</td>
+                    <td>{l.source ?? "—"}</td>
+                    <td>{l.owner_name ?? "—"}</td>
+                    <td>
+                      {write && l.status !== "converted" ? (
+                        <div className="flex items-center gap-2">
+                          <select aria-label={`Status of ${l.name}`} className={inputCls} value={disq?.id === l.id ? "disqualified" : l.status} disabled={setLeadStatus.isPending}
+                            onChange={(e) => {
+                              const s = e.target.value as Open;
+                              setLeadStatus.reset();
+                              if (s === "disqualified") { setDisq(l); setReason(""); } else { setDisq(null); setLeadStatus.mutate({ lead: l, s }); }
+                            }}>
+                            {STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_LABEL[s]}</option>)}
+                          </select>
+                          <SaveStatus state={mine ? (setLeadStatus.isPending ? "saving" : setLeadStatus.isError ? "error" : setLeadStatus.isSuccess ? "saved" : "idle") : "idle"} />
+                        </div>
+                      ) : LEAD_STATUS_LABEL[l.status]}
+                    </td>
+                    <td className="text-right">
+                      {l.converted_organization_id ? (
+                        <Link className="text-blue-700 hover:underline" to={clientRoute(l.converted_organization_id)}>View client</Link>
+                      ) : write && l.status === "qualified" ? (
+                        <Button variant="secondary" onClick={() => setConverting(l)} aria-label={`Convert ${l.name}`}>Convert</Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                  {write && disq?.id === l.id && (
+                    <tr>
+                      <td colSpan={7} className="pb-2">
+                        <ConfirmInline
+                          prompt={`Disqualify ${l.name}?`}
+                          confirmLabel="Disqualify"
+                          danger
+                          onConfirm={() => setLeadStatus.mutate({ lead: l, s: "disqualified", why: reason.trim() })}
+                          onCancel={() => setDisq(null)}
+                          reason={{ label: "Reason", value: reason, onChange: setReason, required: true }}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
         </div>
@@ -86,7 +131,7 @@ export default function Leads() {
   );
 }
 
-function LeadForm({ users, onDone }: { users: User[]; onDone: () => void }) {
+function LeadForm({ users, onDone, onClose }: { users: User[]; onDone: () => void; onClose: () => void }) {
   const [f, setF] = useState({ name: "", company: "", email: "", phone: "", source: "", owner_id: "", notes: "" });
   const add = useMutation({
     mutationFn: () => crmApi.createLead({
@@ -103,7 +148,7 @@ function LeadForm({ users, onDone }: { users: User[]; onDone: () => void }) {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = (e: FormEvent) => { e.preventDefault(); add.mutate(); };
   return (
-    <Card title="New lead">
+    <Panel title="New lead" onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
         <Field label="Name"><input required className={inputCls} value={f.name} onChange={set("name")} /></Field>
         <Field label="Company"><input className={inputCls} value={f.company} onChange={set("company")} /></Field>
@@ -122,7 +167,7 @@ function LeadForm({ users, onDone }: { users: User[]; onDone: () => void }) {
           <Button type="submit" disabled={add.isPending || !f.name.trim()}>Save lead</Button>
         </div>
       </form>
-    </Card>
+    </Panel>
   );
 }
 
@@ -131,6 +176,7 @@ function ConvertForm({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const nav = useNavigate();
   const [name, setName] = useState(`${lead.company || lead.name} – new agreement`);
   const [monthly, setMonthly] = useState("0.00");
+  const [badTerm, setBadTerm] = useState("");
   const [term, setTerm] = useState("12");
   const [close, setClose] = useState("");
   const [notes, setNotes] = useState(lead.notes ?? "");
@@ -147,10 +193,12 @@ function ConvertForm({ lead, onClose }: { lead: Lead; onClose: () => void }) {
     e.preventDefault();
     const cents = parseMoney(monthly);
     const months = Number(term);
-    if (cents === null || cents < 0) return setBad("Enter the monthly amount, for example 1500.00.");
-    if (!Number.isInteger(months) || months < 1 || months > 120) return setBad("Term must be 1 to 120 months.");
-    setBad("");
-    convert.mutate({ name: name.trim() || undefined, monthly_cents: cents, term_months: months, expected_close_date: close || null, notes: notes.trim() || null });
+    const badMonthly = cents === null || cents < 0 ? "Enter the monthly amount, for example 1500.00." : "";
+    const badMonths = !Number.isInteger(months) || months < 1 || months > 120 ? "Term must be 1 to 120 months." : "";
+    setBad(badMonthly);
+    setBadTerm(badMonths);
+    if (badMonthly || badMonths) return;
+    convert.mutate({ name: name.trim() || undefined, monthly_cents: cents as number, term_months: months, expected_close_date: close || null, notes: notes.trim() || null });
   };
   return (
     <Card title={`Convert ${lead.name}`} actions={<Button variant="secondary" onClick={onClose}>Cancel</Button>}>
@@ -159,12 +207,11 @@ function ConvertForm({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       </p>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-4">
         <div className="sm:col-span-2"><Field label="Opportunity name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
-        <Field label="Monthly ($)"><input className={inputCls} value={monthly} onChange={(e) => setMonthly(e.target.value)} inputMode="decimal" /></Field>
-        <Field label="Term (months)"><input className={inputCls} type="number" min={1} max={120} value={term} onChange={(e) => setTerm(e.target.value)} /></Field>
+        <MoneyInput label="Monthly" value={monthly} onChange={setMonthly} error={bad} />
+        <Field label="Term (months)" error={badTerm}><input className={inputCls} type="number" min={1} max={120} value={term} onChange={(e) => setTerm(e.target.value)} /></Field>
         <Field label="Expected close"><input className={inputCls} type="date" value={close} onChange={(e) => setClose(e.target.value)} /></Field>
         <div className="sm:col-span-3"><Field label="Notes"><input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field></div>
         <div className="sm:col-span-4 space-y-2">
-          {bad && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
           <ErrorMsg error={convert.error} />
           <Button type="submit" disabled={convert.isPending}>Convert lead{parseMoney(monthly) ? ` (${money(parseMoney(monthly) ?? 0)}/mo)` : ""}</Button>
         </div>
