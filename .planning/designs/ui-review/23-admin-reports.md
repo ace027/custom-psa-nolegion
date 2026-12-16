@@ -672,4 +672,8 @@ Captured 2026-12-16 at 1280 and 390 px as admin (and tech for projects) after `s
 - **P1 Project Board.** Four columns (New 3, Open 0, Waiting 0, Resolved 0). Each card has a full-width status dropdown, and the "Blocked" badge shows. Fine as is; at 390 px the columns stack. Proposal: none beyond the agreed project changes.
 - **P2 Project Budget.** Six tiles (Estimated 8.0 h, Actual 5.0 h, Billable 5.0 h, Cost at rates $750.00, Billed $750.00, Remaining $250.00) plus "budget $1,000.00". Terry Tech sees the same money tiles and Cancel project, which confirms decision 1 is needed. Proposal: tech sees only the three hour tiles; the "Used" bar agreed for the list also goes on this tab.
 
-**Agreed:** pending owner review.
+**Agreed (2026-12-16):**
+- K1 + K2: full tidy-up. Expiry shows as a date only; Revoke asks to confirm; `audit:read` and `config:manage` are not offered (and refused by the server, decision 6); permissions are grouped by area (Tickets, Clients, Billing, Sales, Admin) with a "read only" preset.
+- H1: Rotate secret asks to confirm and says the old secret keeps working for 24 hours; "—" becomes "Never sent".
+- R1 + R2: each rule shows a one-line summary of its conditions and actions and "Never fired" when unused; new rules start disabled, with a hint to use Test rule first.
+- P1: no change. P2: techs see only the three hour tiles; money roles also get the "Used" bar on the Budget tab. S1: schedules show the next run date.
