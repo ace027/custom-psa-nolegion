@@ -18,6 +18,7 @@ export default function Rates() {
   const toast = useToast();
   const list = useQuery({ queryKey: ["wt-billing"], queryFn: () => api<WorkTypeBilling[]>("/billing/work-types") });
   const [status, setStatus] = useState<Record<number, { state: SaveState; error?: unknown }>>({});
+  const [reset, setReset] = useState<Record<number, number>>({});
   const patch = ({ id, json }: { id: number; json: object }) => api(`/billing/work-types/${id}`, { method: "PATCH", json });
   const save = useMutation({
     mutationFn: patch,
@@ -26,17 +27,19 @@ export default function Rates() {
     onError: (e, { id }) => setStatus((s) => ({ ...s, [id]: { state: "error", error: e } })),
   });
   const saveRate = (w: WorkTypeBilling, rate: number | null) => {
-    save.mutate({ id: w.id, json: { rate_cents: rate } });
-    toast({
-      message: `${w.name} rate changed ${w.rate_cents === null ? "not set" : money(w.rate_cents)} → ${rate === null ? "not set" : money(rate)}`,
-      undo: () => save.mutate({ id: w.id, json: { rate_cents: w.rate_cents } }),
+    const label = (c: number | null) => c === null ? "not set" : money(c);
+    const undo = () => save.mutate({ id: w.id, json: { rate_cents: w.rate_cents } });
+    // Toast only after the server accepted the change; on failure the input is remounted at the server value.
+    save.mutate({ id: w.id, json: { rate_cents: rate } }, {
+      onSuccess: () => toast({ message: `${w.name} rate changed ${label(w.rate_cents)} → ${label(rate)}`, undo }),
+      onError: () => setReset((r) => ({ ...r, [w.id]: (r[w.id] ?? 0) + 1 })),
     });
   };
   const rows = (list.data ?? []).filter((w) => !w.archived_at);
   const yn = (b: boolean) => b ? "Yes" : "No";
   const cols: Column<WorkTypeBilling>[] = [
     { key: "name", header: "Work type", cell: (w) => w.name },
-    { key: "rate", header: "Rate", numeric: true, cell: (w) => canWrite ? <RateInput key={`${w.id}-${w.rate_cents}`} w={w} onSave={(c) => saveRate(w, c)} /> : rateText(w.rate_cents) },
+    { key: "rate", header: "Rate", numeric: true, cell: (w) => canWrite ? <RateInput key={`${w.id}-${w.rate_cents}-${reset[w.id] ?? 0}`} w={w} onSave={(c) => saveRate(w, c)} /> : rateText(w.rate_cents) },
     { key: "taxable", header: "Taxable", cell: (w) => canWrite ? <input aria-label={`${w.name} taxable`} type="checkbox" checked={w.taxable} onChange={(e) => save.mutate({ id: w.id, json: { taxable: e.target.checked } })} /> : yn(w.taxable) },
     { key: "covered", header: "Covered by block hours", cell: (w) => canWrite ? <input aria-label={`${w.name} covered by block hours`} type="checkbox" checked={w.block_covered} onChange={(e) => save.mutate({ id: w.id, json: { block_covered: e.target.checked } })} /> : yn(w.block_covered) },
     ...(canWrite ? [{ key: "status", header: "Status", cell: (w: WorkTypeBilling) => <SaveStatus state={status[w.id]?.state ?? "idle"} error={status[w.id]?.error} /> }] : []),

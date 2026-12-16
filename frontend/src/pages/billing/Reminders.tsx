@@ -173,7 +173,7 @@ function NoticeCard({ n, canWrite, canSend, picked, onPick, onChanged }: { n: No
           )}
           {confirm === "dismiss" && (
             <div className="mt-2">
-              <ConfirmInline danger prompt={`Dismiss the email to ${n.organization_name}?`} confirmLabel="Confirm dismiss" reason={{ label: "Dismiss reason", value: reason, onChange: setReason, required: true }} onConfirm={() => reason.trim().length >= 3 && dismiss.mutate()} onCancel={() => setConfirm(null)} />
+              <ConfirmInline danger prompt={`Dismiss the email to ${n.organization_name}?`} confirmLabel="Confirm dismiss" reason={{ label: "Dismiss reason", value: reason, onChange: setReason, required: true, minLength: 3 }} onConfirm={() => dismiss.mutate()} onCancel={() => setConfirm(null)} />
             </div>
           )}
         </>

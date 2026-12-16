@@ -23,6 +23,8 @@ import { MenuItem, MoreMenu, badgeOf } from "./Runs";
 const PAGE_SIZE = 100;
 const linkCls = "font-medium text-blue-700 hover:underline";
 const primaryLinkCls = "rounded-lg bg-blue-600 px-3 py-1.5 text-center text-sm font-medium text-on-accent hover:bg-blue-700";
+// Invoice, due, payment dates are plain dates: format in UTC so west-of-UTC browsers do not show the day before.
+const day = (d: string | null) => fmtDate(d, "UTC");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** One combined status badge (B2) plus the 'Overdue n d' flag. Overdue comes from the server, which
@@ -66,7 +68,7 @@ export function InvoiceList() {
   const loaded = list.data?.pages.flatMap((p) => p.items) ?? [];
   const total = list.data?.pages[0]?.total ?? 0;
   const needle = f.q.trim().toLowerCase();
-  // shortcut: search filters the loaded rows only; move it to the API if lists grow past a few hundred.
+  // shortcut: the API has no `q`, so search filters the loaded rows only; the note below warns when more exist. Add `q` to the API and queryKey to remove it.
   const rows = needle ? loaded.filter((i) => (i.number ?? "").toLowerCase().includes(needle) || i.organization_name.toLowerCase().includes(needle)) : loaded;
   const active = [f.q, f.status, f.pay, f.org].filter(Boolean).length;
   const newButton = canCreate && !creating && <Button onClick={() => setCreating(true)}>New invoice</Button>;
@@ -83,8 +85,8 @@ export function InvoiceList() {
     },
     { key: "client", header: "Client", cell: (i) => i.organization_name },
     { key: "status", header: "Status", cell: (i) => <InvoiceBadges inv={i} /> },
-    { key: "date", header: "Date", cell: (i) => fmtDate(i.invoice_date) },
-    { key: "due", header: "Due", cell: (i) => fmtDate(i.due_date) },
+    { key: "date", header: "Date", cell: (i) => day(i.invoice_date) },
+    { key: "due", header: "Due", cell: (i) => day(i.due_date) },
     { key: "total", header: "Total", numeric: true, cell: (i) => <Money cents={i.total_cents} /> },
     { key: "balance", header: "Balance", numeric: true, cell: (i) => <Money cents={i.balance_cents} /> },
   ];
@@ -114,12 +116,10 @@ export function InvoiceList() {
           </Panel>
         </div>
       )}
-      <div className="mb-2 max-w-sm">
+      <FilterBar activeCount={active} onReset={reset}>
         <Field label="Search invoices">
           <input type="search" className={inputCls} placeholder="Number or client" value={f.q} onChange={(e) => setF({ q: e.target.value })} />
         </Field>
-      </div>
-      <FilterBar activeCount={active} onReset={reset}>
         <Field label="Status">
           <select className={inputCls} value={f.status} onChange={(e) => setF({ status: e.target.value })}>
             <option value="">Any</option><option value="draft">Draft</option><option value="final">Finalized</option><option value="void">Void</option>
@@ -144,7 +144,7 @@ export function InvoiceList() {
       )}
       {list.hasNextPage && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-600">
-          <span>Showing {loaded.length} of {total}</span>
+          <span>{needle ? `Searching ${loaded.length} of ${total} loaded invoices. Show more to search the rest.` : `Showing ${loaded.length} of ${total}`}</span>
           <Button variant="secondary" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more</Button>
         </div>
       )}
@@ -245,7 +245,7 @@ export function InvoicePage() {
           <>
             <Link className="text-blue-700 hover:underline" to={`/organizations/${inv.organization_id}`}>{inv.organization_name}</Link>
             {inv.invoice_date
-              ? ` · Invoice date ${fmtDate(inv.invoice_date)} · Due ${fmtDate(inv.due_date)}${inv.terms_days !== null ? ` (Net ${inv.terms_days})` : ""}`
+              ? ` · Invoice date ${day(inv.invoice_date)} · Due ${day(inv.due_date)}${inv.terms_days !== null ? ` (Net ${inv.terms_days})` : ""}`
               : " · Not numbered or sent until finalized"}
           </>
         }
@@ -544,7 +544,7 @@ function Payments({ inv, canVoid, onDone }: { inv: InvoiceDetail; canVoid: boole
           <tbody className="divide-y divide-slate-100">
             {inv.payments.map((p) => (
               <tr key={p.application_id} className={struck(p.voided_at)}>
-                <td className="whitespace-nowrap px-2 py-1.5">{fmtDate(p.received_on)}</td>
+                <td className="whitespace-nowrap px-2 py-1.5">{day(p.received_on)}</td>
                 <td className="px-2 py-1.5">{p.method.charAt(0).toUpperCase() + p.method.slice(1)}</td>
                 <td className="px-2 py-1.5">{p.reference ?? "—"}{p.voided_at && <span className="ml-2"><StatusBadge tone="neutral">Undone</StatusBadge> {p.void_reason}</span>}</td>
                 <td className="whitespace-nowrap px-2 py-1.5"><Money cents={p.amount_cents} /></td>

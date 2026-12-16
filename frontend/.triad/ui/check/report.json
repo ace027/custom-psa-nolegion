@@ -2,7 +2,8 @@
   "version": 1,
   "status": "ran",
   "routes": [
-    "/oncall"
+    "/billing/invoices",
+    "/billing/rates"
   ],
   "widths": [
     1280,
@@ -10,9 +11,9 @@
   ],
   "pages": [
     {
-      "route": "/oncall",
+      "route": "/billing/invoices",
       "width": 1280,
-      "screenshot": ".triad/ui/check/oncall-1280.png",
+      "screenshot": ".triad/ui/check/billing-invoices-1280.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -35,9 +36,59 @@
       }
     },
     {
-      "route": "/oncall",
+      "route": "/billing/invoices",
       "width": 390,
-      "screenshot": ".triad/ui/check/oncall-390.png",
+      "screenshot": ".triad/ui/check/billing-invoices-390.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/billing/rates",
+      "width": 1280,
+      "screenshot": ".triad/ui/check/billing-rates-1280.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/billing/rates",
+      "width": 390,
+      "screenshot": ".triad/ui/check/billing-rates-390.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -62,6 +113,6 @@
   ],
   "url": "http://127.0.0.1:4173",
   "installedPlaywright": false,
-  "issues": 4,
-  "createdAt": 1797202166389
+  "issues": 8,
+  "createdAt": 1797387248772
 }

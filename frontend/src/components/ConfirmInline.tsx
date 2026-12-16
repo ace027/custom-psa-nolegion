@@ -18,10 +18,11 @@ export default function ConfirmInline({
   onCancel: () => void;
   danger?: boolean;
   summary?: ReactNode;
-  reason?: { label: string; value: string; onChange: (v: string) => void; required?: boolean };
+  reason?: { label: string; value: string; onChange: (v: string) => void; required?: boolean; minLength?: number };
 }) {
   const hintId = useId();
-  const blocked = !!reason?.required && !reason.value.trim();
+  const min = reason?.minLength ?? 1;
+  const blocked = !!reason?.required && reason.value.trim().length < min;
   return (
     <div
       role="group"
@@ -44,14 +45,14 @@ export default function ConfirmInline({
         variant={danger ? "danger" : "primary"}
         onClick={onConfirm}
         disabled={blocked}
-        title={blocked ? `Enter a ${reason!.label.toLowerCase()} to enable` : undefined}
+        title={blocked ? `Enter a ${reason!.label.toLowerCase()}${min > 1 ? ` of at least ${min} characters` : ""} to enable` : undefined}
         aria-describedby={blocked ? hintId : undefined}
       >
         {confirmLabel}
       </Button>
       {blocked && (
         <span id={hintId} className="sr-only">
-          Enter a {reason!.label.toLowerCase()} to enable {confirmLabel}
+          Enter a {reason!.label.toLowerCase()}{min > 1 ? ` of at least ${min} characters` : ""} to enable {confirmLabel}
         </span>
       )}
       <Button type="button" variant="secondary" autoFocus onClick={onCancel}>

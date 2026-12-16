@@ -30,7 +30,7 @@ describe("Money", () => {
     const { rerender } = render(<Money cents={null} />);
     expect(screen.getByText("—")).toBeInTheDocument();
     rerender(<Money cents={0} />);
-    expect(screen.getByText("$0.00")).toHaveClass("text-slate-400");
+    expect(screen.getByText("$0.00")).toHaveClass("text-slate-500");
     rerender(<Money cents={-2500} credit />);
     expect(screen.getByText("Credit $25.00")).toBeInTheDocument();
   });

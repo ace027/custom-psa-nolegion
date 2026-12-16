@@ -10,12 +10,12 @@ import PageHeader from "../../components/PageHeader";
 import Panel from "../../components/Panel";
 import StatusBadge from "../../components/StatusBadge";
 import { fmtDate } from "../../format";
+import useBusinessToday from "../../useBusinessToday";
 import { money, parseMoney } from "../../money";
 import { Button, ErrorMsg, Field, fmt, inputCls } from "../../ui";
 
 export const TYPE_LABEL ={ per_user: "Per user", per_device: "Per device", flat: "Flat fee", block: "Block hours" };
 
-const today = () => new Date().toISOString().slice(0, 10);
 // Agreement dates are plain dates, so format them in UTC to avoid a one-day shift.
 const day = (d: string) => fmtDate(d, "UTC");
 const hasQty = (a: Agreement) => a.type === "per_user" || a.type === "per_device";
@@ -28,6 +28,7 @@ export default function Agreements() {
   const canWrite = can(me, "billing:write");
   const qc = useQueryClient();
   const [view, setView] = useState<View>(null);
+  const today = useBusinessToday();
   const list = useQuery({ queryKey: ["agreements"], queryFn: () => api<Agreement[]>("/agreements") });
   const resume = useMutation({
     mutationFn: (a: Agreement) => api(`/agreements/${a.id}`, { method: "PATCH", json: { end_date: null } }),
@@ -69,9 +70,9 @@ export default function Agreements() {
       />
       <ErrorMsg error={list.error ?? resume.error} />
       {canWrite && rows.filter((a) => a.type === "per_device" && !a.end_date).map((a) => <DeviceSuggestion key={a.id} a={a} />)}
-      {view?.mode === "new" && <NewAgreement onDone={close} />}
+      {view?.mode === "new" && <NewAgreement today={today} onDone={close} />}
       {view?.mode === "edit" && <EditAgreement key={view.a.id} a={view.a} onDone={close} />}
-      {view?.mode === "end" && <EndAgreement key={view.a.id} a={view.a} onDone={close} />}
+      {view?.mode === "end" && <EndAgreement key={view.a.id} a={view.a} today={today} onDone={close} />}
       {view?.mode === "history" && <History a={view.a} onClose={close} />}
       <DataTable caption="Agreements" columns={cols} rows={rows} loading={list.isLoading} rowKey={(a) => a.id} empty="No agreements." />
       {priced && <p className="text-right text-sm text-slate-500">Active monthly recurring (before tax): <b className="text-slate-900">{money(total)}</b></p>}
@@ -79,10 +80,10 @@ export default function Agreements() {
   );
 }
 
-function NewAgreement({ onDone }: { onDone: () => void }) {
+function NewAgreement({ today, onDone }: { today: string; onDone: () => void }) {
   const qc = useQueryClient();
   const orgs = useQuery({ queryKey: ["orgs", "", false], queryFn: () => api<Page<Organization>>("/organizations?limit=200&include_archived=false&q=") });
-  const [f, setF] = useState({ organization_id: "", name: "", type: "per_user", price: "", quantity: "1", hours: "", allIncl: false, rollover: "expire", cap: "", taxable: false, start_date: today() });
+  const [f, setF] = useState({ organization_id: "", name: "", type: "per_user", price: "", quantity: "1", hours: "", allIncl: false, rollover: "expire", cap: "", taxable: false, start_date: today });
   const create = useMutation({
     mutationFn: () => {
       const cents = parseMoney(f.price);
@@ -160,9 +161,9 @@ function EditAgreement({ a, onDone }: { a: Agreement; onDone: () => void }) {
   );
 }
 
-function EndAgreement({ a, onDone }: { a: Agreement; onDone: () => void }) {
+function EndAgreement({ a, today, onDone }: { a: Agreement; today: string; onDone: () => void }) {
   const qc = useQueryClient();
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(today);
   const end = useMutation({
     mutationFn: () => api(`/agreements/${a.id}`, { method: "PATCH", json: { end_date: date } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["agreements"] }); onDone(); },
