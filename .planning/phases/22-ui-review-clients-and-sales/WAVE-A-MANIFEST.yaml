@@ -1,17 +1,17 @@
 wave: A
 phase: 22
 status: failed
-timestamp: "2026-12-16T05:22:03Z"
+timestamp: "2026-12-16T05:29:05Z"
 service_groups:
   frontend:
-    status: complete
+    status: partial
     plans: [22-01, 22-04, 22-05, 22-06, 22-07, 22-08]
-    files: []
+    files: [frontend/src/App.tsx, frontend/src/Navigation.test.tsx, frontend/src/api.ts, frontend/src/components/Kit.test.tsx, frontend/src/components/PageHeader.tsx, frontend/src/components/PercentInput.tsx]
   default:
-    status: failed
+    status: complete
     plans: [22-02]
     files: []
   mixed:
-    status: failed
+    status: complete
     plans: [22-03]
-    files: [backend/app/crm.py, backend/app/crm_schemas.py, backend/app/permissions.py, backend/app/procurement.py, backend/app/procurement_schemas.py, backend/app/renewals.py, backend/app/routers/crm.py, backend/app/routers/organizations.py, backend/app/routers/procurement.py, backend/tests/test_crm_api.py, backend/tests/test_organizations.py, backend/tests/test_permissions.py, backend/tests/test_procurement_api.py, backend/tests/test_renewals.py, docs/CRM.md, docs/PERMISSIONS.md, docs/PROCUREMENT.md, docs/api/openapi.json]
+    files: []

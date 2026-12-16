@@ -60,7 +60,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | blocker | out-of-scope-files | Allow a fix to the 3 pages/ files that no longer typecheck, or accept that typecheck stays red until the wave 3 page plans handle `monthly_cents: number / null`. | pending | INVALID: type "out-of-scope-files" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | blocker | quality | Resolve: src/pages/OrgOpportunitiesCard.tsx(45,68): error TS2345: Argument of type 'number / null' is not assignable to parameter of type 'number'. | pending |  |
+| 2 | blocker | quality | Resolve: src/pages/OrgOpportunitiesCard.tsx(45,68): error TS2345: Argument of type 'number / null' is not assignable to parameter of type 'number'. | rejected | Plan gap, not a code decision: nullable monthly_cents (22-03) breaks three pages outside 22-04's files. Plan revised (orchestrator, autonomous run) to allow minimal null handling in OrgOpportunitiesCard, OpportunityPage and Pipeline; rerun 22-04. |
 
 - #1 context: OrgOpportunitiesCard.tsx:45, crm/OpportunityPage.tsx:92 and crm/Pipeline.tsx:81 pass monthly_cents to money formatting. The plan requires the type to be nullable and forbids frontend/src/pages/, so the plan's own typecheck gate cannot pass in this wave.
 - #2 context: Verification failed (cd frontend && npm run typecheck; cd frontend && npm run typecheck && npx vitest run src/Navigation.test.tsx src/App.test.tsx); a BLOCKER is not auto-fixed.
