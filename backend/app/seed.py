@@ -434,6 +434,158 @@ def seed_projects(db) -> None:
         )
 
 
+def seed_sales(db) -> None:
+    """Demo sales and procurement records so those pages have something to show: rate card
+    rates and a default markup (only while still at the 0 defaults), leads, an open
+    opportunity, a converted prospect with a completed survey and a draft quote, a vendor and a
+    draft purchase order. Prices come from the app's own quoting code. Nothing is ordered,
+    sent or billed."""
+    from datetime import datetime, time, timedelta
+
+    from app import crm, procurement, quoting
+    from app.crm_schemas import LeadConvert, LeadIn, OpportunityIn
+    from app.models import Opportunity
+    from app.procurement_schemas import MarkupRuleIn, PurchaseOrderIn, VendorIn
+    from app.quote_schemas import QuoteCreate, SurveySave
+
+    if db.execute(select(func.count()).select_from(Opportunity)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    tech = repo.get_user_by_email(db, "tech@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    t = billing.today(ctx)
+    orgs = {o.name: o for o in db.execute(select(Organization)).scalars()}
+
+    qs = quoting.get_quote_settings(ctx)
+    if not any((qs.per_user_rate_cents, qs.workstation_rate_cents, qs.server_rate_cents)):
+        quoting.update_quote_settings(
+            ctx,
+            {
+                "per_user_rate_cents": 9500,
+                "workstation_rate_cents": 2500,
+                "server_rate_cents": 15000,
+                "network_rate_cents": 2000,
+                "other_rate_cents": 1000,
+            },
+        )
+    settings_row = repo.get_settings_row(db)
+    if not settings_row.default_markup_bp:
+        settings_row.default_markup_bp = 1500
+    procurement.create_markup_rule(
+        ctx, MarkupRuleIn(category="hardware", markup_bp=2000).model_dump()
+    )
+
+    crm.create_lead(
+        ctx,
+        LeadIn(
+            name="Priya Shah",
+            company="Shah Accounting",
+            email="priya@shah.example",
+            source="Referral",
+            status="contacted",
+        ).model_dump(),
+    )
+    lead = crm.create_lead(
+        ctx,
+        LeadIn(
+            name="Marco Ruiz",
+            company="Ruiz Logistics",
+            email="marco@ruiz.example",
+            phone="555-0142",
+            source="Website",
+            status="qualified",
+        ).model_dump(),
+    )
+    opp = crm.convert_lead(
+        ctx,
+        lead.id,
+        LeadConvert(monthly_cents=200000, expected_close_date=t + timedelta(days=30)).model_dump(),
+    )
+    if (contoso := orgs.get("Contoso Dental")) is not None:
+        crm.create_opportunity(
+            ctx,
+            OpportunityIn(
+                organization_id=contoso.id,
+                name="Second office onboarding",
+                monthly_cents=180000,
+                expected_close_date=t + timedelta(days=45),
+            ).model_dump(),
+        )
+
+    visited = datetime.combine(t - timedelta(days=2), time(10, 0))
+    tech_id = tech.id if tech else None
+    survey = quoting.create_survey(
+        ctx, opp.organization_id, {"scheduled_for": visited, "tech_id": tech_id}
+    )
+    quoting.save_survey(
+        ctx,
+        survey.id,
+        SurveySave(
+            user_count=14,
+            site_count=1,
+            scheduled_for=visited,
+            tech_id=tech_id,
+            notes="Main warehouse office; one rack in the back room.",
+            devices=[
+                *[
+                    {
+                        "device_class": "workstation",
+                        "label": f"WS-{n:02d}",
+                        "make_model": "Dell OptiPlex 7010",
+                        # two older machines are out of warranty; the rest are covered
+                        "warranty_end": t + timedelta(days=-90 if n > 10 else 420),
+                    }
+                    for n in range(1, 13)
+                ],
+                {
+                    "device_class": "server",
+                    "label": "File server",
+                    "make_model": "Dell T150",
+                    "warranty_end": t + timedelta(days=300),
+                },
+                {
+                    "device_class": "network",
+                    "label": "Firewall",
+                    "make_model": "FortiGate 40F",
+                    "warranty_end": t + timedelta(days=500),
+                },
+            ],
+            apps=[{"name": "Freight dispatch", "vendor": "RouteCo", "legacy": True}],
+        ).model_dump(),
+    )
+    quoting.complete_survey(ctx, survey.id)
+    quote = quoting.create_quote(ctx, survey.id, QuoteCreate().model_dump())
+    crm.link_quote(ctx, opp.id, quote.id)
+
+    vendor = procurement.create_vendor(
+        ctx,
+        VendorIn(
+            name="Northline Distribution",
+            account_number="NL-20417",
+            email="orders@northline.example",
+        ).model_dump(),
+    )
+    procurement.create_po(
+        ctx,
+        PurchaseOrderIn(
+            vendor_id=vendor.id,
+            organization_id=contoso.id if contoso else None,
+            expected_on=t + timedelta(days=7),
+            lines=[
+                {
+                    "description": "Business laptop 14in",
+                    "quantity": 2,
+                    "unit_cost_cents": 98000,
+                    "serialised": True,
+                },
+                {"description": "USB-C dock", "quantity": 2, "unit_cost_cents": 16500},
+            ],
+        ).model_dump(),
+    )
+
+
 def run() -> None:
     if get_settings().is_production:
         raise SystemExit("Refusing to seed demo data in production")
@@ -446,6 +598,7 @@ def run() -> None:
             seed_assets(db)
             seed_projects(db)
             seed_invoices(db)
+            seed_sales(db)
             db.commit()
             return
         for email, name, role in USERS:
@@ -517,6 +670,7 @@ def run() -> None:
         seed_assets(db)
         seed_projects(db)
         seed_invoices(db)
+        seed_sales(db)
         db.commit()
         print(
             f"Seeded {len(USERS)} users, {len(ORGS)} organizations, demo tickets, billing, "

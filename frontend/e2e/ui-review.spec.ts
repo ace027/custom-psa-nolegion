@@ -86,7 +86,7 @@ test.describe("ui review capture", () => {
   test.skip(!groupName, "set UI_REVIEW_GROUP to run");
 
   test(`capture ${groupName}`, async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(600_000);
     const group = GROUPS[groupName ?? ""];
     expect(group, `unknown group ${groupName}; known: ${Object.keys(GROUPS).join(", ")}`).toBeTruthy();
     const dir = path.join(root, ".triad/ui/review", groupName!);

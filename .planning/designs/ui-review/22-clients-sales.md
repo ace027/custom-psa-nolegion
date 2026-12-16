@@ -476,3 +476,34 @@ Permission, pricing and data questions seen during the review. None are judged h
 5. Purchase order totals come from the API (same rule, quantity × unit cost), so the browser does no money maths.
 6. Warranty "As of" checked by Claude: the report uses the business time zone (`billing.today`), so no change.
 7. Unseen pages: add a small sales and procurement demo seed (an opportunity, a survey and quote, a vendor and a purchase order), capture opportunity detail, quote detail, survey, purchase order detail and Vendors, and review them with the owner before phase 22's build plans.
+
+## Follow-up: pages seen after the demo seed (2026-12-16)
+
+The demo seed now adds two leads, two open deals (Ruiz Logistics, converted from a lead, and Contoso Dental's second office), a completed survey with draft quote Q-1 ($1,800.00 a month), the vendor Northline Distribution and draft purchase order #1 (never ordered, so no charges). It also sets demo rate-card rates ($95 per user, $25 per workstation, $150 per server, $20 per network device, $10 other), a 15 % default markup and a 20 % hardware markup rule. Screenshots: `.triad/ui/review/clients-sales/{opportunity-detail,quote-detail,survey,po-detail,vendors}-{1280,390}.png`. No console errors, failed requests or overflow on any of them. The capture's full-page screenshot came out blank on the quote and survey pages (the pages render fine), so these are screenshots of the main area.
+
+### Opportunity detail (/crm/opportunities/:id)
+Header: deal name, "Qualify · 10%" badge, "New" (kind). Cards: Details (client, quote Q-1, agreement), Stage (a lone "Move to stage" select), Deal (name, owner, monthly, term, expected close, notes, contract value, Save).
+- **O1.** The Stage card holds one select. Proposal A: drop the card and use the Pipeline's agreed "Move to ▾" in the header next to the stage badge, with the same Won confirm and Undo. B: keep the card.
+- **O2.** The Deal form saves only on Save, with no sign that it saved. Proposal A: autosave with SaveStatus and Undo, as agreed for the client page (B5). B: keep Save and add SaveStatus.
+- **O3.** Kind "New" reads as a status. Proposal: a label map (S3) badge "New business" / "Renewal".
+
+### Quote detail (/quotes/:id)
+Cards: Monthly flat fee ($1,800.00, PDF link, opportunity), How the price is built (per-line rates, base, uplift checks), Adjust the price (new price + required reason), Next step (Approve for sending; Revise at today's rates; Cancel quote).
+- **Q1.** The status shows as plain "draft". Proposal: the agreed quote status badges.
+- **Q2.** Uplift checks that do not apply still print ("no uplift Hardware out of warranty: 2 of 14…", "+0% Legacy…"). Proposal A: list only uplifts that change the price, then one muted line "3 checks added nothing" that expands. B: keep every line.
+- **Q3.** "Cancel quote" acts on one click next to "Revise". Proposal: Cancel behind ConfirmInline; Approve stays primary.
+
+### Site survey (/quotes/surveys/:id)
+A completed survey still renders the full edit form, disabled: 14 device cards with selects, dates and "Remove" links, about 3,200 px tall at desktop width.
+- **SV1.** Proposal A: a completed survey shows a read-only summary: the environment line (14 users, 1 site, notes), a device table (Type, Name, Make/model, Warranty ends, Status, Covered) grouped by type with counts, and apps. Phones get cards. The edit form only shows while the survey is open. B: keep the disabled form.
+- **SV2.** While a survey is open, each device takes a 2-row card. Proposal A: one compact row per device on desktop (cards stay on phones, where surveys are done on site). B: keep cards everywhere.
+
+### Purchase order detail (/procurement/purchase-orders/:id)
+Header: "Draft #1", Draft badge, Order, Cancel order. Details card; Lines table (description, received/ordered, unit cost, markup, flags, Remove).
+- **P1. Bug:** Client shows "Client #1" instead of "Contoso Dental"; the detail response has no client name. Fix: return `organization_name` on the detail as the list does.
+- **P2.** The lines table is misaligned at desktop (Unit cost runs into Markup) and clipped on phones. Already agreed: compact line table. Proposal adds: Markup shows the effective rate ("20 % hardware rule" / "15 % default") instead of "Rules"; flags become small badges.
+- **P3.** "Cancel order" acts on one click; dates show as ISO (2026-12-22). Proposal: ConfirmInline on Cancel order; dates through the shared date format.
+
+### Vendors (/procurement → Vendors)
+Name, Account, Contact (email), Website, Edit, Archive. Already agreed: its own URL `/procurement/vendors`.
+- **V1.** Proposal A: DataTable with Name, Account, Contact (email and phone in one cell), open-PO count; Edit and Archive in a ⋯ menu, Archive with Undo. B: keep the plain table, add ConfirmInline on Archive.

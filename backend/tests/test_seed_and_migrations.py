@@ -10,11 +10,11 @@ from tests.conftest import biz_today
 def test_seed_is_idempotent_and_usable(login, owner):
     seed.run()
     seed.run()
-    assert owner.execute(text("SELECT count(*) FROM organizations")).scalar_one() == 3
+    assert owner.execute(text("SELECT count(*) FROM organizations")).scalar_one() == 4
     assert owner.execute(text("SELECT count(*) FROM users")).scalar_one() == 4
     assert owner.execute(text("SELECT count(*) FROM tickets")).scalar_one() == 12
     tech = login("tech", "tech@example.com")
-    assert tech.get("/api/v1/organizations").json()["total"] == 3
+    assert tech.get("/api/v1/organizations").json()["total"] == 4
     d = tech.get("/api/v1/dashboard").json()
     assert d["counts"]["open"] == 12 and d["counts"]["needs_triage"] == 1
     assert len(d["my_open"]) == 6
@@ -34,6 +34,24 @@ def test_seed_is_idempotent_and_usable(login, owner):
     draft = next(r for r in items if r["status"] == "draft")
     assert draft["period_start"].startswith(biz_today().strftime("%Y-%m"))
     assert draft["invoice_count"] >= 3
+    # sales and procurement demo: leads, two open deals, a completed survey with a draft quote,
+    # a vendor and a draft purchase order that was never ordered (so no charges)
+    counts = {
+        t: owner.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()  # noqa: S608
+        for t in ("leads", "opportunities", "site_surveys", "quotes", "vendors", "purchase_orders")
+    }
+    assert counts == {
+        "leads": 2,
+        "opportunities": 2,
+        "site_surveys": 1,
+        "quotes": 1,
+        "vendors": 1,
+        "purchase_orders": 1,
+    }
+    assert owner.execute(text("SELECT status FROM purchase_orders")).scalar_one() == "draft"
+    assert owner.execute(
+        text("SELECT count(*) FROM quotes WHERE final_price_cents > 0")
+    ).scalar_one()
 
 
 def test_seed_refuses_production(monkeypatch):
