@@ -37,7 +37,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 |---|---|---|---|
 | 20 | Daily service desk | App shell, dashboard, search, tickets, ticket detail, dispatch, on-call, timesheet, expenses | [20-service-desk.md](20-service-desk.md) |
 | 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
-| 22 | Clients and sales | Organizations, organization detail, pipeline, leads, forecast, renewals, quotes, rate card | _to come_ |
+| 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Ready for review |
 | 23 | Projects, reports, knowledge and admin | Projects, reports, audit, settings, users, integrations, automation | _to come_ |
 | 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
 
@@ -296,3 +296,51 @@ C9 is agreed, but no billing page uses `format.ts`.
 - **B.** Use the full C9 format everywhere, weekday included. Trade-off: one format only, and date columns get about 30 % wider.
 
 **Agreed (2026-12-14):** A (C9 formats; periods 'Dec 2026' in tables, 'December 2026 run' in titles).
+
+## Clients and sales conventions (proposed)
+
+Phase 22 adds these on top of C1-C9 and B1-B6. Each one repeats on three or more pages that no earlier convention covers. They apply to every group from here on. As with B1-B6, none changes a calculation or a permission.
+
+### S1. Section tabs
+
+**Today:** three sections use a section title plus a row of tabs: Billing (agreed in 21 as Billing navigation I1-I2), Sales (Pipeline, Leads, Forecast, Renewals) and Procurement (Orders and vendors, Inventory, Markup rules). The `h1` is the section ("Sales", "Procurement"), while the breadcrumb names the page. Procurement adds a second level of pill buttons (Purchase orders | Vendors) with no URL. On phones, long tab labels wrap onto two lines ("Orders and / vendors").
+
+- **A (Recommended).** Generalise the billing decision:
+  - **Title:** the page's own name is the `PageHeader` title, with its primary action (C1 A); the section name lives only in the breadcrumb.
+  - **Levels:** one level of tabs, each a link with its own URL; never a second row of sub-tabs.
+  - **Phones:** under 768 px the row becomes one full-width select ("Sales: Leads ▾").
+
+  Trade-off: Procurement gains a `/procurement/vendors` route.
+- **B.** Keep the section `h1` and add the page name as a subtitle; allow sub-tabs if their choice is in the URL. Trade-off: less change, and the title never matches the page.
+
+**Agreed:** _To be agreed with the owner._
+
+### S2. Percent inputs
+
+**Today:** percentages are typed in plain, mostly full-width text boxes, with "(%)" in the label or legend: the client tax rate ("Sales tax rate (%)", client page), quote uplifts ("Difficulty uplifts (%)", Rate card), markup ("Default markup (%)", "New rule markup (%)", Markup rules) and the PO line markup ("Line 1 markup (%)"). Values show as "0.00", "25" or "8.25". B5 covers money inputs only.
+
+- **A (Recommended).** A percent variant of B5's money input:
+  - **Shape:** narrow (about 7 characters), right-aligned, with a "%" suffix inside the field;
+  - **Label:** no unit;
+  - **Display:** the value shown as typed with trailing zeros dropped ("15 %", "8.25 %");
+  - **Errors:** under the field (C6 A).
+
+  Read-only places show "15 %" as text. Trade-off: a small `PercentInput` beside `MoneyInput`.
+- **B.** Keep the plain inputs and only move "%" from the label into a suffix. Trade-off: smaller, and widths and alignment still vary.
+
+**Agreed:** _To be agreed with the owner._
+
+### S3. Stored codes shown to users
+
+**Today:** some stored values appear as raw lowercase codes:
+- device types "computer", "network" (client page, Warranty);
+- client status options "active / inactive / prospect" (client page, Clients);
+- product categories "hardware" (Markup rules);
+- quote statuses with the underscore replaced ("needs approval", Quotes).
+
+Other pages already map codes to words ("Partly received", "Used internally", "In warranty"). C8 covers statuses shown as badges, but not types, categories or select options.
+
+- **A (Recommended).** Every stored code reaches the screen through one label map, the same word everywhere, in sentence case ("Computer", "Network device", "Hardware", "Needs approval"). This covers select options, table cells, badges and CSV headers. The maps live next to the existing ones in `api.ts` (`WARRANTY_LABEL`, `PO_STATUS_LABEL`). Trade-off: a map per code list, set once.
+- **B.** Capitalise the code with CSS where it shows (`capitalize`, as Markup rules does). Trade-off: no maps, but "network" never becomes "Network device", and the underscore cases stay.
+
+**Agreed:** _To be agreed with the owner._
