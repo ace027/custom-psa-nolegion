@@ -64,7 +64,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | warning | cross-plan dependency | Who updates src/pages/ProjectDetail.tsx (money fields can now be null) and src/pages/admin/Setup.test.tsx (needs me.onboarding_enabled)? | pending | INVALID: type "cross-plan dependency" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | blocker | quality | Resolve: src/pages/ProjectDetail.tsx(328,51): error TS2345: Argument of type 'number / null' is not assignable to parameter of type 'number'. | pending |  |
+| 2 | blocker | quality | Resolve: src/pages/ProjectDetail.tsx(328,51): error TS2345: Argument of type 'number / null' is not assignable to parameter of type 'number'. | approved | Planning gap: 23-04 now owns minimal null handling in ProjectDetail.tsx so typecheck passes; 23-05 does the full rework. |
 
 - #1 context: Both files are outside 23-04's write list. The plan's api.ts type change makes typecheck fail in ProjectDetail.tsx, and the new Setup gate fails Setup.test.tsx. 23-03 or the Setup plan should fix them before verification runs.
 - #2 context: Verification failed (cd frontend && npm run typecheck); a BLOCKER is not auto-fixed.
