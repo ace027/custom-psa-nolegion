@@ -345,3 +345,4 @@ verification: 4/4 passed
 | O-252 | 2026-12-17 | dev | 23 | 23-05 | engineering-frontend-developer | implementation | success | 2 | ui-review-projects-reports-knowledge-and-admin, engineering | Projects list, project detail, board and budget: Complete |
 | O-253 | 2026-12-17 | dev | 23 | 23-06 | engineering-frontend-developer | implementation | success | 2 | ui-review-projects-reports-knowledge-and-admin, engineering | Report pages, report schedules and audit log (A2): Complete |
 | O-254 | 2026-12-17 | dev | 23 | 23-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-projects-reports-knowledge-and-admin, engineering | Users, API keys, webhooks and automation: Complete |
+| O-255 | 2026-12-17 | dev | 23 | 23-08 | engineering-frontend-developer | implementation | success | 2 | ui-review-projects-reports-knowledge-and-admin, engineering | Integrations, setup, profile and Hudu articles: Complete |
