@@ -53,7 +53,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | blocker | quality | Resolve: AssertionError: expected <input class="sr-only" …(3)></input> to be null | pending |  |
+| 1 | blocker | quality | Resolve: AssertionError: expected <input class="sr-only" …(3)></input> to be null | approved | The test 'has no upload input on a closed ticket' in PortalPolish.test.tsx is stale. The owner decided on 2026-12-17 that a closed ticket keeps its reply box, shows 'Replying reopens this ticket.', and allows attaching. Change that test to expect the upload input and the hint on a closed ticket. Do not change TicketPage behaviour. |
 
 - #1 context: Verification failed (cd frontend && npx vitest run src/PortalBilling.test.tsx src/PortalPolish.test.tsx); a BLOCKER is not auto-fixed.
 

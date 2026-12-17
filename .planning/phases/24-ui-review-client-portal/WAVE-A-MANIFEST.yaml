@@ -1,17 +1,17 @@
 wave: A
 phase: 24
 status: failed
-timestamp: "2026-12-17T03:11:25Z"
+timestamp: "2026-12-17T03:22:21Z"
 service_groups:
   mixed:
     status: complete
     plans: [24-01, 24-03]
-    files: [backend/alembic/versions/0044_support_contact.py, backend/app/config_services.py, backend/app/models.py, backend/app/portal.py, backend/app/portal_schemas.py, backend/app/routers/portal.py, backend/app/schemas.py, backend/tests/test_config.py, backend/tests/test_portal.py, backend/tests/test_portal_polish.py, backend/tests/test_portal_sso.py, backend/tests/test_seed_and_migrations.py, docs/PORTAL.md, docs/api/openapi.json]
+    files: []
   default:
     status: complete
     plans: [24-02]
     files: []
   frontend:
-    status: failed
+    status: partial
     plans: [24-04, 24-05, 24-06, 24-07]
-    files: [frontend/src/Portal.test.tsx, frontend/src/PortalAppointments.test.tsx, frontend/src/SettingsSplit.test.tsx, frontend/src/api.ts, frontend/src/pages/admin/settings/GeneralSettings.tsx, frontend/src/portal/AppointmentsPage.tsx, frontend/src/portal/DevicesPage.tsx, frontend/src/portal/DownloadButton.tsx, frontend/src/portal/ExportButton.tsx, frontend/src/portal/InvoicePage.tsx, frontend/src/portal/InvoicesPage.tsx, frontend/src/portal/MyDetailsPage.tsx, frontend/src/portal/PortalApp.tsx, frontend/src/portal/PortalLogin.tsx, frontend/src/portal/PortalShell.tsx, frontend/src/portal/TicketPage.tsx, frontend/src/portal/TicketsPage.tsx, frontend/src/portal/appointments.ts, frontend/src/portal/portalFormat.ts]
+    files: [frontend/src/PortalPolish.test.tsx, frontend/src/PortalTickets.test.tsx, frontend/src/portal/PortalAttachments.tsx, frontend/src/PortalBilling.test.tsx]
