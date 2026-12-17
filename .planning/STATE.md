@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 24 of 13 (executing)
-- **Status**: Phase 24 executing — Plan 24-07 failed
+- **Status**: Phase 24 executing — Plan 24-07 complete
 - **Last Activity**: Plan 24-07 execution (2026-12-17)
 
 ## Progress
 ```
-[###################.] 99% — 107/108 plans complete
+[####################] 100% — 108/108 plans complete
 ```
 
 ## Recent Decisions
@@ -296,3 +296,4 @@ Run `/triad:build` to execute Phase 24: UI review: client portal
 - Plan 24-06 (Wave 3): Portal invoices, invoice detail and devices — PARTIAL: Invoices, Invoice detail and Devices are rebuilt to the agreed design. Typecheck passes, and 28 of 29 tests pass. The one failure is "has no upload input on a closed ticket", which is the ticket page 
 - Plan 24-06 (Wave 3): Portal invoices, invoice detail and devices — Complete
 - Plan 24-07 (Wave 4): Full suites and portal recapture — PARTIAL: Typecheck and the full vitest suite now pass (667 of 667). Neither portal capture runs. Both stop at the spec's sign-in check, and the fix is in `frontend/e2e/ui-review.spec.ts`, which is not in my fi
+- Plan 24-07 (Wave 4): Full suites and portal recapture — Complete
