@@ -1,18 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RecurringReport, RevenueReport, UnbilledReport, api } from "../../api";
 import DataTable, { Column } from "../../components/DataTable";
+import FilterBar from "../../components/FilterBar";
 import Money from "../../components/Money";
-import PageHeader from "../../components/PageHeader";
 import { EmptyState, Skeleton } from "../../components/States";
 import useUrlState from "../../components/useUrlState";
 import { fmtPeriod } from "../../format";
 import { money } from "../../money";
 import { Card, ErrorMsg, Field, inputCls } from "../../ui";
+import ReportLayout, { PeriodFields, RANGE_ERROR } from "../reports/ReportLayout";
 
 const dl = "text-sm text-blue-700 hover:underline";
 const TABS = [["revenue", "Revenue"], ["unbilled", "Unbilled"], ["recurring", "Recurring"], ["export", "Export"]] as const;
-const PRESETS = [["month", "This month"], ["last_month", "Last month"], ["quarter", "This quarter"], ["ytd", "Year to date"], ["last12", "Last 12 months"], ["custom", "Custom"]] as const;
+const PRESETS: readonly (readonly [string, string])[] = [["month", "This month"], ["last_month", "Last month"], ["quarter", "This quarter"], ["ytd", "Year to date"], ["last12", "Last 12 months"], ["custom", "Custom"]] as const;
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -31,46 +32,42 @@ function rangeDates(range: string, from: string, to: string, now = new Date()): 
 }
 
 export default function Reports() {
-  const [u, set] = useUrlState({ tab: "revenue", range: "last12", from: "", to: "" });
+  const [u, set, reset] = useUrlState({ tab: "revenue", range: "last12", from: "", to: "" });
   const tab = TABS.some(([k]) => k === u.tab) ? u.tab : "revenue";
-  const r = rangeDates(u.range, u.from, u.to);
+  const cur = rangeDates(u.range, u.from, u.to);
+  const ok = !cur.from || !cur.to || cur.from <= cur.to;
+  const last = useRef(cur);
+  if (ok) last.current = cur;
+  const r = ok ? cur : last.current;
   const qs = new URLSearchParams({ ...(r.from ? { from: r.from } : {}), ...(r.to ? { to: r.to } : {}) }).toString();
   const dated = tab === "revenue" || tab === "export";
   return (
-    <div className="space-y-4">
-      <PageHeader title="Billing reports" subtitle="Figures come from finalized invoices, so they match what clients were billed. Downloads are recorded in the audit log." />
-      <div role="tablist" aria-label="Report" className="flex flex-wrap gap-1 border-b border-slate-200">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => set({ tab: k }, { replace: false })}
-            className={`px-3 py-2 text-sm ${tab === k ? "border-b-2 border-blue-600 font-semibold text-slate-900" : "text-slate-500 hover:text-slate-900"}`}>{label}</button>
-        ))}
-      </div>
-      {dated && (
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="Range">
-            <select className={inputCls} value={u.range} onChange={(e) => set({ range: e.target.value })}>
-              {PRESETS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
-          </Field>
-          {u.range === "custom" && (
-            <>
-              <Field label="From"><input className={inputCls} type="date" value={u.from} onChange={(e) => set({ from: e.target.value })} /></Field>
-              <Field label="To"><input className={inputCls} type="date" value={u.to} onChange={(e) => set({ to: e.target.value })} /></Field>
-            </>
+    <ReportLayout title="Billing reports" subtitle="Figures come from finalized invoices, so they match what clients were billed. Downloads are recorded in the audit log." tabs={false}>
+      <div className="space-y-4">
+        <div role="tablist" aria-label="Report" className="flex flex-wrap gap-1 border-b border-slate-200">
+          {TABS.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => set({ tab: k }, { replace: false })}
+              className={`px-3 py-2 text-sm ${tab === k ? "border-b-2 border-blue-600 font-semibold text-slate-900" : "text-slate-500 hover:text-slate-900"}`}>{label}</button>
+          ))}
+        </div>
+        {dated && (
+          <FilterBar activeCount={u.range !== "last12" ? 1 : 0} onReset={reset}>
+            <PeriodFields presets={PRESETS} range={u.range} from={u.from} to={u.to} onRange={(range) => set({ range, ...(range === "custom" ? { from: r.from, to: r.to } : { from: "", to: "" }) })} onDates={(d) => set(d)} />
+          </FilterBar>
+        )}
+        {dated && !ok && <p role="alert" className="text-sm text-red-700">{RANGE_ERROR}</p>}
+        <div role="tabpanel">
+          {tab === "revenue" && <RevenueCard qs={qs ? `?${qs}` : ""} />}
+          {tab === "unbilled" && <UnbilledCard />}
+          {tab === "recurring" && <RecurringCard />}
+          {tab === "export" && (
+            <Card title="Invoice export for your accountant" actions={<a className={dl} href={`/api/v1/reports/invoices.csv${qs ? `?${qs}` : ""}`}>Download CSV</a>}>
+              <p className="text-xs text-slate-500">One row per finalized or voided invoice by invoice date: totals, tax, paid, written off, balance and status, in dollars. Blank dates use the last 12 months.</p>
+            </Card>
           )}
         </div>
-      )}
-      <div role="tabpanel">
-        {tab === "revenue" && <RevenueCard qs={qs ? `?${qs}` : ""} />}
-        {tab === "unbilled" && <UnbilledCard />}
-        {tab === "recurring" && <RecurringCard />}
-        {tab === "export" && (
-          <Card title="Invoice export for your accountant" actions={<a className={dl} href={`/api/v1/reports/invoices.csv${qs ? `?${qs}` : ""}`}>Download CSV</a>}>
-            <p className="text-xs text-slate-500">One row per finalized or voided invoice by invoice date: totals, tax, paid, written off, balance and status, in dollars. Blank dates use the last 12 months.</p>
-          </Card>
-        )}
       </div>
-    </div>
+    </ReportLayout>
   );
 }
 

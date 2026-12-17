@@ -1,58 +1,82 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ProfitabilityTotals, hm, pctN, reportsApi } from "../../api";
+import { ProfitabilityReport as Report, reportsApi } from "../../api";
 import { can, useMe } from "../../auth";
-import { money } from "../../money";
-import { Card } from "../../ui";
+import DataTable, { Column } from "../../components/DataTable";
+import Money from "../../components/Money";
+import { Field, inputCls } from "../../ui";
 import { TYPE_LABEL } from "../billing/Agreements";
-import { QueryStatus, ReportTable, dl, num, useRange } from "./SlaReport";
+import ReportLayout, { ReportPeriod, STICKY, dur, pct, periodLabel, useReportRange } from "./ReportLayout";
 
-function Cells({ r }: { r: ProfitabilityTotals }) {
-  return (
-    <>
-      <td className={num}>{money(r.revenue_cents)}</td><td className={num}>{money(r.labour_cost_cents)}</td><td className={num}>{money(r.goods_cost_cents)}</td>
-      <td className={num}>{money(r.expense_cost_cents)}</td><td className={num}>{money(r.cost_cents)}</td><td className={num + " font-medium"}>{money(r.margin_cents)}</td>
-      <td className={num}>{pctN(r.margin_bp)}</td>
-      <td className={num + (r.minutes_without_cost_rate > 0 ? " text-amber-700" : "")}>{hm(r.minutes_without_cost_rate)}</td>
-      <td className={num + (r.charges_without_cost > 0 ? " text-amber-700" : "")}>{r.charges_without_cost}</td>
-    </>
-  );
-}
+type Row = Report["rows"][number] & { rowKey: string; isTotal?: boolean };
+
+/** A count where zero is greyed (B1). */
+const count = (n: number, text: string | number = n) => <span className={n === 0 ? "text-slate-500" : "text-amber-700"}>{text}</span>;
 
 export default function ProfitabilityReport() {
   const { data: me } = useMe();
-  const { from, to, inputs } = useRange();
-  const [group, setGroup] = useState<"client" | "agreement">("client");
+  const r = useReportRange();
+  const { from, to } = r.range;
+  const group = r.u.group === "agreement" ? "agreement" : "client";
   const g = group === "agreement" ? "agreement" : undefined;
-  const q = useQuery({ queryKey: ["report", "profitability", from, to, group], queryFn: () => reportsApi.profitability({ from, to, group: g }) });
+  const q = useQuery({ queryKey: ["report", "profitability", from, to, group], queryFn: () => reportsApi.profitability({ from, to, group: g }), placeholderData: keepPreviousData });
   const d = q.data;
+  const bold = (x: Row) => (x.isTotal ? "font-semibold" : "");
+  const cols: Column<Row>[] = [
+    { key: "client", header: "Client", className: STICKY, cell: (x) => <span className={bold(x)}>{x.organization_name}</span> },
+    ...(group === "agreement"
+      ? [
+          { key: "agreement", header: "Agreement", cell: (x: Row) => (x.isTotal ? "" : x.agreement_name ?? "No agreement") },
+          { key: "type", header: "Type", cell: (x: Row) => (x.agreement_type ? TYPE_LABEL[x.agreement_type as keyof typeof TYPE_LABEL] ?? x.agreement_type : "") },
+        ]
+      : []),
+    { key: "revenue", header: "Revenue", numeric: true, cell: (x) => <Money cents={x.revenue_cents} className={bold(x)} /> },
+    { key: "labour", header: "Labour", numeric: true, cell: (x) => <Money cents={x.labour_cost_cents} className={bold(x)} /> },
+    { key: "goods", header: "Goods", numeric: true, cell: (x) => <Money cents={x.goods_cost_cents} className={bold(x)} /> },
+    { key: "expenses", header: "Expenses", numeric: true, cell: (x) => <Money cents={x.expense_cost_cents} className={bold(x)} /> },
+    { key: "cost", header: "Cost", numeric: true, cell: (x) => <Money cents={x.cost_cents} className={bold(x)} /> },
+    { key: "margin", header: "Margin", numeric: true, cell: (x) => <Money cents={x.margin_cents} className="font-semibold" /> },
+    { key: "margin_pct", header: "Margin %", numeric: true, cell: (x) => pct(x.margin_bp) },
+    { key: "no_rate", header: "No cost rate", numeric: true, cell: (x) => count(x.minutes_without_cost_rate, dur(x.minutes_without_cost_rate)) },
+    { key: "charges", header: "Charges without cost", numeric: true, cell: (x) => count(x.charges_without_cost) },
+  ];
+  const rows: Row[] = d && d.rows.length > 0
+    ? [
+        ...d.rows.map((x) => ({ ...x, rowKey: `${x.organization_id}-${x.agreement_id ?? "none"}` })),
+        { ...d.totals, organization_id: 0, organization_name: "Total", rowKey: "total", isTotal: true },
+      ]
+    : [];
+  const noRate = d?.totals.minutes_without_cost_rate ?? 0;
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Client profitability</h1>
-      <Card title="Revenue against cost" actions={<a className={dl} href={reportsApi.csv("profitability", { from, to, group: g })}>Download CSV</a>}>
-        {inputs}
-        <div role="group" aria-label="Group by" className="my-2 flex gap-3 text-sm">
-          {(["client", "agreement"] as const).map((v) => <label key={v}><input type="radio" name="profit-group" checked={group === v} onChange={() => setGroup(v)} /> {v === "client" ? "Client" : "Agreement"}</label>)}
-        </div>
-        <QueryStatus q={q} />
-        <p className="my-2 text-xs text-slate-500">
-          Revenue is finalized invoices excluding tax. Labour uses each technician's cost rate; time by someone with no rate counts as $0 and is listed under "No cost rate".
-          {can(me, "user:manage")
-            ? <> Set rates under <Link className="text-blue-700 hover:underline" to="/users">Users</Link> (Cost rate per hour).</>
-            : " Ask an admin to set cost rates on the Users page."}
+    <ReportLayout
+      title="Profitability report"
+      subtitle={periodLabel(from, to)}
+      csv={reportsApi.csv("profitability", { from, to, group: g })}
+      q={q}
+      activeCount={r.activeCount}
+      onReset={r.reset}
+      filterError={r.error}
+      note="Revenue is finalized invoices excluding tax. Labour uses each technician's cost rate."
+      filters={
+        <>
+          <ReportPeriod r={r} />
+          <Field label="Group by">
+            <select className={inputCls} value={group} onChange={(e) => r.set({ group: e.target.value === "client" ? "" : e.target.value })}>
+              <option value="client">Client</option>
+              <option value="agreement">Agreement</option>
+            </select>
+          </Field>
+        </>
+      }
+    >
+      {noRate > 0 && (
+        <p role="note" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {dur(noRate)} of time has no cost rate, so labour and margin are understated. Set cost rates in{" "}
+          {can(me, "user:manage") ? <Link className="underline" to="/admin/users">Users</Link> : "Users"}.
         </p>
-        {d && (
-          <ReportTable caption="Client profitability" busy={q.isFetching} minW="min-w-[60rem]">
-            <thead className="border-b border-slate-200 text-slate-500"><tr><th scope="col" className="p-1">Client</th>{group === "agreement" && <><th scope="col">Agreement</th><th scope="col">Type</th></>}<th scope="col" className={num}>Revenue</th><th scope="col" className={num}>Labour</th><th scope="col" className={num}>Goods</th><th scope="col" className={num}>Expenses</th><th scope="col" className={num}>Cost</th><th scope="col" className={num}>Margin</th><th scope="col" className={num}>Margin %</th><th scope="col" className={num}>No cost rate</th><th scope="col" className={num}>Charges w/o cost</th></tr></thead>
-            <tbody>
-              {d.rows.map((r) => <tr key={`${r.organization_id}-${r.agreement_id ?? "none"}`} className="border-b border-slate-100"><th scope="row" className="p-1 font-normal">{r.organization_name}</th>{group === "agreement" && <><td>{r.agreement_name ?? "No agreement"}</td><td>{r.agreement_type ? (TYPE_LABEL[r.agreement_type as keyof typeof TYPE_LABEL] ?? r.agreement_type) : ""}</td></>}<Cells r={r} /></tr>)}
-              {d.rows.length === 0 && <tr><td colSpan={12} className="p-2 text-slate-500">No revenue or cost in this range.</td></tr>}
-            </tbody>
-            {d.rows.length > 0 && <tfoot className="font-semibold"><tr><th scope="row" className="p-1">Total</th>{group === "agreement" && <td colSpan={2} />}<Cells r={d.totals} /></tr></tfoot>}
-          </ReportTable>
-        )}
-      </Card>
-    </div>
+      )}
+      {d && <DataTable columns={cols} rows={rows} rowKey={(x) => x.rowKey} caption="Client profitability" empty="No revenue or cost in this range." />}
+      {d && rows.length > 0 && <p className="mt-2 text-xs text-slate-500">Goods delivered but not yet invoiced lower the margin until billed.</p>}
+    </ReportLayout>
   );
 }

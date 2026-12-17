@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { REPORT_NAMES, ReportName, ReportSchedule, ScheduleInput, User, api, reportsApi } from "../../api";
 import { can, useMe } from "../../auth";
+import PageHeader from "../../components/PageHeader";
+import Panel from "../../components/Panel";
+import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../ui";
+import { reportTabs } from "./ReportsTabs";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const REPORT_LABEL: Record<ReportName, string> = { sla: "SLA performance", utilisation: "Utilisation", aging: "Receivables aging", profitability: "Profitability" };
-// Admin and billing hold report:read; the server re-checks every recipient.
-const holdsReportRead = (u: User) => u.is_active && (u.role === "admin" || u.role === "billing");
+// Admin, manager and billing hold report:read; the server re-checks every recipient.
+const holdsReportRead = (u: User) => u.is_active && (u.role === "admin" || u.role === "manager" || u.role === "billing");
 
 interface Draft {
   name: string;
@@ -30,6 +35,17 @@ const toInput = (d: Draft): ScheduleInput => ({
   recipient_user_ids: d.recipients,
   active: d.active,
 });
+/** The next run strictly after today: weekly on the given weekday (0 = Monday), monthly on day 1-28 (always exists, February included). */
+export function nextRun(s: Pick<ReportSchedule, "frequency" | "weekday" | "day_of_month">, now = new Date()): Date {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (s.frequency === "weekly") {
+    const ahead = (((s.weekday ?? 0) - ((today.getDay() + 6) % 7)) + 7) % 7 || 7;
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
+  }
+  const day = s.day_of_month ?? 1;
+  const thisMonth = new Date(today.getFullYear(), today.getMonth(), day);
+  return thisMonth > today ? thisMonth : new Date(today.getFullYear(), today.getMonth() + 1, day);
+}
 const when = (s: ReportSchedule) => (s.frequency === "weekly" ? `Weekly, ${WEEKDAYS[s.weekday ?? 0]}` : `Monthly, day ${s.day_of_month}`);
 
 export default function ReportSchedules() {
@@ -57,28 +73,33 @@ export default function ReportSchedules() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["report-schedules"] }),
   });
   const names = new Map((users.data ?? []).map((u) => [u.id, u.display_name]));
+  // users.data is missing when the list is not readable (403); then the sentence has no count.
+  const people = users.data ? users.data.filter(holdsReportRead).length : null;
+  const newButton = write && <Button id="sched-new" {...lock} onClick={() => open("new")}>New schedule</Button>;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Scheduled reports</h1>
+      <PageHeader title="Report schedules" tabs={reportTabs} actions={newButton || undefined} />
       <p className="text-sm text-slate-600">
-        The worker emails each report once per period as a CSV to staff who hold report:read. Weekly reports cover the previous Monday to Sunday; monthly reports cover the previous calendar month. Schedules are deactivated, not deleted.
+        Each schedule emails its report as a CSV to people you choose from everyone who can see reports (admins, managers and billing{people !== null ? `: ${people} ${people === 1 ? "person" : "people"}` : ""}). Weekly reports cover the previous Monday to Sunday; monthly reports cover the previous calendar month. Schedules are deactivated, not deleted.
       </p>
-      <ErrorMsg error={list.error ?? toggle.error ?? users.error} />
-      {users.isLoading && <p role="status" className="text-sm text-slate-500">Loading users...</p>}
-      {write && <Button id="sched-new" {...lock} onClick={() => open("new")}>New schedule</Button>}
-      {write && editing === "new" && <ScheduleForm initial={blank} users={users.data ?? []} onDone={done} onCancel={close} />}
+      <ErrorMsg error={toggle.error} />
+      {write && editing === "new" && <Panel title="New schedule" onClose={close}><ScheduleForm initial={blank} users={users.data ?? []} onDone={done} onCancel={close} /></Panel>}
       <Card title="Schedules">
-        {list.isLoading && <div role="status" aria-busy="true" className="space-y-2"><div className="h-10 animate-pulse rounded bg-slate-100" /><div className="h-10 animate-pulse rounded bg-slate-100" /><span className="sr-only">Loading schedules...</span></div>}
-        {list.data && list.data.length === 0 && <p className="text-sm text-slate-500">No scheduled reports yet.</p>}
+        {list.isLoading && <Skeleton lines={2} />}
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+        {list.data && list.data.length === 0 && (
+          <EmptyState message="No scheduled reports yet." action={write ? <Button variant="secondary" {...lock} onClick={() => open("new")}>New schedule</Button> : undefined} />
+        )}
         <ul className="divide-y divide-slate-100 text-sm">
           {list.data?.map((s) => (
             <li key={s.id} className="py-2">
               {editing === s.id ? (
-                <ScheduleForm id={s.id} initial={toDraft(s)} users={users.data ?? []} onDone={done} onCancel={close} />
+                <Panel title={`Edit ${s.name}`} onClose={close}><ScheduleForm id={s.id} initial={toDraft(s)} users={users.data ?? []} onDone={done} onCancel={close} /></Panel>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <b>{s.name}</b> <span className="text-slate-500">{REPORT_LABEL[s.report] ?? s.report} · {when(s)} · {s.active ? "active" : "inactive"}</span>
+                    {s.active && <div className="text-xs text-slate-700">Next: {format(nextRun(s), "EEE d MMM")}</div>}
                     <div className="text-xs text-slate-500">To: {s.recipient_user_ids.length === 0 ? "No recipients" : s.recipient_user_ids.map((id) => names.get(id) ?? `user ${id}`).join(", ")}</div>
                   </div>
                   <div className="flex gap-2">
@@ -150,7 +171,7 @@ function ScheduleForm({ id, initial, users, onDone, onCancel }: { id?: number; i
             </select>
           </Field>
         ) : (
-          <Field label="Day of month (1-28)"><input className={inputCls} type="number" min={1} max={28} value={d.day_of_month} onChange={(e) => setDay(e.target.value)} /></Field>
+          <Field label="Day of month" hint="Between 1 and 28"><input className={inputCls} type="number" min={1} max={28} value={d.day_of_month} onChange={(e) => setDay(e.target.value)} /></Field>
         )}
       </div>
       <fieldset>
