@@ -9,9 +9,12 @@ export type Capture = {
   action?: { click?: string; press?: string; fill?: [string, string] };
   /** Capture at this width only (the phone nav exists as a menu only at 390). */
   only?: number;
+  /** Captured before sign-in (the portal login page). */
+  public?: boolean;
 };
 
-export type Group = { user: string; captures: Capture[] };
+/** `portal` groups sign in as this contact through the dev-only link CLI (app.dev_portal_link) instead of staff Dev login. */
+export type Group = { user: string; captures: Capture[]; portal?: { email: string; devices?: boolean } };
 
 const palette: Capture = {
   slug: "shell-command-palette",
@@ -145,6 +148,31 @@ export const GROUPS: Record<string, Group> = {
       { slug: "project-board", label: "Project board (tech)", path: "/projects/2", action: { click: "Board" } },
       { slug: "project-budget", label: "Project budget (tech)", path: "/projects/2", action: { click: "Budget" } },
       { slug: "profile", label: "Profile (tech)", path: "/profile" },
+    ],
+  },
+  portal: {
+    user: "dana@contoso-dental.example.com",
+    portal: { email: "dana@contoso-dental.example.com", devices: true },
+    captures: [
+      { slug: "portal-login", label: "Portal sign-in page", path: "/portal", public: true },
+      { slug: "portal-tickets", label: "Portal tickets", path: "/portal/tickets" },
+      { slug: "portal-ticket", label: "Portal ticket detail (first listed)", path: "/portal/tickets", open: 'a[href^="/portal/tickets/"]' },
+      { slug: "portal-appointments", label: "Portal appointments", path: "/portal/appointments" },
+      { slug: "portal-invoices", label: "Portal invoices", path: "/portal/invoices" },
+      { slug: "portal-invoice", label: "Portal invoice detail (first listed)", path: "/portal/invoices", open: 'a[href^="/portal/invoices/"]' },
+      { slug: "portal-devices", label: "Portal devices", path: "/portal/devices" },
+      { slug: "portal-me", label: "Portal my details", path: "/portal/me" },
+    ],
+  },
+  // Sam has no Invoices or Devices routes; /portal/invoices redirects to tickets (checked by the spec).
+  "portal-limited": {
+    user: "sam@contoso-dental.example.com",
+    portal: { email: "sam@contoso-dental.example.com" },
+    captures: [
+      { slug: "portal-tickets", label: "Portal tickets (limited)", path: "/portal/tickets" },
+      { slug: "portal-ticket", label: "Portal ticket detail (limited)", path: "/portal/tickets", open: 'a[href^="/portal/tickets/"]' },
+      { slug: "portal-appointments", label: "Portal appointments (limited)", path: "/portal/appointments" },
+      { slug: "portal-me", label: "Portal my details (limited)", path: "/portal/me" },
     ],
   },
   "service-desk-admin": {

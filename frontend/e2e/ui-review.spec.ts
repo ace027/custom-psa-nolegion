@@ -2,6 +2,7 @@
 // Usage: UI_REVIEW_GROUP=service-desk CHROMIUM_PATH=/opt/pw-browsers/chromium scripts/e2e.sh e2e/ui-review.spec.ts
 // Output: <repo>/.triad/ui/review/<group>/<slug>-<width>.png, findings.json and findings.md
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,26 +105,63 @@ test.describe("ui review capture", () => {
     page.on("response", (r) => { if (r.status() >= 400) cur.failedRequests.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
     page.on("requestfailed", (r) => cur.failedRequests.push(`failed ${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ""}`));
 
-    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT[WIDTHS[0]] });
-    await page.goto("/");
-    await page.getByLabel("Email").fill(group.user);
-    await page.getByRole("button", { name: "Dev login" }).click();
-    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-
     const rows: Finding[] = [];
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: HEIGHT[width] });
-      for (const c of group.captures) {
-        if (c.only && c.only !== width) continue;
-        cur = { slug: c.slug, width, url: "", consoleErrors: [], consoleWarnings: [], pageErrors: [], failedRequests: [], overflowPx: 0, unnamedControls: [] };
-        try {
-          await run(page, c, width, dir, cur);
-        } catch (e) {
-          cur.error = (e as Error).message.split("\n")[0];
-          cur.url ||= page.url();
+    const blank = (slug: string, width: number): Finding => ({ slug, width, url: "", consoleErrors: [], consoleWarnings: [], pageErrors: [], failedRequests: [], overflowPx: 0, unnamedControls: [] });
+    const captureAll = async (captures: Capture[]) => {
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: HEIGHT[width] });
+        for (const c of captures) {
+          if (c.only && c.only !== width) continue;
+          cur = blank(c.slug, width);
+          try {
+            await run(page, c, width, dir, cur);
+          } catch (e) {
+            cur.error = (e as Error).message.split("\n")[0];
+            cur.url ||= page.url();
+          }
+          rows.push(cur);
         }
-        rows.push(cur);
       }
+    };
+
+    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT[WIDTHS[0]] });
+    if (group.portal) {
+      await captureAll(group.captures.filter((c) => c.public));
+      // Sign in once through the dev-only link CLI; the session is reused for both widths.
+      const env = {
+        ...process.env,
+        DATABASE_URL: process.env.E2E_DATABASE_URL,
+        MIGRATION_DATABASE_URL: process.env.E2E_MIGRATION_DATABASE_URL,
+        ENVIRONMENT: "development",
+        DEV_LOGIN_ENABLED: "true",
+      };
+      const token = execFileSync("python", ["-m", "app.dev_portal_link", group.portal.email, ...(group.portal.devices ? ["--devices"] : [])], {
+        cwd: process.env.E2E_BACKEND_DIR, env, encoding: "utf8",
+      }).trim();
+      await page.goto(`/portal/verify#token=${token}`);
+      await expect(page.getByRole("navigation", { name: "Portal sections" }).getByRole("link", { name: "Tickets" })).toBeVisible();
+    } else {
+      await page.goto("/");
+      await page.getByLabel("Email").fill(group.user);
+      await page.getByRole("button", { name: "Dev login" }).click();
+      await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    }
+
+    await captureAll(group.captures.filter((c) => !c.public));
+    if (group.portal && !group.captures.some((c) => c.slug === "portal-invoices")) {
+      // A contact without billing access has no Invoices route: it must redirect to tickets without an error.
+      cur = blank("portal-invoices-redirect", WIDTHS[0]);
+      try {
+        await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT[WIDTHS[0]] });
+        await page.goto("/portal/invoices");
+        await settle(page);
+        cur.url = page.url();
+        expect(new URL(cur.url).pathname).toBe("/portal/tickets");
+      } catch (e) {
+        cur.error = (e as Error).message.split("\n")[0];
+        cur.url ||= page.url();
+      }
+      rows.push(cur);
     }
     fs.writeFileSync(path.join(dir, "findings.json"), JSON.stringify(rows, null, 2));
     fs.writeFileSync(path.join(dir, "findings.md"), markdown(groupName!, group.user, rows));
