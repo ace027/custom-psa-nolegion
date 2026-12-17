@@ -90,7 +90,7 @@ def test_migration_0032_reporting_tables_and_constraints(owner_engine, make_user
     from sqlalchemy.exc import IntegrityError
 
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0043"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0044"
     uid = make_user("admin")["id"]
 
     def schedule(**kw):
@@ -351,3 +351,25 @@ def test_migration_0043_onboarding_tokens(owner_engine, make_user):
     with pytest.raises(Exception, match="uq_onboarding_tokens_user"):
         with owner_engine.begin() as c:
             c.execute(insert, {"u": uid})
+
+
+def test_migration_0044_support_contact_columns(owner_engine):
+    def cols():
+        with owner_engine.connect() as c:
+            return {
+                r[0]
+                for r in c.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns WHERE"
+                        " table_name='settings' AND column_name IN"
+                        " ('support_email','support_phone')"
+                    )
+                )
+            }
+
+    cfg = Config("alembic.ini")
+    assert cols() == {"support_email", "support_phone"}
+    command.downgrade(cfg, "0043")
+    assert cols() == set()
+    command.upgrade(cfg, "head")
+    assert cols() == {"support_email", "support_phone"}

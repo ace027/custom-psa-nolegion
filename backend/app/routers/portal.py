@@ -157,7 +157,14 @@ def _sso_available(db: Session) -> bool:
     summary="Which portal sign-in methods are available (public)",
 )
 def login_options(db: Session = Depends(public_session)):
-    return PortalLoginOptionsOut(sso=_sso_available(db))
+    row = repo.get_settings_row(db)
+    return PortalLoginOptionsOut(
+        sso=_sso_available(db),
+        company_name=row.company_name,
+        support_email=row.support_email,
+        support_phone=row.support_phone,
+        link_minutes=get_settings().portal_link_minutes,
+    )
 
 
 @router.get(

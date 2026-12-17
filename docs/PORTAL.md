@@ -63,6 +63,19 @@ appointments scheduled".
   and `devices.csv` (designated contacts on a published client), newest first, at most 10,000 rows, cells that
   start like a spreadsheet formula are neutralised. Audited as `portal.export` with kind, row count and whether it was truncated.
   A longer list is cut at the 10,000-row cap and the response carries `X-Export-Truncated: true` (`false` otherwise).
+- **Client status labels:** `status_name` is a fixed client wording by status behaviour (New, In progress,
+  Waiting for you, Resolved, Closed; unknown behaviour reads "In progress"), never the admin-chosen status name.
+- **Staff first names:** note authors from staff are the first word of their display name ("Support" when the
+  user is missing). Full names are never returned.
+- **`requested_by`:** on ticket rows, "First L." of the ticket's contact, only for contacts with
+  `portal_org_tickets`; `null` for everyone else.
+- **Support contact:** admins set `support_email` and `support_phone` in settings (empty string clears). They
+  come back in `GET /portal/me` and the public `GET /portal/login-options`.
+- **Time zone:** `GET /portal/me` returns the company `timezone` so the portal shows times in it.
+- **Login options (public):** `GET /portal/login-options` returns only `sso`, `company_name`, `support_email`,
+  `support_phone` and `link_minutes` (how long an emailed sign-in link works). Nothing contact-specific.
+- **Invoice payments:** `GET /portal/invoices/{id}` lists `payments` (`received_on`, `amount_cents`), oldest
+  first; voided payments and voided applications are left out.
 
 ## Decisions worth a second look
 - Tickets opened in the portal appear in your normal unassigned queue (source *portal*); nobody is emailed

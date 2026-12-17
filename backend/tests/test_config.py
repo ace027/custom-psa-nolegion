@@ -139,3 +139,24 @@ def test_worker_reports_its_own_configuration_and_liveness(admin):
     heartbeat(None)  # worker running, but mail not configured
     s = admin.get("/api/v1/mail/status").json()
     assert s["configured"] is False and s["worker_seen_at"]
+
+
+def test_support_contact_settings(admin, login):
+    s = admin.get("/api/v1/settings").json()
+    assert s["support_email"] is None and s["support_phone"] is None
+    r = admin.patch(
+        "/api/v1/settings",
+        json={"support_email": " help@msp.example ", "support_phone": "555 0100"},
+    )
+    assert r.status_code == 200
+    assert (r.json()["support_email"], r.json()["support_phone"]) == (
+        "help@msp.example",
+        "555 0100",
+    )
+    assert admin.patch("/api/v1/settings", json={"support_email": "nope"}).status_code == 422
+    assert admin.patch("/api/v1/settings", json={"support_phone": "1" * 51}).status_code == 422
+    cleared = admin.patch(
+        "/api/v1/settings", json={"support_email": "", "support_phone": ""}
+    ).json()
+    assert cleared["support_email"] is None and cleared["support_phone"] is None
+    assert login("tech").patch("/api/v1/settings", json={"support_phone": "1"}).status_code == 403

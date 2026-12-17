@@ -10096,6 +10096,13 @@
             "title": "Paid Cents",
             "type": "integer"
           },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPaymentOut"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "paid",
@@ -10132,7 +10139,8 @@
           "days_past_due",
           "subtotal_cents",
           "tax_cents",
-          "lines"
+          "lines",
+          "payments"
         ],
         "title": "PortalInvoiceDetail",
         "type": "object"
@@ -10252,13 +10260,54 @@
       },
       "PortalLoginOptionsOut": {
         "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "link_minutes": {
+            "title": "Link Minutes",
+            "type": "integer"
+          },
           "sso": {
             "title": "Sso",
             "type": "boolean"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
           }
         },
         "required": [
-          "sso"
+          "sso",
+          "company_name",
+          "support_email",
+          "support_phone",
+          "link_minutes"
         ],
         "title": "PortalLoginOptionsOut",
         "type": "object"
@@ -10319,6 +10368,32 @@
             ],
             "title": "Phone"
           },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
           "title": {
             "anyOf": [
               {
@@ -10337,7 +10412,8 @@
           "organization_name",
           "company_name",
           "can_see_billing",
-          "can_see_all_tickets"
+          "can_see_all_tickets",
+          "timezone"
         ],
         "title": "PortalMeOut",
         "type": "object"
@@ -10392,6 +10468,25 @@
           "detail"
         ],
         "title": "PortalNoticeOut",
+        "type": "object"
+      },
+      "PortalPaymentOut": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "received_on",
+          "amount_cents"
+        ],
+        "title": "PortalPaymentOut",
         "type": "object"
       },
       "PortalReplyIn": {
@@ -10452,6 +10547,17 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
           },
           "status": {
             "title": "Status",
@@ -10527,6 +10633,17 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
           },
           "status": {
             "title": "Status",
@@ -15572,6 +15689,28 @@
             "title": "Statement Subject",
             "type": "string"
           },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
@@ -15586,6 +15725,8 @@
           "escalation_bump_priority",
           "renewal_reminder_days",
           "renewal_email",
+          "support_email",
+          "support_phone",
           "csat_enabled",
           "mileage_rate_cents",
           "portal_enabled",
@@ -16048,6 +16189,30 @@
               }
             ],
             "title": "Statement Subject"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
           },
           "timezone": {
             "anyOf": [

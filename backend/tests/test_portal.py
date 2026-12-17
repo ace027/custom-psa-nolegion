@@ -325,7 +325,8 @@ def test_only_customer_visible_facts_are_exposed(admin, sign_in, two_clients):
         "number",
         "subject",
         "status",
-        "status_name",  # the admin-chosen label, intentionally client-visible
+        "status_name",  # the client-facing label, intentionally client-visible
+        "requested_by",
         "created_at",
         "updated_at",
         "mine",

@@ -312,6 +312,8 @@ class Settings(Base):
         ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
     )
     renewal_email: Mapped[str | None] = mapped_column(String(320))
+    support_email: Mapped[str | None] = mapped_column(String(254))
+    support_phone: Mapped[str | None] = mapped_column(String(50))
     invoice_email_subject: Mapped[str] = mapped_column(Text, nullable=False)
     invoice_email_body: Mapped[str] = mapped_column(Text, nullable=False)
     auto_prepare_invoice_emails: Mapped[bool] = mapped_column(Boolean, nullable=False)

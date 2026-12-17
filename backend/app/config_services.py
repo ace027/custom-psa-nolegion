@@ -107,6 +107,11 @@ def update_settings(ctx: Ctx, data: dict):
         row.escalation_email = None
     if data.get("renewal_email") == "":
         row.renewal_email = None
+    for key in ("support_email", "support_phone"):
+        if data.get(key) is not None and not data[key].strip():
+            setattr(row, key, None)
+        elif data.get(key) is not None:
+            setattr(row, key, data[key].strip())
     try:
         ZoneInfo(row.timezone)
         Calendar.from_settings(row).validate()  # no query here: it would autoflush a bad row

@@ -16,7 +16,17 @@ from app.auth import portal_sessions
 from app.billing import today
 from app.config import get_settings
 from app.errors import Conflict, NotFound
-from app.models import Appointment, Asset, EmailMessage, Invoice, Ticket, TicketNote, User
+from app.models import (
+    Appointment,
+    Asset,
+    EmailMessage,
+    Invoice,
+    Payment,
+    PaymentApplication,
+    Ticket,
+    TicketNote,
+    User,
+)
 from app.payments import payment_state
 from app.portal_deps import PortalCtx
 
@@ -119,11 +129,15 @@ def list_devices(ctx: PortalCtx) -> dict:
 # ---- who am I --------------------------------------------------------------------------
 def me(ctx: PortalCtx) -> dict:
     org = repo.get_organization(ctx.db, ctx.scope, ctx.contact.organization_id)
+    row = repo.get_settings_row(ctx.db)
     return dict(
         contact_name=ctx.contact.name,
         email=ctx.contact.email,
         organization_name=org.name,
-        company_name=repo.get_settings_row(ctx.db).company_name,
+        company_name=row.company_name,
+        timezone=row.timezone,
+        support_email=row.support_email,
+        support_phone=row.support_phone,
         can_see_billing=ctx.contact.is_billing_contact,
         can_see_all_tickets=ctx.contact.portal_org_tickets,
         can_see_devices=devices_visible(ctx, org),
@@ -335,6 +349,16 @@ def invoice_detail(ctx: PortalCtx, invoice_id: int) -> dict:
     inv = get_final_invoice(ctx, invoice_id)
     applied, written_off, credited = prepo.amounts_for(ctx.db, [inv.id])[inv.id]
     lines = [ln for ln in brepo.invoice_lines(ctx.db, ctx.scope, inv.id) if not ln.voided]
+    payments = ctx.db.execute(
+        select(Payment.received_on, PaymentApplication.amount_cents)
+        .join(Payment, Payment.id == PaymentApplication.payment_id)
+        .where(
+            PaymentApplication.invoice_id == inv.id,
+            PaymentApplication.voided_at.is_(None),
+            Payment.status == "active",
+        )
+        .order_by(Payment.received_on, PaymentApplication.id)
+    ).all()
     return {
         **_invoice_out(inv, applied, written_off, credited, today(ctx)),
         "subtotal_cents": inv.subtotal_cents,
@@ -349,6 +373,7 @@ def invoice_detail(ctx: PortalCtx, invoice_id: int) -> dict:
             )
             for ln in lines
         ],
+        "payments": [dict(received_on=d, amount_cents=amt) for d, amt in payments],
     }
 
 
@@ -368,13 +393,33 @@ def _portal_description(ctx: PortalCtx, t: Ticket) -> str:
     return f"Monitoring alert on {asset.name}" if asset else "Monitoring alert"
 
 
+CLIENT_STATUS = {
+    "new": "New",
+    "open": "In progress",
+    "waiting_on_customer": "Waiting for you",
+    "resolved": "Resolved",
+    "closed": "Closed",
+}
+
+
+def _requested_by(ctx: PortalCtx, t: Ticket) -> str | None:
+    """'First L.' of the ticket's contact, only for contacts who see the whole organization."""
+    if not ctx.contact.portal_org_tickets or t.contact is None:
+        return None
+    words = (t.contact.name or "").split()
+    if not words:
+        return None
+    return f"{words[0]} {words[-1][0]}." if len(words) > 1 else words[0]
+
+
 def _ticket_out(ctx: PortalCtx, t: Ticket) -> dict:
     return dict(
         id=t.id,
         number=t.number,
         subject=t.subject,
         status=t.status,
-        status_name=t.status_ref.name,
+        status_name=CLIENT_STATUS.get(t.status, "In progress"),
+        requested_by=_requested_by(ctx, t),
         created_at=t.created_at,
         updated_at=t.updated_at,
         mine=t.contact_id == ctx.contact.id,
@@ -422,7 +467,8 @@ def ticket_detail(ctx: PortalCtx, ticket_id: int) -> dict:
         if n.author_user_id is not None:
             if n.author_user_id not in staff:
                 u = ctx.db.get(User, n.author_user_id)
-                staff[n.author_user_id] = u.display_name if u else "Support"
+                words = (u.display_name if u else "").split()
+                staff[n.author_user_id] = words[0] if words else "Support"
             author, support, mine = staff[n.author_user_id], True, False
         else:
             mine = (n.author_email or "").lower() == (ctx.contact.email or "").lower()

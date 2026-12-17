@@ -597,13 +597,13 @@ def test_portal_client_is_registered_only_when_configured(monkeypatch):
 # ---- login options and the login redirect ----
 def test_login_options_and_login_route(admin, monkeypatch, idp):
     anon = anon_client()
-    assert anon.get("/api/v1/portal/login-options").json() == {"sso": False}  # portal off
+    assert anon.get("/api/v1/portal/login-options").json()["sso"] is False  # portal off
     assert anon.get("/api/v1/portal/sso/login", follow_redirects=False).status_code == 404
     admin.patch("/api/v1/settings", json={"portal_enabled": True})
     idp(claims())
-    assert anon.get("/api/v1/portal/login-options").json() == {"sso": True}
+    assert anon.get("/api/v1/portal/login-options").json()["sso"] is True
     r = anon.get("/api/v1/portal/sso/login", follow_redirects=False)
     assert r.status_code == 302 and "login.microsoftonline.com" in r.headers["location"]
     monkeypatch.setattr(get_settings(), "portal_entra_client_secret", "")
-    assert anon.get("/api/v1/portal/login-options").json() == {"sso": False}
+    assert anon.get("/api/v1/portal/login-options").json()["sso"] is False
     assert anon.get("/api/v1/portal/sso/login", follow_redirects=False).status_code == 404

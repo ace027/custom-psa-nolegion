@@ -7,6 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class PortalLoginOptionsOut(BaseModel):
     sso: bool  # "Sign in with Microsoft" is configured and the portal is turned on
+    company_name: str | None
+    support_email: str | None
+    support_phone: str | None
+    link_minutes: int  # how long an emailed sign-in link works
 
 
 class PortalAttachmentIn(BaseModel):

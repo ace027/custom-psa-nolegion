@@ -791,6 +791,8 @@ class SettingsOut(ORM):
     escalation_bump_priority: bool
     renewal_reminder_days: list[int]
     renewal_email: str | None
+    support_email: str | None
+    support_phone: str | None
     csat_enabled: bool
     mileage_rate_cents: int
     portal_enabled: bool
@@ -834,6 +836,9 @@ class SettingsPatch(BaseModel):
     renewal_reminder_days: list[int] | None = None
     # An empty string clears the address.
     renewal_email: str | None = Field(default=None, max_length=320)
+    # Shown to clients on the portal. An empty string clears either.
+    support_email: str | None = Field(default=None, max_length=254)
+    support_phone: str | None = Field(default=None, max_length=50)
     csat_enabled: bool | None = None
     mileage_rate_cents: int | None = Field(default=None, ge=0, le=10_000)
     portal_enabled: bool | None = None
@@ -876,7 +881,7 @@ class SettingsPatch(BaseModel):
             raise ValueError("Reminder times must be different")
         return sorted(v, reverse=True)
 
-    @field_validator("escalation_email", "renewal_email")
+    @field_validator("escalation_email", "renewal_email", "support_email")
     @classmethod
     def _email(cls, v: str | None) -> str | None:
         if v is None or v == "":
@@ -1670,6 +1675,9 @@ class PortalMeOut(BaseModel):
     can_see_devices: bool = False
     phone: str | None = None
     title: str | None = None
+    timezone: str
+    support_email: str | None = None
+    support_phone: str | None = None
 
 
 class PortalNoticeOut(BaseModel):
@@ -1697,10 +1705,16 @@ class PortalLineOut(BaseModel):
     tax_cents: int
 
 
+class PortalPaymentOut(BaseModel):
+    received_on: date
+    amount_cents: int
+
+
 class PortalInvoiceDetail(PortalInvoiceOut):
     subtotal_cents: int
     tax_cents: int
     lines: list[PortalLineOut]
+    payments: list[PortalPaymentOut]
 
 
 class PortalTicketOut(BaseModel):
@@ -1712,6 +1726,7 @@ class PortalTicketOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     mine: bool
+    requested_by: str | None = None
 
 
 class PortalNoteOut(BaseModel):

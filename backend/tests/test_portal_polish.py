@@ -444,3 +444,100 @@ def test_new_endpoints_need_a_portal_session(anon):
     ):
         r = anon.request(method, path, json={} if method in ("POST", "PATCH") else None)
         assert r.status_code == 401, path
+
+
+# ---- client-facing labels, names, support contact, time zone and payments (phase 24) ----
+def test_clients_see_plain_status_labels_not_the_admin_ones(admin, sign_in, world):
+    tid = world["ticket"]["id"]
+    vendor = admin.post(
+        "/api/v1/ticket-statuses",
+        json={"name": "Parked with vendor", "behavior": "waiting_on_customer"},
+    ).json()
+    p = sign_in("pat@acme.com")
+    assert p.get(f"{API}/tickets/{tid}").json()["status_name"] == "New"
+    for body, label in (
+        ({"status": "open"}, "In progress"),
+        ({"status": "waiting_on_customer"}, "Waiting for you"),
+        ({"status_id": vendor["id"]}, "Waiting for you"),  # custom name never shown
+        ({"status": "resolved"}, "Resolved"),
+        ({"status": "closed"}, "Closed"),
+    ):
+        assert admin.patch(f"/api/v1/tickets/{tid}", json=body).status_code == 200
+        assert p.get(f"{API}/tickets/{tid}").json()["status_name"] == label
+    from app.portal import CLIENT_STATUS
+
+    assert CLIENT_STATUS.get("something_new", "In progress") == "In progress"
+
+
+def test_staff_show_first_name_only(admin, sign_in, world):
+    tid = world["ticket"]["id"]
+    admin.post(
+        f"/api/v1/tickets/{tid}/notes", json={"body": "On it", "visibility": "customer"}
+    ).raise_for_status()
+    r = sign_in("pat@acme.com").get(f"{API}/tickets/{tid}")
+    assert r.json()["notes"][0]["author"] == "admin"
+    assert "admin user" not in r.text
+
+
+def test_requested_by_only_for_contacts_who_see_the_whole_client(admin, sign_in, world):
+    a = world["a"]
+    boss = add_contact(admin, a, "Boss Person Smith", "boss@acme.com", all_tickets=True)
+    mk_ticket(admin, a, boss["id"], "Boss's")
+    one = add_contact(admin, a, "Cher", "cher@acme.com")
+    mk_ticket(admin, a, one["id"], "Cher's")
+    p = sign_in("pat@acme.com").get(f"{API}/tickets").json()
+    assert [t["requested_by"] for t in p] == [None]
+    rows = {
+        t["subject"]: t["requested_by"]
+        for t in sign_in("boss@acme.com").get(f"{API}/tickets").json()
+    }
+    assert rows == {"Printer": "Pat", "Boss's": "Boss S.", "Cher's": "Cher"}
+
+
+def test_me_and_login_options_carry_support_contact_and_time_zone(admin, sign_in, world):
+    from tests.test_portal import anon_client
+
+    admin.patch(
+        "/api/v1/settings",
+        json={
+            "company_name": "Acme IT",
+            "support_email": "help@msp.example",
+            "support_phone": "555",
+        },
+    ).raise_for_status()
+    me = sign_in("pat@acme.com").get(f"{API}/me").json()
+    assert (me["timezone"], me["support_email"], me["support_phone"]) == (
+        "America/Chicago",
+        "help@msp.example",
+        "555",
+    )
+    opts = anon_client().get(f"{API}/login-options").json()
+    assert opts == {
+        "sso": False,
+        "company_name": "Acme IT",
+        "support_email": "help@msp.example",
+        "support_phone": "555",
+        "link_minutes": get_settings().portal_link_minutes,
+    }
+
+
+def test_invoice_detail_lists_payments_without_voided_ones(admin, biller, sign_in, world):
+    a = world["a"]
+    add_contact(admin, a, "Bill", "bill@acme.com", billing=True)
+    inv = final_invoice(biller, a, 10000)
+    first = pay_to(biller, a, inv, 3000, received_on="2026-01-05")
+    pay_to(biller, a, inv, 2000, received_on="2026-01-02")
+    biller.post(
+        f"/api/v1/payment-applications/{first['applications'][0]['id']}/void",
+        json={"reason": "Applied to wrong invoice"},
+    ).raise_for_status()
+    d = sign_in("bill@acme.com").get(f"{API}/invoices/{inv['id']}").json()
+    assert d["payments"] == [{"received_on": "2026-01-02", "amount_cents": 2000}]
+
+
+def pay_to(biller, org, inv, cents, **kw):
+    from tests.test_payments import pay
+
+    r = pay(biller, org, cents, [{"invoice_id": inv["id"], "amount_cents": cents}], **kw)
+    assert r.status_code == 201, r.text
+    return r.json()
