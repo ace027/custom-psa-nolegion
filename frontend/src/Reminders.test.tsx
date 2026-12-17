@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import RemindersCard from "./pages/RemindersCard";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = (role: string, permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "Una User", role, permissions });
@@ -134,5 +135,18 @@ describe("reminder review queue", () => {
     });
     expect(await screen.findByText(/1 client has overdue invoices: Acme Corp/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Prepare reminders" })).toBeInTheDocument();
+  });
+});
+
+describe("payment reminders settings card", () => {
+  it("says '1 day past due' in the singular", async () => {
+    const stage = (id: number, days: number) => ({ id, name: `Stage ${id}`, days_past_due: days, enabled: true, subject: "S", body: "B" });
+    const settings = { auto_prepare_reminders: false, reminder_min_gap_days: 7 };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
+      url === "/api/v1/billing/reminder-stages" ? [stage(1, 1), stage(2, 30)] : url === "/api/v1/settings" ? settings : {},
+    )))));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RemindersCard /></QueryClientProvider>);
+    expect(await screen.findByText("Stage 1 · 1 day past due")).toBeInTheDocument();
+    expect(screen.getByText("Stage 2 · 30 days past due")).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import OrganizationDetail from "./pages/OrganizationDetail";
+import PortalSettings from "./pages/admin/settings/PortalSettings";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = (over = {}) => ({ contact_name: "Pat Payer", email: "pat@acme.com", organization_name: "Acme Corp", company_name: "Acme MSP", can_see_billing: false, can_see_all_tickets: false, can_see_devices: false, ...over });
@@ -233,5 +234,35 @@ describe("staff SSO fields", () => {
     staff([contact({ entra_linked: false })], []);
     await screen.findByText(/Pat/);
     expect(screen.queryByText("Microsoft linked")).toBeNull();
+  });
+});
+
+describe("portal setting", () => {
+  const settingsRun = (portal_enabled: boolean, configured: boolean) => {
+    const patches: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      const path = url.split("?")[0];
+      if (init?.method === "PATCH") patches.push(String(init.body));
+      return Promise.resolve(new Response(JSON.stringify(path === "/api/v1/settings" ? { portal_enabled } : path === "/api/v1/mail/status" ? { configured } : {})));
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PortalSettings /></QueryClientProvider>);
+    return patches;
+  };
+  it("asks before turning the portal off", async () => {
+    const patches = settingsRun(true, true);
+    fireEvent.click(await screen.findByRole("switch", { name: "Turn the client portal on" }));
+    expect(screen.getByText("Turn the portal off? Signed-in clients are signed out now.")).toBeInTheDocument();
+    expect(patches).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(patches).toEqual([JSON.stringify({ portal_enabled: false })]));
+  });
+  it("warns, but still allows it, when the mailbox is not set up", async () => {
+    const patches = settingsRun(false, false);
+    fireEvent.click(await screen.findByRole("switch", { name: "Turn the client portal on" }));
+    await waitFor(() => expect(patches).toEqual([JSON.stringify({ portal_enabled: true })]));
+  });
+  it("shows the mailbox warning while the portal is on", async () => {
+    settingsRun(true, false);
+    expect(await screen.findByText("Clients cannot sign in until the mailbox is set up.")).toBeInTheDocument();
   });
 });

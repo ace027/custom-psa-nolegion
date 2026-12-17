@@ -153,7 +153,9 @@ describe("Outlook calendar sync card", () => {
     fireEvent.click(box);
     await waitFor(() => expect(patches).toEqual([{ outlook_sync_enabled: true }]));
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText(/docs\/CALENDAR_SETUP\.md/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Setup guide" }));
+    expect(await screen.findByRole("region", { name: "Calendar setup guide" })).toBeInTheDocument();
+    expect(await screen.findByText(/Outlook calendar sync setup|docs\/CALENDAR_SETUP\.md/)).toBeInTheDocument();
   });
   it("hides the toggle from non-admins", async () => {
     card(WRITE, "tech");

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { ToastProvider } from "./components/Toast";
+import SalesSettings from "./pages/admin/settings/SalesSettings";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const WRITE = ["crm:read", "crm:write"];
@@ -296,5 +297,23 @@ describe("opportunity page", () => {
     expect(monthly).toHaveAttribute("readonly");
     expect(screen.getByText("Renewal")).toBeInTheDocument();
     expect(screen.getByText(/Contract value/)).toHaveTextContent("Contract value \u2014");
+  });
+});
+
+describe("sales settings stages", () => {
+  it("Move down swaps the positions of two stages", async () => {
+    calls = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url} ${init?.body ?? ""}`);
+      const body = url === "/api/v1/crm/stages" ? stages : url === "/api/v1/settings" ? { renewal_reminder_days: [90, 30], renewal_email: "" } : {};
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SalesSettings /></ToastProvider></QueryClientProvider>);
+    expect(await screen.findByText("90 days")).toBeInTheDocument();
+    expect(await screen.findByText("10 %")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Prospecting" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+    await waitFor(() => expect(called("PATCH /api/v1/crm/stages/1", '"position":2')).toBe(true));
+    expect(called("PATCH /api/v1/crm/stages/2", '"position":1')).toBe(true);
   });
 });

@@ -1,125 +1,164 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AppSettings, Stage, api, crmApi } from "../../../api";
+import PercentInput from "../../../components/PercentInput";
+import SaveStatus from "../../../components/SaveStatus";
+import SettingsList from "../../../components/SettingsList";
+import StatusBadge from "../../../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../../ui";
+import { saveState, useSettingsPatch } from "./TemplateField";
 
 export default function SalesSettings() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Sales</h1>
-      <SalesCard />
+      <RenewalCard />
       <StagesCard />
     </div>
   );
 }
 
-function SalesCard() {
-  const qc = useQueryClient();
+function RenewalCard() {
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
-  const [days, setDays] = useState<string | null>(null);
+  const [days, setDays] = useState<number[] | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [bad, setBad] = useState("");
-  const save = useMutation({
-    mutationFn: (json: { renewal_reminder_days: number[]; renewal_email: string }) => api("/settings", { method: "PATCH", json }),
-    onSuccess: () => { setDays(null); setEmail(null); qc.invalidateQueries(); },
-  });
+  const save = useSettingsPatch();
   const s = q.data;
   if (!s) return null;
-  const shownDays = days ?? (s.renewal_reminder_days ?? []).join(", ");
-  const shownEmail = email ?? s.renewal_email ?? "";
-  const submit = () => {
-    const parts = shownDays.split(/[,\s]+/).filter(Boolean).map(Number);
-    if (parts.length < 1 || parts.length > 5 || parts.some((n) => !Number.isInteger(n) || n < 1 || n > 365) || new Set(parts).size !== parts.length) {
-      return setBad("Enter 1 to 5 different whole numbers of days between 1 and 365, for example 90, 60, 30.");
-    }
+  const shown = days ?? s.renewal_reminder_days ?? [];
+  const addDay = () => {
+    const n = Number(adding);
+    if (!Number.isInteger(n) || n < 1 || n > 365) return setBad("Enter a whole number of days between 1 and 365.");
+    if (shown.includes(n)) return setBad(`${n} days is already in the list.`);
+    if (shown.length >= 5) return setBad("At most 5 reminders.");
     setBad("");
-    save.mutate({ renewal_reminder_days: parts, renewal_email: shownEmail.trim() });
+    setDays([...shown, n].sort((a, b) => b - a));
+    setAdding(null);
   };
   return (
-    <Card title="Sales">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Renewal reminder days before an agreement ends (comma list)">
-          <input className={inputCls} value={shownDays} onChange={(e) => setDays(e.target.value)} placeholder="90, 60, 30" />
-        </Field>
-        <Field label="Renewal reminder email (blank = none)">
-          <input type="email" className={inputCls} value={shownEmail} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-      </div>
-      {bad && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
-      <ErrorMsg error={save.error} />
-      {(days !== null || email !== null) && <div className="mt-2"><Button onClick={submit} disabled={save.isPending}>Save</Button></div>}
+    <Card title="Renewal reminders">
+      <form
+        aria-label="Renewal reminders"
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (shown.length < 1) return setBad("Add at least one reminder day, for example 90 days.");
+          setBad("");
+          save.mutate({ renewal_reminder_days: shown, renewal_email: (email ?? s.renewal_email ?? "").trim() }, { onSuccess: () => { setDays(null); setEmail(null); } });
+        }}
+      >
+        <div>
+          <span className="mb-1 block text-sm font-medium text-slate-700">Remind before an agreement ends</span>
+          <ul className="flex flex-wrap items-center gap-2">
+            {shown.map((n) => (
+              <li key={n} className="flex items-center gap-1 rounded-full border border-slate-300 py-0.5 pl-3 pr-1 text-sm">
+                {n} days
+                <button type="button" aria-label={`Remove ${n} days`} className="grid h-7 w-7 place-items-center rounded-full hover:bg-slate-100" onClick={() => setDays(shown.filter((d) => d !== n))}>×</button>
+              </li>
+            ))}
+            <li>
+              {adding === null ? (
+                <button type="button" className="min-h-8 text-sm font-medium text-blue-700 hover:underline" onClick={() => setAdding("")}>+ Add</button>
+              ) : (
+                <span className="flex items-center gap-1">
+                  <input aria-label="Days before the end" className={inputCls + " w-20"} inputMode="numeric" autoFocus value={adding} onChange={(e) => setAdding(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addDay(); } }} />
+                  <Button type="button" variant="secondary" onClick={addDay}>Add day</Button>
+                </span>
+              )}
+            </li>
+          </ul>
+        </div>
+        <div className="max-w-sm">
+          <Field label="Renewal reminder email" hint="Leave empty for no email">
+            <input type="email" className={inputCls} value={email ?? s.renewal_email ?? ""} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+        </div>
+        {bad && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
+        <ErrorMsg error={save.error} />
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={save.isPending}>Save</Button>
+          <SaveStatus state={saveState(save)} error={save.error} />
+        </div>
+      </form>
     </Card>
   );
 }
+
+type StageJson = { name?: string; position?: number; probability_bp?: number; kind?: Stage["kind"]; active?: boolean };
+const KIND_TONE = { open: "info", won: "success", lost: "neutral" } as const;
 
 function StagesCard() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["crm", "stages"], queryFn: crmApi.stages });
-  const [form, setForm] = useState({ name: "", position: "10", pct: "50", kind: "open" });
-  const [bad, setBad] = useState("");
+  const [kind, setKind] = useState<Stage["kind"]>("open");
+  const [editing, setEditing] = useState<Stage | null>(null);
+  const [bp, setBp] = useState(0);
   const refresh = () => qc.invalidateQueries({ queryKey: ["crm"] });
-  const add = useMutation({
-    mutationFn: (j: { name: string; position: number; probability_bp: number; kind: Stage["kind"] }) => crmApi.createStage(j),
-    onSuccess: () => { setForm({ name: "", position: "10", pct: "50", kind: "open" }); refresh(); },
-  });
-  const patch = useMutation({
-    mutationFn: ({ id, json }: { id: number; json: { name?: string; position?: number; probability_bp?: number; active?: boolean } }) => crmApi.updateStage(id, json),
+  const add = useMutation({ mutationFn: (j: StageJson & { name: string }) => crmApi.createStage(j), onSuccess: refresh });
+  const patch = useMutation({ mutationFn: ({ id, json }: { id: number; json: StageJson }) => crmApi.updateStage(id, json), onSuccess: refresh });
+  const move = useMutation({
+    // shortcut: swaps the two positions; if both stages share a position nothing visibly moves. Upgrade if the server allows duplicates.
+    mutationFn: ([a, b]: [Stage, Stage]) => Promise.all([crmApi.updateStage(a.id, { position: b.position }), crmApi.updateStage(b.id, { position: a.position })]),
     onSuccess: refresh,
   });
-  const submit = () => {
-    const pos = Number(form.position);
-    const pct = Number(form.pct);
-    if (!form.name.trim() || !Number.isInteger(pos) || pos < 0 || !(pct >= 0 && pct <= 100)) return setBad("Give a name, a position of 0 or more and a probability from 0 to 100.");
-    setBad("");
-    add.mutate({ name: form.name.trim(), position: pos, probability_bp: Math.round(pct * 100), kind: form.kind as Stage["kind"] });
-  };
+  const stages = [...(q.data ?? [])].sort((a, b) => a.position - b.position);
+  const set = (st: Stage, json: StageJson) => patch.mutate({ id: st.id, json });
+  const state = saveState({ isPending: patch.isPending || move.isPending, isError: patch.isError || move.isError, isSuccess: patch.isSuccess || move.isSuccess });
   return (
     <Card title="Sales pipeline stages">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-left text-slate-500">
-            <th scope="col" className="py-1">Name</th><th scope="col">Probability %</th><th scope="col">Kind</th><th scope="col">Position</th><th scope="col">Active</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(q.data ?? []).map((st) => <StageRow key={st.id} st={st} onSave={(json) => patch.mutate({ id: st.id, json })} />)}
-        </tbody>
-      </table>
-      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_6rem_6rem_8rem_auto] sm:items-end">
-        <Field label="New stage name"><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="Position"><input className={inputCls} type="number" min={0} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} /></Field>
-        <Field label="Probability %"><input className={inputCls} type="number" min={0} max={100} value={form.pct} onChange={(e) => setForm({ ...form, pct: e.target.value })} /></Field>
-        <Field label="Kind">
-          <select className={inputCls} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+      <SettingsList
+        items={stages}
+        getName={(st) => st.name}
+        getKey={(st) => st.id}
+        isArchived={(st) => !st.active}
+        onRename={(st, name) => set(st, { name })}
+        onArchive={(st) => set(st, { active: false })}
+        onRestore={(st) => set(st, { active: true })}
+        onAdd={(name) => add.mutate({ name, position: Math.max(0, ...stages.map((x) => x.position)) + 1, probability_bp: 5000, kind })}
+        addLabel="Add stage"
+        badges={(st) => (
+          <>
+            <span className="text-sm tabular-nums text-slate-700">{st.probability_bp / 100} %</span>
+            <StatusBadge tone={KIND_TONE[st.kind]}>{st.kind[0].toUpperCase() + st.kind.slice(1)}</StatusBadge>
+            <label className="flex min-h-8 items-center gap-1 text-sm">
+              <input type="checkbox" role="switch" checked={st.active} onChange={(e) => set(st, { active: e.target.checked })} />
+              Active
+            </label>
+          </>
+        )}
+        extraActions={(st) => {
+          const i = stages.indexOf(st);
+          return [
+            { label: "Edit probability", onClick: () => { setEditing(st); setBp(st.probability_bp); } },
+            ...(i > 0 ? [{ label: "Move up", onClick: () => move.mutate([st, stages[i - 1]]) }] : []),
+            ...(i < stages.length - 1 ? [{ label: "Move down", onClick: () => move.mutate([st, stages[i + 1]]) }] : []),
+          ];
+        }}
+      />
+      {editing && (
+        <form
+          aria-label={`Probability of ${editing.name}`}
+          className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3"
+          onSubmit={(e) => { e.preventDefault(); set(editing, { probability_bp: bp }); setEditing(null); }}
+        >
+          <PercentInput label={`Probability of ${editing.name}`} value={bp} onChange={setBp} />
+          <Button type="submit" disabled={bp > 10000}>Save</Button>
+          <Button type="button" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+        </form>
+      )}
+      <div className="mt-3 max-w-xs">
+        <Field label="Kind of the next new stage" hint="Fixed once the stage is created.">
+          <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as Stage["kind"])}>
             <option value="open">Open</option><option value="won">Won</option><option value="lost">Lost</option>
           </select>
         </Field>
-        <Button onClick={submit} disabled={add.isPending}>Add stage</Button>
       </div>
-      {bad && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
-      <ErrorMsg error={q.error ?? add.error ?? patch.error} />
-      <p className="mt-2 text-xs text-slate-500">The kind of a stage is fixed once created. Deactivate a stage to hide its column; opportunities in it keep their stage.</p>
+      <div className="mt-2"><SaveStatus state={state} error={patch.error ?? move.error} /></div>
+      <ErrorMsg error={q.error ?? add.error ?? patch.error ?? move.error} />
+      <p className="mt-2 text-xs text-slate-500">Archive a stage to hide its column; opportunities in it keep their stage.</p>
     </Card>
-  );
-}
-
-function StageRow({ st, onSave }: { st: Stage; onSave: (json: { name?: string; position?: number; probability_bp?: number; active?: boolean }) => void }) {
-  const [name, setName] = useState(st.name);
-  const [pct, setPct] = useState(String(st.probability_bp / 100));
-  const [pos, setPos] = useState(String(st.position));
-  const dirty = name !== st.name || Number(pct) * 100 !== st.probability_bp || Number(pos) !== st.position;
-  return (
-    <tr className="border-b border-slate-100">
-      <td className="py-1"><input aria-label={`Name of stage ${st.name}`} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} /></td>
-      <td><input aria-label={`Probability of ${st.name}`} className={inputCls + " w-24"} type="number" min={0} max={100} value={pct} onChange={(e) => setPct(e.target.value)} /></td>
-      <td className="capitalize">{st.kind}</td>
-      <td><input aria-label={`Position of ${st.name}`} className={inputCls + " w-20"} type="number" min={0} value={pos} onChange={(e) => setPos(e.target.value)} /></td>
-      <td>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={st.active} onChange={(e) => onSave({ active: e.target.checked })} />Active</label>
-      </td>
-      <td className="text-right">
-        {dirty && <Button variant="secondary" onClick={() => onSave({ name: name.trim(), probability_bp: Math.round(Number(pct) * 100), position: Number(pos) })}>Save</Button>}
-      </td>
-    </tr>
   );
 }

@@ -1,39 +1,80 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AppSettings, MailStatus, api } from "../../../api";
+import Panel from "../../../components/Panel";
+import SaveStatus from "../../../components/SaveStatus";
+import StatusBadge from "../../../components/StatusBadge";
 import { can, useMe } from "../../../auth";
 import { getCalendarSyncStatus, schedulingKeys } from "../../../scheduling/api";
 import { ageMinutes, isStale } from "../../../scheduling/board";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../../ui";
+import TemplateField, { ClientEmailSwitch, EmailPreview, saveState, useSettingsPatch } from "./TemplateField";
 
 export default function MailCalendarSettings() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Mail and calendar</h1>
       <MailCard />
-      <OutlookSyncCard />
-      <AppointmentEmailsCard />
+      <StaffEmailCard />
       <EmailAutomationCard />
+      <AppointmentEmailsCard />
+      <OutlookSyncCard />
     </div>
   );
 }
 
+// The guides live in the repository's docs/ folder. Loaded on click, so a build or dev server that cannot reach
+// that folder only loses the guide text, not the page.
+const guideFiles = import.meta.glob("../../../../../docs/{MAIL,CALENDAR}_SETUP.md", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
+const loadGuide = (file: string) =>
+  (guideFiles[`../../../../../docs/${file}`]?.() ?? Promise.reject(new Error("missing"))).catch(
+    () => `The setup guide could not be loaded here. Open docs/${file} in the repository.`,
+  );
+
+/** The repository's setup guide, shown as wrapped plain text. */
+function GuideButton({ title, file }: { title: string; file: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => { setText("Loading…"); loadGuide(file).then(setText); }}>Setup guide</Button>
+      {text !== null && (
+        <div className="mt-3 basis-full">
+          <Panel title={title} onClose={() => setText(null)}>
+            <pre className="whitespace-pre-wrap break-words text-xs">{text}</pre>
+          </Panel>
+        </div>
+      )}
+    </>
+  );
+}
+
+const STALE_MS = 5 * 60_000;
+
 function MailCard() {
   const q = useQuery({ queryKey: ["mail-status"], queryFn: () => api<MailStatus>("/mail/status"), refetchInterval: 30_000 });
   const s = q.data;
+  const workerDown = !!s && (!s.worker_seen_at || Date.now() - new Date(s.worker_seen_at).getTime() > STALE_MS);
   return (
-    <Card title="Mailbox connector">
+    <Card title="Mailbox connector" actions={<GuideButton title="Mail setup guide" file="MAIL_SETUP.md" />}>
       <ErrorMsg error={q.error} />
       {s && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          {!s.configured ? <StatusBadge tone="warning">Not configured</StatusBadge>
+            : workerDown ? <StatusBadge tone="danger">Worker not running</StatusBadge>
+            : <StatusBadge tone="success">Connected</StatusBadge>}
+          <span className="text-slate-700">
+            {!s.configured ? "Email-to-ticket is off until the mailbox is set up. Open the setup guide and follow it."
+              : workerDown ? "The background worker has not checked in. Ask whoever runs the server to start it."
+              : s.last_error ? "Connected, but the last poll failed. The error is shown below." : "Mail is being read and sent."}
+          </span>
+        </div>
+      )}
+      {s && (
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-          <dt className="text-slate-500">Status</dt>
-          <dd className={s.configured ? (s.last_error ? "text-red-700" : "text-green-700") : "text-amber-700"}>
-            {!s.configured ? "Not configured" : s.last_error ? "Error" : "Working"}
-          </dd>
           <dt className="text-slate-500">Mailbox</dt><dd>{s.mailbox ?? "—"}</dd>
           <dt className="text-slate-500">Billing mail is sent from</dt><dd>{s.accounting_mailbox ?? s.mailbox ?? "—"}</dd>
           <dt className="text-slate-500">Worker last seen</dt>
-          <dd className={!s.worker_seen_at || Date.now() - new Date(s.worker_seen_at).getTime() > 5 * 60_000 ? "text-red-700" : ""}>{s.worker_seen_at ? fmt(s.worker_seen_at) : "never (is the worker container running?)"}</dd>
+          <dd className={workerDown ? "text-red-700" : ""}>{s.worker_seen_at ? fmt(s.worker_seen_at) : "never"}</dd>
           <dt className="text-slate-500">Last poll</dt><dd>{fmt(s.last_poll_at)}</dd>
           <dt className="text-slate-500">Last success</dt><dd>{fmt(s.last_success_at)}</dd>
           <dt className="text-slate-500">Emails ingested</dt><dd>{s.messages_ingested}</dd>
@@ -48,31 +89,51 @@ function MailCard() {
         </div>
       )}
       <AccountingSender />
-      {s && !s.configured && <p className="mt-2 text-sm text-slate-600">Email-to-ticket is off until the mailbox is configured. See docs/MAIL_SETUP.md.</p>}
     </Card>
   );
 }
 
 function AccountingSender() {
-  const qc = useQueryClient();
   const { data: me } = useMe();
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
   const [value, setValue] = useState<string | null>(null);
-  const save = useMutation({
-    mutationFn: () => api("/settings", { method: "PATCH", json: { accounting_mailbox: (value ?? "").trim() } }),
-    onSuccess: () => { setValue(null); qc.invalidateQueries({ queryKey: ["lookup"] }); qc.invalidateQueries({ queryKey: ["mail-status"] }); },
-  });
+  const save = useSettingsPatch();
   if (!q.data || !can(me, "config:manage")) return null;
   return (
-    <form className="mt-3 border-t border-slate-200 pt-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <Field label="Accounting sender address">
+    <form
+      aria-label="Accounting sender" className="mt-3 border-t border-slate-200 pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({ accounting_mailbox: (value ?? "").trim() }, { onSuccess: () => setValue(null) });
+      }}
+    >
+      <Field label="Accounting sender address" hint="Statements, payment reminders and invoice emails are sent from this mailbox. Leave empty to send them from the support mailbox. It must be added to the mail app's scope; see Accounting mailbox in the setup guide.">
         <input className={inputCls} type="email" placeholder="accounting@yourmsp.com" value={value ?? q.data.accounting_mailbox ?? ""} onChange={(e) => setValue(e.target.value)} />
       </Field>
-      <p className="mt-2 text-xs text-slate-500">Statements, payment reminders and invoice emails are sent from this mailbox. Leave empty to send them from the support mailbox. It must be added to the mail app's scope, see docs/MAIL_SETUP.md, Accounting mailbox.</p>
       <ErrorMsg error={save.error} />
-      {value !== null && <div className="mt-2"><Button type="submit" disabled={save.isPending}>Save</Button></div>}
-      {save.isSuccess && value === null && <p role="status" className="mt-2 text-sm text-green-700">Saved</p>}
+      <div className="mt-2 flex items-center gap-3">
+        <Button type="submit" disabled={save.isPending}>Save</Button>
+        <SaveStatus state={saveState(save)} error={save.error} />
+      </div>
     </form>
+  );
+}
+
+function StaffEmailCard() {
+  const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
+  const save = useSettingsPatch();
+  if (!q.data) return null;
+  return (
+    <Card title="Staff email">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" role="switch" checked={!!q.data.notify_staff} disabled={save.isPending} onChange={(e) => save.mutate({ notify_staff: e.target.checked })} />
+          Email staff about their tickets (assigned, SLA, customer reply)
+        </label>
+        <SaveStatus state={saveState(save)} error={save.error} />
+      </div>
+      <ErrorMsg error={save.error} />
+    </Card>
   );
 }
 
@@ -92,16 +153,19 @@ export function OutlookSyncCard() {
   const s = q.data;
   const now = new Date();
   return (
-    <Card title="Outlook calendar sync">
+    <Card title="Outlook calendar sync" actions={<GuideButton title="Calendar setup guide" file="CALENDAR_SETUP.md" />}>
       <ErrorMsg error={q.error} />
       {q.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
       {s && (
         <div className="space-y-2 text-sm">
           {isAdmin ? (
-            <label className="flex min-h-[44px] items-center gap-2">
-              <input type="checkbox" className="h-5 w-5" checked={s.enabled} disabled={save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
-              Push appointments to techs' Outlook calendars and show their Outlook busy time on the dispatch board
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex min-h-[44px] items-center gap-2">
+                <input type="checkbox" className="h-5 w-5" checked={s.enabled} disabled={save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+                Push appointments to techs' Outlook calendars and show their Outlook busy time on the dispatch board
+              </label>
+              <SaveStatus state={saveState(save)} error={save.error} />
+            </div>
           ) : (
             <p>Outlook sync is <b>{s.enabled ? "on" : "off"}</b>. Only an admin can change this.</p>
           )}
@@ -114,7 +178,7 @@ export function OutlookSyncCard() {
             </dd>
             <dt className="text-slate-500">Busy fetch errors</dt><dd>{s.busy_errors}</dd>
           </dl>
-          <p className="text-xs text-slate-500">One way, PSA to Outlook. Needs the Exchange permission steps in docs/CALENDAR_SETUP.md before it is switched on.</p>
+          <p className="text-xs text-slate-500">One way, PSA to Outlook. Needs the Exchange permission steps in the setup guide before it is switched on.</p>
         </div>
       )}
       <ErrorMsg error={save.error} />
@@ -123,62 +187,80 @@ export function OutlookSyncCard() {
 }
 
 export function AppointmentEmailsCard() {
-  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings & { appointment_emails_enabled?: boolean }>("/settings") });
-  const save = useMutation({
-    mutationFn: (appointment_emails_enabled: boolean) => api("/settings", { method: "PATCH", json: { appointment_emails_enabled } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["lookup"] }),
-  });
+  const save = useSettingsPatch();
   if (!q.data) return null;
   return (
     <Card title="Appointment emails">
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" role="switch" checked={q.data.appointment_emails_enabled === true} disabled={save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
-        Send appointment emails
-      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <ClientEmailSwitch
+          label="Send appointment emails"
+          checked={q.data.appointment_emails_enabled === true}
+          disabled={save.isPending}
+          onChange={(appointment_emails_enabled) => save.mutate({ appointment_emails_enabled })}
+          preview={<p className="mt-1 text-slate-700">The ticket contact gets a short email such as "Your appointment has been moved." with the ticket and the new time.</p>}
+        />
+        <SaveStatus state={saveState(save)} error={save.error} />
+      </div>
       <p className="mt-2 text-xs text-slate-500">Email the ticket contact when a client-visible appointment is booked, moved or cancelled</p>
       <ErrorMsg error={save.error} />
     </Card>
   );
 }
 
+const ACK_NAMES = ["ticket_number", "contact_name", "company", "subject"];
+
 function EmailAutomationCard() {
-  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
-  const [edit, setEdit] = useState<Partial<AppSettings> | null>(null);
-  const save = useMutation({
-    mutationFn: () => api("/settings", { method: "PATCH", json: { ...edit, escalation_email: edit?.escalation_email ?? undefined } }),
-    onSuccess: () => { setEdit(null); qc.invalidateQueries({ queryKey: ["lookup"] }); },
-  });
+  const [edit, setEdit] = useState<Partial<AppSettings>>({});
+  const save = useSettingsPatch();
   if (!q.data) return null;
   const s = { ...q.data, ...edit };
   const upd = (p: Partial<AppSettings>) => setEdit({ ...edit, ...p });
+  const now = (p: Partial<AppSettings>) => save.mutate(p);
   return (
     <Card title="Auto-acknowledgement and escalation">
-      <div className="space-y-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.auto_ack_enabled} onChange={(e) => upd({ auto_ack_enabled: e.target.checked })} />
-          Email a confirmation when a known client emails in a new request
-        </label>
-        <p className="text-xs text-slate-500">Never sent to unknown senders, automated mail or replies; at most 3 per address per day; one per ticket. Placeholders: {"{ticket_number}"} {"{contact_name}"} {"{company}"} {"{subject}"}. The subject always keeps the [#number] tag so replies thread.</p>
-        <Field label="Subject"><input className={inputCls} value={s.auto_ack_subject} onChange={(e) => upd({ auto_ack_subject: e.target.value })} /></Field>
-        <Field label="Message"><textarea className={inputCls} rows={5} value={s.auto_ack_body} onChange={(e) => upd({ auto_ack_body: e.target.value })} /></Field>
-        <Field label="When a ticket breaches its SLA, email this address (blank = off)">
+      <form
+        className="space-y-3"
+        aria-label="Auto-acknowledgement and escalation"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate({ ...edit, escalation_email: edit.escalation_email ?? undefined }, { onSuccess: () => setEdit({}) });
+        }}
+      >
+        <ClientEmailSwitch
+          label="Email a confirmation when a known client emails in a new request"
+          checked={s.auto_ack_enabled}
+          disabled={save.isPending}
+          onChange={(auto_ack_enabled) => now({ auto_ack_enabled })}
+          preview={<EmailPreview subject={s.auto_ack_subject} body={s.auto_ack_body} />}
+        />
+        <p className="text-xs text-slate-500">Never sent to unknown senders, automated mail or replies; at most 3 per address per day; one per ticket. The subject always keeps the [#number] tag so replies thread.</p>
+        <TemplateField label="Subject" names={ACK_NAMES} value={s.auto_ack_subject} onChange={(v) => upd({ auto_ack_subject: v })} />
+        <TemplateField label="Message" names={ACK_NAMES} multiline value={s.auto_ack_body} onChange={(v) => upd({ auto_ack_body: v })} />
+        <Field label="When a ticket breaches its SLA, email this address" hint="Leave empty for no email">
           <input className={inputCls} type="email" value={s.escalation_email ?? ""} onChange={(e) => upd({ escalation_email: e.target.value })} />
         </Field>
+        {!s.escalation_email && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">SLA breaches are not emailed to anyone until an address is set.</p>}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={s.escalation_bump_priority} onChange={(e) => upd({ escalation_bump_priority: e.target.checked })} />
           Also raise the ticket's priority by one step
         </label>
         <p className="text-xs text-slate-500">Each ticket escalates once. Turning this on escalates tickets that are already breached.</p>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.csat_enabled} onChange={(e) => upd({ csat_enabled: e.target.checked })} />
-          Email a satisfaction survey (1 to 5) when a ticket is first resolved
-        </label>
-        <p className="text-xs text-slate-500">One survey per ticket, only to the ticket's contact at a known client. Each link works once and expires after 30 days; the customer confirms on a page, so mail scanners cannot answer for them.</p>
-      </div>
-      <ErrorMsg error={save.error} />
-      {edit && <div className="mt-2"><Button onClick={() => save.mutate()}>Save</Button></div>}
+        <ClientEmailSwitch
+          label="Email a satisfaction survey (1 to 5) when a ticket is first resolved"
+          checked={s.csat_enabled}
+          disabled={save.isPending}
+          onChange={(csat_enabled) => now({ csat_enabled })}
+          preview={<p className="mt-1 text-slate-700">The ticket's contact is asked to rate the ticket from 1 to 5. Each link works once and expires after 30 days.</p>}
+        />
+        <p className="text-xs text-slate-500">One survey per ticket, only to the ticket's contact at a known client. The customer confirms on a page, so mail scanners cannot answer for them.</p>
+        <ErrorMsg error={save.error} />
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={save.isPending}>Save</Button>
+          <SaveStatus state={saveState(save)} error={save.error} />
+        </div>
+      </form>
     </Card>
   );
 }

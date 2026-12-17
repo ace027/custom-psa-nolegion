@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { ToastProvider } from "./components/Toast";
+import BillingSettings, { mileageCents } from "./pages/admin/settings/BillingSettings";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = (permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "U", role: "tech", permissions });
@@ -94,5 +95,46 @@ describe("rates", () => {
     expect(await screen.findByText("$150.00 / h")).toBeInTheDocument();
     expect(screen.getByText("Read only. Ask billing to change rates.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Onsite hourly rate")).not.toBeInTheDocument();
+  });
+});
+
+describe("billing settings", () => {
+  const SETTINGS = { mileage_rate_cents: 67, late_fee_percent_bp: 0, late_fee_flat_cents: 0, late_fee_grace_days: 5, late_fee_max_per_invoice: 3 };
+  function run(over = {}) {
+    const patches: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      const path = url.split("?")[0];
+      if (init?.method === "PATCH") patches.push(String(init.body));
+      return Promise.resolve(new Response(JSON.stringify(path === "/api/v1/settings" ? { ...SETTINGS, ...over } : [])));
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><BillingSettings /></ToastProvider></QueryClientProvider>);
+    return patches;
+  }
+  it("rounds mileage dollars to whole cents, half up", () => {
+    expect(mileageCents("$0.67")).toBe(67);
+    expect(mileageCents("0.675")).toBe(68);
+    expect(mileageCents("0.664")).toBe(66);
+    expect(mileageCents("1")).toBe(100);
+    expect(mileageCents("")).toBeNull();
+    expect(mileageCents("abc")).toBeNull();
+  });
+  it("sends mileage $0.67 as 67 cents", async () => {
+    const patches = run({ mileage_rate_cents: 0 });
+    const form = await screen.findByRole("form", { name: "Mileage rate" });
+    fireEvent.change(within(form).getByLabelText("Mileage rate"), { target: { value: "$0.67" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patches).toEqual([JSON.stringify({ mileage_rate_cents: 67 })]));
+  });
+  it("warns until a mileage rate is set", async () => {
+    run({ mileage_rate_cents: 0 });
+    expect(await screen.findByText("Mileage cannot be entered until a rate is set.")).toBeInTheDocument();
+    fireEvent.change(within(screen.getByRole("form", { name: "Mileage rate" })).getByLabelText("Mileage rate"), { target: { value: "0.67" } });
+    expect(screen.queryByText("Mileage cannot be entered until a rate is set.")).not.toBeInTheDocument();
+  });
+  it("warns while both late fee amounts are 0", async () => {
+    run();
+    expect(await screen.findByText("Late fees are off until a percent or fee is set.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Flat fee"), { target: { value: "25.00" } });
+    expect(screen.queryByText("Late fees are off until a percent or fee is set.")).not.toBeInTheDocument();
   });
 });
