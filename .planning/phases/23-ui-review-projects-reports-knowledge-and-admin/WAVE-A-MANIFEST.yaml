@@ -1,17 +1,17 @@
 wave: A
 phase: 23
 status: failed
-timestamp: "2026-12-17T01:04:53Z"
+timestamp: "2026-12-17T01:17:09Z"
 service_groups:
   frontend:
     status: partial
     plans: [23-01, 23-04, 23-05, 23-06, 23-07, 23-08, 23-09, 23-10, 23-11]
-    files: [frontend/src/App.tsx, frontend/src/Navigation.test.tsx, frontend/src/SettingsSplit.test.tsx, frontend/src/api.ts, frontend/src/components/Kit.test.tsx, frontend/src/components/SettingsList.tsx, frontend/src/nav/AdminLayout.tsx, frontend/src/nav/navConfig.ts, frontend/src/pages/Settings.tsx, frontend/src/pages/reports/ReportsTabs.tsx]
+    files: [frontend/src/pages/ProjectDetail.tsx, frontend/src/Projects.test.tsx, frontend/src/pages/Projects.tsx, frontend/src/Reports.test.tsx, frontend/src/pages/Audit.test.tsx, frontend/src/pages/Audit.tsx, frontend/src/pages/auditLabels.ts, frontend/src/pages/billing/Reports.tsx, frontend/src/pages/reports/AgingReport.tsx, frontend/src/pages/reports/ProfitabilityReport.tsx, frontend/src/pages/reports/ReportLayout.tsx, frontend/src/pages/reports/ReportSchedules.tsx, frontend/src/pages/reports/SlaReport.tsx, frontend/src/pages/reports/UtilisationReport.tsx, frontend/src/ApiKeys.test.tsx, frontend/src/Automation.test.tsx, frontend/src/Phase1A.test.tsx, frontend/src/Webhooks.test.tsx, frontend/src/pages/ApiKeys.tsx, frontend/src/pages/Automation.tsx, frontend/src/pages/Users.tsx, frontend/src/pages/Webhooks.tsx, frontend/src/pages/permissionLabels.ts, frontend/src/Clients.test.tsx, frontend/src/HuduArticles.test.tsx, frontend/src/Integrations.test.tsx, frontend/src/Profile.test.tsx, frontend/src/pages/HuduArticlesCard.tsx, frontend/src/pages/Integrations.tsx, frontend/src/pages/OrganizationDetail.tsx, frontend/src/pages/Profile.tsx, frontend/src/pages/admin/Setup.test.tsx, frontend/src/pages/admin/Setup.tsx, frontend/src/SettingsTickets.test.tsx, frontend/src/pages/admin/settings/GeneralSettings.tsx, frontend/src/pages/admin/settings/SchedulingSettings.tsx, frontend/src/pages/admin/settings/TicketSettings.tsx, frontend/src/BillingSetup.test.tsx, frontend/src/Crm.test.tsx, frontend/src/OutlookSync.test.tsx, frontend/src/PortalPolish.test.tsx, frontend/src/Reminders.test.tsx, frontend/src/pages/LateFeesCard.tsx, frontend/src/pages/RemindersCard.tsx, frontend/src/pages/admin/settings/BillingSettings.tsx, frontend/src/pages/admin/settings/MailCalendarSettings.test.tsx, frontend/src/pages/admin/settings/MailCalendarSettings.tsx, frontend/src/pages/admin/settings/PortalSettings.tsx, frontend/src/pages/admin/settings/SalesSettings.tsx, frontend/src/pages/admin/settings/TemplateField.tsx]
   default:
-    status: failed
+    status: complete
     plans: [23-02]
     files: []
   mixed:
     status: complete
     plans: [23-03]
-    files: [backend/app/hudu_articles.py, backend/app/integrations/hudu.py, backend/app/notices.py, backend/app/permissions.py, backend/app/project_schemas.py, backend/app/projects.py, backend/app/routers/auth.py, backend/app/routers/organizations.py, backend/app/routers/users.py, backend/app/schemas.py, backend/app/webhooks.py, backend/tests/test_api_keys.py, backend/tests/test_auth.py, backend/tests/test_hudu_articles.py, backend/tests/test_notices.py, backend/tests/test_permissions.py, backend/tests/test_projects_api.py, backend/tests/test_webhooks_api.py, docs/API_KEYS.md, docs/INTEGRATIONS.md, docs/PERMISSIONS.md, docs/WEBHOOKS.md, docs/api/openapi.json]
+    files: []
