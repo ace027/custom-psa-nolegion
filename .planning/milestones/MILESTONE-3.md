@@ -65,3 +65,4 @@ Knowledge base, client portal polish and the owner's manual test pass.
 
 ## Archive Location
 .planning/archive/milestone-3/
+Archived on 2026-12-17

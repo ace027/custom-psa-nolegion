@@ -288,58 +288,58 @@
 ### Milestone 1: Scheduling, dispatch and agreements
 - **Phases**: 1-5
 - **Goal**: Block-hour agreements, technician scheduling, the dispatch board, Outlook sync, client confirmations and on-call.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-17
 
 ### Milestone 2: Automation, projects, sales and operations
 - **Phases**: 6-12
 - **Goal**: RMM alerts to tickets, automation and API, projects and project billing, CRM and renewals, procurement, reporting and integration readiness.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-17
 
 ### Milestone 3: Knowledge, portal and owner verification
 - **Phases**: 13-15
 - **Goal**: Knowledge base, client portal polish and the owner's manual test pass.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-17
 
 ### Milestone 4: Redesign, billing, mail and deployment
 - **Phases**: 16-19
 - **Goal**: New navigation and layout, agreement billing and profitability, accounting mail and audit log, Azure deployment and onboarding.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-17
 
 ### Milestone 5: Page-by-page UI review
 - **Phases**: 20-24
 - **Goal**: Review every page with the owner, agree the UI and build it: service desk, billing, clients and sales, projects to admin, and the client portal.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-17
 
 ## Progress
 
 | Phase | Plans | Completed | Status |
 |-------|-------|-----------|--------|
-| 1 | 3 | 3 | Complete |
-| 2 | 3 | 3 | Shipped |
-| 3 | 3 | 3 | Shipped |
-| 4 | 4 | 4 | Shipped |
-| 5 | 5 | 5 | Shipped |
-| 6 | 3 | 3 | Shipped |
-| 7 | 4 | 4 | Shipped |
-| 8 | 4 | 4 | Shipped |
-| 9 | 3 | 3 | Shipped |
-| 10 | 3 | 3 | Shipped |
-| 11 | 3 | 3 | Shipped |
-| 12 | 4 | 4 | Shipped |
-| 13 | 2 | 2 | Complete |
-| 14 | 3 | 3 | Complete |
-| 15 | 1 | 1 | Shipped |
-| 16 | 4 | 4 | Complete |
-| 17 | 4 | 4 | Complete |
-| 18 | 4 | 4 | Complete |
-| 19 | 4 | 4 | Complete |
-| 20 | 10 | 10 | Complete |
-| 21 | 8 | 8 | Complete |
-| 22 | 8 | 8 | Complete |
-| 23 | 11 | 11 | Complete |
-| 24 | 7 | 7 | Shipped |
+| 1 | 3 | 3 | Complete (Archived) |
+| 2 | 3 | 3 | Complete (Archived) |
+| 3 | 3 | 3 | Complete (Archived) |
+| 4 | 4 | 4 | Complete (Archived) |
+| 5 | 5 | 5 | Complete (Archived) |
+| 6 | 3 | 3 | Complete (Archived) |
+| 7 | 4 | 4 | Complete (Archived) |
+| 8 | 4 | 4 | Complete (Archived) |
+| 9 | 3 | 3 | Complete (Archived) |
+| 10 | 3 | 3 | Complete (Archived) |
+| 11 | 3 | 3 | Complete (Archived) |
+| 12 | 4 | 4 | Complete (Archived) |
+| 13 | 2 | 2 | Complete (Archived) |
+| 14 | 3 | 3 | Complete (Archived) |
+| 15 | 1 | 1 | Complete (Archived) |
+| 16 | 4 | 4 | Complete (Archived) |
+| 17 | 4 | 4 | Complete (Archived) |
+| 18 | 4 | 4 | Complete (Archived) |
+| 19 | 4 | 4 | Complete (Archived) |
+| 20 | 10 | 10 | Complete (Archived) |
+| 21 | 8 | 8 | Complete (Archived) |
+| 22 | 8 | 8 | Complete (Archived) |
+| 23 | 11 | 11 | Complete (Archived) |
+| 24 | 7 | 7 | Complete (Archived) |
