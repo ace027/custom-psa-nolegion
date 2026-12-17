@@ -10,6 +10,12 @@ import {
   testWebhook,
   updateWebhook,
 } from "../api";
+import ConfirmInline from "../components/ConfirmInline";
+import PageHeader from "../components/PageHeader";
+import Panel from "../components/Panel";
+import SaveStatus, { SaveState } from "../components/SaveStatus";
+import { EmptyState, Skeleton } from "../components/States";
+import { fmtRelative } from "../format";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 
 const EVENTS: [string, string][] = [
@@ -64,6 +70,7 @@ function Deliveries({ hook }: { hook: Webhook }) {
 export default function Webhooks() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["webhooks"], queryFn: listWebhooks });
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState("generic");
   const [url, setUrl] = useState("");
@@ -71,6 +78,7 @@ export default function Webhooks() {
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [rotating, setRotating] = useState<Webhook | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["webhooks"] });
   const reveal = (n: string, v: string) => {
@@ -84,6 +92,7 @@ export default function Webhooks() {
       setName("");
       setUrl("");
       setEvents([]);
+      setAdding(false);
       refresh();
     },
   });
@@ -94,6 +103,7 @@ export default function Webhooks() {
   const rotate = useMutation({
     mutationFn: (h: Webhook) => rotateWebhookSecret(h.id),
     onSuccess: (r) => {
+      setRotating(null);
       reveal(r.endpoint.name, r.secret);
       refresh();
     },
@@ -105,16 +115,17 @@ export default function Webhooks() {
       qc.invalidateQueries({ queryKey: ["webhook-deliveries", h.id] });
     },
   });
-  const onRotate = (h: Webhook) => {
-    if (window.confirm(`Replace the signing secret for "${h.name}"? The old one stops working immediately.`)) rotate.mutate(h);
-  };
+  const saveState = (id: number): SaveState =>
+    toggle.variables?.id !== id ? "idle" : toggle.isPending ? "saving" : toggle.isError ? "error" : toggle.isSuccess ? "saved" : "idle";
+  const missing = name.trim() === "" || url.trim() === "" || events.length === 0;
+  const addButton = <Button onClick={() => setAdding(true)}>Add webhook</Button>;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Webhooks</h1>
-      <p className="text-sm text-slate-600">
-        Send ticket and alert events to Microsoft Teams, n8n or any tool that accepts a signed HTTPS request. Each message carries facts and a link,
-        never the ticket text.
-      </p>
+      <PageHeader
+        title="Webhooks"
+        subtitle="Send ticket and alert events to Microsoft Teams, n8n or any tool that accepts a signed HTTPS request. Each message carries facts and a link, never the ticket text."
+        actions={!adding && addButton}
+      />
       {secret && (
         <Card title={`Signing secret for ${secret.name}`}>
           <p role="alert" className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Store this secret now. It will not be shown again.</p>
@@ -126,65 +137,82 @@ export default function Webhooks() {
         </Card>
       )}
       {note && <p role="status" className="rounded bg-green-50 px-3 py-2 text-sm text-green-800">{note}</p>}
-      <Card title="Endpoints">
-        <ErrorMsg error={list.error ?? toggle.error ?? rotate.error ?? test.error} />
-        <ul className="space-y-3">
-          {list.data?.map((h) => (
-            <li key={h.id} className="rounded border border-slate-200 p-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <strong>{h.name}</strong>
-                <span className="text-sm text-slate-500">{h.kind === "teams" ? "Microsoft Teams" : "Generic"}</span>
-                <span className="font-mono text-sm">{h.url_preview}</span>
-                {h.consecutive_failures > 0 && (
-                  <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">{h.consecutive_failures} failed in a row</span>
-                )}
-                <label className="ml-auto flex items-center gap-1 text-sm">
-                  <input type="checkbox" checked={h.enabled} disabled={toggle.isPending} onChange={() => toggle.mutate(h)} aria-label={`Enabled ${h.name}`} />
+      {adding && (
+        <Panel title="Add webhook" onClose={() => setAdding(false)}>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Name"><input className={inputCls} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="Type">
+                <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="generic">Generic</option>
+                  <option value="teams">Microsoft Teams</option>
+                </select>
+              </Field>
+              <Field label="URL"><input className={inputCls} required type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+            </div>
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium">Send when</legend>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {EVENTS.map(([k, text]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={events.includes(k)} onChange={(e) => setEvents(e.target.checked ? [...events, k] : events.filter((x) => x !== k))} />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <ErrorMsg error={create.error} />
+            <div className="flex items-center gap-2">
+              <Button type="submit" disabled={create.isPending || missing}>Add webhook</Button>
+              {missing && <span className="text-sm text-slate-600">Name, URL and at least one event</span>}
+            </div>
+          </form>
+        </Panel>
+      )}
+      <ErrorMsg error={list.error ?? toggle.error ?? rotate.error ?? test.error} />
+      {list.isLoading && <Skeleton />}
+      {list.data?.length === 0 && <EmptyState message="No webhooks yet." action={!adding && addButton} />}
+      <ul className="space-y-3">
+        {list.data?.map((h) => (
+          <li key={h.id} className="rounded-xl border border-slate-200 bg-surface p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <strong>{h.name}</strong>
+              <span className="text-sm text-slate-500">{h.kind === "teams" ? "Microsoft Teams" : "Generic"}</span>
+              <span className="font-mono text-sm">{h.url_preview}</span>
+              {h.consecutive_failures > 0 && (
+                <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800">{h.consecutive_failures} failed in a row</span>
+              )}
+              <span className="ml-auto flex items-center gap-2">
+                <SaveStatus state={saveState(h.id)} error={toggle.error} />
+                <label className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" role="switch" checked={h.enabled} disabled={toggle.isPending} onChange={() => toggle.mutate(h)} aria-label={`Enabled ${h.name}`} />
                   Enabled
                 </label>
-              </div>
-              <p className="mt-1 text-sm text-slate-600">{h.events.map(label).join("; ")}</p>
-              <p className="text-xs text-slate-500">Last success: {fmt(h.last_success_at)}</p>
-              <div className="mt-2 flex gap-2">
-                <Button variant="secondary" onClick={() => test.mutate(h)} aria-label={`Send test to ${h.name}`}>Send test</Button>
-                <Button variant="secondary" onClick={() => onRotate(h)} aria-label={`Rotate secret for ${h.name}`}>Rotate secret</Button>
-                <Button variant="secondary" onClick={() => setOpen(open === h.id ? null : h.id)} aria-label={`Deliveries for ${h.name}`}>
-                  {open === h.id ? "Hide deliveries" : "Deliveries"}
-                </Button>
-              </div>
-              {open === h.id && <Deliveries hook={h} />}
-            </li>
-          ))}
-          {list.data?.length === 0 && <li className="text-sm text-slate-500">No webhooks yet.</li>}
-        </ul>
-      </Card>
-      <Card title="Add a webhook">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Name"><input className={inputCls} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-            <Field label="Type">
-              <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="generic">Generic</option>
-                <option value="teams">Microsoft Teams</option>
-              </select>
-            </Field>
-            <Field label="URL"><input className={inputCls} required type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
-          </div>
-          <fieldset>
-            <legend className="mb-1 text-sm font-medium">Send when</legend>
-            <div className="grid gap-1 sm:grid-cols-2">
-              {EVENTS.map(([k, text]) => (
-                <label key={k} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={events.includes(k)} onChange={(e) => setEvents(e.target.checked ? [...events, k] : events.filter((x) => x !== k))} />
-                  {text}
-                </label>
-              ))}
+              </span>
             </div>
-          </fieldset>
-          <ErrorMsg error={create.error} />
-          <Button type="submit" disabled={create.isPending || events.length === 0}>Add webhook</Button>
-        </form>
-      </Card>
+            <p className="mt-1 text-sm text-slate-600">{h.events.map(label).join("; ")}</p>
+            <p className="text-xs text-slate-500">Last success: {h.last_success_at ? fmtRelative(h.last_success_at) : "Never sent"}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => test.mutate(h)} aria-label={`Send test to ${h.name}`}>Send test</Button>
+              <Button variant="secondary" onClick={() => setRotating(h)} aria-label={`Rotate secret for ${h.name}`}>Rotate secret</Button>
+              <Button variant="secondary" onClick={() => setOpen(open === h.id ? null : h.id)} aria-label={`Deliveries for ${h.name}`}>
+                {open === h.id ? "Hide deliveries" : "Deliveries"}
+              </Button>
+            </div>
+            {rotating?.id === h.id && (
+              <div className="mt-2">
+                <ConfirmInline
+                  prompt={`Replace the signing secret for ${h.name}? The old secret keeps working for 24 hours.`}
+                  confirmLabel="Replace secret"
+                  onConfirm={() => rotate.mutate(h)}
+                  onCancel={() => setRotating(null)}
+                />
+              </div>
+            )}
+            {open === h.id && <Deliveries hook={h} />}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

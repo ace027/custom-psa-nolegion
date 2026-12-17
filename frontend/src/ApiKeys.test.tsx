@@ -31,14 +31,22 @@ describe("api keys", () => {
     go("/api-keys", "admin", ADMIN, { "/api/v1/api-keys": json([key(), key({ id: 5, name: "old", state: "revoked" })]) });
     expect(await screen.findByText("n8n")).toBeInTheDocument();
     expect(screen.getAllByText("psa_ab12cd34_…").length).toBe(2);
-    expect(screen.getAllByRole("button", { name: /^Revoke / }).length).toBe(1);
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Revoked")).toBeInTheDocument();
+    expect(screen.getAllByText("Tickets: read").length).toBe(2);
+    expect(screen.getAllByText("Never").length).toBe(2); // last used
+    expect(screen.getAllByRole("button", { name: /^Actions for / }).length).toBe(1); // only the active key can be revoked
   });
 
-  it("offers no forbidden permissions", async () => {
-    go("/api-keys", "admin", ADMIN, { "/api/v1/api-keys": json([]) });
-    await screen.findByText("Create a key");
-    expect(await screen.findByLabelText("ticket:write")).toBeInTheDocument();
-    for (const p of ["user:manage", "apikey:manage", "portal:manage"]) expect(screen.queryByLabelText(p)).toBeNull();
+  it("never offers forbidden permissions, and Read only ticks just the read ones", async () => {
+    go("/api-keys", "admin", [...ADMIN, "config:manage", "audit:read", "report:read"], { "/api/v1/api-keys": json([]) });
+    fireEvent.click(await screen.findByRole("button", { name: "Create key" }));
+    expect(await screen.findByLabelText(/ticket:write/)).toBeInTheDocument();
+    for (const p of ["user:manage", "apikey:manage", "portal:manage", "config:manage", "audit:read"]) expect(screen.queryByLabelText(new RegExp(p))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read only" }));
+    expect(screen.getByLabelText(/ticket:read/)).toBeChecked();
+    expect(screen.getByLabelText(/report:read/)).toBeChecked();
+    expect(screen.getByLabelText(/ticket:write/)).not.toBeChecked();
   });
 
   it("shows the token once after create", async () => {
@@ -46,8 +54,9 @@ describe("api keys", () => {
       "/api/v1/api-keys": json([]),
       "POST /api/v1/api-keys": json({ key: key(), token: "psa_ab12cd34_SECRETSECRETSECRETSECRET" }, 201),
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Create key" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "n8n" } });
-    fireEvent.click(await screen.findByLabelText("ticket:read"));
+    fireEvent.click(await screen.findByLabelText(/ticket:read/));
     fireEvent.click(screen.getByRole("button", { name: "Create key" }));
     expect(await screen.findByDisplayValue("psa_ab12cd34_SECRETSECRETSECRETSECRET")).toHaveAttribute("readonly");
     expect(screen.getByText("Copy this key now. It will not be shown again.")).toBeInTheDocument();
@@ -58,19 +67,22 @@ describe("api keys", () => {
   });
 
   it("revokes only after confirmation", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     go("/api-keys", "admin", ADMIN, { "/api/v1/api-keys": json([key()]), "POST /api/v1/api-keys/4/revoke": json(key({ state: "revoked" })) });
-    const btn = await screen.findByRole("button", { name: "Revoke n8n" });
-    fireEvent.click(btn);
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for n8n" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Revoke n8n" }));
+    expect(screen.getByText(/Revoke "n8n"\? It was last used never/)).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith("POST /api/v1/api-keys/4/revoke"))).toBe(false);
-    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: "Confirm" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for n8n" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Revoke n8n" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/api-keys/4/revoke"))).toBe(true));
-    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("is hidden without the permission", async () => {
     go("/api-keys", "tech", ["org:read", "ticket:read"], { "/api/v1/tickets": json([]) });
-    await waitFor(() => expect(screen.queryByText("Create a key")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Create key" })).toBeNull());
     expect(screen.queryByRole("link", { name: "API keys" })).toBeNull();
   });
 });

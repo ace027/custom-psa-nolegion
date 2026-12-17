@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ToastProvider } from "./components/Toast";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const ADMIN = ["org:read", "ticket:read", "ticket:write", "user:manage", "apikey:manage", "automation:manage"];
@@ -32,7 +33,7 @@ function go(path: string, role: string, perms: string[], h: Record<string, () =>
     return Promise.resolve(handlers[k]?.() ?? new Response("{}", { status: 404 }));
   }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 beforeEach(() => { calls = []; });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -43,9 +44,18 @@ describe("automation page", () => {
       "/api/v1/automation/rules": json([rule(), rule({ id: 5, name: "Noisy", enabled: false, disabled_reason: "Fired more than 200 times in an hour" })]),
     });
     expect(await screen.findByText("Route security")).toBeInTheDocument();
-    expect(screen.getAllByText("A ticket is created").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("A ticket is created").length).toBe(2);
     expect(screen.getAllByText("Fired 3 times").length).toBe(2);
     expect(screen.getByText("Switched off: Fired more than 200 times in an hour")).toBeInTheDocument();
+  });
+
+  it("shows a one-line summary and 'Never fired'", async () => {
+    go("/automation", "admin", ADMIN, {
+      "/api/v1/automation/rules": json([rule(), rule({ id: 6, name: "Fresh", fire_count: 0, last_fired_at: null, conditions: [{ field: "alert_severity", op: "eq", value: "CRITICAL" }], actions: [{ type: "escalate" }] })]),
+    });
+    expect(await screen.findByText("If queue is Security → assign to Terry Tech")).toBeInTheDocument();
+    expect(await screen.findByText("If alert severity is Critical → escalate")).toBeInTheDocument();
+    expect(screen.getByText("Never fired")).toBeInTheDocument();
   });
 
   it("is hidden from people without automation:manage", async () => {
@@ -58,6 +68,10 @@ describe("automation page", () => {
       "/api/v1/automation/rules": json([]),
       "POST /api/v1/automation/rules": json(rule(), 201),
     });
+    fireEvent.click(await screen.findByRole("button", { name: "New rule" }));
+    expect(screen.getByLabelText("Enabled")).not.toBeChecked(); // new rules start switched off
+    expect(screen.getByText("Try Test rule before enabling.")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Enabled"));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Route security" } });
     expect(screen.getByRole("button", { name: "Save rule" })).toBeDisabled(); // no action yet
     fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
@@ -81,7 +95,8 @@ describe("automation page", () => {
 
   it("limits operators per field and hides alert severity on ticket triggers", async () => {
     go("/automation", "admin", ADMIN, { "/api/v1/automation/rules": json([]) });
-    fireEvent.click(await screen.findByRole("button", { name: "Add condition" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New rule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
     expect(within(screen.getByLabelText("Condition field 1")).queryByText("Alert severity")).toBeNull();
     expect(within(screen.getByLabelText("Condition operator 1")).queryByText("contains")).toBeNull();
     fireEvent.change(screen.getByLabelText("Condition field 1"), { target: { value: "subject" } });
@@ -96,6 +111,7 @@ describe("automation page", () => {
       "PATCH /api/v1/automation/rules/4": json(rule({ enabled: false })),
     });
     fireEvent.click(await screen.findByLabelText("Enabled Route security"));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.startsWith("PATCH /api/v1/automation/rules/4 ") && c.includes('"enabled":false'))).toBe(true));
   });
 
@@ -144,19 +160,46 @@ describe("automation page", () => {
         trace: { conditions: [], actions: [{ type: "assign", params: {}, status: "done", detail: "Assigned to Terry Tech" }] },
       }]),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "History for Route security" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Route security" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "History" }));
     expect(await screen.findByText("assign: done (Assigned to Terry Tech)")).toBeInTheDocument();
   });
 
-  it("archives only after confirming", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("archives from the menu and offers Undo", async () => {
     go("/automation", "admin", ADMIN, {
       "/api/v1/automation/rules": json([rule()]),
       "POST /api/v1/automation/rules/4/archive": json(rule({ archived_at: "2026-10-02T00:00:00Z", enabled: false })),
+      "POST /api/v1/automation/rules": json(rule({ id: 9 }), 201),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Route security" }));
-    fireEvent.click(screen.getByRole("button", { name: "Archive rule" }));
-    expect(confirm).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Route security" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/automation/rules/4/archive"))).toBe(true));
+    expect(await screen.findByText("Archived Route security")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/automation/rules ") && c.includes('"name":"Route security"'))).toBe(true));
+  });
+
+  it("swaps positions with Move down", async () => {
+    go("/automation", "admin", ADMIN, {
+      "/api/v1/automation/rules": json([rule({ position: 1 }), rule({ id: 5, name: "Second", position: 2 })]),
+      "PATCH /api/v1/automation/rules/4": json(rule()),
+      "PATCH /api/v1/automation/rules/5": json(rule()),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Route security" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith("PATCH /api/v1/automation/rules/4 ") && c.includes('"position":2'))).toBe(true));
+    expect(calls.some((c) => c.startsWith("PATCH /api/v1/automation/rules/5 ") && c.includes('"position":1'))).toBe(true);
+  });
+
+  it("opens a second rule only after the first is closed or its changes discarded", async () => {
+    go("/automation", "admin", ADMIN, { "/api/v1/automation/rules": json([rule(), rule({ id: 5, name: "Second" })]) });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Route security" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Route security 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Second" }));
+    expect(screen.getByText(/Discard unsaved changes to "Route security 2"\?/)).toBeInTheDocument();
+    expect(screen.getAllByRole("region").filter((r) => r.getAttribute("aria-label")?.startsWith("Edit rule")).length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("region", { name: "Edit rule: Second" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Route security/ })).toBeNull();
   });
 });

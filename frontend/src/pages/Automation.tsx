@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   AutomationRule,
   RuleAction,
@@ -15,7 +15,14 @@ import {
   updateRule,
 } from "../api";
 import { useAllOrgs, useLookups } from "../lookups";
-import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
+import ConfirmInline from "../components/ConfirmInline";
+import PageHeader from "../components/PageHeader";
+import Panel from "../components/Panel";
+import SaveStatus, { SaveState } from "../components/SaveStatus";
+import { EmptyState, Skeleton } from "../components/States";
+import { useToast } from "../components/Toast";
+import { Button, ErrorMsg, Field, fmt, inputCls } from "../ui";
+import { RowMenu, itemCls } from "./procurement/Vendors";
 
 const TRIGGERS: [string, string][] = [
   ["ticket.created", "A ticket is created"],
@@ -79,7 +86,8 @@ interface Draft {
   conditions: RuleCondition[];
   actions: RuleAction[];
 }
-const blank = (): Draft => ({ id: null, name: "", trigger: "ticket.created", enabled: true, position: 0, conditions: [], actions: [] });
+// New rules start switched off so they can be tried with Test rule first.
+const blank = (position = 0): Draft => ({ id: null, name: "", trigger: "ticket.created", enabled: false, position, conditions: [], actions: [] });
 
 type Opt = [string, string];
 function useOptions() {
@@ -278,31 +286,64 @@ function History({ rule }: { rule: AutomationRule }) {
   );
 }
 
+const ACTION_SHORT: Record<string, string> = {
+  assign: "assign to", set_queue: "move to", set_priority: "set priority", escalate: "escalate", notify: "email", webhook: "send to", create_ticket: "create ticket",
+};
+const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** 'If severity is Critical → escalate', built from the rule with the labels used in the form. */
+function summarize(r: { conditions: RuleCondition[]; actions: RuleAction[] }, byKind: Record<string, Opt[]>, endpoints: Opt[]): string {
+  const name = (opts: Opt[] | undefined, v: unknown) => opts?.find(([k]) => k === String(v))?.[1] ?? String(v);
+  const conds = r.conditions.map((c) => {
+    const spec = FIELDS[c.field];
+    if (!spec) return `${c.field} ${OPS[c.op] ?? c.op}`;
+    const v = valueless(c.op) ? "" : ` ${(Array.isArray(c.value) ? c.value : [c.value]).map((x) => (spec.kind === "text" ? String(x) : name(byKind[spec.kind], x))).join(", ")}`;
+    return `${lower(spec.label)} ${OPS[c.op]}${v}`;
+  });
+  const acts = r.actions.map((a) => {
+    const target =
+      a.type === "assign" || a.type === "notify" ? name(byKind.user, a.user_id)
+      : a.type === "set_queue" ? name(byKind.queue, a.queue_id)
+      : a.type === "set_priority" ? name(byKind.priority, a.priority_id)
+      : a.type === "webhook" ? name(endpoints, a.endpoint_id)
+      : "";
+    return `${ACTION_SHORT[a.type] ?? a.type}${target ? ` ${target}` : ""}`;
+  });
+  return `${conds.length ? `If ${conds.join(" and ")}` : "Always"} → ${acts.join(", ") || "no action"}`;
+}
+
+const asDraft = (r: AutomationRule): Draft => ({ id: r.id, name: r.name, trigger: r.trigger, enabled: r.enabled, position: r.position, conditions: r.conditions, actions: r.actions });
+
 export default function Automation() {
   const qc = useQueryClient();
+  const showToast = useToast();
   const list = useQuery({ queryKey: ["automation-rules"], queryFn: listRules });
   const { byKind, endpoints } = useOptions();
-  const [draft, setDraft] = useState<Draft>(blank());
+  // One panel at a time: `draft` is the open rule, `pending` is what the person asked for while it has unsaved changes.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [base, setBase] = useState("");
+  const [pending, setPending] = useState<{ next: Draft | null } | null>(null);
   const [history, setHistory] = useState<number | null>(null);
   const [ticketNo, setTicketNo] = useState("");
   const [result, setResult] = useState<RuleTestResult | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["automation-rules"] });
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const [base, setBase] = useState(() => JSON.stringify(blank()));
-  const dirty = JSON.stringify(draft) !== base;
-  const formRef = useRef<HTMLDivElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
+  const rules = list.data ?? [];
+  const dirty = draft !== null && JSON.stringify(draft) !== base;
+  const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
 
-  const resetDraft = () => {
-    setBase(JSON.stringify(blank()));
-    setDraft(blank());
+  const show = (next: Draft | null) => {
+    setPending(null);
     setResult(null);
+    setDraft(next);
+    setBase(JSON.stringify(next));
   };
+  const request = (next: Draft | null) => (dirty ? setPending({ next }) : show(next));
+  const nextPosition = rules.length ? Math.max(...rules.map((r) => r.position)) + 1 : 0;
 
   const save = useMutation({
-    mutationFn: () => (draft.id == null ? createRule(toBody(draft)) : updateRule(draft.id, toBody(draft))),
+    mutationFn: (d: Draft) => (d.id == null ? createRule(toBody(d)) : updateRule(d.id, toBody(d))),
     onSuccess: () => {
-      resetDraft();
+      show(null);
       refresh();
     },
   });
@@ -311,140 +352,165 @@ export default function Automation() {
     onSuccess: refresh,
   });
   const archive = useMutation({
-    mutationFn: (id: number) => archiveRule(id),
-    onSuccess: () => {
-      resetDraft();
+    mutationFn: (r: AutomationRule) => archiveRule(r.id),
+    onSuccess: (_a, r) => {
+      if (draft?.id === r.id) show(null);
       refresh();
+      showToast({
+        message: `Archived ${r.name}`,
+        // shortcut: the API has no restore, so Undo creates the rule again (new id, run counts start over); upgrade when a restore endpoint exists.
+        undo: () => createRule(toBody(asDraft(r))).then(refresh),
+      });
     },
   });
+  const move = useMutation({
+    mutationFn: async ({ r, dir }: { r: AutomationRule; dir: -1 | 1 }) => {
+      const other = rules[rules.indexOf(r) + dir];
+      // Swap positions; rules sharing a position are pulled apart by one so the order really changes.
+      const tie = r.position === other.position;
+      const mine = dir < 0 ? other.position : tie ? other.position + 1 : other.position;
+      const theirs = tie ? (dir < 0 ? other.position + 1 : other.position) : r.position;
+      await Promise.all([updateRule(r.id, { position: mine }), updateRule(other.id, { position: theirs })]);
+    },
+    onSuccess: refresh,
+  });
   const test = useMutation({
-    mutationFn: () => testRule({ rule: toBody(draft), ticket_id: Number(ticketNo) }),
+    mutationFn: (d: Draft) => testRule({ rule: toBody(d), ticket_id: Number(ticketNo) }),
     onSuccess: setResult,
   });
-  const edit = (r: AutomationRule) => {
-    if (dirty && !window.confirm("Replace the unsaved changes in the form?")) return;
-    setResult(null);
-    const next: Draft = { id: r.id, name: r.name, trigger: r.trigger, enabled: r.enabled, position: r.position, conditions: r.conditions, actions: r.actions };
-    setBase(JSON.stringify(next));
-    setDraft(next);
-    setTimeout(() => {
-      formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-      nameRef.current?.focus();
-    }, 0);
-  };
-  const onTrigger = (trigger: string) =>
-    set({ trigger, conditions: trigger.startsWith("rmm_alert.") ? draft.conditions : draft.conditions.filter((c) => c.field !== "alert_severity") });
-  const onArchive = () => {
-    if (draft.id != null && window.confirm(`Archive the rule "${draft.name}"? It stops running and is hidden from this list.`)) archive.mutate(draft.id);
-  };
-  const badCondition = draft.conditions.findIndex((c) => !conditionReady(c));
-  const badAction = draft.actions.findIndex((a) => !actionReady(a));
-  const unmet =
-    draft.name.trim().length === 0 ? "Enter a name"
-    : draft.actions.length === 0 ? "Add at least one action"
-    : badCondition >= 0 ? `Choose a value for condition ${badCondition + 1}`
-    : badAction >= 0 ? `Finish action ${badAction + 1}`
-    : null;
+  const rowState = (id: number): SaveState =>
+    toggle.variables?.id !== id ? "idle" : toggle.isPending ? "saving" : toggle.isError ? "error" : toggle.isSuccess ? "saved" : "idle";
+  const onTrigger = (d: Draft, trigger: string) =>
+    set({ trigger, conditions: trigger.startsWith("rmm_alert.") ? d.conditions : d.conditions.filter((c) => c.field !== "alert_severity") });
+
+  let unmet: string | null = null;
+  if (draft) {
+    const badCondition = draft.conditions.findIndex((c) => !conditionReady(c));
+    const badAction = draft.actions.findIndex((a) => !actionReady(a));
+    unmet =
+      draft.name.trim().length === 0 ? "Enter a name"
+      : draft.actions.length === 0 ? "Add at least one action"
+      : badCondition >= 0 ? `Choose a value for condition ${badCondition + 1}`
+      : badAction >= 0 ? `Finish action ${badAction + 1}`
+      : null;
+  }
   const ready = unmet === null;
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Automation</h1>
-      <p className="text-sm text-slate-600">
-        Rules do routine work for you: when something happens and every condition is true, they assign, re-queue, escalate, notify, call a webhook
-        or open a related ticket. Rules never trigger other rules, and a rule that fires more than 200 times in an hour is switched off.
-      </p>
-      <Card title="Rules">
-        <ErrorMsg error={list.error ?? toggle.error} />
-        <ul className="space-y-3">
-          {list.data?.map((r) => (
-            <li key={r.id} aria-current={draft.id === r.id ? "true" : undefined} className={`rounded border p-3 ${draft.id === r.id ? "border-blue-500 bg-blue-50" : "border-slate-200"}`}>
-              <div className="flex flex-wrap items-center gap-3">
-                <strong>{r.name}</strong>
-                <span className="text-sm text-slate-500">{triggerLabel(r.trigger)}</span>
-                <span className="text-sm">Fired {r.fire_count} {r.fire_count === 1 ? "time" : "times"}</span>
-                <span className="text-xs text-slate-500">Last fired: {fmt(r.last_fired_at)}</span>
-                <label className="ml-auto flex items-center gap-1 text-sm">
-                  <input type="checkbox" checked={r.enabled} disabled={toggle.isPending} onChange={() => toggle.mutate(r)} aria-label={`Enabled ${r.name}`} />
+      <PageHeader
+        title="Automation"
+        subtitle="Rules do routine work for you: when something happens and every condition is true, they assign, re-queue, escalate, notify, call a webhook or open a related ticket. Rules never trigger other rules, and a rule that fires more than 200 times in an hour is switched off."
+        actions={<Button onClick={() => request(blank(nextPosition))}>New rule</Button>}
+      />
+      <ErrorMsg error={list.error ?? toggle.error ?? archive.error ?? move.error} />
+      {draft && (
+        <Panel key={draft.id ?? "new"} title={draft.id == null ? "New rule" : `Edit rule: ${draft.name}`} onClose={() => request(null)}>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(draft); }}>
+            {pending && (
+              // Escape cancels the question only; it must not also reach the panel and close it.
+              <div onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}>
+                <ConfirmInline
+                  danger
+                  prompt={`Discard unsaved changes to ${draft.name ? `"${draft.name}"` : "this rule"}?`}
+                  confirmLabel="Discard changes"
+                  onConfirm={() => show(pending.next)}
+                  onCancel={() => setPending(null)}
+                />
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Name"><input className={inputCls} required maxLength={100} value={draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+              <Field label="When">
+                <select className={inputCls} value={draft.trigger} onChange={(e) => onTrigger(draft, e.target.value)}>
+                  {TRIGGERS.map(([k, text]) => <option key={k} value={k}>{text}</option>)}
+                </select>
+              </Field>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-sm font-medium">Only if all of these are true</legend>
+              {draft.conditions.map((c, i) => (
+                <ConditionRow
+                  key={i} c={c} i={i} trigger={draft.trigger} opts={byKind}
+                  onChange={(nc) => set({ conditions: draft.conditions.map((x, j) => (j === i ? nc : x)) })}
+                  onRemove={() => set({ conditions: draft.conditions.filter((_, j) => j !== i) })}
+                />
+              ))}
+              {draft.conditions.length === 0 && <p className="text-sm text-slate-500">No conditions: the rule applies every time.</p>}
+              <Button type="button" variant="secondary" onClick={() => set({ conditions: [...draft.conditions, { field: "queue_id", op: "eq", value: "" }] })}>Add condition</Button>
+            </fieldset>
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-sm font-medium">Then do</legend>
+              {draft.actions.map((a, i) => (
+                <ActionRow
+                  key={i} a={a} i={i} opts={byKind} endpoints={endpoints}
+                  onChange={(na) => set({ actions: draft.actions.map((x, j) => (j === i ? na : x)) })}
+                  onRemove={() => set({ actions: draft.actions.filter((_, j) => j !== i) })}
+                />
+              ))}
+              <Button type="button" variant="secondary" onClick={() => set({ actions: [...draft.actions, { type: "escalate" }] })}>Add action</Button>
+            </fieldset>
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <label className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
                   Enabled
                 </label>
+                {draft.id == null && !draft.enabled && <p className="text-xs text-slate-500">Try Test rule before enabling.</p>}
               </div>
-              {r.disabled_reason && (
-                <p role="alert" className="mt-1 rounded bg-amber-50 px-3 py-1 text-sm text-amber-800">Switched off: {r.disabled_reason}</p>
-              )}
-              <div className="mt-2 flex gap-2">
-                <Button type="button" variant="secondary" onClick={() => edit(r)} aria-label={`Edit ${r.name}`}>Edit</Button>
-                <Button type="button" variant="secondary" onClick={() => setHistory(history === r.id ? null : r.id)} aria-label={`History for ${r.name}`}>
-                  {history === r.id ? "Hide history" : "History"}
-                </Button>
+              <div className="ml-auto flex items-end gap-2">
+                <Field label="Test against ticket #">
+                  <input className={`${inputCls} w-32`} inputMode="numeric" value={ticketNo} onChange={(e) => setTicketNo(e.target.value)} />
+                </Field>
+                <Button type="button" variant="secondary" disabled={!ready || !/^\d+$/.test(ticketNo) || test.isPending} onClick={() => test.mutate(draft)}>Test rule</Button>
               </div>
-              {history === r.id && <History rule={r} />}
-            </li>
-          ))}
-          {list.data?.length === 0 && <li className="text-sm text-slate-500">No rules yet.</li>}
-        </ul>
-      </Card>
-      <div ref={formRef}>
-      <Card title={draft.id == null ? "New rule" : `Edit rule: ${draft.name}`}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Name"><input ref={nameRef} className={inputCls} required maxLength={100} value={draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-            <Field label="When">
-              <select className={inputCls} value={draft.trigger} onChange={(e) => onTrigger(e.target.value)}>
-                {TRIGGERS.map(([k, text]) => <option key={k} value={k}>{text}</option>)}
-              </select>
-            </Field>
-            <Field label="Order (lower runs first)">
-              <input className={inputCls} type="number" min={0} max={10000} value={draft.position} onChange={(e) => set({ position: Number(e.target.value) })} />
-            </Field>
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">Only if all of these are true</legend>
-            {draft.conditions.map((c, i) => (
-              <ConditionRow
-                key={i} c={c} i={i} trigger={draft.trigger} opts={byKind}
-                onChange={(nc) => set({ conditions: draft.conditions.map((x, j) => (j === i ? nc : x)) })}
-                onRemove={() => set({ conditions: draft.conditions.filter((_, j) => j !== i) })}
-              />
-            ))}
-            {draft.conditions.length === 0 && <p className="text-sm text-slate-500">No conditions: the rule applies every time.</p>}
-            <Button type="button" variant="secondary" onClick={() => set({ conditions: [...draft.conditions, { field: "queue_id", op: "eq", value: "" }] })}>Add condition</Button>
-          </fieldset>
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">Then do</legend>
-            {draft.actions.map((a, i) => (
-              <ActionRow
-                key={i} a={a} i={i} opts={byKind} endpoints={endpoints}
-                onChange={(na) => set({ actions: draft.actions.map((x, j) => (j === i ? na : x)) })}
-                onRemove={() => set({ actions: draft.actions.filter((_, j) => j !== i) })}
-              />
-            ))}
-            <Button type="button" variant="secondary" onClick={() => set({ actions: [...draft.actions, { type: "escalate" }] })}>Add action</Button>
-          </fieldset>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-              Enabled
-            </label>
-            <div className="ml-auto flex items-end gap-2">
-              <Field label="Test against ticket #">
-                <input className={`${inputCls} w-32`} inputMode="numeric" value={ticketNo} onChange={(e) => setTicketNo(e.target.value)} />
-              </Field>
-              <Button type="button" variant="secondary" disabled={!ready || !/^\d+$/.test(ticketNo) || test.isPending} onClick={() => test.mutate()}>Test rule</Button>
             </div>
-          </div>
-          <ErrorMsg error={test.error} />
-          {result && <TestResult r={result} />}
-          <ErrorMsg error={save.error ?? archive.error} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={!ready || save.isPending}>Save rule</Button>
-            {unmet && <span className="self-center text-sm text-slate-600">{unmet} to save.</span>}
-            {draft.id != null && <Button type="button" variant="danger" onClick={onArchive}>Archive rule</Button>}
-            {draft.id != null && <Button type="button" variant="secondary" onClick={resetDraft}>Cancel</Button>}
-          </div>
-        </form>
-      </Card>
-      </div>
+            <ErrorMsg error={test.error} />
+            {result && <TestResult r={result} />}
+            <ErrorMsg error={save.error} />
+            <div className="flex gap-2">
+              <Button type="submit" disabled={!ready || save.isPending}>Save rule</Button>
+              {unmet && <span className="self-center text-sm text-slate-600">{unmet} to save.</span>}
+            </div>
+          </form>
+        </Panel>
+      )}
+      {list.isLoading && <Skeleton />}
+      {list.data?.length === 0 && <EmptyState message="No rules yet." action={<Button onClick={() => request(blank(nextPosition))}>New rule</Button>} />}
+      <ul className="space-y-3">
+        {rules.map((r, i) => (
+          <li key={r.id} aria-current={draft?.id === r.id ? "true" : undefined} className={`rounded-xl border bg-surface p-3 ${draft?.id === r.id ? "border-blue-500" : "border-slate-200"}`}>
+            <div className="flex flex-wrap items-center gap-3">
+              <strong>{r.name}</strong>
+              <span className="text-sm text-slate-500">{triggerLabel(r.trigger)}</span>
+              <span className="text-sm">{r.fire_count === 0 ? "Never fired" : `Fired ${r.fire_count} ${r.fire_count === 1 ? "time" : "times"}`}</span>
+              <span className="ml-auto flex items-center gap-2">
+                <SaveStatus state={rowState(r.id)} error={toggle.error} />
+                <label className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" role="switch" checked={r.enabled} disabled={toggle.isPending} onChange={() => toggle.mutate(r)} aria-label={`Enabled ${r.name}`} />
+                  Enabled
+                </label>
+                <Button type="button" variant="secondary" onClick={() => request(asDraft(r))} aria-label={`Edit ${r.name}`}>Edit</Button>
+                <RowMenu label={`Actions for ${r.name}`}>
+                  {(close) => (
+                    <>
+                      <button type="button" role="menuitem" className={itemCls} onClick={() => { setHistory(history === r.id ? null : r.id); close(); }}>{history === r.id ? "Hide history" : "History"}</button>
+                      <button type="button" role="menuitem" className={itemCls} disabled={i === 0} onClick={() => { move.mutate({ r, dir: -1 }); close(); }}>Move up</button>
+                      <button type="button" role="menuitem" className={itemCls} disabled={i === rules.length - 1} onClick={() => { move.mutate({ r, dir: 1 }); close(); }}>Move down</button>
+                      <button type="button" role="menuitem" className={itemCls} onClick={() => { archive.mutate(r); close(); }}>Archive</button>
+                    </>
+                  )}
+                </RowMenu>
+              </span>
+            </div>
+            <p className="mt-1 truncate text-sm text-slate-600">{summarize(r, byKind, endpoints)}</p>
+            {r.disabled_reason && (
+              <p role="alert" className="mt-1 rounded bg-amber-50 px-3 py-1 text-sm text-amber-800">Switched off: {r.disabled_reason}</p>
+            )}
+            {history === r.id && <History rule={r} />}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

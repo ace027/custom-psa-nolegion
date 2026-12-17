@@ -135,3 +135,35 @@ describe("settings: holidays and email automation (slice B)", () => {
     expect(JSON.parse(bodies[0])).toEqual({ on_date: "2026-07-04", name: "Independence Day", open_minute: null, close_minute: null });
   });
 });
+
+describe("users page", () => {
+  const admin = { ...me, id: 1, role: "admin", permissions: [...me.permissions, "user:manage"] };
+  const staff = [
+    { id: 1, email: "una@example.com", display_name: "Una User", role: "admin", is_active: true, last_login_at: null, cost_rate_cents: null },
+    { id: 2, email: "bo@example.com", display_name: "Bo Billing", role: "billing", is_active: true, last_login_at: null, cost_rate_cents: 4500 },
+  ];
+  const open = (calls: string[]) =>
+    run("/admin/users", { ...base, "/api/v1/auth/me": json(admin), "/api/v1/users": json(staff), "/api/v1/users/2": () => new Response("{}") }, calls);
+
+  it("shows role labels, cost rate and gives your own row no actions", async () => {
+    open([]);
+    expect(await screen.findByText("Bo Billing")).toBeInTheDocument();
+    expect(screen.getByText("$45.00 / h")).toBeInTheDocument();
+    expect(screen.getByText("Not set")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Billing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions for Bo Billing" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for Una User" })).toBeNull();
+  });
+
+  it("changes a role only after a confirm that names the effect", async () => {
+    const calls: string[] = [];
+    open(calls);
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Bo Billing" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change role" }));
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "tech" } });
+    expect(screen.getByText("Make Bo Billing a Tech?")).toBeInTheDocument();
+    expect(calls.some((c) => c.startsWith("PATCH"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+    await waitFor(() => expect(calls).toContain("PATCH /api/v1/users/2"));
+  });
+});

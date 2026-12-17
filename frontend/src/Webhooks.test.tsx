@@ -36,7 +36,8 @@ describe("webhooks page", () => {
     go("/webhooks", "admin", ADMIN, { "/api/v1/webhooks": json([hook({ consecutive_failures: 2 })]) });
     expect(await screen.findByText("Ops channel")).toBeInTheDocument();
     expect(screen.getByText("https://hooks.example.com/workflows/…")).toBeInTheDocument();
-    expect(screen.getAllByText("Microsoft Teams").length).toBeGreaterThan(1); // row label and the type option
+    expect(screen.getByText("Microsoft Teams")).toBeInTheDocument();
+    expect(screen.getByText("Last success: Never sent")).toBeInTheDocument();
     expect(screen.getByText("2 failed in a row")).toBeInTheDocument();
     expect(screen.getByText(/A ticket is created; A ticket breaches its SLA/)).toBeInTheDocument();
   });
@@ -51,10 +52,12 @@ describe("webhooks page", () => {
       "/api/v1/webhooks": json([]),
       "POST /api/v1/webhooks": json({ endpoint: hook(), secret: "SIGNSECRETSIGNSECRETSIGNSECRET" }, 201),
     });
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add webhook" }))[0]);
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ops channel" } });
     fireEvent.change(screen.getByLabelText("Type"), { target: { value: "teams" } });
     fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://hooks.example.com/x" } });
     expect(screen.getByRole("button", { name: "Add webhook" })).toBeDisabled();
+    expect(screen.getByText("Name, URL and at least one event")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("A ticket is created"));
     fireEvent.click(screen.getByRole("button", { name: "Add webhook" }));
     expect(await screen.findByDisplayValue("SIGNSECRETSIGNSECRETSIGNSECRET")).toHaveAttribute("readonly");
@@ -72,6 +75,25 @@ describe("webhooks page", () => {
     });
     fireEvent.click(await screen.findByLabelText("Enabled Ops channel"));
     await waitFor(() => expect(calls.some((c) => c.startsWith("PATCH /api/v1/webhooks/3 ") && c.includes('"enabled":false'))).toBe(true));
+  });
+
+  it("rotates the secret only after a confirm that mentions 24 hours", async () => {
+    go("/webhooks", "admin", ADMIN, {
+      "/api/v1/webhooks": json([hook()]),
+      "POST /api/v1/webhooks/3/rotate-secret": json({ endpoint: hook(), secret: "NEWSECRETNEWSECRETNEWSECRET" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Rotate secret for Ops channel" }));
+    expect(screen.getByText("Replace the signing secret for Ops channel? The old secret keeps working for 24 hours.")).toBeInTheDocument();
+    expect(calls.some((c) => c.includes("/rotate-secret"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Replace secret" }));
+    expect(await screen.findByDisplayValue("NEWSECRETNEWSECRETNEWSECRET")).toBeInTheDocument();
+    expect(calls.some((c) => c.startsWith("POST /api/v1/webhooks/3/rotate-secret"))).toBe(true);
+  });
+
+  it("offers an empty state with an add action", async () => {
+    go("/webhooks", "admin", ADMIN, { "/api/v1/webhooks": json([]) });
+    expect(await screen.findByText("No webhooks yet.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add webhook" }).length).toBe(2);
   });
 
   it("the test button posts", async () => {
