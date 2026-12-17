@@ -97,6 +97,21 @@ describe("client page", () => {
     expect(tabNames()).toEqual(["Overview", "Devices", "Billing", "Sales", "Settings"]);
   });
 
+  it("shows the Hudu articles card on Overview with ticket:read only", async () => {
+    const hudu = { "/api/v1/organizations/12/hudu-articles": json({ configured: true, hudu_url: "https://hudu.example.com/c/12", articles: [], error: null }) };
+    detail(["org:read", "ticket:read"], "/organizations/12", org(), [], hudu);
+    expect(await screen.findByText("Hudu articles")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Open in Hudu ↗" })).toHaveAttribute("href", "https://hudu.example.com/c/12");
+  });
+
+  it("hides the Hudu articles card without ticket:read", async () => {
+    const calls: string[] = [];
+    detail(["org:read"], "/organizations/12", org(), calls);
+    await screen.findByText("Contacts");
+    expect(screen.queryByText("Hudu articles")).toBeNull();
+    expect(calls.some((c) => c.includes("hudu-articles"))).toBe(false);
+  });
+
   it("falls back to Overview for a tab the user may not open", async () => {
     detail(["org:read"], "/organizations/12?tab=billing");
     expect(await screen.findByText("Contacts")).toBeInTheDocument();

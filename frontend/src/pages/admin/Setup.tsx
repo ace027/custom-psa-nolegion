@@ -1,7 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, OnboardingConnected, OnboardingCreated, OnboardingStatus, OnboardingStep, api } from "../../api";
+import ConfirmInline from "../../components/ConfirmInline";
+import PageHeader from "../../components/PageHeader";
+import { EmptyState } from "../../components/States";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 
 const BASE = "/onboarding";
@@ -98,23 +101,28 @@ export default function Setup() {
     mutationFn: () => api<{ url: string }>(`${BASE}/consent/start`),
     onSuccess: (r) => { window.location.assign(r.url); },
   });
+  const [confirming, setConfirming] = useState(false);
   const finish = useMutation({ mutationFn: () => api<{ removed_scopes: string[] }>(`${BASE}/finish`, { method: "POST" }) });
 
   if (status.error instanceof ApiError && status.error.status === 404) {
-    return <p className="p-6 text-sm">Setup is not enabled on this install.</p>;
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Setup" />
+        <EmptyState
+          message="Setup is not enabled on this install."
+          action={<Link className="text-blue-700 hover:underline" to="/admin/settings">Go to Settings</Link>}
+        />
+      </div>
+    );
   }
   const steps = status.data?.steps ?? [];
   const by = (s: OnboardingStep["step"]) => steps.find((x) => x.step === s);
   const restart = steps.some((s) => s.status === "restart_needed");
   const refetch = () => void status.refetch();
-  const confirmFinish = () => {
-    if (window.confirm("This removes the setup permission from your account. You can grant it again later.")) finish.mutate();
-  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Setup</h1>
-      <p className="text-sm text-slate-600">Secrets are stored in Azure Key Vault and are never shown.</p>
+      <PageHeader title="Setup" subtitle="Secrets are stored in Azure Key Vault and are never shown." />
       <ErrorMsg error={status.error} />
       <Step n={1} title="Staff sign-in" status={by("staff_sso")}>
         <p className="text-sm">You are signed in, so staff sign-in works.</p>
@@ -146,7 +154,17 @@ export default function Setup() {
         {finish.isSuccess ? (
           <p role="status" className="text-sm text-green-800">Setup is finished. The setup permission was removed.</p>
         ) : (
-          <Button variant="danger" disabled={finish.isPending} onClick={confirmFinish}>Finish</Button>
+          confirming ? (
+          <ConfirmInline
+            danger
+            prompt="Finish setup? Your account loses the setup permission. An admin can grant it again."
+            confirmLabel="Finish setup"
+            onConfirm={() => { setConfirming(false); finish.mutate(); }}
+            onCancel={() => setConfirming(false)}
+          />
+        ) : (
+          <Button variant="danger" disabled={finish.isPending} onClick={() => setConfirming(true)}>Finish</Button>
+        )
         )}
         <ErrorMsg error={finish.error} />
       </Step>

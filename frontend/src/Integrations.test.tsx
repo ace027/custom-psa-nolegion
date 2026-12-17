@@ -32,32 +32,43 @@ beforeEach(() => { calls = []; });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("integrations", () => {
-  it("shows status and never any credential, and tests the connection", async () => {
+  it("shows one card per system with a status, and tests the connection", async () => {
     go("/integrations", "admin", ADMIN, {
       "/api/v1/integrations": json([integ({ status: "error", last_error: "NinjaOne sign-in failed (HTTP 401)" })]),
       "POST /api/v1/integrations/1/test": json({ ok: false, error: "NinjaOne sign-in failed (HTTP 401)" }),
     });
-    expect(await screen.findByText("NinjaOne (NinjaOne)")).toBeInTheDocument();
-    expect(screen.getAllByText(/HTTP 401/)[0]).toBeInTheDocument();
+    expect(await screen.findByText("Error")).toBeInTheDocument();
+    expect(screen.getByText("Not connected")).toBeInTheDocument(); // Hudu
+    expect(screen.queryByText(/vendor/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(screen.getByText(/set /)).toBeInTheDocument();
     expect(screen.queryByDisplayValue(/secret/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     expect(await screen.findByText(/Connection failed/)).toBeInTheDocument();
   });
 
-  it("credential fields are password inputs and are sent only when connecting", async () => {
+  it("secret input is masked until Show, and sent only when connecting", async () => {
     go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]), "POST /api/v1/integrations": json(integ(), 201) });
-    await screen.findByText("Connect a vendor");
+    const buttons = await screen.findAllByRole("button", { name: "Connect" });
+    fireEvent.click(buttons[0]); // NinjaOne
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ninja" } });
     const secret = screen.getByLabelText("Client secret") as HTMLInputElement;
     expect(secret.type).toBe("password");
+    const show = screen.getByRole("button", { name: "Show" });
+    expect(show).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(show);
+    expect(secret.type).toBe("text");
+    expect(show).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(show);
+    expect(secret.type).toBe("password");
     fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "cid" } });
     fireEvent.change(secret, { target: { value: "shh" } });
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const panel = screen.getByRole("region", { name: "Connect NinjaOne" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations ") && c.includes('"client_secret":"shh"'))).toBe(true));
   });
 
-  it("lists vendor clients that still need mapping and maps one", async () => {
+  it("lists clients that still need mapping and maps one", async () => {
     go("/integrations", "admin", ADMIN, {
       "/api/v1/integrations": json([integ()]),
       "/api/v1/integrations/1/clients": json([{ id: 9, external_id: "7", external_name: "Acme", organization_id: null, ignored: false, needs_mapping: true, suggested_organization_id: 3 }]),
@@ -65,6 +76,7 @@ describe("integrations", () => {
       "/api/v1/organizations?limit=200": json({ items: [{ id: 3, name: "Acme Corp", status: "active" }], total: 1, limit: 200, offset: 0 }),
       "PUT /api/v1/integrations/1/clients/9": json({}),
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
     fireEvent.click(await screen.findByRole("button", { name: "Clients and history" }));
     expect(await screen.findByText("1 to map")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use suggested match" }));
@@ -73,7 +85,7 @@ describe("integrations", () => {
 
   it("techs do not get the integrations page", async () => {
     go("/integrations", "tech", TECH, { "/api/v1/tickets": json([]) });
-    await waitFor(() => expect(screen.queryByText("Connect a vendor")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Not connected")).toBeNull());
     expect(screen.queryByRole("link", { name: "Integrations" })).toBeNull();
   });
 });

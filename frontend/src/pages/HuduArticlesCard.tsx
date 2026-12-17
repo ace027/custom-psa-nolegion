@@ -7,19 +7,30 @@ import { Card, ErrorMsg } from "../ui";
 
 const muted = "text-sm text-slate-500";
 
-export default function HuduArticlesCard({ ticketId, isAdmin }: { ticketId: number; isAdmin: boolean }) {
-  const q = useQuery({ queryKey: ["hudu-articles", ticketId], queryFn: () => api<HuduArticles>(`/tickets/${ticketId}/hudu-articles`) });
+const ext = "text-blue-700 hover:underline";
+
+/** Related Hudu articles for a ticket or a client (pass one of ticketId / organizationId). */
+export default function HuduArticlesCard({ ticketId, organizationId, isAdmin }: { ticketId?: number; organizationId?: number; isAdmin: boolean }) {
+  const path = ticketId !== undefined ? `/tickets/${ticketId}/hudu-articles` : `/organizations/${organizationId}/hudu-articles`;
+  const q = useQuery({ queryKey: ["hudu-articles", path], queryFn: () => api<HuduArticles>(path) });
   const d = q.data;
+  // Not connected: techs cannot act on it, so they see nothing; admins get one line.
+  if (d && !d.configured && !isAdmin) return null;
+  const search = d?.hudu_url ? (
+    <a className={ext} href={d.hudu_url} target="_blank" rel="noopener noreferrer">{organizationId !== undefined ? "Open in Hudu ↗" : "Search Hudu ↗"}</a>
+  ) : null;
   return (
-    <Card title="Hudu articles">
+    <Card title="Hudu articles" actions={organizationId !== undefined && d?.configured ? search : undefined}>
       <ErrorMsg error={q.error ?? (d?.error ? `Could not reach Hudu: ${d.error}` : null)} />
       {q.isLoading && <Skeleton lines={2} />}
       {d && !d.configured && (
         <p className={muted}>
-          {isAdmin ? <Link className="text-blue-700 hover:underline" to="/integrations">Connect Hudu on the Integrations page</Link> : "Connect Hudu on the Integrations page"} to see related articles
+          <Link className={ext} to="/admin/integrations">Connect Hudu on the Integrations page</Link> to see related articles
         </p>
       )}
-      {d?.configured && !d.error && d.articles.length === 0 && <p className={muted}>No related Hudu articles</p>}
+      {d?.configured && !d.error && d.articles.length === 0 && (
+        <p className={muted}>No related articles.{d.hudu_url && <> <a className={ext} href={d.hudu_url} target="_blank" rel="noopener noreferrer">Search Hudu ↗</a></>}</p>
+      )}
       <ul className="divide-y divide-slate-100 text-sm">
         {d?.articles.slice(0, 5).map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">

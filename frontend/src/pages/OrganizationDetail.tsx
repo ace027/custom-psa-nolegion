@@ -12,6 +12,7 @@ import { useToast } from "../components/Toast";
 import usePhone from "../components/usePhone";
 import useUrlState from "../components/useUrlState";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+import HuduArticlesCard from "./HuduArticlesCard";
 import OrgAssetsCard from "./OrgAssetsCard";
 import OrgBillingCard from "./OrgBillingCard";
 import OrgInventoryCard from "./OrgInventoryCard";
@@ -106,6 +107,7 @@ export default function OrganizationDetail() {
           <ContactsCard contacts={contacts.data ?? []} sites={sites.data ?? []} loading={contacts.isLoading} canWrite={canWrite} onDone={refresh} />
           <SitesCard sites={sites.data ?? []} loading={sites.isLoading} canWrite={canWrite} onDone={refresh} />
           {can(me, "ticket:read") && <OrgProjectsCard orgId={o.id} />}
+          {can(me, "ticket:read") && <HuduArticlesCard organizationId={o.id} isAdmin={can(me, "integration:manage")} />}
         </>
       )}
       {tab === "devices" && <OrgAssetsCard org={o} />}

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 
-const me = { id: 1, email: "tech@example.com", display_name: "Tess Tech", role: "tech", permissions: ["org:read", "ticket:read"], notify_assigned: true, notify_sla: true, notify_reply: false };
+const me = { id: 1, email: "tech@example.com", display_name: "Tess Tech", role: "tech", permissions: ["org:read", "ticket:read"], notify_assigned: true, notify_sla: true, notify_reply: false, staff_emails_enabled: true };
+
+afterEach(() => vi.unstubAllGlobals());
 
 it("lets a user turn their own notification emails on and off", async () => {
   const calls: string[] = [];
@@ -18,5 +20,15 @@ it("lets a user turn their own notification emails on and off", async () => {
   expect(box).not.toBeChecked();
   fireEvent.click(box);
   await waitFor(() => expect(calls.some((c) => c.startsWith("PATCH /api/v1/auth/me/notifications") && c.includes('"notify_reply":true'))).toBe(true));
-  vi.unstubAllGlobals();
+  expect(await screen.findByText("Saved")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "My profile" })).toBeInTheDocument();
+  expect(screen.getByText("Tess Tech · tech@example.com · Tech")).toBeInTheDocument();
+  expect(screen.queryByText("Your admin has turned staff emails off.")).toBeNull();
+});
+
+it("shows an amber line when the company has staff emails off", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...me, staff_emails_enabled: false }), { status: 200 }))));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={["/profile"]}><App /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("Your admin has turned staff emails off.")).toBeInTheDocument();
 });

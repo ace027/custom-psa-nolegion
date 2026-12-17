@@ -6,7 +6,7 @@ import App from "../../App";
 import { visibleItems } from "../../nav/navConfig";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
-const me = (role: string) => ({ id: 1, email: "u@example.com", display_name: "Una", role, permissions: role === "admin" ? ["config:manage", "user:manage"] : ["config:manage"] });
+const me = (role: string) => ({ id: 1, email: "u@example.com", display_name: "Una", role, permissions: role === "admin" ? ["config:manage", "user:manage"] : ["config:manage"], onboarding_enabled: true });
 const STATUS = {
   steps: [
     { step: "staff_sso", status: "ok", message: "Staff sign-in works" },
@@ -41,6 +41,8 @@ describe("setup wizard", () => {
   it("says setup is off when status is 404", async () => {
     go({});
     expect(await screen.findByText("Setup is not enabled on this install.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Setup" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Settings" })).toHaveAttribute("href", "/admin/settings");
   });
 
   it("shows a retry message after a consent error", async () => {
@@ -70,13 +72,16 @@ describe("setup wizard", () => {
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 
-  it("asks before finishing", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("asks inline before finishing", async () => {
     go({ "/api/v1/onboarding/status": json(STATUS), "POST /api/v1/onboarding/finish": json({ removed_scopes: [] }) });
     await screen.findAllByText("Staff sign-in works");
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    expect(confirm).toHaveBeenCalledWith("This removes the setup permission from your account. You can grant it again later.");
+    expect(screen.getByText("Finish setup? Your account loses the setup permission. An admin can grant it again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(calls).not.toContain("POST /api/v1/onboarding/finish");
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish setup" }));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/onboarding/finish"));
   });
 
   it("keeps non-admins out", async () => {
