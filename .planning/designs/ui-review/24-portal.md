@@ -63,7 +63,7 @@ Severity:
   - **B.** One format that is the visitor's browser format but without seconds, the same on every page ("12/17/2026, 2:31 AM"). Trade-off: familiar to each client, and different from the staff app and the invoice PDFs.
 - **I5.** **A (Recommended).** Use `Skeleton` while loading and `EmptyState` when empty (C4 A), and show an `ErrorState` with "Try again" on failure. Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A (PageHeader on every page), I2 A (sun/moon 'Theme' icon button, in the ⋯ menu on phones), I3 A (one header row with ⋯ menu for Sign out and Theme; sections as one full-width select on phones; 44 px targets), I4 A (staff-app formats C9/B6, in the company's time zone; zone named only when the visitor's differs), I5 A (Skeleton, EmptyState, ErrorState with Try again).
 
 ## Sign-in (/portal)
 
@@ -94,7 +94,7 @@ Severity:
 - **I3.** **A (Recommended).** After sending: "We sent a link to dana@… . It works once and expires in 15 minutes." (the real lifetime from the server's setting). The button changes to "Send another link" and stays disabled for 30 seconds. Trade-off: a small cooldown is new behaviour on the client side only. The lifetime wording depends on the owner's answer in Out of scope.
 - **I4.** **A (Recommended).** Hide the theme switch here (follow the device), and reword the notice to "We could not sign you in with Microsoft. Use an email link instead, or contact your IT provider." Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 B (show the company name above the card; added to the public login-options response), I2 A, I3 A ('It works once and expires in 15 minutes' from the server setting; 'Send another link'; the server already caps 3 links per contact per hour), I4 A.
 
 ## Tickets (/portal/tickets)
 
@@ -132,7 +132,7 @@ Severity:
 - **I5.** **A (Recommended).** When the contact can see company tickets, add a "Requested by" column (first name and initial); otherwise show nothing. Trade-off: none. Needs the owner's answer on who may see which tickets (Out of scope).
 - **I6.** **A (Recommended).** `ErrorState` wording in plain English ("We could not send your request. Check your connection and try again.") that keeps what the client typed, and "Opening…" on the button while sending (C4, C6). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A (list first; 'New ticket' opens a panel, button 'Open ticket'), I2-I3 A (DataTable, cards on phones, 'Last updated', 'Show closed' off by default; client status names mapped by behaviour: New, In progress, Waiting for you, Resolved, Closed), I4 A (CSV in ⋯), I5 A ('Requested by' only for contacts who see company tickets), I6 A.
 
 ## Ticket detail (/portal/tickets/:id)
 
@@ -168,7 +168,7 @@ Severity:
 - **I5.** **A (Recommended).** The button is always enabled and a required-field message appears under the box if it is empty (C6 A). After sending, a `Toast` says "Reply sent", and the new note is highlighted. Trade-off: none.
 - **I6.** **A (Recommended).** Hide any custom field whose value is empty, and show true or false as "Yes" or "No" (already done). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A (reply box with 'Attach a file' inside, then the files list), I2 A (labels 'You' and '<first name> (Support team)'; staff full names never shown), I3 A (status through the client status map), I4 A, I5 A, I6 A. On a closed ticket the reply box stays with the hint 'Replying reopens this ticket.' and attaching is allowed on that reply.
 
 ## Appointments (/portal/appointments)
 
@@ -199,7 +199,7 @@ Severity:
 - **I3.** **A (Recommended).** Each row is a card on phones (C7 A): the day and time range first, then "Technician: Terry", then the ticket link. If a number is missing, show "Ticket #" with the ticket's subject. Trade-off: none.
 - **I4.** **A (Recommended).** Follow C4 A.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A, I2 A (times in the company's zone, zone named only when the visitor's differs), I3 A, I4 A.
 
 ## Invoices (/portal/invoices)
 
@@ -237,7 +237,7 @@ Severity:
 - **I6 B.** Show a "No access" page at the same address with a link to Tickets. Trade-off: clearer, and a second page to maintain.
 - **I6 C.** Keep it silent, as today. Trade-off: no change, and the confusion stays.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1-I3 A with B's 'Balance due' line above the list (badges Unpaid / Partly paid / Paid with an 'Overdue n d' flag beside, cards on phones), I4 A, I5 A, I6 A (keep the redirect and show the toast).
 
 ## Invoice detail (/portal/invoices/:id)
 
@@ -269,7 +269,7 @@ Severity:
 - **I4.** **A (Recommended).** Follow P1 (the shared download helper, with an inline error). Trade-off: see P1.
 - **I5.** **A (Recommended).** `DataTable` with a sticky Description column and a scroll shadow (C2 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A, I2 A (summary strip with payments received; the server adds payments to the portal invoice response), I3 A, I4 A, I5 A. Invoices stay read-only; the page shows 'Questions about this invoice? Contact us' with the support contact.
 
 ## Devices (/portal/devices)
 
@@ -304,7 +304,7 @@ Severity:
 - **I5.** **A (Recommended).** Type through a label map ("Computer", "Network device", "Server") (S3 A), dates "11 Jan 2027" (B6 A). Trade-off: none.
 - **I6.** **A (Recommended).** A short line under the table: "Warranty ended or ending soon? Contact us and we will help you renew." with the provider's contact if the owner supplies one (Out of scope). Trade-off: a line of copy for the owner to agree.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1-I2 A (tiles and bar with a legend, sentence dropped), I3 A, I4 A, I5 A, I6 A (the line uses the new support email and phone).
 
 ## My details (/portal/me)
 
@@ -335,7 +335,7 @@ Severity:
 - **I3.** **A (Recommended).** Follow A1 and C6 A: "Save" always visible and disabled until something changes, with `SaveStatus` ("Saved" or "Could not save") beside it. Trade-off: none.
 - **I4.** **A (Recommended).** `PageHeader` "My details", with the form in a card sized to the form (shell I1 A). Trade-off: none.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** I1 A (new 'Support email' and 'Support phone' in Settings › General company details, shown here, in a portal footer and on Devices), I2 A, I3 A, I4 A.
 
 ## P1. Downloads (proposed here, agreed before the pages)
 
@@ -350,7 +350,7 @@ The plain links leave the portal on failure and show the server's raw error. The
 - **A (Recommended).** One download pattern. Files that belong to the page's main purpose (an invoice's PDF, the account statement) are a secondary button in the `PageHeader` actions, with the format in the label ("Download PDF"). Exports (CSV) move into a "⋯" menu on the list. Every download goes through the portal's helper: the button shows "Preparing…" while it works, and an inline message with "Try again" appears under the header if it fails. Trade-off: the PDF links move onto the helper, and the CSV exports are one tap further away.
 - **B.** As A, but every file stays a text link in its card header, as now, and only the failure handling is shared. Trade-off: smallest change, and the headers still wrap at 390 px.
 
-**Agreed:** _To be agreed with the owner._
+**Agreed (2026-12-17):** A.
 
 ## Out of scope: needs a separate decision
 
@@ -377,3 +377,14 @@ These are about what a client may see or do, figures that need a second look, an
 - **Session length and Sign out.** There is no "Sign out everywhere", no session timeout notice, and nothing tells the client how long they stay signed in. Is that wanted?
 - **Microsoft sign-in.** Judged from the code only. The denied notice tells the client to "ask your IT contact", and the confirm notice says a link was emailed. Both are about account linking, which is a security question. The owner decides the wording with whoever runs sign-in.
 - **Email content.** The sign-in email and the ticket emails that bring a client to the portal are not part of this review.
+
+**Owner decisions (2026-12-17):**
+1. Which tickets a contact sees stays the per-contact "company tickets" switch staff set; the portal shows "Requested by" when it is on.
+2. Staff appear to clients as "<first name> (Support team)"; full names are never shown.
+3. Client status names come from each status's behaviour (New, In progress, Waiting for you, Resolved, Closed), never the internal name.
+4. Invoices stay read-only (no pay or ask action now); the page points to the support contact.
+5. Limited contacts reaching Invoices or Devices see a toast: "You do not have access to invoices. Ask your account contact if you need it." (devices wording to match).
+6. New company settings "Support email" and "Support phone" feed the portal footer, My details, Devices and Invoice detail; the company name and support contact are added to the public login-options response.
+7. All portal dates and times use the company's time zone; the zone is named only when the visitor's differs.
+8. Sign-in link lifetime (15 min) and the existing 3-per-hour cap stay; the page states the lifetime. A client reply keeps reopening a closed ticket and the page says so.
+9. Session length, sign-out-everywhere and email content are not changed in this phase.
