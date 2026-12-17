@@ -187,15 +187,15 @@ def test_existing_key_with_audit_read_is_refused(mk, owner):
     assert bearer(made["token"]).get("/api/v1/audit").status_code == 403
 
 
-def test_users_list_cost_rate_only_for_user_manage(admin, login):
+def test_cost_rates_list_is_admin_only(admin, login, mk):
     me = admin.get("/api/v1/users").json()[0]["id"]
     assert (
         admin.put(f"/api/v1/users/{me}/cost-rate", json={"cost_rate_cents": 4200}).status_code
         == 200
     )
-    assert (
-        next(u for u in admin.get("/api/v1/users").json() if u["id"] == me)["cost_rate_cents"]
-        == 4200
-    )
-    tech = login("tech")
-    assert all(u["cost_rate_cents"] is None for u in tech.get("/api/v1/users").json())
+    rates = admin.get("/api/v1/users/cost-rates").json()
+    assert next(r for r in rates if r["user_id"] == me)["cost_rate_cents"] == 4200
+    for role in ("tech", "billing", "manager"):
+        assert login(role).get("/api/v1/users/cost-rates").status_code == 403
+    key = mk(("user:read",))
+    assert bearer(key["token"]).get("/api/v1/users/cost-rates").status_code == 403

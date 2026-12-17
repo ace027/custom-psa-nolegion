@@ -14,7 +14,7 @@ Roles and what they may do live in one place, `backend/app/permissions.py` (`MAT
 | --- | --- | --- |
 | Cancel a project (`POST /projects/{id}/status` with `cancelled`) | `project:cancel` | admin |
 
-Project money (`budget_cents`, `fixed_fee_cents`, and in the budget `cost_at_rates_cents`, `billed_cents`, `remaining_cents`) needs `invoice:read`; other roles get `null` there but still see hours. Setting a billing field needs `billing:write`. `GET /users` shows `cost_rate_cents` only to callers with `user:manage`.
+Project money (`budget_cents`, `fixed_fee_cents`, and in the budget `cost_at_rates_cents`, `billed_cents`, `remaining_cents`) needs `invoice:read`; other roles get `null` there but still see hours. Setting a billing field needs `billing:write`. Cost rates are only on the admin endpoints (`GET /users/cost-rates`, `GET|PUT /users/{id}/cost-rate`, `user:manage`); `GET /users` never carries them.
 
 ## Finance data shown outside billing
 Agreement prices and the amount of a renewal opportunity (copied from the agreement) need `invoice:read` (admin, manager, billing). Other roles get `null` for those amounts, and the CRM forecast leaves withheld renewal amounts out of its money totals. See CRM.md.

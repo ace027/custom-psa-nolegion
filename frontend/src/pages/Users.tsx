@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
-import { ROLES, ROLE_HELP, Role, UserListItem, api, getCostRate, putCostRate } from "../api";
+import { ROLES, ROLE_HELP, Role, User, UserListItem, api, getCostRate, getCostRates, putCostRate } from "../api";
 import { useMe } from "../auth";
 import ConfirmInline from "../components/ConfirmInline";
 import DataTable, { Column } from "../components/DataTable";
@@ -21,7 +21,15 @@ export default function Users() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const phone = usePhone();
-  const users = useQuery({ queryKey: ["users"], queryFn: () => api<UserListItem[]>("/users") });
+  const users = useQuery({
+    queryKey: ["users"],
+    queryFn: async (): Promise<UserListItem[]> => {
+      // cost rates come from their own admin-only endpoint, never the general users list
+      const [list, rates] = await Promise.all([api<User[]>("/users"), getCostRates()]);
+      const byUser = new Map(rates.map((r) => [r.user_id, r.cost_rate_cents]));
+      return list.map((u) => ({ ...u, cost_rate_cents: byUser.get(u.id) ?? null }));
+    },
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: ["users"] });
   const [adding, setAdding] = useState(false);
   const [act, setAct] = useState<Act | null>(null);

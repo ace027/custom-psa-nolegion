@@ -69,7 +69,7 @@ export interface User extends Omit<Me, "permissions" | "notify_assigned" | "noti
   last_login_at: string | null;
   entra_tenant_id: string | null;
 }
-/** A row of the Users list; null when no cost rate is set. */
+/** A Users page row: a user plus their cost rate from GET /users/cost-rates (null when not set). */
 export interface UserListItem extends User {
   cost_rate_cents: number | null;
 }
@@ -1705,6 +1705,7 @@ export const reportsApi = {
   updateSchedule: (id: number, json: ScheduleInput) => api<ReportSchedule>(`/reports/schedules/${id}`, { method: "PATCH", json }),
   scheduleRuns: (id: number) => api<ScheduleRun[]>(`/reports/schedules/${id}/runs`),
 };
+export const getCostRates = () => api<{ user_id: number; cost_rate_cents: number | null }[]>("/users/cost-rates");
 export const getCostRate = (userId: number) => api<{ user_id: number; cost_rate_cents: number | null }>(`/users/${userId}/cost-rate`);
 export const putCostRate = (userId: number, cost_rate_cents: number | null) =>
   api<{ user_id: number; cost_rate_cents: number | null }>(`/users/${userId}/cost-rate`, { method: "PUT", json: { cost_rate_cents } });

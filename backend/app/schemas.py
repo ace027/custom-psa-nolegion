@@ -204,10 +204,6 @@ class UserOut(ORM):
     entra_tenant_id: str | None = None
 
 
-class UserListOut(UserOut):
-    cost_rate_cents: int | None = None  # only filled for callers with user:manage
-
-
 class MeOut(UserOut):
     permissions: list[str]
     notify_assigned: bool

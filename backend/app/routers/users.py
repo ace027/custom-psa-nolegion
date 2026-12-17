@@ -18,7 +18,6 @@ from app.schemas import (
     ErrorOut,
     Page,
     UserIn,
-    UserListOut,
     UserOut,
     UserPatch,
 )
@@ -27,17 +26,21 @@ router = APIRouter(tags=["users"])
 ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
 
 
-@router.get(
-    "/users",
-    response_model=list[UserListOut],
-    summary="List staff users (cost rate only with user:manage)",
-)
+@router.get("/users", response_model=list[UserOut], summary="List staff users")
 def list_users(ctx: Ctx = require(P.USER_READ)):
-    rows = [UserListOut.model_validate(u) for u in repo.list_users(ctx.db)]
-    if ctx.api_key_id is not None or not P.has_permission(ctx.user.role, P.USER_MANAGE):
-        for r in rows:
-            r.cost_rate_cents = None
-    return rows
+    return repo.list_users(ctx.db)
+
+
+@router.get(
+    "/users/cost-rates",
+    response_model=list[CostRateOut],
+    summary="Every person's hourly internal cost rate in cents (admin only)",
+)
+def list_cost_rates(ctx: Ctx = require(P.USER_MANAGE)):
+    return [
+        CostRateOut(user_id=u.id, cost_rate_cents=u.cost_rate_cents)
+        for u in repo.list_users(ctx.db)
+    ]
 
 
 @router.post(

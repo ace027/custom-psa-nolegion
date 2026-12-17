@@ -143,7 +143,7 @@ describe("users page", () => {
     { id: 2, email: "bo@example.com", display_name: "Bo Billing", role: "billing", is_active: true, last_login_at: null, cost_rate_cents: 4500 },
   ];
   const open = (calls: string[]) =>
-    run("/admin/users", { ...base, "/api/v1/auth/me": json(admin), "/api/v1/users": json(staff), "/api/v1/users/2": () => new Response("{}") }, calls);
+    run("/admin/users", { ...base, "/api/v1/auth/me": json(admin), "/api/v1/users": json(staff), "/api/v1/users/cost-rates": json([{ user_id: 1, cost_rate_cents: null }, { user_id: 2, cost_rate_cents: 4500 }]), "/api/v1/users/2": () => new Response("{}") }, calls);
 
   it("shows role labels, cost rate and gives your own row no actions", async () => {
     open([]);

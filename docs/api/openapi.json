@@ -20246,74 +20246,6 @@
         "title": "UserIn",
         "type": "object"
       },
-      "UserListOut": {
-        "properties": {
-          "cost_rate_cents": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Rate Cents"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "entra_tenant_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entra Tenant Id"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "is_active": {
-            "title": "Is Active",
-            "type": "boolean"
-          },
-          "last_login_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Login At"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "display_name",
-          "role",
-          "is_active",
-          "last_login_at"
-        ],
-        "title": "UserListOut",
-        "type": "object"
-      },
       "UserOut": {
         "properties": {
           "display_name": {
@@ -45734,7 +45666,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/UserListOut"
+                    "$ref": "#/components/schemas/UserOut"
                   },
                   "title": "Response List Users Api V1 Users Get",
                   "type": "array"
@@ -45744,7 +45676,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "List staff users (cost rate only with user:manage)",
+        "summary": "List staff users",
         "tags": [
           "users"
         ]
@@ -45804,6 +45736,31 @@
           }
         },
         "summary": "Pre-provision a staff user (admin only)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/cost-rates": {
+      "get": {
+        "operationId": "list_cost_rates_api_v1_users_cost_rates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CostRateOut"
+                  },
+                  "title": "Response List Cost Rates Api V1 Users Cost Rates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every person's hourly internal cost rate in cents (admin only)",
         "tags": [
           "users"
         ]

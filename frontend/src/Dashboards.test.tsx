@@ -128,6 +128,7 @@ describe("cost rate", () => {
   it("loads and saves cents for an admin", async () => {
     go("/users", "admin", ADMIN, {
       "/api/v1/users": json(users),
+      "/api/v1/users/cost-rates": json([{ user_id: 2, cost_rate_cents: 4500 }]),
       "/api/v1/users/2/cost-rate": json({ user_id: 2, cost_rate_cents: 4500 }),
       "PUT /api/v1/users/2/cost-rate": json({ user_id: 2, cost_rate_cents: 9000 }),
     });
