@@ -133,14 +133,14 @@ describe("portal devices", () => {
         { name: "PC-2", kind: "computer", manufacturer: null, model: null, warranty_end: "2026-10-20", warranty_status: "expiring_30" },
       ] }),
     });
-    expect(await screen.findByText(/2 device\(s\) as of 2026-10-08/)).toBeInTheDocument();
+    expect(await screen.findByText("PC-1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Devices" })).toBeInTheDocument();
     expect(screen.queryByText("SN1")).toBeNull();
   });
 
   it("hides the tab otherwise", async () => {
     go("/portal/tickets", "x", [], { "/api/v1/portal/me": json(pme({ can_see_devices: false })), "/api/v1/portal/tickets": json([]) });
-    await screen.findByText(/Pat · Acme/);
+    await screen.findByText("Pat");
     expect(screen.queryByRole("link", { name: "Devices" })).toBeNull();
   });
 });

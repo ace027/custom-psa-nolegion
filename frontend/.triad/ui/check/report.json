@@ -2,7 +2,7 @@
   "version": 1,
   "status": "ran",
   "routes": [
-    "/projects"
+    "/portal"
   ],
   "widths": [
     1280,
@@ -10,9 +10,9 @@
   ],
   "pages": [
     {
-      "route": "/projects",
+      "route": "/portal",
       "width": 1280,
-      "screenshot": ".triad/ui/check/projects-1280.png",
+      "screenshot": ".triad/ui/check/portal-1280.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -20,7 +20,7 @@
         ],
         "pageErrors": [],
         "failedRequests": [
-          "502 http://127.0.0.1:4173/api/v1/auth/me"
+          "502 http://127.0.0.1:4173/api/v1/portal/me"
         ],
         "overflowX": [],
         "offscreen": [],
@@ -30,14 +30,16 @@
         "unnamed": [],
         "noAlt": [],
         "unlabeled": [],
-        "lowContrast": [],
+        "lowContrast": [
+          "p.rounded-lg.bg-red-50 \"Bad Gateway\" 1.0:1"
+        ],
         "stepErrors": []
       }
     },
     {
-      "route": "/projects",
+      "route": "/portal",
       "width": 390,
-      "screenshot": ".triad/ui/check/projects-390.png",
+      "screenshot": ".triad/ui/check/portal-390.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -45,7 +47,7 @@
         ],
         "pageErrors": [],
         "failedRequests": [
-          "502 http://127.0.0.1:4173/api/v1/auth/me"
+          "502 http://127.0.0.1:4173/api/v1/portal/me"
         ],
         "overflowX": [],
         "offscreen": [],
@@ -55,13 +57,15 @@
         "unnamed": [],
         "noAlt": [],
         "unlabeled": [],
-        "lowContrast": [],
+        "lowContrast": [
+          "p.rounded-lg.bg-red-50 \"Bad Gateway\" 1.0:1"
+        ],
         "stepErrors": []
       }
     }
   ],
   "url": "http://127.0.0.1:4173",
   "installedPlaywright": false,
-  "issues": 4,
-  "createdAt": 1797471053354
+  "issues": 6,
+  "createdAt": 1797477634644
 }
