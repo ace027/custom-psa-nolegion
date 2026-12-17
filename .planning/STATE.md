@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 24 of 13 (executed, pending review)
-- **Status**: Phase 24 complete — all plans executed successfully
-- **Last Activity**: Plan 24-02 execution (2026-12-17)
+- **Phase**: 24 of 13 (complete)
+- **Status**: Phase 24 complete — review passed (1 cycle(s))
+- **Last Activity**: Phase 24 review (2026-12-17)
 
 ## Progress
 ```
@@ -26,7 +26,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 24: UI review: client portal
+All phases complete — project review finished!
 
 ## Phase 1 Results
 (build started 2026-10-09)

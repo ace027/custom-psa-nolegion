@@ -310,4 +310,4 @@
 | 21 | 8 | 8 | Complete |
 | 22 | 8 | 8 | Complete |
 | 23 | 11 | 11 | Complete |
-| 24 | 2 | 2 | Executed |
+| 24 | 2 | 2 | Complete |
