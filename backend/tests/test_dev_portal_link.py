@@ -23,11 +23,16 @@ def tokens(owner):
     return owner.execute(text("SELECT count(*) FROM portal_login_tokens")).scalar_one()
 
 
+def portal_enabled(owner):
+    return owner.execute(text("SELECT portal_enabled FROM settings")).scalar_one()
+
+
 def test_refused_outside_development(org_ctx, owner, env, capsys):
     env(environment="production")
     assert dev_portal_link.main(["pat@acme.com"]) == 2
     assert capsys.readouterr().out == ""
     assert tokens(owner) == 0
+    assert portal_enabled(owner) is False
 
 
 def test_refused_with_dev_login_off(org_ctx, owner, env, capsys):
@@ -35,6 +40,7 @@ def test_refused_with_dev_login_off(org_ctx, owner, env, capsys):
     assert dev_portal_link.main(["pat@acme.com"]) == 2
     assert capsys.readouterr().out == ""
     assert tokens(owner) == 0
+    assert portal_enabled(owner) is False
 
 
 def test_unknown_email_returns_2(org_ctx, owner, env, capsys):
@@ -42,6 +48,25 @@ def test_unknown_email_returns_2(org_ctx, owner, env, capsys):
     assert dev_portal_link.main(["nobody@acme.com"]) == 2
     assert capsys.readouterr().out == ""
     assert tokens(owner) == 0
+    assert portal_enabled(owner) is False
+
+
+def test_archived_contact_returns_2(org_ctx, owner, env, capsys):
+    env()
+    owner.execute(text("UPDATE contacts SET archived_at = now()"))
+    assert dev_portal_link.main(["pat@acme.com"]) == 2
+    assert capsys.readouterr().out == ""
+    assert tokens(owner) == 0
+    assert portal_enabled(owner) is False
+
+
+def test_without_devices_leaves_assets_off(org_ctx, owner, env, capsys):
+    env()
+    assert dev_portal_link.main(["pat@acme.com"]) == 0
+    assert capsys.readouterr().out.strip()
+    assert portal_enabled(owner) is True
+    assert owner.execute(text("SELECT assets_published FROM organizations")).scalar_one() is False
+    assert owner.execute(text("SELECT portal_assets FROM contacts")).scalar_one() is False
 
 
 def test_token_redeems_and_turns_the_portal_on(org_ctx, owner, env, capsys):
