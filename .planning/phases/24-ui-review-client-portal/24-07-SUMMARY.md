@@ -53,7 +53,7 @@
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
 | 1 | blocker | out-of-scope file | Allow a one-line edit to `frontend/e2e/ui-review.spec.ts` (viewport reset to 1280 before the portal sign-in, or a phone-aware wait), or add that file to `files_modified`. | pending | INVALID: type "out-of-scope file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | blocker | api | Resolve: Error: expect(locator).toBeVisible() failed | pending |  |
+| 2 | blocker | api | Resolve: Error: expect(locator).toBeVisible() failed | approved | frontend/e2e/ui-review.spec.ts is now in 24-07 files_modified. In the portal sign-in step, wait for either the 'Portal sections' Tickets link or the 'Section' combobox, whichever matches the current viewport. Then run both captures. |
 
 - #1 context: The portal sign-in check in the spec predates the phone Section select. Without the edit neither portal capture can run, so Task 2 cannot be completed.
 - #2 context: Verification failed (UI_REVIEW_GROUP=portal CHROMIUM_PATH=/opt/pw-browsers/chromium bash scripts/e2e.sh e2e/ui-review.spec.ts; node -e "const r=require('./.triad/ui/review/portal/findings.json');process.exit(r.some(x=>x.slug!=='portal-login'&&((x.consoleErrors//[]).length//(x.failedRequests//[]).length//x.overflowPx//x.error))?1:0)"; UI_REVIEW_GROUP=portal-limited CHROMIUM_PATH=/opt/pw-browsers/chromium bash scripts/e2e.sh e2e/ui-review.spec.ts; node -e "const r=require('./.triad/ui/review/portal-limited/findings.json');process.exit(r.some(x=>(x.consoleErrors//[]).length//(x.failedRequests//[]).length//x.overflowPx//x.error)?1:0)"); a BLOCKER is not auto-fixed.
