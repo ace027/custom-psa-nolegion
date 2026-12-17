@@ -1,17 +1,41 @@
 """Billing reports (JSON) and CSV exports. Read-only; CSV downloads are audited."""
 
+import csv
+import io
 from datetime import date
 
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
+from app import dashboards
 from app import permissions as P
+from app import report_metrics as metrics
+from app import report_schedules as schedules
 from app import reports as svc
 from app.deps import Ctx, require
-from app.schemas import ErrorOut, RecurringOut, RevenueOut, UnbilledOut
+from app.report_schemas import (
+    AgingReportOut,
+    ManagerDashboardOut,
+    ProfitabilityByReportOut,
+    ScheduleIn,
+    ScheduleOut,
+    ScheduleRunOut,
+    ScheduleUpdate,
+    SlaReportOut,
+    UtilisationByReportOut,
+)
+from app.schemas import (
+    ErrorOut,
+    RecurringOut,
+    RevenueOut,
+    UnbilledOut,
+)
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 ERR = {409: {"model": ErrorOut}}
+ERR_ID = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
+GROUP = Query("priority", description="Group SLA results by priority, organization or assignee")
+BY = Query("client", description="One row per client, or per client agreement plus 'No agreement'")
 FROM = Query(None, alias="from", description="Start date (default: 12 months ago)")
 TO = Query(None, alias="to", description="End date (default: today, business time zone)")
 
@@ -186,3 +210,160 @@ def invoices_csv(
         f"invoices-{lo}-{hi}.csv",
         svc.to_csv(header, [[r[k] for k in keys] for r in rows], {5, 6, 7, 8, 9, 10, 11}),
     )
+
+
+# ---- management reports (definitions: app/report_metrics.py) ------------------------------
+def _metric_csv(ctx: Ctx, report: str, start, end, group="priority", by="client") -> Response:
+    name, text = metrics.csv_for(ctx, report, start, end, group, by)
+    rows = max(0, len(list(csv.reader(io.StringIO(text)))) - 1)
+    params = {"from": start, "to": end}
+    if report == "sla":
+        params["group"] = group
+    elif by != "client":
+        params["group"] = by
+    svc.record_export(ctx, report, params, rows)
+    return _csv(name, text)
+
+
+@router.get(
+    "/sla",
+    response_model=SlaReportOut,
+    responses=ERR,
+    summary="SLA performance for tickets created in the range, by priority, client or assignee",
+)
+def sla_report(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.SlaGroup = GROUP,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return metrics.sla(ctx, start, end, group)
+
+
+@router.get("/sla.csv", responses=ERR, summary="SLA performance as CSV")
+def sla_csv(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.SlaGroup = GROUP,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return _metric_csv(ctx, "sla", start, end, group)
+
+
+@router.get(
+    "/utilisation",
+    response_model=UtilisationByReportOut,
+    responses=ERR,
+    summary="Technician utilisation: logged and billable time against working capacity",
+)
+def utilisation_report(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.ProfitGroup = BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return metrics.utilisation(ctx, start, end, group)
+
+
+@router.get(
+    "/utilisation.csv",
+    responses=ERR,
+    summary="Technician utilisation as CSV (group=agreement: ticket minutes per agreement)",
+)
+def utilisation_csv(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.ProfitGroup = BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return _metric_csv(ctx, "utilisation", start, end, by=group)
+
+
+@router.get(
+    "/aging",
+    response_model=AgingReportOut,
+    summary="Receivables aging by client as of today (open invoice balances by days past due)",
+)
+def aging_report(ctx: Ctx = require(P.REPORT_READ)):
+    return metrics.aging(ctx)
+
+
+@router.get("/aging.csv", summary="Receivables aging by client as CSV (dollars)")
+def aging_csv(ctx: Ctx = require(P.REPORT_READ)):
+    return _metric_csv(ctx, "aging", None, None)
+
+
+@router.get(
+    "/profitability",
+    response_model=ProfitabilityByReportOut,
+    responses=ERR,
+    summary="Profitability by client or agreement: revenue against labour, goods and expense cost",
+)
+def profitability_report(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.ProfitGroup = BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return metrics.profitability(ctx, start, end, group)
+
+
+@router.get("/profitability.csv", responses=ERR, summary="Client profitability as CSV (dollars)")
+def profitability_csv(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: metrics.ProfitGroup = BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return _metric_csv(ctx, "profitability", start, end, by=group)
+
+
+# ---- manager dashboard and scheduled emails ------------------------------------------------
+@router.get(
+    "/dashboard",
+    response_model=ManagerDashboardOut,
+    responses=ERR,
+    summary="Manager dashboard: month-to-date revenue and margin, receivables, unbilled, SLA",
+)
+def manager_dashboard(ctx: Ctx = require(P.REPORT_READ)):
+    return dashboards.manager(ctx)
+
+
+@router.get(
+    "/schedules",
+    response_model=list[ScheduleOut],
+    summary="List scheduled report emails",
+)
+def list_schedules(ctx: Ctx = require(P.REPORT_READ)):
+    return schedules.list_schedules(ctx)
+
+
+@router.post(
+    "/schedules",
+    response_model=ScheduleOut,
+    status_code=201,
+    responses=ERR,
+    summary="Schedule a report to be emailed to staff who hold report:read",
+)
+def create_schedule(body: ScheduleIn, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return schedules.create_schedule(ctx, body.model_dump())
+
+
+@router.patch(
+    "/schedules/{schedule_id}",
+    response_model=ScheduleOut,
+    responses=ERR_ID,
+    summary="Change a report schedule (set active to false to stop it; schedules are not deleted)",
+)
+def update_schedule(schedule_id: int, body: ScheduleUpdate, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return schedules.update_schedule(ctx, schedule_id, body.model_dump(exclude_unset=True))
+
+
+@router.get(
+    "/schedules/{schedule_id}/runs",
+    response_model=list[ScheduleRunOut],
+    responses=ERR_ID,
+    summary="History of a schedule: one row per period (sent, skipped or failed)",
+)
+def schedule_runs(schedule_id: int, ctx: Ctx = require(P.REPORT_READ)):
+    return schedules.list_runs(ctx, schedule_id)

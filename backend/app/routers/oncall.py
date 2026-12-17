@@ -40,7 +40,7 @@ def list_rotations(ctx: Ctx = require(P.SCHEDULE_READ)):
     responses=ERR,
     summary="Create a weekly on-call rotation with its ordered members",
 )
-def create_rotation(body: RotationCreate, ctx: Ctx = require(P.SCHEDULE_WRITE)):
+def create_rotation(body: RotationCreate, ctx: Ctx = require(P.SERVICE_CONFIGURE)):
     try:
         return svc.create_rotation(ctx, body.model_dump())
     except svc.InvalidOncall as exc:
@@ -53,7 +53,7 @@ def create_rotation(body: RotationCreate, ctx: Ctx = require(P.SCHEDULE_WRITE)):
     responses=ERR,
     summary="Edit a rotation; member_ids replaces the ordered member list",
 )
-def update_rotation(rotation_id: int, body: RotationPatch, ctx: Ctx = require(P.SCHEDULE_WRITE)):
+def update_rotation(rotation_id: int, body: RotationPatch, ctx: Ctx = require(P.SERVICE_CONFIGURE)):
     try:
         return svc.update_rotation(ctx, rotation_id, body.model_dump(exclude_unset=True))
     except svc.InvalidOncall as exc:

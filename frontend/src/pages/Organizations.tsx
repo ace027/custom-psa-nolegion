@@ -1,76 +1,105 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Organization, Page, api } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import { CLIENT_STATUS_LABEL, Organization, Page, api } from "../api";
 import { can, useMe } from "../auth";
+import DataTable, { Column } from "../components/DataTable";
+import FilterBar from "../components/FilterBar";
+import PageHeader from "../components/PageHeader";
+import Panel from "../components/Panel";
+import StatusBadge, { Tone } from "../components/StatusBadge";
+import { useToast } from "../components/Toast";
+import useUrlState from "../components/useUrlState";
 import { Button, ErrorMsg, Field, inputCls } from "../ui";
+import { clientRoute } from "../clientScope";
 
-export default function Organizations() {
-  const { data: me } = useMe();
+const STATUS_TONE: Record<Organization["status"], Tone> = { active: "neutral", prospect: "info", inactive: "neutral" };
+const STATUSES = Object.keys(CLIENT_STATUS_LABEL) as Organization["status"][];
+
+type OrgRow = Organization & { primary_contact_name: string | null; site_count: number };
+
+function NewClientPanel({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
-  const [q, setQ] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  const nav = useNavigate();
+  const toast = useToast();
   const [name, setName] = useState("");
-  const list = useQuery({
-    queryKey: ["orgs", q, showArchived],
-    queryFn: () =>
-      api<Page<Organization>>(
-        `/organizations?limit=200&include_archived=${showArchived}&q=${encodeURIComponent(q)}`,
-      ),
-  });
+  const [status, setStatus] = useState<Organization["status"]>("active");
   const create = useMutation({
-    mutationFn: () => api<Organization>("/organizations", { method: "POST", json: { name } }),
-    onSuccess: () => {
-      setName("");
+    mutationFn: () => api<Organization>("/organizations", { method: "POST", json: { name: name.trim(), status } }),
+    onSuccess: (o) => {
       qc.invalidateQueries({ queryKey: ["orgs"] });
+      toast({ message: "Client created" });
+      nav(clientRoute(o.id));
     },
   });
   return (
+    <Panel title="New client" onClose={onClose}>
+      <form
+        className="grid gap-3 sm:grid-cols-[16rem_10rem_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <Field label="Client name">
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field label="Status">
+          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as Organization["status"])}>
+            {STATUSES.map((s) => <option key={s} value={s}>{CLIENT_STATUS_LABEL[s]}</option>)}
+          </select>
+        </Field>
+        <Button type="submit" disabled={create.isPending || !name.trim()}>Create client</Button>
+        <div className="sm:col-span-3"><ErrorMsg error={create.error} /></div>
+      </form>
+    </Panel>
+  );
+}
+
+export default function Organizations() {
+  const { data: me } = useMe();
+  const [f, set, reset] = useUrlState({ q: "", status: "", archived: false });
+  const [adding, setAdding] = useState(false);
+  const list = useQuery({
+    queryKey: ["orgs", f.q, f.archived],
+    queryFn: () => api<Page<OrgRow>>(`/organizations?limit=200&include_archived=${f.archived}&q=${encodeURIComponent(f.q)}`),
+  });
+  const rows = (list.data?.items ?? []).filter((o) => !f.status || o.status === f.status);
+  const columns: Column<OrgRow>[] = [
+    { key: "name", header: "Name", cell: (o) => <Link to={clientRoute(o.id)} className="font-medium text-blue-700 hover:underline">{o.name}</Link> },
+    {
+      key: "status",
+      header: "Status",
+      cell: (o) => o.archived_at ? <StatusBadge tone="neutral">Archived</StatusBadge> : <StatusBadge tone={STATUS_TONE[o.status]}>{CLIENT_STATUS_LABEL[o.status]}</StatusBadge>,
+    },
+    { key: "contact", header: "Primary contact", cell: (o) => o.primary_contact_name ?? "—" },
+    { key: "sites", header: "Sites", numeric: true, cell: (o) => o.site_count },
+  ];
+  return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Organizations</h1>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="w-64">
+      <PageHeader title="Clients" actions={can(me, "org:write") && <Button onClick={() => setAdding(true)}>New client</Button>} />
+      {adding && <NewClientPanel onClose={() => setAdding(false)} />}
+      <div>
+        <div className="mb-2 sm:w-64">
           <Field label="Search">
-            <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className={inputCls} value={f.q} onChange={(e) => set({ q: e.target.value })} />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          Show archived
-        </label>
+        <FilterBar activeCount={[f.status, f.archived].filter(Boolean).length} onReset={reset}>
+          <Field label="Status">
+            <select className={inputCls} value={f.status} onChange={(e) => set({ status: e.target.value })}>
+              <option value="">Any</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{CLIENT_STATUS_LABEL[s]}</option>)}
+            </select>
+          </Field>
+          <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0 sm:pb-2">
+            <input type="checkbox" checked={f.archived} onChange={(e) => set({ archived: e.target.checked })} />
+            Show archived
+          </label>
+        </FilterBar>
       </div>
-      {can(me, "org:write") && (
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            create.mutate();
-          }}
-        >
-          <div className="w-64">
-            <Field label="New organization">
-              <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
-            </Field>
-          </div>
-          <Button type="submit" disabled={create.isPending}>
-            Add
-          </Button>
-        </form>
-      )}
-      <ErrorMsg error={create.error ?? list.error} />
-      <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-surface">
-        {list.data?.items.map((o) => (
-          <li key={o.id} className="px-4 py-2">
-            <Link to={`/organizations/${o.id}`} className="font-medium text-blue-700 hover:underline">
-              {o.name}
-            </Link>
-            {o.status === "inactive" && <span className="ml-2 text-xs text-slate-500">inactive</span>}
-            {o.status === "prospect" && <span className="ml-2 rounded bg-violet-100 px-1.5 text-xs text-violet-800">prospect</span>}
-            {o.archived_at && <span className="ml-2 text-xs text-slate-500">archived</span>}
-          </li>
-        ))}
-        {list.data?.items.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">No organizations.</li>}
-      </ul>
+      <ErrorMsg error={list.error} />
+      <DataTable caption="Clients" columns={columns} rows={rows} rowKey={(o) => o.id} loading={list.isLoading} empty="No clients." />
     </div>
   );
 }

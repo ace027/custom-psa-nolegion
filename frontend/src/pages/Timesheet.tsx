@@ -1,9 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { format } from "date-fns";
+import { Fragment, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Lookup, Timesheet as Sheet, TimesheetQueueRow, api } from "../api";
+import { Lookup, Timesheet as Sheet, TimesheetEntry, TimesheetQueueRow, api } from "../api";
 import { can, useMe } from "../auth";
+import ConfirmInline from "../components/ConfirmInline";
+import PageHeader from "../components/PageHeader";
+import StatusBadge, { Tone } from "../components/StatusBadge";
+import { fmtDate, fmtDuration } from "../format";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+import usePhone, { NARROW } from "../components/usePhone";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function mondayOf(d: Date) {
@@ -11,17 +17,32 @@ export function mondayOf(d: Date) {
   x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
   return x;
 }
-const hours = (m: number) => (m / 60).toFixed(2);
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** '7–13 Dec 2026', or '28 Dec – 3 Jan 2027' across months. */
+function weekRange(monday: Date) {
+  const end = new Date(monday);
+  end.setDate(end.getDate() + 6);
+  return monday.getMonth() === end.getMonth() ? `${format(monday, "d")}–${format(end, "d MMM yyyy")}` : `${format(monday, "d MMM")} – ${format(end, "d MMM yyyy")}`;
+}
+
+const STATUS: Record<string, { tone: Tone; label: string }> = {
+  open: { tone: "neutral", label: "Open" },
+  submitted: { tone: "warning", label: "Submitted" },
+  approved: { tone: "success", label: "Approved" },
+  returned: { tone: "danger", label: "Returned" },
+};
 
 export default function Timesheet() {
   const qc = useQueryClient();
+  const phone = usePhone(NARROW);
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const start = iso(week);
   const q = useQuery({ queryKey: ["timesheet", start], queryFn: () => api<Sheet>(`/timesheet?week_start=${start}`) });
   const cats = useQuery({ queryKey: ["lookup", "time-categories"], queryFn: () => api<Lookup[]>("/time-categories") });
   const shift = (days: number) => { const d = new Date(week); d.setDate(d.getDate() + days); setWeek(d); };
   const [f, setF] = useState({ category_id: "", work_date: iso(new Date()), minutes: "", note: "" });
+  const [confirming, setConfirming] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["timesheet"] });
   const add = useMutation({
     mutationFn: () => api("/internal-time", { method: "POST", json: { category_id: Number(f.category_id), work_date: f.work_date, minutes: Number(f.minutes), note: f.note || null } }),
@@ -33,54 +54,108 @@ export default function Timesheet() {
   const locked = s?.status === "submitted" || s?.status === "approved";
   const submit = useMutation({ mutationFn: () => api("/timesheet/submit", { method: "POST", json: { week_start: start } }), onSuccess: refresh });
   const { data: me } = useMe();
+  const key = (e: TimesheetEntry) => `${e.kind}-${e.id}`;
+  const doVoid = (e: TimesheetEntry) => (e.kind === "ticket" ? voidTicket : voidIt).mutate(e.id, { onSuccess: () => setConfirming(null) });
+  const confirm = (e: TimesheetEntry) => (
+    <ConfirmInline
+      danger
+      prompt={e.ticket_id ? `Void ${fmtDuration(e.minutes_actual)} on ${e.label}? It is removed from the ticket too.` : `Void ${fmtDuration(e.minutes_actual)} ${e.label}? This cannot be undone.`}
+      confirmLabel="Void"
+      onConfirm={() => doVoid(e)}
+      onCancel={() => setConfirming(null)}
+    />
+  );
+  const voidButton = (e: TimesheetEntry, cls = "") => <Button variant="danger" className={cls} onClick={() => { voidIt.reset(); voidTicket.reset(); setConfirming(key(e)); }}>Void</Button>;
+  const canVoid = (e: TimesheetEntry) => !e.invoiced && !locked;
+  const away = start !== iso(mondayOf(new Date()));
+  // Billable above the ticket time actually logged means per-entry rounding up.
+  const rounded = !!s && s.billable_minutes > s.total_minutes - s.internal_minutes;
+  const entryDate = (e: TimesheetEntry) => fmtDate(`${e.work_date}T00:00:00`);
+  const entryType = (e: TimesheetEntry) => <>{e.detail}{e.kind === "ticket" && !e.billable && " (non-billable)"}{e.invoiced && " · invoiced"}</>;
+  const entryWhat = (e: TimesheetEntry) => (e.ticket_id ? <Link className="text-blue-700 hover:underline" to={`/tickets/${e.ticket_id}`}>{e.label}</Link> : e.label);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">My timesheet</h1>
-        <span className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={() => shift(-7)}>← Previous</Button>
-          <span className="text-sm">Week of <b>{start}</b></span>
-          <Button variant="secondary" onClick={() => shift(7)}>Next →</Button>
-          <Button variant="secondary" onClick={() => setWeek(mondayOf(new Date()))}>This week</Button>
-        </span>
+      <PageHeader title="My timesheet" />
+      <div className="flex items-center justify-center gap-2 sm:justify-end">
+        {phone ? (
+          <>
+            <Button variant="secondary" className="min-h-11 min-w-11" aria-label="Previous week" onClick={() => shift(-7)}>‹</Button>
+            <span className="text-sm font-semibold">{weekRange(week)}</span>
+            <Button variant="secondary" className="min-h-11 min-w-11" aria-label="Next week" onClick={() => shift(7)}>›</Button>
+            {away && <Button variant="secondary" className="min-h-11" onClick={() => setWeek(mondayOf(new Date()))}>This week</Button>}
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={() => shift(-7)}>← Previous</Button>
+            <span className="text-sm">Week of <b>{start}</b></span>
+            <Button variant="secondary" onClick={() => shift(7)}>Next →</Button>
+            <Button variant="secondary" onClick={() => setWeek(mondayOf(new Date()))}>This week</Button>
+          </>
+        )}
       </div>
       <ErrorMsg error={q.error ?? voidIt.error ?? voidTicket.error ?? submit.error} />
       {s?.status === "returned" && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This week was returned: <b>{s.return_reason}</b>. Fix it and submit again.</p>}
       {s && (
         <>
-          <Card title="Hours" actions={<span className="flex items-center gap-2 text-sm"><StatusPill status={s.status} />{!locked && <Button onClick={() => { if (window.confirm("Submit this week? It will be locked until an admin approves or returns it.")) submit.mutate(); }} disabled={submit.isPending || s.total_minutes === 0}>Submit week</Button>}</span>}>
-            <table className="w-full text-center text-sm">
-              <thead className="text-slate-500"><tr>{s.days.map((d, i) => <th key={d.date}>{DAY[i]} <span className="text-xs">{d.date.slice(5)}</span></th>)}<th>Total</th></tr></thead>
-              <tbody>
-                <tr>{s.days.map((d) => <td key={d.date} className="tabular-nums">{d.minutes ? hours(d.minutes) : "—"}</td>)}<td className="font-bold tabular-nums">{hours(s.total_minutes)}</td></tr>
-              </tbody>
-            </table>
+          <Card title="Hours" actions={<span className="flex items-center gap-2 text-sm"><StatusBadge tone={(STATUS[s.status] ?? STATUS.open).tone}>{(STATUS[s.status] ?? STATUS.open).label}</StatusBadge>{!locked && <Button onClick={() => { if (window.confirm("Submit this week? It will be locked until an admin approves or returns it.")) submit.mutate(); }} disabled={submit.isPending || s.total_minutes === 0}>Submit week</Button>}</span>}>
+            {phone ? (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {s.days.map((d, i) => <li key={d.date} className="flex justify-between py-1.5"><span>{DAY[i]} {Number(d.date.slice(8))}</span><span className="tabular-nums">{d.minutes ? fmtDuration(d.minutes) : "—"}</span></li>)}
+                <li className="flex justify-between py-1.5 font-bold"><span>Total</span><span className="tabular-nums">{fmtDuration(s.total_minutes)}</span></li>
+              </ul>
+            ) : (
+              <table className="w-full text-center text-sm">
+                <thead className="text-slate-500"><tr>{s.days.map((d, i) => <th key={d.date}>{DAY[i]} <span className="text-xs">{d.date.slice(5)}</span></th>)}<th>Total</th></tr></thead>
+                <tbody>
+                  <tr>{s.days.map((d) => <td key={d.date} className="tabular-nums">{d.minutes ? fmtDuration(d.minutes) : "—"}</td>)}<td className="font-bold tabular-nums">{fmtDuration(s.total_minutes)}</td></tr>
+                </tbody>
+              </table>
+            )}
             <p className="mt-2 text-sm text-slate-600">
-              Billable ticket time: <b>{hours(s.billable_minutes)} h</b> · Internal: <b>{hours(s.internal_minutes)} h</b> · Total logged: <b>{hours(s.total_minutes)} h</b>
+              Logged <b>{fmtDuration(s.total_minutes)}</b> · Billable <b>{fmtDuration(s.billable_minutes)}</b>{rounded && " (rounded up to 15 min per entry)"} · Internal <b>{fmtDuration(s.internal_minutes)}</b>
             </p>
           </Card>
           <Card title="Entries">
-            <table className="w-full text-left text-sm">
-              <thead className="text-slate-500"><tr><th>Date</th><th>What</th><th>Type</th><th>Minutes</th><th>Note</th><th /></tr></thead>
-              <tbody>
+            {s.entries.length === 0 && <p className="text-sm text-slate-500">Nothing logged this week.</p>}
+            {s.entries.length > 0 && phone && (
+              <ul className="space-y-2">
                 {s.entries.map((e) => (
-                  <tr key={`${e.kind}-${e.id}`} className="border-t border-slate-100">
-                    <td>{e.work_date}</td>
-                    <td>{e.ticket_id ? <Link className="text-blue-700 hover:underline" to={`/tickets/${e.ticket_id}`}>{e.label}</Link> : e.label}</td>
-                    <td>{e.detail}{e.kind === "ticket" && !e.billable && " (non-billable)"}{e.invoiced && " · invoiced"}</td>
-                    <td>{e.minutes_actual}</td>
-                    <td>{e.note}</td>
-                    <td>{!e.invoiced && !locked && <button className="text-red-700 hover:underline" onClick={() => (e.kind === "ticket" ? voidTicket : voidIt).mutate(e.id)}>Void</button>}</td>
-                  </tr>
+                  <li key={key(e)} className="rounded-lg border border-slate-200 p-3 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium">{entryDate(e)} · {entryWhat(e)} · {entryType(e)} · {fmtDuration(e.minutes_actual)}</p>
+                      {canVoid(e) && confirming !== key(e) && voidButton(e, "min-h-11 shrink-0")}
+                    </div>
+                    {e.note && <p className="mt-1 break-words text-slate-700">{e.note}</p>}
+                    {confirming === key(e) && <div className="mt-2">{confirm(e)}</div>}
+                  </li>
                 ))}
-                {s.entries.length === 0 && <tr><td colSpan={6} className="text-slate-500">Nothing logged this week.</td></tr>}
-              </tbody>
-            </table>
+              </ul>
+            )}
+            {s.entries.length > 0 && !phone && (
+              <table className="w-full text-left text-sm">
+                <thead className="text-slate-500"><tr><th>Date</th><th>What</th><th>Type</th><th>Time</th><th>Note</th><th /></tr></thead>
+                <tbody>
+                  {s.entries.map((e) => (
+                    <Fragment key={key(e)}>
+                      <tr className="border-t border-slate-100">
+                        <td>{entryDate(e)}</td>
+                        <td>{entryWhat(e)}</td>
+                        <td>{entryType(e)}</td>
+                        <td className="tabular-nums">{fmtDuration(e.minutes_actual)}</td>
+                        <td>{e.note}</td>
+                        <td>{canVoid(e) && confirming !== key(e) && voidButton(e)}</td>
+                      </tr>
+                      {confirming === key(e) && <tr><td colSpan={6} className="pb-2">{confirm(e)}</td></tr>}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </Card>
         </>
       )}
       {me && can(me, "timesheet:approve") && <Approvals />}
-      {!locked && <Card title="Log internal time">
+      <Card title="Internal time">
         <p className="mb-2 text-sm text-slate-600">For work that is not for a client: administration, training, meetings, paid time off. Time on a ticket is logged from the ticket.</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <Field label="Category">
@@ -89,49 +164,36 @@ export default function Timesheet() {
               {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Date"><input className={inputCls} type="date" required value={f.work_date} onChange={(e) => setF({ ...f, work_date: e.target.value })} /></Field>
-          <div className="w-24"><Field label="Minutes"><input className={inputCls} type="number" min={1} max={1440} required value={f.minutes} onChange={(e) => setF({ ...f, minutes: e.target.value })} /></Field></div>
-          <div className="w-64"><Field label="Note"><input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field></div>
-          <Button type="submit" disabled={add.isPending}>Add</Button>
+          {!locked && (
+            <>
+              <Field label="Date"><input className={inputCls} type="date" required value={f.work_date} onChange={(e) => setF({ ...f, work_date: e.target.value })} /></Field>
+              <div className="w-24"><Field label="Minutes"><input className={inputCls} type="number" min={1} max={1440} required value={f.minutes} onChange={(e) => setF({ ...f, minutes: e.target.value })} /></Field></div>
+              <div className="w-full sm:w-64"><Field label="Note"><input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field></div>
+              <Button type="submit" className="w-full sm:w-auto" disabled={add.isPending}>Add</Button>
+            </>
+          )}
+          <InternalTimerButton category={f.category_id} />
         </form>
         <ErrorMsg error={add.error} />
-      </Card>}
-      <InternalTimer cats={cats.data ?? []} />
+      </Card>
     </div>
   );
 }
 
-function InternalTimer({ cats }: { cats: Lookup[] }) {
+function InternalTimerButton({ category }: { category: string }) {
   const qc = useQueryClient();
-  const [cat, setCat] = useState("");
+  const hintId = useId();
   const start = useMutation({
-    mutationFn: () => api("/timer/start", { method: "POST", json: { category_id: Number(cat) } }),
+    mutationFn: () => api("/timer/start", { method: "POST", json: { category_id: Number(category) } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["timer"] }),
   });
   return (
-    <Card title="Start an internal timer">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Category">
-          <select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="">Select…</option>
-            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </Field>
-        <Button disabled={!cat || start.isPending} onClick={() => start.mutate()}>Start timer</Button>
-      </div>
+    <div className="w-full sm:w-auto">
+      <Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!category || start.isPending} aria-describedby={category ? undefined : hintId} onClick={() => start.mutate()}>Start timer instead</Button>
+      {!category && <p id={hintId} className="mt-1 text-xs text-slate-500">Choose a category first</p>}
       <ErrorMsg error={start.error} />
-    </Card>
+    </div>
   );
-}
-
-const PILL: Record<string, string> = {
-  open: "bg-slate-100 text-slate-700",
-  submitted: "bg-amber-100 text-amber-900",
-  approved: "bg-green-100 text-green-800",
-  returned: "bg-red-100 text-red-800",
-};
-function StatusPill({ status }: { status: string }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PILL[status]}`}>{status}</span>;
 }
 
 /** Admins: the weeks waiting for a decision, plus the payroll export. */
@@ -150,7 +212,7 @@ function Approvals() {
         <tbody>
           {q.data?.map((r) => (
             <tr key={r.id} className="border-t border-slate-100">
-              <td>{r.user_name}</td><td>{r.week_start}</td><td>{hours(r.total_minutes)}</td>
+              <td>{r.user_name}</td><td>{r.week_start}</td><td>{fmtDuration(r.total_minutes)}</td>
               <td className="flex gap-2 py-1">
                 <Button onClick={() => approve.mutate(r)}>Approve</Button>
                 <Button variant="secondary" onClick={() => { const reason = window.prompt("Why is this week being returned?"); if (reason?.trim()) back.mutate({ r, reason }); }}>Return</Button>
@@ -163,8 +225,8 @@ function Approvals() {
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <Field label="Payroll export from"><input className={inputCls} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
         <Field label="to"><input className={inputCls} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
-        <a className="pb-2 text-blue-700 hover:underline" href={`/api/timesheets/export.csv?from=${range.from}&to=${range.to}`}>Download hours CSV (approved weeks)</a>
-        <a className="pb-2 text-blue-700 hover:underline" href={`/api/timesheets/expenses.csv?from=${range.from}&to=${range.to}`}>Download reimbursable expenses CSV</a>
+        <a className="pb-2 text-blue-700 hover:underline" href={`/api/v1/timesheets/export.csv?from=${range.from}&to=${range.to}`}>Download hours CSV (approved weeks)</a>
+        <a className="pb-2 text-blue-700 hover:underline" href={`/api/v1/timesheets/expenses.csv?from=${range.from}&to=${range.to}`}>Download reimbursable expenses CSV</a>
       </div>
     </Card>
   );

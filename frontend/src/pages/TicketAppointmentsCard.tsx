@@ -1,4 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Ticket, api } from "../api";
@@ -13,18 +14,17 @@ import {
   type AppointmentListParams,
 } from "../scheduling/api";
 import { BookingDialog } from "../scheduling/BookingDialog";
+import { fmtDateTime } from "../format";
 import { formatInZone } from "../scheduling/zone";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 
 const MAX_CONFLICT_LOOKUPS = 10;
 
-/** Date and time in the browser's zone, with a short zone suffix. */
+/** C9 start ('Sat 12 Dec, 14:30') and end time in the browser's zone, with a short zone suffix. */
 function localWhen(a: Appointment): string {
-  const day = new Intl.DateTimeFormat(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
-  const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
-  const [s, e] = [new Date(a.starts_at), new Date(a.ends_at)];
+  const s = new Date(a.starts_at);
   const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(s).find((p) => p.type === "timeZoneName")?.value ?? "";
-  return `${day.format(s)} ${time.format(s)}–${time.format(e)} ${zone}`.trim();
+  return `${fmtDateTime(a.starts_at)}–${format(new Date(a.ends_at), "HH:mm")} ${zone}`.trim();
 }
 
 /** Appointments booked on a ticket, with Book and Start timer. */
@@ -77,7 +77,7 @@ export default function TicketAppointmentsCard({ ticket: t }: { ticket: Ticket }
     `/dispatch?view=day&date=${formatInZone(a.starts_at, zone.data ?? Intl.DateTimeFormat().resolvedOptions().timeZone, "yyyy-MM-dd")}`;
 
   return (
-    <Card title="Appointments" actions={canBook && zone.data ? <Button onClick={() => setBooking(true)}>Book</Button> : undefined}>
+    <Card title="Appointments" actions={canBook && zone.data ? <Button variant="secondary" onClick={() => setBooking(true)}>Book</Button> : undefined}>
       <ul className="divide-y divide-slate-100 text-sm">
         {rows.map((a) => (
           <li key={a.id} className="py-2">

@@ -13,7 +13,15 @@ from app import repositories as repo
 from app import ticket_services as tsvc
 from app.config import get_settings
 from app.deps import Ctx
-from app.models import Contact, Organization, Priority, Site, Ticket, User, WorkType
+from app.models import (
+    Contact,
+    Organization,
+    Priority,
+    Site,
+    Ticket,
+    User,
+    WorkType,
+)
 from app.scope import Scope
 
 USERS = [
@@ -148,7 +156,7 @@ def seed_tickets(db) -> None:
 
 def seed_billing(db) -> None:
     """Demo rates, agreements and a product sale so a billing run has something to show."""
-    from datetime import date
+    from datetime import date, timedelta
 
     from app.models import Agreement, Settings
 
@@ -189,7 +197,8 @@ def seed_billing(db) -> None:
                 "unit_price_cents": price,
                 "quantity": qty,
                 "taxable": taxable,
-                "start_date": date(2026, 1, 1),
+                # from last month, when the demo billing history (seed_invoices) starts
+                "start_date": (date.today().replace(day=1) - timedelta(days=1)).replace(day=1),
                 "end_date": None,
                 "notes": None,
             },
@@ -230,6 +239,77 @@ def seed_billing(db) -> None:
     )
 
 
+def seed_invoices(db) -> None:
+    """Demo billing history so the finance pages have something to show: last month's run
+    finalized 40 days ago (overdue), one invoice paid, one part-paid, a credit memo, and this
+    month's run left as a draft. Uses the app's own billing code; no amounts are set here
+    except the payment and credit amounts."""
+    from datetime import timedelta
+
+    from app import credits, payments
+    from app.models import BillingRun
+
+    if db.execute(select(func.count()).select_from(BillingRun)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    t = billing.today(ctx)
+    last = (t.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    run = billing.create_run(ctx, last)
+    billing.review_run(ctx, run.id)
+    billing.finalize_run(ctx, run.id, t - timedelta(days=40))
+    invoices = {
+        i.organization.name: i
+        for i in billing.run_invoices(ctx.db, ctx.scope, run.id, include_void=False)
+    }
+    if (inv := invoices.get("Fabrikam Engineering")) is not None:
+        payments.create_payment(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "amount_cents": inv.total_cents,
+                "received_on": t - timedelta(days=12),
+                "method": "ach",
+                "reference": "ACH 55102",
+                "applications": [{"invoice_id": inv.id, "amount_cents": inv.total_cents}],
+            },
+        )
+    if (inv := invoices.get("Northwind Legal")) is not None:
+        part = inv.total_cents // 2
+        payments.create_payment(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "amount_cents": part,
+                "received_on": t - timedelta(days=5),
+                "method": "check",
+                "reference": "Check 1042",
+                "applications": [{"invoice_id": inv.id, "amount_cents": part}],
+            },
+        )
+    if (inv := invoices.get("Contoso Dental")) is not None:
+        credits.create_memo(
+            ctx,
+            {
+                "organization_id": inv.organization_id,
+                "reason": "Service credit for the email outage",
+                "invoice_id": inv.id,
+                "lines": [
+                    {
+                        "description": "Service credit: email outage",
+                        "quantity": 1,
+                        "unit_price_cents": 5000,
+                        "taxable": False,
+                    }
+                ],
+                "applications": [{"invoice_id": inv.id, "amount_cents": 5000}],
+            },
+        )
+    billing.create_run(ctx, t.strftime("%Y-%m"))
+
+
 def seed_assets(db) -> None:
     """A handful of demo devices (not from any vendor) so the warranty views have something to
     show before NinjaOne/Hudu are connected."""
@@ -266,6 +346,301 @@ def seed_assets(db) -> None:
     db.flush()
 
 
+def seed_projects(db) -> None:
+    """One approved fixed-fee project and one approved T&M project with 5 h of Remote time."""
+    from app import projects
+    from app.models import Project
+
+    if db.execute(select(func.count()).select_from(Project)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    tech = repo.get_user_by_email(db, "tech@example.com")
+    orgs = {o.name: o for o in db.execute(select(Organization)).scalars()}
+    if admin is None or tech is None or "Contoso Dental" not in orgs:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    tech_ctx = Ctx(db=db, user=tech, scope=Scope.all())
+    remote = next(w for w in repo.list_lookup(db, WorkType, False) if w.name == "Remote")
+
+    fixed = projects.create_project(
+        ctx,
+        {
+            "organization_id": orgs["Contoso Dental"].id,
+            "name": "Office network refresh",
+            "description": "Replace the switch and Wi-Fi at the main office. Fixed fee.",
+            "billing_mode": "fixed_fee",
+            "fixed_fee_cents": 250000,
+            "taxable": False,
+        },
+    )
+    plan = projects.add_phase(ctx, fixed.id, {"name": "Plan"})
+    build = projects.add_phase(ctx, fixed.id, {"name": "Build"})
+    survey = projects.add_task(
+        ctx, fixed.id, {"title": "Site survey", "phase_id": plan.id, "estimate_minutes": 120}
+    )
+    order = projects.add_task(
+        ctx, fixed.id, {"title": "Order equipment", "phase_id": plan.id, "estimate_minutes": 60}
+    )
+    install = projects.add_task(
+        ctx,
+        fixed.id,
+        {
+            "title": "Install switch and access points",
+            "phase_id": build.id,
+            "assignee_id": tech.id,
+            "estimate_minutes": 240,
+        },
+    )
+    projects.add_task(
+        ctx, fixed.id, {"title": "Test and hand over", "phase_id": build.id, "estimate_minutes": 60}
+    )
+    projects.add_dependency(ctx, install.id, survey.id, fixed.id)
+    projects.add_dependency(ctx, install.id, order.id, fixed.id)
+    projects.approve(ctx, fixed.id)
+
+    tm = projects.create_project(
+        ctx,
+        {
+            "organization_id": orgs["Fabrikam Engineering"].id,
+            "name": "Microsoft 365 migration",
+            "description": "Move mailboxes to Microsoft 365. Time and materials, capped.",
+            "billing_mode": "tm",
+            "budget_cents": 100000,
+            "taxable": False,
+        },
+    )
+    tasks = [
+        projects.add_task(
+            ctx, tm.id, {"title": title, "assignee_id": tech.id, "estimate_minutes": est}
+        )
+        for title, est in [
+            ("Prepare tenant and domains", 120),
+            ("Migrate mailboxes", 240),
+            ("Cut over and train staff", 120),
+        ]
+    ]
+    projects.add_dependency(ctx, tasks[1].id, tasks[0].id, tm.id)
+    projects.approve(ctx, tm.id)
+    for task, minutes in zip(tasks, (120, 120, 60), strict=True):
+        tsvc.add_time(
+            tech_ctx,
+            task.ticket_id,
+            {
+                "work_type_id": remote.id,
+                "minutes": minutes,
+                "billable": True,
+                "note": "Project work",
+            },
+        )
+
+
+def seed_sales(db) -> None:
+    """Demo sales and procurement records so those pages have something to show: rate card
+    rates and a default markup (only while still at the 0 defaults), leads, an open
+    opportunity, a converted prospect with a completed survey and a draft quote, a vendor and a
+    draft purchase order. Prices come from the app's own quoting code. Nothing is ordered,
+    sent or billed."""
+    from datetime import datetime, time, timedelta
+
+    from app import crm, procurement, quoting
+    from app.crm_schemas import LeadConvert, LeadIn, OpportunityIn
+    from app.models import Opportunity
+    from app.procurement_schemas import MarkupRuleIn, PurchaseOrderIn, VendorIn
+    from app.quote_schemas import QuoteCreate, SurveySave
+
+    if db.execute(select(func.count()).select_from(Opportunity)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    tech = repo.get_user_by_email(db, "tech@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    t = billing.today(ctx)
+    orgs = {o.name: o for o in db.execute(select(Organization)).scalars()}
+
+    qs = quoting.get_quote_settings(ctx)
+    if not any((qs.per_user_rate_cents, qs.workstation_rate_cents, qs.server_rate_cents)):
+        quoting.update_quote_settings(
+            ctx,
+            {
+                "per_user_rate_cents": 9500,
+                "workstation_rate_cents": 2500,
+                "server_rate_cents": 15000,
+                "network_rate_cents": 2000,
+                "other_rate_cents": 1000,
+            },
+        )
+    settings_row = repo.get_settings_row(db)
+    if not settings_row.default_markup_bp:
+        settings_row.default_markup_bp = 1500
+    procurement.create_markup_rule(
+        ctx, MarkupRuleIn(category="hardware", markup_bp=2000).model_dump()
+    )
+
+    crm.create_lead(
+        ctx,
+        LeadIn(
+            name="Priya Shah",
+            company="Shah Accounting",
+            email="priya@shah.example",
+            source="Referral",
+            status="contacted",
+        ).model_dump(),
+    )
+    lead = crm.create_lead(
+        ctx,
+        LeadIn(
+            name="Marco Ruiz",
+            company="Ruiz Logistics",
+            email="marco@ruiz.example",
+            phone="555-0142",
+            source="Website",
+            status="qualified",
+        ).model_dump(),
+    )
+    opp = crm.convert_lead(
+        ctx,
+        lead.id,
+        LeadConvert(monthly_cents=200000, expected_close_date=t + timedelta(days=30)).model_dump(),
+    )
+    if (contoso := orgs.get("Contoso Dental")) is not None:
+        crm.create_opportunity(
+            ctx,
+            OpportunityIn(
+                organization_id=contoso.id,
+                name="Second office onboarding",
+                monthly_cents=180000,
+                expected_close_date=t + timedelta(days=45),
+            ).model_dump(),
+        )
+
+    visited = datetime.combine(t - timedelta(days=2), time(10, 0))
+    tech_id = tech.id if tech else None
+    survey = quoting.create_survey(
+        ctx, opp.organization_id, {"scheduled_for": visited, "tech_id": tech_id}
+    )
+    quoting.save_survey(
+        ctx,
+        survey.id,
+        SurveySave(
+            user_count=14,
+            site_count=1,
+            scheduled_for=visited,
+            tech_id=tech_id,
+            notes="Main warehouse office; one rack in the back room.",
+            devices=[
+                *[
+                    {
+                        "device_class": "workstation",
+                        "label": f"WS-{n:02d}",
+                        "make_model": "Dell OptiPlex 7010",
+                        # two older machines are out of warranty; the rest are covered
+                        "warranty_end": t + timedelta(days=-90 if n > 10 else 420),
+                    }
+                    for n in range(1, 13)
+                ],
+                {
+                    "device_class": "server",
+                    "label": "File server",
+                    "make_model": "Dell T150",
+                    "warranty_end": t + timedelta(days=300),
+                },
+                {
+                    "device_class": "network",
+                    "label": "Firewall",
+                    "make_model": "FortiGate 40F",
+                    "warranty_end": t + timedelta(days=500),
+                },
+            ],
+            apps=[{"name": "Freight dispatch", "vendor": "RouteCo", "legacy": True}],
+        ).model_dump(),
+    )
+    quoting.complete_survey(ctx, survey.id)
+    quote = quoting.create_quote(ctx, survey.id, QuoteCreate().model_dump())
+    crm.link_quote(ctx, opp.id, quote.id)
+
+    vendor = procurement.create_vendor(
+        ctx,
+        VendorIn(
+            name="Northline Distribution",
+            account_number="NL-20417",
+            email="orders@northline.example",
+        ).model_dump(),
+    )
+    procurement.create_po(
+        ctx,
+        PurchaseOrderIn(
+            vendor_id=vendor.id,
+            organization_id=contoso.id if contoso else None,
+            expected_on=t + timedelta(days=7),
+            lines=[
+                {
+                    "description": "Business laptop 14in",
+                    "quantity": 2,
+                    "unit_cost_cents": 98000,
+                    "serialised": True,
+                },
+                {"description": "USB-C dock", "quantity": 2, "unit_cost_cents": 16500},
+            ],
+        ).model_dump(),
+    )
+
+
+def seed_admin(db) -> None:
+    """Demo admin records so the admin pages have something to show: cost rates for the demo
+    staff, a weekly SLA report schedule, a webhook and an automation rule (both switched off, so
+    nothing is sent), and one read-only API key whose secret is thrown away."""
+    from app import api_keys, automation, report_schedules
+    from app.models import ReportSchedule, WebhookEndpoint
+
+    if db.execute(select(func.count()).select_from(ReportSchedule)).scalar_one():
+        return
+    admin = repo.get_user_by_email(db, "admin@example.com")
+    if admin is None:
+        return
+    ctx = Ctx(db=db, user=admin, scope=Scope.all())
+    rates = {"admin@example.com": 6000, "tech@example.com": 4500, "billing@example.com": 3800}
+    for email, cents in rates.items():
+        user = repo.get_user_by_email(db, email)
+        if user is not None and user.cost_rate_cents is None:
+            user.cost_rate_cents = cents
+    report_schedules.create_schedule(
+        ctx,
+        {
+            "name": "Weekly SLA",
+            "report": "sla",
+            "frequency": "weekly",
+            "weekday": 0,
+            "recipient_user_ids": [admin.id],
+            "active": True,
+        },
+    )
+    # Inserted directly: the app's URL check resolves the host, and this demo address must not.
+    hook = WebhookEndpoint(
+        name="Teams alerts",
+        kind="teams",
+        url="https://hooks.example.invalid/psa",
+        secret="demo-" + "0" * 32,
+        events=["ticket.sla_breached", "rmm_alert.opened"],
+        enabled=False,
+        created_by_id=admin.id,
+    )
+    db.add(hook)
+    db.flush()
+    automation.create(
+        ctx,
+        {
+            "name": "Escalate critical alerts",
+            "trigger": "rmm_alert.opened",
+            "enabled": False,
+            "conditions": [{"field": "alert_severity", "op": "eq", "value": "CRITICAL"}],
+            "actions": [{"type": "escalate"}],
+            "position": 0,
+        },
+    )
+    api_keys.create(ctx, "Monitoring script", ["ticket:read"], expires_in_days=365)
+
+
 def run() -> None:
     if get_settings().is_production:
         raise SystemExit("Refusing to seed demo data in production")
@@ -276,6 +651,10 @@ def run() -> None:
             seed_tickets(db)
             seed_billing(db)
             seed_assets(db)
+            seed_projects(db)
+            seed_invoices(db)
+            seed_sales(db)
+            seed_admin(db)
             db.commit()
             return
         for email, name, role in USERS:
@@ -345,10 +724,14 @@ def run() -> None:
         seed_tickets(db)
         seed_billing(db)
         seed_assets(db)
+        seed_projects(db)
+        seed_invoices(db)
+        seed_sales(db)
+        seed_admin(db)
         db.commit()
         print(
-            f"Seeded {len(USERS)} users, {len(ORGS)} organizations, demo tickets, billing "
-            "and devices."
+            f"Seeded {len(USERS)} users, {len(ORGS)} organizations, demo tickets, billing, "
+            "devices and projects."
         )
 
 

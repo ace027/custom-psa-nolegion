@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 6 of 13 (complete)
-- **Status**: Phase 6 shipped (2026-10-21)
-- **Last Activity**: Phase 6 shipped (2026-10-21)
+- **Phase**: 24 of 13 (complete)
+- **Status**: Phase 24 shipped (2026-12-17)
+- **Last Activity**: Phase 24 shipped (2026-12-17)
 
 ## Progress
 ```
-[#########...........] 47% — 21/44 plans complete
+[####################] 100% — 108/108 plans complete
 ```
 
 ## Recent Decisions
@@ -19,14 +19,17 @@
 - Scheduling supports per-tech timezones
 - Calendar board uses an MIT library (react-big-calendar after a spike)
 - Appointments link to tickets only (no SLA or billing effect)
-- Owner manual testing deferred to a final Phase 14: Verify (.planning/VERIFY.md)
+- Owner manual testing deferred to a final Phase 15: Verify (.planning/VERIFY.md)
+- Integration readiness inserted as Phase 12 before release; knowledge base, portal polish and verify renumbered 13-15
+- Ticket sources: manual, email, portal, rmm, api, rule (ui renamed to manual)
+- API moves to /api/v1 with no /api alias; owner updates the Entra redirect URI
+- Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 7` to plan Phase 7: Automation & API
+All phases complete — project review finished!
 
-## Phase 1 Results
-(build started 2026-10-09)
-- Plan 01-01 (Wave 1): Block agreement schema, validation and money rules — Complete
+## Phase 1 Results — Archived
+See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
 
 ## GitHub
 - Phase 1 issue: #2 (closed)
@@ -35,48 +38,106 @@ Run `/triad:plan 7` to plan Phase 7: Automation & API
 - Phase 4 issue: #6 (closed); merged to main in PR #7
 - Phase 5 issue: #8 (closed); merged to main in PR #9
 - Phase 6 issue: #10 (closes with PR #11); PR #11 dev -> main
+- Phase 7 issue: #12
+- Phase 8 issue: #13
+- Phase 9 issue: #14
+- Phase 12 issue: #17
+- Phase 13 issue: #18
+- Phase 14 issue: #19
 
-## Phase 2 Results
-(build started 2026-10-09)
-- Plan 02-01 (Wave 1): Scheduling schema, RLS and permissions — Complete
-- Plan 02-02 (Wave 1): Pure availability math — Complete
+## Phase 2 Results — Archived
+See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
 
-## Phase 3 Results
-(build started 2026-10-10)
-- Plan 03-01 (Wave 1): Library spike, scheduling API additions and pure board logic — Complete
-- Plan 03-02 (Wave 2): Dispatch board page — Complete with Warnings
-- Plan 03-03 (Wave 3): Appointments on the ticket, timer start, and the Playwright booking flow — FAILED: Verification failed: service postgresql start >/dev/null 2>&1; bash scripts/e2e.sh e2e/dispatch.spec.ts; service postgresql start >/dev/null 2>&1; bash scripts/e2e.sh e2e/dispatch.spec.ts --repeat-eac
-- Plan 03-03 (Wave 3): Appointments on the ticket, timer start, and the Playwright booking flow — PARTIAL: All three tasks are on disk and every verification command passes. One caveat: `frontend/src/pages/Dispatch.tsx` is modified, and it is on the forbidden list. The edit was already in the tree when I s
-- Plan 03-03 (Wave 3): Appointments on the ticket, timer start, and the Playwright booking flow — PARTIAL: All three tasks are in place and the verification commands pass. One problem: `frontend/src/pages/Dispatch.tsx` has an edit in the working tree, and that file is on the must-not-touch list.
-- Plan 03-03 (Wave 3): Appointments on the ticket, timer start, and the Playwright booking flow — Complete
+## Phase 3 Results — Archived
+See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/03-dispatch-board/
 
 ## Quick Tasks
 - 2026-10-10: date tests use the business timezone (fixes PR #4 CI failing between 00:00 and 05:00 UTC), f69cd2f
 - 2026-10-20: phase 6 low and info security items: NinjaOne host allowlist, credentials re-entered on host change, inactive or archived clients skipped
+- 2026-10-24: Node.js October 2026 security releases: frontend build requires patched Node 22.23.4 (Dockerfile, CI via .nvmrc, engines), c24004a; npm audit fix for dev-only vite, vitest, undici and source-map-js advisories
+- 2026-10-29: report schedules form no longer loses unsaved input (other Edit buttons and New schedule are disabled while a form is open; focus moves into the form and back to its opener)
+- 2026-10-31: F-002, the client page and its cards take the current client from useClientScope (route /organizations/:id wins, else the provider); explicit-client links keep clientRoute(id)
+- 2026-10-31: phase 12 minor findings: add_note marks author-less notes system, timesheet API returns entry_type and automation_minutes, note-system/note-ai colour tokens, a persistent live region for note filters (F-005 and F-007 left for a design decision)
+- 2026-10-31: fix F-009 (phase 14): portal invoice list and detail tables scroll horizontally on narrow screens
+- 2026-12-13: ui debug pass (browser check at 1280/390 px): staff main area scrolls horizontally and is the containing block for sr-only spans, so wide tables no longer widen the page on phones; dashboard "unassigned" and stat labels darkened for contrast
+- 2026-11-01: phase 14 security fixes: first Microsoft sign-in confirmed by an emailed link bound to the same browser (M-1); aud pinned, staff client renamed entra_staff, upload lock and per-client quota before decoding, tenant-id change unlinks contacts (L-1..L-4); migration 0036
+- 2026-11-01: phase 14 F-001: PATCH /portal/me/contact changes only the fields sent (name can be left out, not cleared)
+- 2026-11-01: phase 14 deferred finding: a portal upload reopens a waiting or resolved ticket and emails the assignee (customer_reply), like a portal reply
+- 2026-11-01: phase 14 deferred cleanup: staff sign-in no longer matches on preferred_username (owner decision); sign-in token-exchange failures are logged; portal exports send X-Export-Truncated; failed exports and downloads show an error instead of saving it; uploaded files are removed when the transaction does not commit (savepoint-safe); attachment list loading state; read-only email styling
+- 2026-11-02: owner test notes: customer replies no longer get a "ticket received" ack (notice subjects carry a matchable token, outbound Message-IDs stored via Graph draft+send); Graph calendar spike runs in the worker container; NinjaOne client mapping blank screen fixed (Page shape) plus error boundaries; time zone dropdown; ticket back button, description wrap, searchable ticket-link picker
+- 2026-11-02: built-in knowledge base replaced by Hudu article suggestions on tickets (migration 0037 drops kb_articles; GET /tickets/{id}/hudu-articles)
+- 2026-11-02: runbook P07-06 fix: a rule assigning a ticket on creation no longer fires ticket.assigned rules (create_ticket emitted a second, rule-visible assigned event)
+- 2026-11-02: owner decisions from runbook batch 2: resolving a ticket ends its first-response SLA clock in the SLA report (met if resolved before the first-response due time); a PO gets its number when ordered, not when drafted; T&M project remaining budget counts logged time at rates as soon as it is logged (budget minus the larger of logged and billed); the 25% default markup on the dev instance is intentional
+- 2026-11-02: NinjaOne all-devices import was a mapping error (two NinjaOne orgs mapped to one client), not a df filter bug; owner ignored org 2, deleted the 4 stray assets on the dev server, and asked to roll back the organizationId filter (7dc8d5b code reverted, runbook N/A rows kept)
+- 2026-11-02: owner confirmed the runbook Confirm rows except P10-02: client-linked POs are billed when the PO is ordered (charges per line, normal markup order); stock POs keep billing at delivery; an uninvoiced order charge is voided when the line is cancelled, an invoiced one is refused (credit memo); profitability keeps goods cost at delivery
+- 2026-12-13: phase 20 review leftovers: one shared ticket status tone (Search and Tickets), 44 px 'Select all' on phone ticket cards, Tickets reads ?unscheduled=true ('Needs scheduling' filter) and the Dispatch To schedule panel links there; owner kept search at 6 hits per kind and no on-call tap-to-call (staff have no phone field)
 
-## Phase 4 Results
-(build started 2026-10-10)
-- Plan 04-01 (Wave 1): Graph calendar client, fake Graph calendar endpoints and the tenant spike script — Complete
-- Plan 04-02 (Wave 2): Sync schema, outbox enqueue and the worker push job — Complete
-- Plan 04-03 (Wave 3): Free/busy cache job and the sync status, retry and availability API — BLOCKED: Needs a new migration in backend/alembic/ (forbidden) to grant DELETE on busy_blocks to psa_app.
-- Plan 04-03 (Wave 3): Free/busy cache job and the sync status, retry and availability API — PARTIAL: All three tasks are on disk and the plan's checks pass: 65 passed, 1 skipped, and ruff is clean. One caveat is the `GRANT ... DELETE` edit to forbidden `0025_outlook_sync.py`. It is described under is
-- Plan 04-03 (Wave 3): Free/busy cache job and the sync status, retry and availability API — Complete with Warnings
-- Plan 04-04 (Wave 4): Board Outlook busy shading, sync badges, settings card and setup docs — Complete
-- 2026-10-15: owner manual testing moved to a final Phase 14: Verify; deferred checks queued in .planning/VERIFY.md
+## Phase 4 Results — Archived
+See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/04-outlook-push-freebusy/
 
-## Phase 5 Results
-(build started 2026-10-15)
-- Plan 05-01 (Wave 1): Schema, models, schemas and on-call math — PARTIAL: Migration 0026, models, schemas, `app/oncall.py` and both test files are on disk. Ruff check, format and the schema import pass. The 21 new tests and the alembic round-trip passed in an earlier run be
-- Plan 05-01 (Wave 1): Schema, models, schemas and on-call math — Complete
-- Plan 05-02 (Wave 2): Client appointment emails — Complete
-- Plan 05-03 (Wave 2): On-call API and portal appointments — BLOCKED: The plan does not say how a rotation gets its organization_id. I will not guess a source for it, because the choice shapes the RLS behavior and the API contract that plan 05-04 will build on.
-- Plan 05-03 (Wave 2): On-call API and portal appointments — Complete
-- Plan 05-04 (Wave 3): Staff UI: email switch, on-call page, widget and board — Complete
-- Plan 05-05 (Wave 3): Portal appointments page, docs and verify checklist — PARTIAL: Portal Appointments page, tests, docs and the Phase 5 verify checklist are done. The full vitest run has 1 failure in Dispatch.test.tsx, caused by 05-04's in-flight work, not these files. typecheck an
-- Plan 05-05 (Wave 3): Portal appointments page, docs and verify checklist — Complete
+## Phase 5 Results — Archived
+See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/05-client-confirmations-on-call/
 
-## Phase 6 Results
-(build started 2026-10-20)
-- Plan 06-01 (Wave 1): RMM alert schema, models and NinjaOne alert adapter — Complete
-- Plan 06-02 (Wave 2): Alert polling engine, worker job and admin API — Complete
-- Plan 06-03 (Wave 3): Integrations alerts panel, ticket device chip and verify docs — Complete
+## Phase 6 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/06-rmm-alerts-to-tickets/
+
+## Phase 7 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/07-automation-api/
+
+## Phase 8 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/08-projects-project-billing/
+
+## Phase 9 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/09-crm-renewals/
+
+## Phase 10 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/10-procurement-inventory/
+
+## Phase 11 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/11-reporting-dashboards/
+
+## Phase 12 Results — Archived
+See .planning/milestones/MILESTONE-2.md and .planning/archive/milestone-2/12-integration-readiness/
+
+## Phase 13 Results — Archived
+See .planning/milestones/MILESTONE-3.md and .planning/archive/milestone-3/13-knowledge-base/
+
+## Phase 14 Results — Archived
+See .planning/milestones/MILESTONE-3.md and .planning/archive/milestone-3/14-portal-polish/
+
+## Phase 15 Results — Archived
+See .planning/milestones/MILESTONE-3.md and .planning/archive/milestone-3/15-verify-owner-manual-testing/
+
+## Phase 16 Results — Archived
+See .planning/milestones/MILESTONE-4.md and .planning/archive/milestone-4/16-front-end-redesign-navigation-and-layout/
+
+## Phase 17 Results — Archived
+See .planning/milestones/MILESTONE-4.md and .planning/archive/milestone-4/17-agreement-billing-and-profitability/
+
+## Phase 18 Results — Archived
+See .planning/milestones/MILESTONE-4.md and .planning/archive/milestone-4/18-accounting-mail-and-readable-audit-log/
+
+## Phase 19 Results — Archived
+See .planning/milestones/MILESTONE-4.md and .planning/archive/milestone-4/19-azure-deployment-and-onboarding-wizard/
+
+## Phase 20 Results — Archived
+See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/20-ui-review-daily-service-desk/
+
+## Phase 21 Results — Archived
+See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/21-ui-review-billing-and-finance/
+
+## Phase 22 Results — Archived
+See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/22-ui-review-clients-and-sales/
+
+## Phase 23 Results — Archived
+See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/23-ui-review-projects-reports-knowledge-and-admin/
+
+## Phase 24 Results — Archived
+See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-review-client-portal/
+
+## Milestones
+- Milestone 1: Scheduling, dispatch and agreements — Archived (2026-12-17)
+- Milestone 2: Automation, projects, sales and operations — Archived (2026-12-17)
+- Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
+- Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
+- Milestone 5: Page-by-page UI review — Archived (2026-12-17)

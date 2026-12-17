@@ -9,12 +9,16 @@ from app.config import get_settings
 from app.context import client_ip_var, request_id_var
 from app.errors import Conflict, Forbidden, NotFound
 from app.routers import (
+    api_keys,
     assets,
     auth,
+    automation,
     billing,
     config,
     credit_memos,
+    crm,
     csat,
+    dashboards,
     expenses,
     health,
     holidays,
@@ -22,10 +26,13 @@ from app.routers import (
     invoices,
     late_fees,
     notices,
+    onboarding,
     oncall,
     organizations,
     payments,
     portal,
+    procurement,
+    projects,
     quotes,
     reports,
     scheduling,
@@ -35,6 +42,7 @@ from app.routers import (
     tickets,
     timekeeping,
     users,
+    webhooks,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -47,9 +55,9 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="PSA API",
         version="0.1.0",
-        description="Custom PSA for a small MSP. Interactive docs at /api/docs.",
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        description="Custom PSA for a small MSP. Interactive docs at /api/v1/docs.",
+        docs_url="/api/v1/docs",
+        openapi_url="/api/v1/openapi.json",
         redoc_url=None,
     )
 
@@ -60,7 +68,13 @@ def create_app() -> FastAPI:
         client_ip_var.set(request.client.host if request.client else None)
         # CSRF defense in depth on top of SameSite=Lax: a cross-site form/fetch cannot add this
         # header without a CORS preflight, which we never allow.
-        if request.method in UNSAFE and request.headers.get("x-requested-with") != "psa":
+        # Bearer API keys are never attached by browsers on their own, so they are exempt.
+        bearer_key = request.headers.get("authorization", "").startswith("Bearer psa_")
+        if (
+            request.method in UNSAFE
+            and not bearer_key
+            and request.headers.get("x-requested-with") != "psa"
+        ):
             return JSONResponse({"detail": "Missing X-Requested-With header"}, status_code=403)
         response = await call_next(request)
         response.headers["X-Request-ID"] = rid
@@ -104,6 +118,7 @@ def create_app() -> FastAPI:
         payments.router,
         notices.router,
         reports.router,
+        dashboards.router,
         quotes.router,
         integrations.router,
         assets.router,
@@ -117,8 +132,15 @@ def create_app() -> FastAPI:
         oncall.router,
         expenses.router,
         portal.router,
+        api_keys.router,
+        webhooks.router,
+        automation.router,
+        projects.router,
+        crm.router,
+        procurement.router,
+        onboarding.router,  # always mounted; 404 unless ONBOARDING_ENABLED
     ):
-        app.include_router(r, prefix="/api")
+        app.include_router(r, prefix="/api/v1")
     return app
 
 

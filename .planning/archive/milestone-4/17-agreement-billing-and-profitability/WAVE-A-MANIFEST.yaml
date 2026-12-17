@@ -1,0 +1,29 @@
+wave: A
+phase: 17
+status: complete
+timestamp: "2026-11-03T02:40:17Z"
+service_groups:
+  backend:
+    status: complete
+    plans: [17-01]
+    files: []
+  mixed:
+    status: complete
+    plans: [17-02, 17-03]
+    files: [backend/app/schemas.py]
+  frontend:
+    status: complete
+    plans: [17-04]
+    files: [frontend/src/AgreementAttachment.test.tsx, frontend/src/api.ts, frontend/src/pages/TicketDetail.tsx, frontend/src/pages/billing/Agreements.tsx, frontend/src/pages/reports/ProfitabilityReport.tsx]
+analysis_findings:
+  count: 5
+  by_agent:
+    engineering-backend-architect: {blockers: 0, warnings: 5}
+    engineering-security-engineer: {blockers: 0, warnings: 0}
+outputs:
+  total_files: 6
+  total_plans: 4
+  passed: 4
+  failed: 0
+gate: architecture
+gate_status: passed

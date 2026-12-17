@@ -1,0 +1,29 @@
+wave: A
+phase: 24
+status: complete
+timestamp: "2026-12-17T03:33:15Z"
+service_groups:
+  mixed:
+    status: complete
+    plans: [24-01, 24-03]
+    files: []
+  default:
+    status: complete
+    plans: [24-02]
+    files: []
+  frontend:
+    status: complete
+    plans: [24-04, 24-05, 24-06, 24-07]
+    files: [frontend/e2e/ui-review.spec.ts]
+analysis_findings:
+  count: 5
+  by_agent:
+    engineering-backend-architect: {blockers: 0, warnings: 4}
+    engineering-security-engineer: {blockers: 0, warnings: 1}
+outputs:
+  total_files: 1
+  total_plans: 7
+  passed: 7
+  failed: 0
+gate: architecture
+gate_status: passed

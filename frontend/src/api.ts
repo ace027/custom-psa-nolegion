@@ -1,3 +1,4 @@
+import { clientApiPath } from "./clientScope";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -9,7 +10,7 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init;
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`/api/v1${path}`, {
     credentials: "same-origin",
     ...rest,
     headers: {
@@ -33,8 +34,17 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
-export type Role = "admin" | "tech" | "billing" | "read_only";
-export const ROLES: Role[] = ["admin", "tech", "billing", "read_only"];
+export type Role = "admin" | "manager" | "tech" | "billing" | "read_only";
+export const ROLES: Role[] = ["admin", "manager", "tech", "billing", "read_only"];
+/** Roles that can be assigned tickets and booked (backend ASSIGNABLE_ROLES / BOOKABLE_ROLES). */
+export const isAssignable = (u: { is_active: boolean; role: Role }) => u.is_active && (u.role === "admin" || u.role === "manager" || u.role === "tech");
+export const ROLE_HELP: Record<Role, string> = {
+  admin: "Everything, including users, integrations, API keys and settings.",
+  manager: "Tech work plus approvals, reports, the audit log, read-only invoices and service settings.",
+  tech: "Tickets, time, schedule, quotes and parts on tickets; no invoices or purchasing.",
+  billing: "Invoices, payments, purchasing and billing reports.",
+  read_only: "Can look at tickets, clients and the catalog; changes nothing.",
+};
 
 export interface Me {
   id: number;
@@ -45,22 +55,39 @@ export interface Me {
   notify_assigned: boolean;
   notify_sla: boolean;
   notify_reply: boolean;
+  /** The install runs the Azure setup wizard (ONBOARDING_ENABLED). */
+  onboarding_enabled: boolean;
+  /** The company switch for staff ticket emails (Settings). */
+  staff_emails_enabled: boolean;
 }
-export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply"> {
+/** Rail bookmarks: ordered nav page ids, or null until the person changes them (role defaults). */
+export interface Bookmarks {
+  items: string[] | null;
+}
+export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "onboarding_enabled" | "staff_emails_enabled"> {
   is_active: boolean;
   last_login_at: string | null;
+  entra_tenant_id: string | null;
+}
+/** A Users page row: a user plus their cost rate from GET /users/cost-rates (null when not set). */
+export interface UserListItem extends User {
+  cost_rate_cents: number | null;
 }
 export interface Organization {
   id: number;
+  uuid: string;
+  rmm_client_id: string | null;
   name: string;
   status: "active" | "inactive" | "prospect";
   billing_address: string | null;
   notes: string | null;
   assets_published: boolean;
+  entra_tenant_id?: string | null;
   archived_at: string | null;
 }
 export interface Site {
   id: number;
+  uuid: string;
   organization_id: number;
   name: string;
   address_line1: string | null;
@@ -74,6 +101,7 @@ export interface Contact {
   portal_org_tickets: boolean;
   portal_assets: boolean;
   id: number;
+  uuid: string;
   organization_id: number;
   site_id: number | null;
   name: string;
@@ -82,6 +110,7 @@ export interface Contact {
   title: string | null;
   is_primary: boolean;
   is_billing_contact: boolean;
+  entra_linked?: boolean;
   archived_at: string | null;
 }
 export interface Page<T> {
@@ -102,6 +131,10 @@ export interface AuditEntry {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   detail: Record<string, unknown> | null;
+  actor_name: string | null;
+  organization_name: string | null;
+  summary: string;
+  changes: { field: string; label: string; before: unknown; after: unknown }[];
 }
 
 // ---- Phase 2 ----
@@ -153,6 +186,7 @@ export interface CsatSummary {
 }
 export type SlaState = "none" | "ok" | "at_risk" | "breached" | "paused" | "done";
 
+export type TicketSource = "manual" | "email" | "portal" | "rmm" | "api" | "rule";
 export interface Ticket {
   id: number;
   number: number;
@@ -178,15 +212,19 @@ export interface Ticket {
   assignee_name: string | null;
   subject: string;
   description: string | null;
-  source: string;
+  source: TicketSource;
+  external_ref: string | null;
   asset_id?: number | null;
   asset_name?: string | null;
+  project_id?: number | null;
+  project_name?: string | null;
   requester_email: string | null;
   needs_triage: boolean;
   sla_state: SlaState;
   sla_first_response_due: string | null;
   sla_resolution_due: string | null;
   first_responded_at: string | null;
+  agreement_id?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -194,6 +232,7 @@ export interface Note {
   id: number;
   author_name: string | null;
   author_email: string | null;
+  author_type: "human" | "system" | "ai";
   visibility: "internal" | "customer";
   source: string;
   body: string;
@@ -208,8 +247,11 @@ export interface TimeEntry {
   minutes_actual: number;
   minutes_billable: number;
   billable: boolean;
+  entry_type: "labour" | "automation";
   note: string | null;
   voided_at: string | null;
+  agreement_id?: number | null;
+  invoice_line_id?: number | null;
 }
 export interface Timer {
   ticket_id: number | null;
@@ -294,6 +336,8 @@ export interface Attachment {
   id: number;
   filename: string;
   size_bytes: number;
+  source?: string;
+  uploaded_by_name?: string | null;
 }
 export interface Lookup {
   id: number;
@@ -335,12 +379,15 @@ export interface AppSettings {
   auto_ack_subject: string;
   auto_ack_body: string;
   escalation_email: string | null;
+  accounting_mailbox: string | null;
   escalation_bump_priority: boolean;
   csat_enabled: boolean;
   mileage_rate_cents: number;
   company_name: string | null;
   company_address: string | null;
   invoice_footer: string | null;
+  support_email: string | null;
+  support_phone: string | null;
   timezone: string;
   business_days: number[];
   business_start_minute: number;
@@ -361,6 +408,8 @@ export interface AppSettings {
   late_fee_flat_cents: number;
   late_fee_grace_days: number;
   late_fee_max_per_invoice: number;
+  renewal_reminder_days: number[];
+  renewal_email: string | null;
 }
 export interface Dashboard {
   my_open: Ticket[];
@@ -376,6 +425,9 @@ export interface MailStatus {
   last_success_at: string | null;
   last_error: string | null;
   last_error_at: string | null;
+  accounting_mailbox: string | null;
+  last_send_error: string | null;
+  last_send_error_at: string | null;
   messages_ingested: number;
   outbound_pending: number;
   outbound_failed: number;
@@ -414,7 +466,7 @@ export interface Invoice {
 }
 export interface InvoiceLine {
   id: number;
-  kind: "time" | "product" | "agreement" | "manual" | "proration";
+  kind: "time" | "product" | "agreement" | "manual" | "proration" | "project";
   description: string;
   quantity: string;
   unit_price_cents: number;
@@ -458,13 +510,16 @@ export interface Agreement {
   name: string;
   type: "per_user" | "per_device" | "flat" | "block";
   block_minutes: number | null;
-  unit_price_cents: number;
+  unit_price_cents: number | null; // null for people without invoice:read
   quantity: number;
   taxable: boolean;
   start_date: string;
   end_date: string | null;
   notes: string | null;
-  monthly_amount_cents: number;
+  monthly_amount_cents: number | null; // null for people without invoice:read
+  all_inclusive?: boolean;
+  rollover?: "expire" | "roll";
+  rollover_cap_minutes?: number | null;
 }
 export interface Product {
   id: number;
@@ -642,6 +697,7 @@ export interface RevenueRow {
   product_cents: number;
   agreement_cents: number;
   manual_cents: number;
+  project_cents: number;
   subtotal_cents: number;
   tax_cents: number;
   total_cents: number;
@@ -684,7 +740,28 @@ export interface PortalMe {
   can_see_billing: boolean;
   can_see_all_tickets: boolean;
   can_see_devices: boolean;
+  // prefill My details so saving never clears them
+  phone?: string | null;
+  title?: string | null;
+  timezone: string;
+  support_email: string | null;
+  support_phone: string | null;
 }
+export interface PortalLoginOptions {
+  sso: boolean;
+  company_name: string | null;
+  support_email: string | null;
+  support_phone: string | null;
+  link_minutes: number;
+}
+export interface PortalAttachment {
+  id: number;
+  filename: string;
+  size_bytes: number;
+  created_at: string;
+}
+export const PORTAL_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const PORTAL_UPLOAD_EXTENSIONS = ["txt", "log", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "eml", "msg"];
 export interface PortalInvoice {
   id: number;
   number: string;
@@ -701,6 +778,7 @@ export interface PortalInvoiceDetail extends PortalInvoice {
   subtotal_cents: number;
   tax_cents: number;
   lines: { description: string; quantity: string; unit_price_cents: number; amount_cents: number; tax_cents: number }[];
+  payments: { received_on: string; amount_cents: number }[];
 }
 export interface PortalTicket {
   id: number;
@@ -711,6 +789,7 @@ export interface PortalTicket {
   created_at: string;
   updated_at: string;
   mine: boolean;
+  requested_by?: string | null;
 }
 export interface PortalTicketDetail extends PortalTicket {
   description: string | null;
@@ -892,6 +971,8 @@ export interface Asset {
   warranty_overridden: boolean;
   conflict: boolean;
   retired_at: string | null;
+  source: string;
+  external_id: string | null;
 }
 export interface WarrantyReport {
   as_of: string;
@@ -929,4 +1010,751 @@ export interface LateFeePreview {
   grace_days: number;
   max_per_invoice: number;
   rows: LateFeeRow[];
+}
+
+// ---- api keys ----
+export interface ApiKey {
+  id: number;
+  name: string;
+  prefix: string;
+  permissions: string[];
+  owner_id: number;
+  owner_name: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+  state: "active" | "expired" | "revoked";
+}
+export const listApiKeys = () => api<ApiKey[]>("/api-keys");
+export const createApiKey = (json: { name: string; permissions: string[]; expires_in_days: number }) =>
+  api<{ key: ApiKey; token: string }>("/api-keys", { method: "POST", json });
+export const revokeApiKey = (id: number) => api<ApiKey>(`/api-keys/${id}/revoke`, { method: "POST" });
+
+// ---- webhooks ----
+export interface Webhook {
+  id: number;
+  name: string;
+  kind: "generic" | "teams";
+  url_host: string;
+  url_preview: string;
+  events: string[];
+  enabled: boolean;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  created_at: string;
+}
+export interface WebhookDelivery {
+  id: number;
+  endpoint_id: number;
+  event_id: string;
+  event_type: string;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  next_attempt_at: string;
+  last_status_code: number | null;
+  last_error: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+export const listWebhooks = () => api<Webhook[]>("/webhooks");
+export const createWebhook = (json: { name: string; kind: string; url: string; events: string[] }) =>
+  api<{ endpoint: Webhook; secret: string }>("/webhooks", { method: "POST", json });
+export const updateWebhook = (id: number, json: Partial<{ name: string; url: string; events: string[]; enabled: boolean }>) =>
+  api<Webhook>(`/webhooks/${id}`, { method: "PATCH", json });
+export const rotateWebhookSecret = (id: number) =>
+  api<{ endpoint: Webhook; secret: string }>(`/webhooks/${id}/rotate-secret`, { method: "POST" });
+export const testWebhook = (id: number) => api<{ queued: number }>(`/webhooks/${id}/test`, { method: "POST" });
+export const listWebhookDeliveries = (id: number, status?: string, limit = 50) =>
+  api<WebhookDelivery[]>(`/webhooks/${id}/deliveries?${status ? `status=${status}&` : ""}limit=${limit}`);
+export const retryWebhookDelivery = (id: number) =>
+  api<WebhookDelivery>(`/webhooks/deliveries/${id}/retry`, { method: "POST" });
+
+// ---- automation ----
+export interface RuleCondition {
+  field: string;
+  op: string;
+  value?: unknown;
+}
+export interface RuleAction {
+  type: string;
+  [param: string]: unknown;
+}
+export interface AutomationRule {
+  id: number;
+  name: string;
+  enabled: boolean;
+  trigger: string;
+  conditions: RuleCondition[];
+  actions: RuleAction[];
+  position: number;
+  disabled_reason: string | null;
+  fire_count: number;
+  last_fired_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface RuleBody {
+  name: string;
+  trigger: string;
+  enabled: boolean;
+  conditions: RuleCondition[];
+  actions: RuleAction[];
+  position: number;
+}
+export interface TraceCondition {
+  field: string | null;
+  op: string | null;
+  value: unknown;
+  actual: unknown;
+  matched: boolean;
+}
+export interface TraceAction {
+  type: string;
+  params: Record<string, unknown>;
+  status: string;
+  detail: string;
+}
+export interface RuleRun {
+  id: number;
+  rule_id: number;
+  event_id: string;
+  event_type: string;
+  ticket_id: number | null;
+  matched: boolean;
+  trace: { conditions: TraceCondition[]; actions: TraceAction[] };
+  created_at: string;
+}
+export interface RuleTestResult {
+  matched: boolean;
+  trigger: string;
+  conditions: TraceCondition[];
+  actions: TraceAction[];
+}
+export const listRules = () => api<AutomationRule[]>("/automation/rules");
+export const createRule = (json: RuleBody) => api<AutomationRule>("/automation/rules", { method: "POST", json });
+export const updateRule = (id: number, json: Partial<RuleBody>) =>
+  api<AutomationRule>(`/automation/rules/${id}`, { method: "PATCH", json });
+export const archiveRule = (id: number) => api<AutomationRule>(`/automation/rules/${id}/archive`, { method: "POST" });
+export const listRuleRuns = (id: number, limit = 50) => api<RuleRun[]>(`/automation/rules/${id}/runs?limit=${limit}`);
+export const testRule = (json: { rule_id?: number; rule?: RuleBody; ticket_id: number }) =>
+  api<RuleTestResult>("/automation/rules/test", { method: "POST", json });
+
+// ---- projects ----
+export type ProjectStatus = "draft" | "active" | "on_hold" | "completed" | "cancelled";
+export const PROJECT_STATUSES: ProjectStatus[] = ["draft", "active", "on_hold", "completed", "cancelled"];
+export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
+  draft: "Draft",
+  active: "Active",
+  on_hold: "On hold",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+export type BillingMode = "fixed_fee" | "tm";
+export interface ProjectSummary {
+  id: number;
+  organization_id: number;
+  organization_name: string;
+  name: string;
+  description: string | null;
+  status: ProjectStatus;
+  start_date: string | null;
+  due_date: string | null;
+  owner_id: number | null;
+  approved_at: string | null;
+  billing_mode: BillingMode | null;
+  fixed_fee_cents: number | null;
+  budget_cents: number | null;
+  taxable: boolean;
+  fixed_fee_billed: boolean;
+  task_count: number;
+  done_count: number;
+  created_at: string;
+  updated_at: string;
+}
+export interface ProjectPhase {
+  id: number;
+  project_id: number;
+  name: string;
+  position: number;
+  due_date: string | null;
+  completed_at: string | null;
+  task_count: number;
+}
+export interface ProjectTask {
+  id: number;
+  project_id: number;
+  ticket_id: number;
+  ticket_number: number;
+  title: string;
+  status: TicketStatus;
+  status_name: string;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  phase_id: number | null;
+  estimate_minutes: number;
+  actual_minutes: number;
+  start_date: string | null;
+  due_date: string | null;
+  position: number;
+  depends_on: number[];
+  blocked: boolean;
+}
+export interface ProjectBudget {
+  estimate_minutes: number;
+  actual_minutes: number;
+  billable_minutes: number;
+  /** Money fields are null for people without invoice:read. */
+  cost_at_rates_cents: number | null;
+  billed_cents: number | null;
+  remaining_cents: number | null;
+  over_budget: boolean;
+}
+export interface Project extends ProjectSummary {
+  approved_by_id: number | null;
+  phases: ProjectPhase[];
+  tasks: ProjectTask[];
+  budget: ProjectBudget;
+}
+export interface ProjectInput {
+  organization_id?: number;
+  name?: string;
+  description?: string | null;
+  start_date?: string | null;
+  due_date?: string | null;
+  owner_id?: number | null;
+  billing_mode?: BillingMode | null;
+  fixed_fee_cents?: number | null;
+  budget_cents?: number | null;
+  taxable?: boolean;
+}
+export interface TaskInput {
+  title?: string;
+  description?: string | null;
+  phase_id?: number | null;
+  queue_id?: number | null;
+  priority_id?: number | null;
+  assignee_id?: number | null;
+  status?: TicketStatus;
+  status_id?: number;
+  estimate_minutes?: number;
+  start_date?: string | null;
+  due_date?: string | null;
+  position?: number;
+}
+
+const enc = (q: Record<string, string | number | undefined | null>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+export const projectsApi = {
+  list: (q: { organization_id?: number; status?: ProjectStatus | "" } = {}) =>
+    api<ProjectSummary[]>(`/projects${enc(q)}`),
+  get: (id: number) => api<Project>(`/projects/${id}`),
+  create: (json: ProjectInput) => api<Project>("/projects", { method: "POST", json }),
+  update: (id: number, json: ProjectInput) => api<Project>(`/projects/${id}`, { method: "PATCH", json }),
+  approve: (id: number) => api<Project>(`/projects/${id}/approve`, { method: "POST" }),
+  setStatus: (id: number, status: ProjectStatus) => api<Project>(`/projects/${id}/status`, { method: "POST", json: { status } }),
+  budget: (id: number) => api<ProjectBudget>(`/projects/${id}/budget`),
+  billFixedFee: (id: number) => api<unknown>(`/projects/${id}/bill-fixed-fee`, { method: "POST" }),
+  addPhase: (id: number, json: { name: string; due_date?: string | null }) => api<ProjectPhase>(`/projects/${id}/phases`, { method: "POST", json }),
+  updatePhase: (id: number, phase: number, json: { name?: string; due_date?: string | null; completed?: boolean }) =>
+    api<ProjectPhase>(`/projects/${id}/phases/${phase}`, { method: "PATCH", json }),
+  deletePhase: (id: number, phase: number) => api<void>(`/projects/${id}/phases/${phase}`, { method: "DELETE" }),
+  addTask: (id: number, json: TaskInput) => api<ProjectTask>(`/projects/${id}/tasks`, { method: "POST", json }),
+  updateTask: (id: number, task: number, json: TaskInput) => api<ProjectTask>(`/projects/${id}/tasks/${task}`, { method: "PATCH", json }),
+  addDependency: (id: number, task: number, dep: number) => api<ProjectTask>(`/projects/${id}/tasks/${task}/dependencies/${dep}`, { method: "POST" }),
+  removeDependency: (id: number, task: number, dep: number) => api<ProjectTask>(`/projects/${id}/tasks/${task}/dependencies/${dep}`, { method: "DELETE" }),
+  attachTicket: (id: number, ticket: number) => api<Ticket>(`/projects/${id}/tickets/${ticket}`, { method: "POST" }),
+  detachTicket: (id: number, ticket: number) => api<Ticket>(`/projects/${id}/tickets/${ticket}`, { method: "DELETE" }),
+};
+
+// ---- crm ----
+export type LeadStatus = "new" | "contacted" | "qualified" | "disqualified" | "converted";
+export type OppKind = "new" | "renewal" | "upsell";
+export type StageKind = "open" | "won" | "lost";
+export type ReminderStatus = "open" | "done" | "dismissed";
+export interface Lead {
+  id: number;
+  name: string;
+  company: string | null;
+  email: string | null;
+  phone: string | null;
+  source: string | null;
+  status: LeadStatus;
+  owner_id: number | null;
+  owner_name: string | null;
+  notes: string | null;
+  converted_organization_id: number | null;
+  converted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface LeadInput {
+  name?: string;
+  company?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  source?: string | null;
+  status?: Exclude<LeadStatus, "converted">;
+  owner_id?: number | null;
+  notes?: string | null;
+}
+export interface LeadConvertInput {
+  name?: string;
+  monthly_cents: number;
+  term_months: number;
+  expected_close_date?: string | null;
+  notes?: string | null;
+}
+export interface Opportunity {
+  id: number;
+  organization_id: number;
+  organization_name: string;
+  name: string;
+  kind: OppKind;
+  stage_id: number;
+  stage_name: string;
+  stage_kind: StageKind;
+  probability_bp: number;
+  owner_id: number | null;
+  owner_name: string | null;
+  /** null = withheld (a renewal, for a viewer without invoice:read); show "withheld", never $0. */
+  monthly_cents: number | null;
+  term_months: number;
+  expected_close_date: string | null;
+  quote_id: number | null;
+  quote_number: string | null;
+  agreement_id: number | null;
+  agreement_name: string | null;
+  lost_reason: string | null;
+  closed_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface OpportunityInput {
+  organization_id?: number;
+  name?: string;
+  kind?: OppKind;
+  stage_id?: number | null;
+  owner_id?: number | null;
+  monthly_cents?: number;
+  term_months?: number;
+  expected_close_date?: string | null;
+  notes?: string | null;
+}
+export interface Stage {
+  id: number;
+  name: string;
+  position: number;
+  probability_bp: number;
+  kind: StageKind;
+  active: boolean;
+}
+export interface StageInput {
+  name?: string;
+  position?: number;
+  probability_bp?: number;
+  kind?: StageKind;
+  active?: boolean;
+}
+export interface ForecastBucket {
+  key: string;
+  label: string;
+  count: number;
+  monthly_cents: number;
+  weighted_monthly_cents: number;
+  contract_value_cents: number;
+}
+export interface Forecast {
+  buckets: ForecastBucket[];
+  total: ForecastBucket;
+  won_this_month: ForecastBucket;
+  won_this_quarter: ForecastBucket;
+}
+export interface RenewalReminder {
+  id: number;
+  organization_id: number;
+  organization_name: string;
+  agreement_id: number;
+  agreement_name: string;
+  lead_days: number;
+  due_on: string;
+  status: ReminderStatus;
+  opportunity_id: number | null;
+  created_at: string;
+}
+export const crmApi = {
+  leads: (q: { status?: string; owner_id?: number; q?: string } = {}) => api<Lead[]>(`/crm/leads${enc(q)}`),
+  createLead: (json: LeadInput) => api<Lead>("/crm/leads", { method: "POST", json }),
+  updateLead: (id: number, json: LeadInput) => api<Lead>(`/crm/leads/${id}`, { method: "PATCH", json }),
+  convertLead: (id: number, json: LeadConvertInput) => api<Opportunity>(`/crm/leads/${id}/convert`, { method: "POST", json }),
+  opportunities: (q: { stage_id?: number; owner_id?: number; organization_id?: number; kind?: OppKind; open_only?: boolean } = {}) =>
+    api<Opportunity[]>(`/crm/opportunities${enc({ ...q, open_only: q.open_only ? "true" : undefined })}`),
+  opportunity: (id: number | string) => api<Opportunity>(`/crm/opportunities/${id}`),
+  createOpportunity: (json: OpportunityInput) => api<Opportunity>("/crm/opportunities", { method: "POST", json }),
+  updateOpportunity: (id: number, json: OpportunityInput) => api<Opportunity>(`/crm/opportunities/${id}`, { method: "PATCH", json }),
+  moveStage: (id: number, stage_id: number, lost_reason?: string | null) =>
+    api<Opportunity>(`/crm/opportunities/${id}/stage`, { method: "POST", json: { stage_id, lost_reason: lost_reason ?? null } }),
+  linkQuote: (id: number, quote_id: number) => api<Opportunity>(`/crm/opportunities/${id}/quote`, { method: "POST", json: { quote_id } }),
+  forecast: () => api<Forecast>("/crm/forecast"),
+  stages: () => api<Stage[]>("/crm/stages"),
+  createStage: (json: StageInput) => api<Stage>("/crm/stages", { method: "POST", json }),
+  updateStage: (id: number, json: StageInput) => api<Stage>(`/crm/stages/${id}`, { method: "PATCH", json }),
+  renewals: (status?: ReminderStatus) => api<RenewalReminder[]>(`/crm/renewals${enc({ status })}`),
+  dismissRenewal: (id: number) => api<RenewalReminder>(`/crm/renewals/${id}/dismiss`, { method: "POST" }),
+  reopenRenewal: (id: number) => api<RenewalReminder>(`/crm/renewals/${id}/reopen`, { method: "POST" }),
+};
+
+// ---- label maps (S3): one place for the words a status or kind code is shown as ----
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
+  new: "New", contacted: "Contacted", qualified: "Qualified", disqualified: "Disqualified", converted: "Converted",
+};
+export const OPP_KIND_LABEL: Record<OppKind, string> = { new: "New business", renewal: "Renewal", upsell: "Upsell" };
+export const STAGE_KIND_LABEL: Record<StageKind, string> = { open: "Open", won: "Won", lost: "Lost" };
+export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
+  draft: "Draft", needs_approval: "Needs approval", approved: "Approved", sent: "Sent", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled",
+};
+export const SURVEY_STATUS_LABEL: Record<Survey["status"], string> = { scheduled: "Scheduled", in_progress: "In progress", completed: "Completed" };
+export const PO_STATUS_LABEL: Record<PoStatus, string> = {
+  draft: "Draft", ordered: "Ordered", partial: "Partly received", received: "Received", cancelled: "Cancelled",
+};
+export const CLIENT_STATUS_LABEL: Record<Organization["status"], string> = { active: "Active", inactive: "Inactive", prospect: "Prospect" };
+
+// ---- procurement (money = integer cents, markup = basis points) ----
+export type PoStatus = "draft" | "ordered" | "partial" | "received" | "cancelled";
+export type InventoryStatus = "in_stock" | "delivered" | "consumed";
+export type ProductCategory = "hardware" | "software" | "license" | "other";
+export const PRODUCT_CATEGORIES: ProductCategory[] = ["hardware", "software", "license", "other"];
+/** basis points -> "15.00%" (always two decimals) */
+export const bpPercent = (bp: number) => `${(bp / 100).toFixed(2)}%`;
+export interface Vendor {
+  id: number;
+  name: string;
+  account_number: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  notes: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface VendorInput {
+  name?: string;
+  account_number?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  notes?: string | null;
+  archived?: boolean;
+}
+export interface PoLineInput {
+  product_id?: number | null;
+  description?: string | null;
+  quantity: number;
+  unit_cost_cents?: number | null;
+  serialised?: boolean;
+  billable?: boolean;
+  taxable?: boolean | null;
+  markup_bp?: number | null;
+}
+export interface PoLine {
+  id: number;
+  purchase_order_id: number;
+  position: number;
+  product_id: number | null;
+  description: string;
+  quantity: number;
+  unit_cost_cents: number;
+  received_quantity: number;
+  serialised: boolean;
+  billable: boolean;
+  taxable: boolean;
+  markup_bp: number | null;
+}
+export interface PurchaseOrderInput {
+  vendor_id?: number;
+  organization_id?: number | null;
+  ordered_on?: string | null;
+  expected_on?: string | null;
+  vendor_reference?: string | null;
+  notes?: string | null;
+  lines?: PoLineInput[];
+}
+export interface PurchaseOrder {
+  id: number;
+  number: string | null;
+  vendor_id: number;
+  vendor_name: string | null;
+  organization_id: number | null;
+  organization_name: string | null;
+  /** quantity x unit cost, summed by the server */
+  total_cost_cents: number;
+  status: PoStatus;
+  ordered_on: string | null;
+  expected_on: string | null;
+  vendor_reference: string | null;
+  notes: string | null;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+  lines: PoLine[];
+}
+export interface InventoryItem {
+  id: number;
+  purchase_order_line_id: number | null;
+  product_id: number | null;
+  description: string;
+  serial_number: string | null;
+  quantity: number;
+  unit_cost_cents: number;
+  status: InventoryStatus;
+  organization_id: number | null;
+  organization_name: string | null;
+  asset_id: number | null;
+  delivered_on: string | null;
+  markup_bp: number | null;
+  product_charge_id: number | null;
+  received_on: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface DeliverInput {
+  organization_id: number;
+  quantity?: number;
+  asset_id?: number | null;
+  create_asset?: boolean;
+  delivered_on?: string | null;
+}
+export interface MarkupRule {
+  id: number;
+  product_id: number | null;
+  category: ProductCategory | null;
+  markup_bp: number;
+  created_at: string;
+  updated_at: string;
+}
+export interface MarkupRuleInput {
+  product_id?: number | null;
+  category?: ProductCategory | null;
+  markup_bp: number;
+}
+export const procurement = {
+  vendors: (include_archived = false) => api<Vendor[]>(`/procurement/vendors${enc({ include_archived: include_archived ? "true" : undefined })}`),
+  createVendor: (json: VendorInput) => api<Vendor>("/procurement/vendors", { method: "POST", json }),
+  updateVendor: (id: number, json: VendorInput) => api<Vendor>(`/procurement/vendors/${id}`, { method: "PATCH", json }),
+  purchaseOrders: (q: { status?: PoStatus | ""; vendor_id?: number; organization_id?: number } = {}) =>
+    api<PurchaseOrder[]>(`/procurement/purchase-orders${enc(q)}`),
+  purchaseOrder: (id: number | string) => api<PurchaseOrder>(`/procurement/purchase-orders/${id}`),
+  createPurchaseOrder: (json: PurchaseOrderInput) => api<PurchaseOrder>("/procurement/purchase-orders", { method: "POST", json }),
+  updatePurchaseOrder: (id: number, json: PurchaseOrderInput) => api<PurchaseOrder>(`/procurement/purchase-orders/${id}`, { method: "PATCH", json }),
+  addLine: (id: number, json: PoLineInput) => api<PurchaseOrder>(`/procurement/purchase-orders/${id}/lines`, { method: "POST", json }),
+  updateLine: (id: number, line: number, json: Partial<PoLineInput>) =>
+    api<PurchaseOrder>(`/procurement/purchase-orders/${id}/lines/${line}`, { method: "PATCH", json }),
+  deleteLine: (id: number, line: number) => api<void>(`/procurement/purchase-orders/${id}/lines/${line}`, { method: "DELETE" }),
+  order: (id: number) => api<PurchaseOrder>(`/procurement/purchase-orders/${id}/order`, { method: "POST" }),
+  cancel: (id: number) => api<PurchaseOrder>(`/procurement/purchase-orders/${id}/cancel`, { method: "POST" }),
+  receive: (id: number, json: { line_id: number; quantity: number; serials: string[] }) =>
+    api<InventoryItem[]>(`/procurement/purchase-orders/${id}/receive`, { method: "POST", json }),
+  inventory: (q: { status?: InventoryStatus | ""; organization_id?: number | ""; product_id?: number; q?: string } = {}) =>
+    api<InventoryItem[]>(`/procurement/inventory${enc(q)}`),
+  item: (id: number) => api<InventoryItem>(`/procurement/inventory/${id}`),
+  deliver: (id: number, json: DeliverInput) => api<InventoryItem>(`/procurement/inventory/${id}/deliver`, { method: "POST", json }),
+  undoDelivery: (id: number) => api<InventoryItem>(`/procurement/inventory/${id}/undo-delivery`, { method: "POST" }),
+  consume: (id: number) => api<InventoryItem>(`/procurement/inventory/${id}/consume`, { method: "POST" }),
+  orgInventory: (orgId: number) => api<InventoryItem[]>(`/procurement${clientApiPath(orgId, "inventory")}`),
+  markupRules: () => api<MarkupRule[]>("/procurement/markup-rules"),
+  createMarkupRule: (json: MarkupRuleInput) => api<MarkupRule>("/procurement/markup-rules", { method: "POST", json }),
+  updateMarkupRule: (id: number, markup_bp: number) => api<MarkupRule>(`/procurement/markup-rules/${id}`, { method: "PATCH", json: { markup_bp } }),
+  deleteMarkupRule: (id: number) => api<void>(`/procurement/markup-rules/${id}`, { method: "DELETE" }),
+};
+
+// ---- management reports and dashboards (money = integer cents, percentages = basis points) ----
+/** basis points -> "12.34% (n=56)"; "-" when the percentage is null (nothing to divide by). */
+export const pctN = (bp: number | null | undefined, n?: number) =>
+  bp === null || bp === undefined ? "-" : `${(bp / 100).toFixed(2)}%${n === undefined ? "" : ` (n=${n})`}`;
+/** minutes -> "2h 05m" ("-" when null) */
+export const hm = (minutes: number | null | undefined) =>
+  minutes === null || minutes === undefined ? "-" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** First of this month through today (local dates). */
+export const thisMonth = () => {
+  const now = new Date();
+  return { from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to: ymd(now) };
+};
+export interface RangeOut {
+  start: string;
+  end: string;
+}
+export interface SlaClock {
+  met: number;
+  breached: number;
+  pending: number;
+  no_sla: number;
+  met_bp: number | null;
+  p50_minutes: number | null;
+  p90_minutes: number | null;
+}
+export interface SlaRow {
+  key: number | null;
+  label: string;
+  n: number;
+  first_response: SlaClock;
+  resolution: SlaClock;
+}
+export type SlaGroup = "priority" | "organization" | "assignee";
+export interface SlaReport {
+  range: RangeOut;
+  group: SlaGroup;
+  rows: SlaRow[];
+  totals: { n: number; first_response: SlaClock; resolution: SlaClock };
+}
+export interface UtilisationTotals {
+  capacity_minutes: number;
+  logged_minutes: number;
+  billable_minutes: number;
+  utilisation_bp: number | null;
+  billable_bp: number | null;
+}
+export interface UtilisationReport {
+  range: RangeOut;
+  rows: (UtilisationTotals & { automation_minutes: number; user_id: number; name: string })[];
+  totals: UtilisationTotals;
+}
+export interface AgingReport {
+  as_of: string;
+  rows: AgingRow[];
+  totals: AgingRow;
+}
+export interface ProfitabilityTotals {
+  revenue_cents: number;
+  labour_cost_cents: number;
+  goods_cost_cents: number;
+  expense_cost_cents: number;
+  cost_cents: number;
+  margin_cents: number;
+  margin_bp: number | null;
+  minutes_without_cost_rate: number;
+  charges_without_cost: number;
+}
+export interface ProfitabilityReport {
+  range: RangeOut;
+  group?: "client" | "agreement";
+  rows: (ProfitabilityTotals & { organization_id: number; organization_name: string; agreement_id?: number | null; agreement_name?: string | null; agreement_type?: string | null })[];
+  totals: ProfitabilityTotals;
+}
+export interface MyDashboard {
+  open_tickets: number;
+  sla_at_risk: number;
+  sla_breached: number;
+  appointments_today: number;
+  week: { logged_minutes: number; billable_minutes: number; capacity_minutes: number; utilisation_bp: number | null };
+}
+export interface ManagerDashboard {
+  revenue_mtd_cents: number;
+  margin_mtd_cents: number;
+  margin_mtd_bp: number | null;
+  ar_total_cents: number;
+  ar_buckets: { current_cents: number; d1_30_cents: number; d31_60_cents: number; d61_90_cents: number; d90_plus_cents: number };
+  unbilled_cents: number;
+  sla_30d: { first_response_met_bp: number | null; resolution_met_bp: number | null; n: number };
+  team_utilisation_last_week_bp: number | null;
+}
+export type ReportName = "sla" | "utilisation" | "aging" | "profitability";
+export const REPORT_NAMES: ReportName[] = ["sla", "utilisation", "aging", "profitability"];
+export interface ReportSchedule {
+  id: number;
+  name: string;
+  report: ReportName;
+  frequency: "weekly" | "monthly";
+  weekday: number | null;
+  day_of_month: number | null;
+  recipient_user_ids: number[];
+  active: boolean;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface ScheduleInput {
+  name?: string;
+  report?: ReportName;
+  frequency?: "weekly" | "monthly";
+  weekday?: number | null;
+  day_of_month?: number | null;
+  recipient_user_ids?: number[];
+  active?: boolean;
+}
+export interface ScheduleRun {
+  id: number;
+  schedule_id: number;
+  period_start: string;
+  period_end: string;
+  status: string;
+  recipients: string[];
+  email_message_id: number | null;
+  detail: string | null;
+  created_at: string;
+}
+export const reportsApi = {
+  sla: (q: { from?: string; to?: string; group?: SlaGroup }) => api<SlaReport>(`/reports/sla${enc(q)}`),
+  utilisation: (q: { from?: string; to?: string }) => api<UtilisationReport>(`/reports/utilisation${enc(q)}`),
+  aging: () => api<AgingReport>("/reports/aging"),
+  profitability: (q: { from?: string; to?: string; group?: "client" | "agreement" }) => api<ProfitabilityReport>(`/reports/profitability${enc(q)}`),
+  /** href of the CSV that matches a report page's query */
+  csv: (report: ReportName, q: Record<string, string | undefined> = {}) => `/api/v1/reports/${report}.csv${enc(q)}`,
+  myDashboard: () => api<MyDashboard>("/dashboard/me"),
+  managerDashboard: () => api<ManagerDashboard>("/reports/dashboard"),
+  schedules: () => api<ReportSchedule[]>("/reports/schedules"),
+  createSchedule: (json: ScheduleInput) => api<ReportSchedule>("/reports/schedules", { method: "POST", json }),
+  updateSchedule: (id: number, json: ScheduleInput) => api<ReportSchedule>(`/reports/schedules/${id}`, { method: "PATCH", json }),
+  scheduleRuns: (id: number) => api<ScheduleRun[]>(`/reports/schedules/${id}/runs`),
+};
+export const getCostRates = () => api<{ user_id: number; cost_rate_cents: number | null }[]>("/users/cost-rates");
+export const getCostRate = (userId: number) => api<{ user_id: number; cost_rate_cents: number | null }>(`/users/${userId}/cost-rate`);
+export const putCostRate = (userId: number, cost_rate_cents: number | null) =>
+  api<{ user_id: number; cost_rate_cents: number | null }>(`/users/${userId}/cost-rate`, { method: "PUT", json: { cost_rate_cents } });
+
+// Hudu articles related to a ticket: links only, the content stays in Hudu.
+export interface HuduArticle {
+  id: string;
+  title: string;
+  url: string;
+  updated_at: string | null;
+  scope: "client" | "global";
+}
+export interface HuduArticles {
+  configured: boolean;
+  /** Link to the Hudu search for the ticket's client, when the integration knows its base URL. */
+  hudu_url?: string | null;
+  articles: HuduArticle[];
+  error: string | null;
+}
+
+export interface OnboardingStep {
+  step: "staff_sso" | "portal_sso" | "mail" | "calendar";
+  status: "ok" | "missing" | "error" | "restart_needed";
+  message: string;
+}
+export interface OnboardingStatus {
+  steps: OnboardingStep[];
+}
+export interface OnboardingCreated {
+  app_id: string;
+  created: boolean;
+  powershell?: string;
+}
+export interface OnboardingConnected {
+  kind: "portal" | "mail";
+  app_id: string;
+  connected: boolean;
+  secret_created: boolean;
+  differences: string[];
+  powershell: string | null;
 }

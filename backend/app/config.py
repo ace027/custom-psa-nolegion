@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_client_secret: str = ""
+    # Client-portal SSO: a SECOND, multi-tenant app registration (authority "organizations"),
+    # separate from the single-tenant staff one above. See docs/PORTAL_SSO.md.
+    portal_entra_client_id: str = ""
+    portal_entra_client_secret: str = ""
 
     dev_login_enabled: bool = False
 
@@ -40,11 +45,32 @@ class Settings(BaseSettings):
     mail_poll_seconds: int = 60
     attachments_dir: str = "./data/attachments"
     max_attachment_bytes: int = 10 * 1024 * 1024
+    # Per-client cap on files uploaded through the portal (sum of their sizes).
+    portal_org_storage_bytes: int = 2 * 1024**3
 
     # Fernet key(s) protecting vendor API credentials stored in the database. Comma-separated for
     # rotation: the FIRST key encrypts, every key can decrypt. Generate with
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     credentials_key: str = ""
+
+    # Outbound webhooks refuse private, loopback and link-local destinations (SSRF guard). Set
+    # WEBHOOK_ALLOW_PRIVATE_HOSTS=true only to reach a LAN service such as a self-hosted n8n.
+    webhook_allow_private_hosts: bool = False
+
+    # Azure: the vault the onboarding wizard writes secrets to (via the managed identity whose
+    # client id is AZURE_CLIENT_ID), and the switch that exposes the wizard routes at all.
+    key_vault_url: str = ""
+    azure_client_id: str = ""
+    onboarding_enabled: bool = False
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _unset_is_empty(cls, value, info: ValidationInfo):
+        # deploy.sh pre-creates every wizard-managed Key Vault secret as the literal 'unset'
+        # (Container Apps cannot reference a missing secret); it means "not configured".
+        if value == "unset" and cls.model_fields[info.field_name].annotation is str:
+            return ""
+        return value
 
     @property
     def is_production(self) -> bool:
@@ -62,6 +88,10 @@ class Settings(BaseSettings):
     @property
     def entra_configured(self) -> bool:
         return bool(self.entra_tenant_id and self.entra_client_id and self.entra_client_secret)
+
+    @property
+    def portal_sso_configured(self) -> bool:
+        return bool(self.portal_entra_client_id and self.portal_entra_client_secret)
 
 
 @lru_cache

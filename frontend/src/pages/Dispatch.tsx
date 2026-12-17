@@ -7,6 +7,7 @@ import dndModule, { type EventInteractionArgs } from "react-big-calendar/lib/add
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import { Link, useSearchParams } from "react-router-dom";
+import type { Ticket } from "../api";
 import { can, useMe } from "../auth";
 import {
   cancelAppointment,
@@ -44,8 +45,10 @@ import { getOnCallSchedule, listRotations, oncallKeys } from "../scheduling/onca
 import { BookingDialog } from "../scheduling/BookingDialog";
 import "../scheduling/dispatch.css";
 import { EditDialog } from "../scheduling/EditDialog";
+import { ToSchedulePanel } from "../scheduling/ToSchedulePanel";
 import { formatInZone, zoneDayRange, zoneWeekRange } from "../scheduling/zone";
 import { Button, ErrorMsg } from "../ui";
+import usePhone from "../components/usePhone";
 
 /* ---- Calendar setup ---- */
 
@@ -72,6 +75,8 @@ const DnDCalendar = withDragAndDrop<CalItem, BoardResource>(Calendar);
 
 const SHADE_CLASS: Record<BackgroundBlock["kind"], string> = { off_hours: "shade-off", time_off: "shade-timeoff", time_off_pending: "shade-pending", outlook: "shade-outlook", oncall: "shade-oncall" };
 const SHADE_LABEL: Record<BackgroundBlock["kind"], string> = { off_hours: "Off hours", time_off: "Time off", time_off_pending: "Pending", outlook: "Outlook: busy", oncall: "On call" };
+/** Key rows, in display order. Only the kinds on screen are listed. */
+const KEY_ROWS: [BackgroundBlock["kind"], string][] = [["off_hours", "Off hours"], ["time_off", "Time off"], ["time_off_pending", "Pending time off"], ["outlook", "Outlook busy"], ["oncall", "On call"]];
 const OUTLOOK_LABEL: Record<string, string> = { busy: "Outlook: busy", tentative: "Outlook: tentative", oof: "Outlook: out of office", workingElsewhere: "Outlook: working elsewhere" };
 const shadeTitle = (b: BackgroundBlock): string => (b.kind === "oncall" ? `On call: ${b.rotation ?? ""}`.trim() : b.kind === "outlook" ? OUTLOOK_LABEL[b.status ?? "busy"] ?? "Outlook: busy" : SHADE_LABEL[b.kind]);
 
@@ -154,6 +159,7 @@ export default function Dispatch() {
   const canWrite = can(me, "schedule:write");
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const phone = usePhone();
 
   const staff = useQuery({ queryKey: schedulingKeys.staff(), queryFn: listStaff });
   const orgZone = useQuery({ queryKey: schedulingKeys.orgTimezone(), queryFn: getOrgTimezone });
@@ -161,11 +167,13 @@ export default function Dispatch() {
 
   const view: "day" | "week" = params.get("view") === "week" ? "week" : "day";
   const week = view === "week";
+  // Week view, and every view on a phone, shows one tech: the chosen one, else the signed-in user, else the first.
+  const single = week || phone;
   const dateParam = params.get("date");
   const date = dateParam && DAY.test(dateParam) ? dateParam : orgZone.data ? todayIn(orgZone.data) : null;
   const techParam = Number(params.get("tech"));
-  const tech = week
-    ? staff.data?.find((s) => s.id === techParam)?.id ?? staff.data?.[0]?.id ?? null
+  const tech = single
+    ? staff.data?.find((s) => s.id === techParam)?.id ?? staff.data?.find((s) => s.id === me?.id)?.id ?? staff.data?.[0]?.id ?? null
     : null;
 
   const updateParams = (changes: Record<string, string | null>) => {
@@ -198,7 +206,7 @@ export default function Dispatch() {
 
   const range = zone && date ? (week ? zoneWeekRange(date, zone) : zoneDayRange(date, zone)) : null;
   const apptParams: AppointmentListParams | null = range
-    ? week
+    ? single
       ? { from: range.from, to: range.to, withConflicts: true, techId: tech ?? undefined }
       : { from: range.from, to: range.to, withConflicts: true }
     : null;
@@ -206,15 +214,15 @@ export default function Dispatch() {
   const appts = useQuery({
     queryKey: apptKey,
     queryFn: () => listAppointments(apptParams!),
-    enabled: !!apptParams && (!week || tech != null),
+    enabled: !!apptParams && (!single || tech != null),
   });
   const syncStatus = useQuery({ queryKey: schedulingKeys.syncStatus(), queryFn: getCalendarSyncStatus, retry: false, refetchInterval: 60_000 });
   const syncOn = syncStatus.data?.enabled === true;
-  const availParams = range ? { from: range.from, to: range.to, userIds: week && tech != null ? [tech] : undefined } : null;
+  const availParams = range ? { from: range.from, to: range.to, userIds: single && tech != null ? [tech] : undefined } : null;
   const avail = useQuery({
     queryKey: availParams ? schedulingKeys.availability(availParams) : schedulingKeys.all,
     queryFn: () => getAvailability(availParams!),
-    enabled: !!availParams && (!week || tech != null),
+    enabled: !!availParams && (!single || tech != null),
   });
 
   // On-call shading is optional: if these fail (or are unmocked) the board simply has no bands.
@@ -247,6 +255,7 @@ export default function Dispatch() {
     qc.invalidateQueries({ queryKey: ["scheduling", "appointments"] });
     qc.invalidateQueries({ queryKey: ["scheduling", "availability"] });
     qc.invalidateQueries({ queryKey: schedulingKeys.syncStatus() });
+    qc.invalidateQueries({ queryKey: ["tickets", "unscheduled"] });
   };
 
   const move = useMutation({
@@ -287,27 +296,28 @@ export default function Dispatch() {
   });
 
   /* ---- Dialogs ---- */
-  const [booking, setBooking] = useState<{ techId?: number; start?: Date; end?: Date } | null>(null);
+  const [booking, setBooking] = useState<{ techId?: number; start?: Date; end?: Date; ticket?: Ticket } | null>(null);
+  const [keyOpen, setKeyOpen] = useState(false);
   const [editing, setEditing] = useState<Appointment | null>(null);
 
   /* ---- Calendar data ---- */
-  const resources = useMemo(() => toResources(staff.data ?? []), [staff.data]);
+  const resources = useMemo(() => toResources((staff.data ?? []).filter((s) => !single || s.id === tech)), [staff.data, single, tech]);
   const events: BoardEvent[] = useMemo(() => {
     if (!zone || !appts.data) return [];
-    const shown = appts.data.filter((a) => a.status !== "cancelled" && (!week || a.tech_id === tech));
+    const shown = appts.data.filter((a) => a.status !== "cancelled" && (!single || a.tech_id === tech));
     return toEvents(shown, zone);
-  }, [appts.data, zone, week, tech]);
+  }, [appts.data, zone, single, tech]);
   const shades: ShadeItem[] = useMemo(() => {
     if (!zone || !range || !avail.data) return [];
-    const rows = week ? avail.data.filter((r) => r.user_id === tech) : avail.data;
+    const rows = single ? avail.data.filter((r) => r.user_id === tech) : avail.data;
     const names = Object.fromEntries((rotations.data ?? []).map((r) => [r.id, r.name]));
-    const sh = (shifts.data ?? []).filter((x) => !week || x.user_id === tech);
+    const sh = (shifts.data ?? []).filter((x) => !single || x.user_id === tech);
     return backgroundBlocks(rows, zone, range, sh, names).map((b, i) => ({ ...b, id: `shade-${i}`, title: shadeTitle(b), shade: true as const }));
-  }, [avail.data, shifts.data, rotations.data, zone, range?.from, range?.to, week, tech]);
+  }, [avail.data, shifts.data, rotations.data, zone, range?.from, range?.to, single, tech]);
   const outlookFetched = useMemo(() => {
-    const rows = avail.data ? (week ? avail.data.filter((r) => r.user_id === tech) : avail.data) : [];
+    const rows = avail.data ? (single ? avail.data.filter((r) => r.user_id === tech) : avail.data) : [];
     return oldestFetch(rows);
-  }, [avail.data, week, tech]);
+  }, [avail.data, single, tech]);
   const failures = syncOn ? syncStatus.data?.failures ?? [] : [];
   const failedCount = syncOn ? syncStatus.data?.failed ?? 0 : 0;
   useEffect(() => {
@@ -360,14 +370,29 @@ export default function Dispatch() {
 
   const hours = range ? Math.round((Date.parse(range.to) - Date.parse(range.from)) / 3600_000) : 24;
   const step = week ? 7 : 1;
+  const unit = week ? "week" : "day";
+  const shownKinds = new Set(shades.map((b) => b.kind));
+  const keyRows = KEY_ROWS.filter(([kind]) => shownKinds.has(kind));
+  const hasConflict = events.some((e) => e.conflicts.length > 0);
+  // Phones keep Key on the first toolbar row, beside Today and the arrows.
+  const keyButton = (
+    <Button variant="secondary" className="ml-auto" aria-expanded={keyOpen} aria-controls="dispatch-key" onClick={() => setKeyOpen((o) => !o)}>Key</Button>
+  );
 
   return (
     <div className="space-y-4">
       {header}
       <div className="flex flex-wrap items-end gap-2" role="toolbar" aria-label="Board controls">
-        <Button variant="secondary" disabled={!zone} onClick={() => zone && updateParams({ date: todayIn(zone) })}>Today</Button>
-        <Button variant="secondary" disabled={!date} onClick={() => date && updateParams({ date: shiftDay(date, -step) })}>Prev</Button>
-        <Button variant="secondary" disabled={!date} onClick={() => date && updateParams({ date: shiftDay(date, step) })}>Next</Button>
+        <div className="flex gap-2 max-md:w-full">
+          <Button variant="secondary" disabled={!zone} onClick={() => zone && updateParams({ date: todayIn(zone) })}>Today</Button>
+          <Button variant="secondary" disabled={!date} aria-label={phone ? `Previous ${unit}` : undefined} onClick={() => date && updateParams({ date: shiftDay(date, -step) })}>
+            {phone ? <span aria-hidden>‹</span> : <><span aria-hidden>‹ </span>Previous {unit}</>}
+          </Button>
+          <Button variant="secondary" disabled={!date} aria-label={phone ? `Next ${unit}` : undefined} onClick={() => date && updateParams({ date: shiftDay(date, step) })}>
+            {phone ? <span aria-hidden>›</span> : <>Next {unit}<span aria-hidden> ›</span></>}
+          </Button>
+          {phone && keyButton}
+        </div>
         <label className="text-sm">
           <span className="sr-only">Go to date</span>
           <input type="date" className="rounded-lg border border-slate-300 bg-surface px-2.5 py-1.5 text-sm [@media(pointer:coarse)]:min-h-[44px]" value={date ?? ""} onChange={(e) => DAY.test(e.target.value) && updateParams({ date: e.target.value })} />
@@ -380,7 +405,7 @@ export default function Dispatch() {
             </button>
           ))}
         </div>
-        {week && (
+        {single && (
           <label className="text-sm">
             <span className="mr-1 font-medium text-slate-700">Tech</span>
             <select className="rounded-lg border border-slate-300 bg-surface px-2.5 py-1.5 text-sm [@media(pointer:coarse)]:min-h-[44px]" value={tech ?? ""} onChange={(e) => updateParams({ tech: e.target.value })}>
@@ -395,16 +420,16 @@ export default function Dispatch() {
             {failedCount} Outlook sync {failedCount === 1 ? "failure" : "failures"}
           </button>
         )}
-        {canWrite && <Button className="ml-auto" disabled={!zone} onClick={() => setBooking({ techId: tech ?? undefined })}>New booking</Button>}
+        {!phone && keyButton}
+        {canWrite && !phone && <Button disabled={!zone} onClick={() => setBooking({ techId: tech ?? undefined })}>New booking</Button>}
       </div>
-      <ul className="dispatch-legend" aria-label="Legend">
-        <li><span aria-hidden className="swatch shade-off" />Off hours</li>
-        <li><span aria-hidden className="swatch shade-timeoff" />Time off</li>
-        <li><span aria-hidden className="swatch shade-pending" />Pending time off</li>
-        <li><span aria-hidden className="swatch shade-outlook" />Outlook busy</li>
-        <li><span aria-hidden className="swatch shade-oncall" />On call</li>
-        <li><span aria-hidden className="swatch swatch-conflict">⚠</span>Conflict</li>
-      </ul>
+      {keyOpen && (
+        <ul id="dispatch-key" className="dispatch-legend" aria-label="Key">
+          {keyRows.map(([kind, label]) => <li key={kind}><span aria-hidden className={`swatch ${SHADE_CLASS[kind]}`} />{label}</li>)}
+          {hasConflict && <li><span aria-hidden className="swatch swatch-conflict">⚠</span>Conflict</li>}
+          {keyRows.length === 0 && !hasConflict && <li>Nothing shaded on screen</li>}
+        </ul>
+      )}
       {syncOn && avail.data && <OutlookCaption fetched={outlookFetched} />}
       {failedCount > 0 && failuresOpen && (
         <div id="sync-failures" className="rounded-lg border border-red-200 bg-surface p-3 text-sm">
@@ -439,42 +464,51 @@ export default function Dispatch() {
       {!zone || !date || appts.isLoading ? (
         <p>Loading…</p>
       ) : (
-        <div className="dispatch-board">
-          <DnDCalendar
-            localizer={localizer}
-            formats={formats}
-            culture="en-US"
-            toolbar={false}
-            view={view as View}
-            views={["day", "week"]}
-            onView={(v) => updateParams({ view: v === "week" ? "week" : null })}
-            date={boardDay(date)}
-            onNavigate={(d) => updateParams({ date: format(d, "yyyy-MM-dd") })}
-            events={events}
-            backgroundEvents={shades}
-            resources={week ? undefined : resources}
-            resourceIdAccessor={(r) => r.id}
-            resourceTitleAccessor={(r) => r.title}
-            tooltipAccessor={tooltip}
-            step={15}
-            timeslots={4}
-            scrollToTime={new Date(1970, 0, 1, 7)}
-            eventPropGetter={eventClass}
-            components={CAL_COMPONENTS}
-            selectable={canWrite}
-            resizable={canWrite}
-            draggableAccessor={(e) => canWrite && !isShade(e)}
-            resizableAccessor={(e) => canWrite && !isShade(e)}
-            onEventDrop={onMove}
-            onEventResize={onMove}
-            onSelectSlot={onSelectSlot}
-            onSelectEvent={openEvent}
-            onKeyPressEvent={(e, ev) => {
-              const key = (ev.nativeEvent as KeyboardEvent).key;
-              if (key === "Enter" || key === " ") openEvent(e);
-            }}
-          />
+        <div className="lg:flex lg:items-start lg:gap-4">
+          <div className={`dispatch-board min-w-0 lg:flex-1 ${single && !week ? "dispatch-one-col" : ""}`}>
+            <DnDCalendar
+              localizer={localizer}
+              formats={formats}
+              culture="en-US"
+              toolbar={false}
+              view={view as View}
+              views={["day", "week"]}
+              onView={(v) => updateParams({ view: v === "week" ? "week" : null })}
+              date={boardDay(date)}
+              onNavigate={(d) => updateParams({ date: format(d, "yyyy-MM-dd") })}
+              events={events}
+              backgroundEvents={shades}
+              resources={week ? undefined : resources}
+              resourceIdAccessor={(r) => r.id}
+              resourceTitleAccessor={(r) => r.title}
+              tooltipAccessor={tooltip}
+              step={15}
+              timeslots={4}
+              scrollToTime={new Date(1970, 0, 1, 7)}
+              eventPropGetter={eventClass}
+              components={CAL_COMPONENTS}
+              selectable={canWrite}
+              resizable={canWrite}
+              draggableAccessor={(e) => canWrite && !isShade(e)}
+              resizableAccessor={(e) => canWrite && !isShade(e)}
+              onEventDrop={onMove}
+              onEventResize={onMove}
+              onSelectSlot={onSelectSlot}
+              onSelectEvent={openEvent}
+              onKeyPressEvent={(e, ev) => {
+                const key = (ev.nativeEvent as KeyboardEvent).key;
+                if (key === "Enter" || key === " ") openEvent(e);
+              }}
+            />
+          </div>
+          {canWrite && !phone && <ToSchedulePanel onBook={(t) => setBooking({ ticket: t, techId: t.assignee_id ?? undefined })} />}
         </div>
+      )}
+      {canWrite && phone && (
+        <button type="button" aria-label="New booking" disabled={!zone} onClick={() => setBooking({ techId: tech ?? undefined })}
+          className="dispatch-fab fixed bottom-20 right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-blue-600 text-3xl leading-none text-on-accent shadow-card hover:bg-blue-700 disabled:opacity-50">
+          <span aria-hidden>+</span>
+        </button>
       )}
       <div role="status" aria-live="polite" className="dispatch-toast-region">
         {toast && (

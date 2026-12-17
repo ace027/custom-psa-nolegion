@@ -5,10 +5,12 @@ Works for people (Ctx.user set) and for the mail worker (Ctx.user None = system 
 
 from datetime import UTC, date, datetime
 
+from fastapi import HTTPException
 from sqlalchemy import update
 
 from app import audit, custom_fields, timesheets
 from app import repositories as repo
+from app.billing_repo import agreements_overlapping, get_agreement
 from app.deps import Ctx
 from app.errors import Conflict, Forbidden, NotFound
 from app.models import (
@@ -26,7 +28,7 @@ from app.models import (
 )
 from app.sla import Calendar, business_minutes_between, compute_due_dates
 
-ASSIGNABLE_ROLES = ("admin", "tech")
+ASSIGNABLE_ROLES = ("admin", "manager", "tech")
 
 
 def calendar(ctx: Ctx) -> Calendar:
@@ -59,7 +61,7 @@ def _check_assignee(ctx: Ctx, user_id: int | None) -> None:
         return
     user = repo.get_user(ctx.db, user_id)
     if user is None or not user.is_active or user.role not in ASSIGNABLE_ROLES:
-        raise Conflict("Assignee must be an active admin or tech")
+        raise Conflict("Assignee must be an active admin, manager or tech")
 
 
 def _check_org_refs(ctx: Ctx, org_id: int | None, contact_id: int | None, site_id: int | None):
@@ -71,6 +73,38 @@ def _check_org_refs(ctx: Ctx, org_id: int | None, contact_id: int | None, site_i
         site = repo.get_site(ctx.db, ctx.scope, site_id)
         if site is None or site.organization_id != org_id or site.archived_at:
             raise Conflict("Site does not belong to this organization")
+
+
+def _check_agreement(ctx: Ctx, org_id: int | None, agreement_id: int | None) -> None:
+    """A ticket or time entry may only be attached to an agreement of its own client."""
+    if agreement_id is None:
+        return
+    agreement = get_agreement(ctx.db, ctx.scope, agreement_id)
+    if agreement is None or org_id is None or agreement.organization_id != org_id:
+        raise HTTPException(
+            status_code=422, detail="The agreement does not belong to this ticket's organization"
+        )
+
+
+def default_agreement_id(ctx: Ctx, org_id: int | None, on: date) -> int | None:
+    """The client's one agreement in force on `on` that time is billed to: a block agreement or
+    an all-inclusive flat fee. None when there is no such agreement, or more than one."""
+    if org_id is None:
+        return None
+    candidates = [
+        a
+        for a in agreements_overlapping(ctx.db, ctx.scope, org_id, on, on)
+        if a.type == "block" or (a.type == "flat" and a.all_inclusive)
+    ]
+    return candidates[0].id if len(candidates) == 1 else None
+
+
+def _agreement_on(ctx: Ctx, org_id: int | None, agreement_id: int | None, on: date) -> int | None:
+    """Keep an inherited agreement only while it is in force on `on`; else the client's default."""
+    a = get_agreement(ctx.db, ctx.scope, agreement_id) if agreement_id else None
+    if a is not None and a.start_date <= on and (a.end_date is None or a.end_date >= on):
+        return a.id
+    return default_agreement_id(ctx, org_id, on)
 
 
 # ---- SLA -----------------------------------------------------------------------------------
@@ -120,13 +154,23 @@ def _mark_first_response(ticket: Ticket) -> None:
 
 # ---- tickets -------------------------------------------------------------------------------
 def create_ticket(
-    ctx: Ctx, data: dict, *, source: str = "ui", requester_email: str | None = None
+    ctx: Ctx,
+    data: dict,
+    *,
+    source: str = "manual",
+    requester_email: str | None = None,
+    external_ref: str | None = None,
 ) -> Ticket:
     org_id = data.get("organization_id")
     if org_id is not None and repo.get_organization(ctx.db, ctx.scope, org_id) is None:
         raise NotFound("Organization not found")
     _check_org_refs(ctx, org_id, data.get("contact_id"), data.get("site_id"))
     _check_assignee(ctx, data.get("assignee_id"))
+    if "agreement_id" in data:  # an explicit choice, null included
+        agreement_id = data["agreement_id"]
+        _check_agreement(ctx, org_id, agreement_id)
+    else:
+        agreement_id = default_agreement_id(ctx, org_id, _entry_date(ctx, None))
     queue = _active(ctx, Queue, data.get("queue_id"), "queue") or repo.get_default(ctx.db, Queue)
     priority = _active(ctx, Priority, data.get("priority_id"), "priority") or repo.get_default(
         ctx.db, Priority
@@ -160,7 +204,9 @@ def create_ticket(
         priority_id=priority.id,
         type_id=type_id,
         custom_values=custom_values,
+        agreement_id=agreement_id,
         source=source,
+        external_ref=external_ref,
         requester_email=requester_email,
         created_by_user_id=ctx.user.id if ctx.user else None,
     )
@@ -183,6 +229,16 @@ def create_ticket(
 
         notifications.notify(
             ctx, ticket.assignee_id, ticket, "assigned", now().isoformat(), actor=ctx.user
+        )
+    from app import events
+
+    # Read before emitting: a rule on ticket.created may assign the ticket, and that rule's own
+    # ticket.assigned event is already emitted inside the rule run (so other rules skip it).
+    created_assignee = ticket.assignee_id
+    events.emit(ctx, "ticket.created", ticket)
+    if created_assignee:
+        events.emit(
+            ctx, "ticket.assigned", ticket, changes={"assignee_id": [None, created_assignee]}
         )
     return ticket
 
@@ -212,6 +268,12 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
         ticket.organization_id = data["organization_id"]
         _propagate_org(ctx, ticket, ticket.organization_id)
         detail["triage"] = True
+        if (
+            "agreement_id" not in data
+        ):  # matched to a client now: default its agreement as create does
+            ticket.agreement_id = default_agreement_id(
+                ctx, ticket.organization_id, _entry_date(ctx, None)
+            )
     org_id = ticket.organization_id
 
     if "contact_id" in data or "site_id" in data:
@@ -240,6 +302,8 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
             raise Conflict(f"{required} cannot be cleared")
     if data.get("priority_id") is not None:
         _active(ctx, Priority, data["priority_id"], "priority")
+    if "agreement_id" in data:  # applies to time logged from now on; existing time keeps its own
+        _check_agreement(ctx, org_id, data["agreement_id"])
 
     for key in (
         "subject",
@@ -250,6 +314,7 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
         "category_id",
         "assignee_id",
         "priority_id",
+        "agreement_id",
     ):
         if key in data:
             setattr(ticket, key, data[key])
@@ -287,6 +352,29 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
 
         notifications.notify(
             ctx, ticket.assignee_id, ticket, "assigned", now().isoformat(), actor=ctx.user
+        )
+    from app import events
+
+    if ticket.assignee_id and ticket.assignee_id != before["assignee_id"]:
+        events.emit(
+            ctx,
+            "ticket.assigned",
+            ticket,
+            changes={"assignee_id": [before["assignee_id"], ticket.assignee_id]},
+        )
+    if ticket.status != before["status"]:
+        events.emit(
+            ctx,
+            "ticket.status_changed",
+            ticket,
+            changes={"status": [before["status"], ticket.status]},
+        )
+    if ticket.priority_id != before["priority_id"]:
+        events.emit(
+            ctx,
+            "ticket.priority_changed",
+            ticket,
+            changes={"priority_id": [before["priority_id"], ticket.priority_id]},
         )
     return ticket
 
@@ -327,6 +415,8 @@ def add_note(
         ticket_id=ticket.id,
         organization_id=ticket.organization_id,
         author_user_id=ctx.user.id if ctx.user else None,
+        # no author user and no author_email (add_note has none) means the system wrote it
+        author_type="human" if ctx.user else "system",
         visibility=visibility,
         source="ui",
         body=body,
@@ -354,6 +444,7 @@ def system_note(ctx: Ctx, ticket: Ticket, body: str) -> TicketNote:
         ticket_id=ticket.id,
         organization_id=ticket.organization_id,
         author_user_id=None,
+        author_type="system",
         visibility="internal",
         source="ui",
         body=body,
@@ -387,6 +478,15 @@ def resolve_by_system(ctx: Ctx, ticket: Ticket) -> None:
         after={"status": ticket.status},
         organization_id=ticket.organization_id,
     )
+    if ticket.status != before["status"]:
+        from app import events
+
+        events.emit(
+            ctx,
+            "ticket.status_changed",
+            ticket,
+            changes={"status": [before["status"], ticket.status]},
+        )
 
 
 # ---- time ----------------------------------------------------------------------------------
@@ -413,6 +513,14 @@ def add_time(ctx: Ctx, ticket_id: int, data: dict) -> TimeEntry:
     work_date = _entry_date(ctx, data.get("work_date"))
     timesheets.assert_open(ctx, user_id, work_date)
     inc = repo.get_settings_row(ctx.db).billing_increment_minutes
+    entry_type = data.get("entry_type") or "labour"
+    if entry_type == "automation":
+        data = {**data, "billable": False}
+    if "agreement_id" in data:  # an explicit choice, null included
+        agreement_id = data["agreement_id"]
+        _check_agreement(ctx, ticket.organization_id, agreement_id)
+    else:
+        agreement_id = _agreement_on(ctx, ticket.organization_id, ticket.agreement_id, work_date)
     entry = TimeEntry(
         ticket_id=ticket.id,
         organization_id=ticket.organization_id,
@@ -421,8 +529,10 @@ def add_time(ctx: Ctx, ticket_id: int, data: dict) -> TimeEntry:
         work_date=work_date,
         minutes_actual=data["minutes"],
         billable=data["billable"],
+        entry_type=entry_type,
         note=data.get("note"),
         minutes_billable=billable_minutes(data["minutes"], data["billable"], inc),
+        agreement_id=agreement_id,
     )
     ctx.db.add(entry)
     ticket.updated_at = now()
@@ -455,10 +565,20 @@ def update_time(ctx: Ctx, entry_id: int, data: dict) -> TimeEntry:
     if entry.block_minutes_covered:
         # part of it was drawn from a block on an invoice; the rest is waiting on an hourly rate
         raise Conflict("This time is partly covered by a block on an invoice and is locked")
+    if entry.entry_type == "automation" and data.get("billable"):
+        raise HTTPException(status_code=422, detail="Automation time is never billable")
     timesheets.assert_open(ctx, entry.user_id, entry.work_date)
     if data.get("work_date"):
         timesheets.assert_open(ctx, entry.user_id, data["work_date"])
+    if "agreement_id" in data:
+        _check_agreement(ctx, entry.organization_id, data["agreement_id"])
     before = audit.snapshot(entry)
+    if "agreement_id" in data:
+        entry.agreement_id = data["agreement_id"]
+    elif data.get("work_date") and entry.agreement_id is not None:
+        entry.agreement_id = _agreement_on(
+            ctx, entry.organization_id, entry.agreement_id, data["work_date"]
+        )
     if data.get("work_type_id"):
         _active(ctx, WorkType, data["work_type_id"], "work type")
         entry.work_type_id = data["work_type_id"]
@@ -554,6 +674,9 @@ def customer_reply(
         notifications.notify(
             ctx, ticket.assignee_id, ticket, "customer_reply", str(email.id), actor=None
         )
+    from app import events
+
+    events.emit(ctx, "ticket.customer_reply", ticket)
     return note
 
 

@@ -43,6 +43,10 @@ A small, self-hosted PSA for an MSP/MSSP. Boring on purpose: FastAPI + PostgreSQ
 - Email-to-ticket and email replies through Microsoft Graph (one shared mailbox, scoped by Exchange RBAC), threaded by ticket number and headers, with triage for unknown senders
 - Dashboard: my tickets, unassigned, SLA at risk; admin settings for queues, categories, priorities, work types, business hours
 
+**Phase 13: Hudu articles and portal polish**
+- Hudu articles: Hudu is the knowledge base. Each ticket shows up to 5 Hudu articles matching its subject (the client's company plus global articles), as links that open in Hudu; article content never passes through the PSA
+- Portal polish: clients can sign in with Microsoft (per-client Entra tenant), attach files to their tickets, edit their own details and export tickets, invoices and devices as CSV. See [docs/verify/portal-polish.md](docs/verify/portal-polish.md)
+
 **Phase 1: foundation**
 - Organizations, sites and contacts (soft-delete/archive, no hard deletes)
 - Staff users with fixed roles: `admin`, `tech`, `billing`, `read_only`
@@ -63,7 +67,7 @@ docker-compose.yml, .env.example
 ## Quick start (development)
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Short version:
 ```sh
-cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" -c constraints.txt
 alembic upgrade head && python -m app.seed
 uvicorn app.main:app --reload            # API on :8000
 cd ../frontend && npm ci && npm run dev  # UI on :5173, dev login enabled
@@ -76,6 +80,9 @@ cd ../frontend && npm ci && npm run dev  # UI on :5173, dev login enabled
 4. Create the first admin (one-time): see "First admin" in [docs/ENTRA_SETUP.md](docs/ENTRA_SETUP.md)
 4a. Optional, for email-to-ticket: [docs/MAIL_SETUP.md](docs/MAIL_SETUP.md) (the `worker` container idles until configured)
 5. Set up backups **before** you put real data in: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)
+
+## Manual verification
+Owner checks for every phase, in one ordered pass with result tracking: [docs/verify/RUNBOOK.md](docs/verify/RUNBOOK.md)
 
 ## Tests
 ```sh

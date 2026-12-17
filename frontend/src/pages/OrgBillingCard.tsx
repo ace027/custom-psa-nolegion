@@ -2,85 +2,136 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { OrgBilling, WorkTypeBilling, api } from "../api";
 import { can, useMe } from "../auth";
-import { money, parsePercent, parseMoney, percent } from "../money";
-import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+import DataTable from "../components/DataTable";
+import PercentInput from "../components/PercentInput";
+import SaveStatus, { SaveState } from "../components/SaveStatus";
+import { Skeleton } from "../components/States";
+import { useToast } from "../components/Toast";
+import { money, parseMoney, percent } from "../money";
+import { Button, Card, Field, inputCls } from "../ui";
 import { useReceivables } from "./billing/Receivables";
 import StatementActions from "./billing/StatementActions";
+import { useClientScope } from "../clientScope";
 
-export default function OrgBillingCard({ orgId }: { orgId: number }) {
+type Flag = "do_not_remind" | "late_fees_enabled";
+const rateText = (cents: number | undefined) => (cents === undefined ? "" : money(cents).replace("$", ""));
+
+export default function OrgBillingCard({ orgName = "this client" }: { orgName?: string }) {
+  const { orgId, apiPath } = useClientScope();
   const { data: me } = useMe();
   const canWrite = can(me, "billing:write");
   const qc = useQueryClient();
-  const b = useQuery({ queryKey: ["org-billing", orgId], queryFn: () => api<OrgBilling>(`/organizations/${orgId}/billing`) });
+  const toast = useToast();
+  const b = useQuery({ queryKey: ["org-billing", orgId], enabled: orgId !== null, queryFn: () => api<OrgBilling>(apiPath("billing")) });
   const wts = useQuery({ queryKey: ["wt-billing"], queryFn: () => api<WorkTypeBilling[]>("/billing/work-types") });
   const refresh = () => qc.invalidateQueries({ queryKey: ["org-billing", orgId] });
-  const [terms, setTerms] = useState<string | null>(null);
-  const [tax, setTax] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [terms, setTerms] = useState("");
+  const [taxBp, setTaxBp] = useState(0);
+  const termsDays = /^\d+$/.test(terms) && Number(terms) <= 365 ? Number(terms) : null;
+  // Terms and tax: Edit, then Save or Cancel.
   const save = useMutation({
-    mutationFn: () => {
-      const bp = tax === null ? undefined : parsePercent(tax);
-      if (tax !== null && bp === null) throw new Error("Tax rate must look like 8.25");
-      return api(`/organizations/${orgId}/billing`, { method: "PATCH", json: { ...(terms !== null ? { payment_terms_days: Number(terms) } : {}), ...(bp !== undefined ? { tax_rate_bp: bp } : {}) } });
+    mutationFn: () => api(apiPath("billing"), { method: "PATCH", json: { payment_terms_days: termsDays, tax_rate_bp: taxBp } }),
+    onSuccess: () => { setEditing(false); refresh(); },
+  });
+  // Tick boxes save on change; the toast names the change and offers Undo.
+  const flag = useMutation({
+    mutationFn: ({ field, value }: { field: Flag; value: boolean; message: string }) => api(apiPath("billing"), { method: "PATCH", json: { [field]: value } }),
+    onSuccess: (_, v) => {
+      refresh();
+      toast({ message: v.message, undo: () => api(apiPath("billing"), { method: "PATCH", json: { [v.field]: !v.value } }).then(refresh, refresh) });
     },
-    onSuccess: () => { setTerms(null); setTax(null); refresh(); },
-  });
-  const remind = useMutation({
-    mutationFn: (do_not_remind: boolean) => api(`/organizations/${orgId}/billing`, { method: "PATCH", json: { do_not_remind } }),
-    onSuccess: refresh,
-  });
-  const lateFees = useMutation({
-    mutationFn: (late_fees_enabled: boolean) => api(`/organizations/${orgId}/billing`, { method: "PATCH", json: { late_fees_enabled } }),
-    onSuccess: refresh,
   });
   const setRate = useMutation({
-    mutationFn: ({ wt, text }: { wt: number; text: string }) => {
-      if (text.trim() === "") return api(`/organizations/${orgId}/billing/rates/${wt}`, { method: "DELETE" });
+    mutationFn: ({ wt, text }: { wt: number; text: string; prev: string; name: string }) => {
+      if (text.trim() === "") return api(apiPath("billing", "rates", wt), { method: "DELETE" });
       const c = parseMoney(text);
       if (c === null) throw new Error("Enter a valid rate");
-      return api(`/organizations/${orgId}/billing/rates/${wt}`, { method: "PUT", json: { rate_cents: c } });
+      return api(apiPath("billing", "rates", wt), { method: "PUT", json: { rate_cents: c } });
     },
-    onSuccess: refresh,
+    onSuccess: (_, v) => {
+      refresh();
+      toast({ message: `${v.name} rate changed for ${orgName}`, undo: () => setRate.mutate({ wt: v.wt, text: v.prev, prev: v.text, name: v.name }) });
+    },
   });
   const rec = useReceivables();
   const acct = rec.data?.rows.find((r) => r.organization_id === orgId);
-  if (!b.data) return null;
+  if (!b.data)
+    return (
+      <Card title="Billing">
+        <Skeleton />
+      </Card>
+    );
   const overrides = new Map(b.data.rates.map((r) => [r.work_type_id, r.rate_cents]));
+  const ms = [save, flag, setRate];
+  const state: SaveState = ms.some((m) => m.isPending) ? "saving" : ms.some((m) => m.isError) ? "error" : ms.some((m) => m.isSuccess) ? "saved" : "idle";
+  const tick = (field: Flag, value: boolean, on: string, off: string) => flag.mutate({ field, value, message: value ? on : off });
   return (
-    <Card title="Billing">
+    <Card title="Billing" actions={<SaveStatus state={state} error={ms.find((m) => m.isError)?.error} />}>
       <p className="mb-3 text-sm">
         Account: <b>{money(acct?.total_open_cents ?? 0)}</b> outstanding
         {acct && acct.overdue_invoice_count > 0 && <span className="text-red-700"> ({acct.overdue_invoice_count} overdue, oldest {acct.oldest_days_past_due} days)</span>}
         {acct && acct.credit_cents > 0 && <span> · <b>{money(acct.credit_cents)}</b> unapplied credit</span>}
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-4 text-sm">
-        <StatementActions orgId={orgId} />
+        {orgId !== null && <StatementActions orgId={orgId} />}
         <label className="flex items-center gap-1">
-          <input type="checkbox" disabled={!canWrite} checked={b.data.do_not_remind} onChange={(e) => remind.mutate(e.target.checked)} />
+          <input type="checkbox" disabled={!canWrite} checked={b.data.do_not_remind} onChange={(e) => tick("do_not_remind", e.target.checked, `Payment reminders stopped for ${orgName}`, `Payment reminders turned back on for ${orgName}`)} />
           Do not send payment reminders to this client
         </label>
         <label className="flex items-center gap-1">
-          <input type="checkbox" disabled={!canWrite} checked={b.data.late_fees_enabled} onChange={(e) => lateFees.mutate(e.target.checked)} />
+          <input type="checkbox" disabled={!canWrite} checked={b.data.late_fees_enabled} onChange={(e) => tick("late_fees_enabled", e.target.checked, `Late fees turned on for ${orgName}`, `Late fees turned off for ${orgName}`)} />
           Charge late fees to this client (when approved on Billing → Late fees)
         </label>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Payment terms (days)"><input className={inputCls} type="number" min={0} max={365} disabled={!canWrite} value={terms ?? b.data.payment_terms_days} onChange={(e) => setTerms(e.target.value)} /></Field>
-        <Field label="Sales tax rate (%)"><input className={inputCls} disabled={!canWrite} value={tax ?? percent(b.data.tax_rate_bp).replace("%", "")} onChange={(e) => setTax(e.target.value)} /></Field>
-        <div className="flex items-end">{canWrite && (terms !== null || tax !== null) && <Button onClick={() => save.mutate()}>Save</Button>}</div>
-      </div>
-      <p className="mt-3 text-sm font-medium">Hourly rate overrides (blank = use the default rate)</p>
-      <table className="text-sm">
-        <tbody>
-          {wts.data?.filter((w) => !w.archived_at).map((w) => (
-            <tr key={w.id}>
-              <td className="pr-4">{w.name}</td>
-              <td className="pr-2 text-slate-500">default {w.rate_cents === null ? "not set" : money(w.rate_cents)}</td>
-              <td><input aria-label={`${w.name} override`} className={inputCls + " w-28"} disabled={!canWrite} defaultValue={overrides.has(w.id) ? money(overrides.get(w.id)!).replace("$", "") : ""} onBlur={(e) => { const cur = overrides.has(w.id) ? money(overrides.get(w.id)!).replace("$", "") : ""; if (e.target.value !== cur) setRate.mutate({ wt: w.id, text: e.target.value }); }} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <ErrorMsg error={save.error ?? setRate.error ?? remind.error ?? lateFees.error} />
+      {editing ? (
+        <form className="flex flex-wrap items-end gap-4" onSubmit={(e) => { e.preventDefault(); if (termsDays !== null) save.mutate(); }}>
+          <Field label="Payment terms (days)" error={termsDays === null ? "Enter 0 to 365" : undefined}>
+            <input className={inputCls + " w-28 text-right tabular-nums"} inputMode="numeric" value={terms} onChange={(e) => setTerms(e.target.value)} />
+          </Field>
+          <PercentInput label="Sales tax rate" value={taxBp} onChange={setTaxBp} />
+          <Button type="submit" disabled={save.isPending || termsDays === null}>Save</Button>
+          <Button type="button" variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
+        </form>
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span>Payment terms: <b>{b.data.payment_terms_days} days</b></span>
+          <span>Sales tax rate: <b>{percent(b.data.tax_rate_bp)}</b></span>
+          {canWrite && <Button variant="secondary" onClick={() => { setTerms(String(b.data!.payment_terms_days)); setTaxBp(b.data!.tax_rate_bp); setEditing(true); }}>Edit</Button>}
+        </p>
+      )}
+      <p className="mb-2 mt-4 text-sm font-medium">Hourly rate overrides (blank = use the default rate)</p>
+      <DataTable
+        caption="Hourly rate overrides"
+        loading={wts.isLoading}
+        rows={wts.data?.filter((w) => !w.archived_at) ?? []}
+        rowKey={(w) => w.id}
+        empty="No work types yet."
+        columns={[
+          { key: "name", header: "Work type", cell: (w) => w.name },
+          { key: "default", header: "Default ($ / h)", numeric: true, cell: (w) => (w.rate_cents === null ? "Not set" : money(w.rate_cents)) },
+          {
+            key: "override",
+            header: "Override ($ / h)",
+            numeric: true,
+            cell: (w) => {
+              const cur = rateText(overrides.get(w.id));
+              return (
+                <input
+                  key={`${w.id}-${cur}`}
+                  aria-label={`${w.name} override`}
+                  className={inputCls + " w-28 text-right tabular-nums"}
+                  inputMode="decimal"
+                  disabled={!canWrite}
+                  placeholder={w.rate_cents === null ? "" : rateText(w.rate_cents)}
+                  defaultValue={cur}
+                  onBlur={(e) => { if (e.target.value !== cur) setRate.mutate({ wt: w.id, text: e.target.value, prev: cur, name: w.name }); }}
+                />
+              );
+            },
+          },
+        ]}
+      />
     </Card>
   );
 }

@@ -8,6 +8,7 @@ import base64
 import logging
 import re
 import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
@@ -28,13 +29,24 @@ class GraphError(Exception):
         status: int | None = None,
         transient: bool = False,
         public: str | None = None,
+        access_denied: bool = False,
     ):
         super().__init__(message)
         self.status = status
         self.transient = transient
+        # The app may not use this mailbox (missing permission or mailbox scope): never retried.
+        self.access_denied = access_denied
         if public is None:
             public = f"Graph error {status}" if status is not None else message
         self.public = public
+
+
+ACCESS_DENIED_CODES = {
+    "ErrorAccessDenied",
+    "ErrorSendAsDenied",
+    "ErrorInvalidUser",
+    "MailboxNotEnabledForRESTAPI",
+}
 
 
 def _error_code(r: httpx.Response) -> str:
@@ -115,7 +127,9 @@ class MailClient(Protocol):
         body_text: str,
         attachments: list[tuple[str, str, bytes]] | None = None,
         headers: dict[str, str] | None = None,
-    ) -> None: ...
+        *,
+        from_mailbox: str | None = None,
+    ) -> str | None: ...  # the RFC 5322 Message-ID we gave the mail, when known
 
 
 def _addr(obj: dict | None) -> str | None:
@@ -163,7 +177,6 @@ class GraphClient:
         self._token: str | None = None
         self._token_expires = 0.0
 
-    # -- auth --
     def _auth(self) -> dict[str, str]:
         if not self._token or time.time() > self._token_expires - 60:
             r = self.http.post(
@@ -205,13 +218,13 @@ class GraphClient:
                 r.status_code,
                 r.status_code == 429 or r.status_code >= 500,
                 public=f"Graph error {r.status_code}" + (f" ({code})" if code else ""),
+                access_denied=r.status_code == 403 or code in ACCESS_DENIED_CODES,
             )
         return r
 
     def _request(self, method: str, path: str, **kw) -> httpx.Response:
         return self._request_user(self.mailbox, method, path, **kw)
 
-    # -- calendar --
     def create_event(self, user: str, event: dict, transaction_id: str) -> str:
         r = self._request_user(
             user, "POST", "/events", json={**event, "transactionId": transaction_id}
@@ -271,7 +284,6 @@ class GraphClient:
             out[key] = items
         return out
 
-    # -- MailClient --
     def list_unread(self, top: int = 25) -> list[InboundMessage]:
         r = self._request(
             "GET",
@@ -325,10 +337,26 @@ class GraphClient:
         body_text: str,
         attachments: list[tuple[str, str, bytes]] | None = None,
         headers: dict[str, str] | None = None,
-    ) -> None:
-        """attachments: (filename, content_type, bytes). Graph inline limit is ~3 MB per file.
+        *,
+        from_mailbox: str | None = None,
+    ) -> str | None:
+        """Returns the Message-ID the mail went out with (None when sent from another mailbox).
+
+        from_mailbox: send as that mailbox with /sendMail (needs only Mail.Send). Graph then gives
+        no Message-ID, so replies to such mail are not matched to a thread (billing notices only).
+
+        Why draft + send instead of /sendMail: /sendMail answers 202 with no id, and a customer's
+        reply carries our Message-ID in In-Reply-To/References. Graph lets us set
+        internetMessageId only when creating a message, so we create the draft with our own id
+        (stored by the caller for thread matching) and then send it.
+        attachments: (filename, content_type, bytes). Graph inline limit is ~3 MB per file.
         headers: Graph only accepts custom headers whose names start with "x-"."""
+        message_id = f"<{uuid.uuid4().hex}@{self.mailbox.rsplit('@', 1)[-1]}>"
+        other = (
+            from_mailbox if from_mailbox and from_mailbox.lower() != self.mailbox.lower() else None
+        )
         message: dict = {
+            **({} if other else {"internetMessageId": message_id}),
             "subject": subject,
             "body": {"contentType": "Text", "content": body_text},
             "toRecipients": [{"emailAddress": {"address": a}} for a in to],
@@ -350,4 +378,11 @@ class GraphClient:
                 }
                 for name, content_type, data in attachments
             ]
-        self._request("POST", "/sendMail", json={"message": message, "saveToSentItems": True})
+        if other:
+            self._request_user(
+                other, "POST", "/sendMail", json={"message": message, "saveToSentItems": True}
+            )
+            return None
+        draft = self._request("POST", "/messages", json=message).json()
+        self._request("POST", f"/messages/{quote(draft['id'], safe='')}/send")
+        return message_id

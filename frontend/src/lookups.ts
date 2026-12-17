@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { AppSettings, Lookup, Priority, Queue, TicketStatusRow, User, api } from "./api";
+import { AppSettings, isAssignable, Lookup, Organization, Priority, Queue, TicketStatusRow, User, api } from "./api";
+
+/** All clients (first 200), one shared cache entry so every page sees the same list. */
+export function useAllOrgs(): Organization[] {
+  const q = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[] | { items: Organization[] }>("/organizations?limit=200") });
+  return Array.isArray(q.data) ? q.data : q.data?.items ?? [];
+}
 
 /** Reference data used by ticket forms. Small tables, so fetch once and cache. */
 export function useLookups() {
@@ -19,7 +25,7 @@ export function useLookups() {
     categories: categories.data ?? [],
     priorities: priorities.data ?? [],
     workTypes: workTypes.data ?? [],
-    techs: (users.data ?? []).filter((u) => u.is_active && (u.role === "admin" || u.role === "tech")),
+    techs: (users.data ?? []).filter(isAssignable),
     statuses: Array.isArray(statuses.data) ? statuses.data : [],
     settings: settings.data,
   };

@@ -5,20 +5,26 @@
 2. **Time**: billable minutes = actual minutes **rounded up** to the billing increment (Settings; default 15), fixed on each time entry when it is logged. Non-billable entries bill 0.
 3. **Each invoice line**: `amount = round(quantity x unit price)`, then `tax = round(amount x tax rate)`. Ties round **half up, away from zero**, so a credit is the exact mirror of a charge. Tax is computed **per line on the rounded amount**.
 4. **Invoice totals are plain sums of the lines** (subtotal = sum of amounts, tax = sum of line taxes). The invoice can never disagree with its own lines by a penny. (A single tax calculation over the whole subtotal could differ from the sum of line taxes by a few cents; the per-line rule is the one we follow.)
-5. **Tax rate is a snapshot on the line** (basis points; 825 = 8.25%). Changing a client's rate later never changes existing drafts or finalized invoices. Each client has ONE rate; a line is taxed if its source is marked taxable (agreement / product / work type).
+5. **Tax rate is a snapshot on the line** (basis points; 825 = 8.25%). Changing a client's rate later never changes existing drafts or finalized invoices. Each client has ONE rate; a line is taxed if its source is marked taxable (agreement / product / work type). Manual lines, and edits to any draft line, take a Taxable checkbox: taxable means the client's rate, never a typed rate.
 6. **Finalized invoices are immutable**, enforced by database triggers as well as the app. Corrections = **void and reissue**, or a **credit line** (negative manual line) on the next invoice.
 7. **Invoice numbers** are `INV-YYYY-NNNN`, gap-free within a year, assigned only at finalize. The year comes from the invoice date. A voided invoice keeps its number (never reused).
 8. **A month can be run once.** Only one non-cancelled billing run per month can exist, so an agreement period cannot be billed twice. (A database rule also forbids two live invoice lines for the same agreement and month.)
 9. **Time and product charges are locked onto an invoice line** the moment they are invoiced (time entries can no longer be edited or voided). Removing the line, or voiding the invoice, releases them to be billed again.
 10. **Snapshots**: at finalize, the client name/address, your company details and payment terms are copied onto the invoice, so editing them later never rewrites history.
 11. **Block hours** (agreement type `block`): a fixed monthly price (quantity always 1) that includes a number of hours, stored as minutes and a positive multiple of the billing increment. The price bills every month whatever the use.
-    - **What it covers**: the client's billable time with a work date inside the run month, except work types marked **Not covered by blocks** (Billing > Rates), which always bill normally. Unbilled time from earlier months bills normally.
+    - **What it covers**: the client's billable time with a work date inside the run month that is attached to this block or to **no agreement**, except work types marked **Not covered by blocks** (Billing > Rates), which always bill normally. Time attached to any other agreement never draws the block down. Unbilled time from earlier months bills normally.
     - **Order**: time is drawn in work-date order, then by time entry number. An entry that crosses the end of the block is **split by minutes**: the covered part goes on the block, the rest bills as overage.
     - **Overage** bills as ordinary time lines (ticket + work type, the client's rate override or the work type rate, work type taxability).
-    - **Unused hours expire** at month end. Nothing rolls over.
+    - **Unused hours expire** at month end by default (rollover `expire`). See rule 13 for rolling them over.
     - **Mid-month start or end**: the price gets the usual proration credit line, and the included minutes are prorated by the same calendar days, `block_minutes x covered_days / days_in_month`, **rounded down** to the billing increment.
     - **One block per client at a time**: a block agreement whose dates overlap another block of the same client is refused.
     - **Only the monthly run uses blocks**: a one-off invoice leaves covered time from a block month for the run. Voiding the run's invoice releases the time and what it drew from the block.
+12. **All-inclusive flat agreements** (type `flat` with *all-inclusive* on; phase 17): time attached to the agreement is recorded and costed but **never billed**: no time lines on the run, a one-off invoice or *Add unbilled*, and it never draws a block down. The client pays the flat fee only. Unattached time, and time attached to a flat agreement that is not all-inclusive, bills as T&M exactly as before.
+13. **Block rollover** (block agreements; `rollover` = `expire` (default) or `roll`, optional `rollover_cap_minutes`). Carried-in minutes are **computed, never stored**:
+    - `expire`: carried in = 0 (unused minutes are lost at month end).
+    - `roll`: walking the months from the agreement's start, `carried_in(M) = min(cap, max(carried_in(M-1) + included(M-1) - used(M-1), 0))`; no cap means no `min`. `included` is the month's (prorated) included minutes from rule 11.
+    - **used(M)** counts only the block minutes drawn in the month's **finalized** run (on the client's live invoice that bills this block). Only months the client was **billed** for count: a month with no finalized run billing this block on a live invoice (before the PSA was used, still draft/reviewed, cancelled, or its invoice voided) neither accrues nor uses minutes, so it carries nothing. An agreement that started long before its first run therefore starts with nothing carried. **Voiding** an invoice removes that month from the carry, so the next run reflects it; a run already drafted must be cancelled and run again to see it.
+    - The run month can draw `carried_in + included` minutes; carried minutes are used first. Overage bills exactly as before. The block line shows it: "Retainer: 14 h included (incl. 4 h carried over), 6 h used".
 
 ## What goes on a monthly run
 For each client, one **draft** invoice containing:
@@ -57,7 +63,7 @@ Billing > Invoices > *New one-off invoice for*: a draft that pulls in the client
 | Business time zone, billing increment | Settings | admin |
 | Hourly rate and taxability per work type | Billing > Rates | admin, billing |
 | Client payment terms, tax rate, rate overrides | Organization page > Billing | admin, billing |
-| Agreements (per user / per device / flat / block hours with included hours) | Billing > Agreements | admin, billing |
+| Agreements (per user / per device / flat / block hours with included hours) | Billing > Agreements | admin, billing (unit price and monthly amount are withheld from roles without `invoice:read`; they see the coverage) |
 | Work types *Not covered by blocks* | Billing > Rates | admin, billing |
 | Product catalog (price, cost) | Billing > Products | admin, billing (cost is hidden from other roles) |
 | Sell a product on a ticket | Ticket page > Parts and products | admin, tech, billing |
@@ -85,6 +91,60 @@ Client tax rate 8.25%; agreement "Managed Services" 12 users x $12.00 (taxable);
 - **Straddling entry**: 9.0 h of the block is already used when a 1.5 h entry comes next (by work date). It is split: **1.0 h covered** by the block, **0.5 h overage** = 0.5 x 15,000 = 7,500 c. The entry records 60 covered minutes.
 - **Not covered by blocks**: an entry of a work type with that flag never draws on the block; it bills at its normal rate even when block hours are left.
 - **Mid-month start**: the block starts 15 Oct (17 of 31 days covered). Included minutes = 600 x 17/31 = 329.03 -> rounded **down** to the 15-minute increment = **315 min = 5.25 h**. The price follows the usual proration: 100,000 c - round_half_up(100,000 x 14/31 = 45,161.29) = 100,000 - 45,161 = **54,839 c**.
+
+### Worked example: block rollover
+"Retainer" as above (10 h a month from 1 Jul), rollover `roll`, $150.00/h overage, every run finalized:
+
+| Month | Carried in | Available | Used | Overage | Invoice |
+|---|---|---|---|---|---|
+| Jul | 0 | 10 h | 6 h | - | 100,000 c |
+| Aug | 4 h | 14 h | 0 h | - | 100,000 c |
+| Sep | 14 h | 24 h | 25 h | 1 h x 15,000 = 15,000 c | 115,000 c |
+
+- **With a 2 h cap** (`rollover_cap_minutes` = 120) and nothing used in July: August carries min(120, 600) = 120 min (12 h available). August uses 11 h, so September carries min(120, 120 + 600 - 660 = 60) = **60 min** (11 h available).
+- **Voiding July** (when July used all 10 h): July's used drops to 0, so August (cancelled and run again) carries **10 h**, 20 h available. July's released time is prior-month time and bills as ordinary overage on August: 10 h x 15,000 = 150,000 c.
+- **Mid-month start** (15 Jul): July includes 5.25 h (rule 11); unused, it carries into August: 15.25 h available.
+
+## Project billing
+A project is billed in one of two modes, `fixed_fee` or `tm` (time and materials). Mode, fee and the taxable flag cannot change after the project is approved.
+
+**Approved by the owner 2026-10-21 (PRF-002):**
+1. **Fixed fee is billed 100% up front.** Once the project is approved, the whole fee is billed as one invoice line. Extra time is never billed.
+2. **T&M is billed at the existing rates and rounding, and the total billed is capped at the project budget.** Time over the cap is written off at our cost.
+3. **Tax and deposits are the same as normal invoices.**
+
+**Assumed, confirm in Phase 15** (stated to the owner, not yet confirmed):
+- Milestones (project phases) track progress only and are never billed.
+- Project time never draws down block hours.
+
+### When the fee is billed
+The fee line is added to the next monthly billing run after approval, or immediately with "Bill fixed fee now", which creates a draft one-off invoice holding only that line. A fee is billed once. Voiding the line or its invoice releases the fee (and the time covered by it) so it can be billed again. The line is kind `project`, quantity 1, unit price = the fee, taxed at the client's rate only if the project is marked taxable (default no), described "Project: <name> (fixed fee)".
+
+### Time on project tickets
+Time on tickets that belong to a project is never billed by the normal time pull or by block hours; the project rules below handle it. Time on a draft project, or one cancelled before approval, stays unbilled.
+- **Fixed fee**: time through the run end is attached to one $0 `project` line per project ("<h> h covered by the fixed fee"), which marks it billed so it never bills twice.
+- **T&M**: the cap algorithm below.
+
+### The T&M cap, in plain words
+Work in pre-tax cents. Billed so far = the sum of the project's non-voided lines on non-voided invoices. Remaining = budget minus billed so far, never below zero (a budget changed after approval is used as it stands). Take the project's unbilled time grouped by ticket number, then work type, and price each group exactly as a normal time line.
+- If the group fits in what remains, bill it as a normal time line and reduce what remains.
+- If only part fits, bill one line, quantity 1, priced at exactly what remains, with the description ending "(capped at the project budget)"; nothing remains after it.
+- If nothing remains, the group's time is attached to one $0 `project` line ("<h> h over budget, not billed").
+
+Every entry is linked to the line it landed on. A work type with no rate leaves its time unbilled, with the usual warning.
+
+Expenses and product charges on project tickets bill normally and are outside the cap.
+
+### Worked example
+Remote work at $150.00/h, untaxed; budget $1,000.00.
+
+| Run | Time | Billed | Remaining |
+|---|---|---|---|
+| 1 | 4 h | 600.00 | 400.00 |
+| 2 | two tickets, 2 h each | 300.00, then 100.00 (capped at the project budget; full price would be 300.00) | 0.00 |
+| 3 | 3 h | $0.00 over-budget line | 0.00 |
+
+Total billed: 600.00 + 300.00 + 100.00 + 0.00 = **1,000.00**.
 
 ## Payments and receivables
 **An invoice's balance is never stored on the invoice** (finalized invoices are frozen). It is always
@@ -185,6 +245,18 @@ never runs a client-supplied name as a formula.
   actually billed for that month). Past quantity changes are not replayed, so use "invoiced" for history.
 - **Invoice CSV:** one row per finalized or voided invoice by invoice date, with paid, written-off,
   balance and payment status, for your accountant. Nothing is sent to any accounting system.
+
+## Automation time
+Time entries of type `automation` (logged by integrations, never billable) are never billable, never invoiced and never drawn from block hours. Billing runs, block drawdown, project T&M billing and the unbilled report select labour entries only. Automation minutes are shown separately in the utilisation report (owner decision 2026-10-30).
+
+## Procurement charges
+Hardware and other goods you buy for a client are tracked in Procurement (see `docs/PROCUREMENT.md`). Billable goods become product charges at **cost plus markup** (line markup, then product rule, then category rule, then the default markup), picked up like any other charge on the client's **next run**. When the charge is made (owner decision 2026-11-02):
+- A purchase order **for a client** is billed when it is **ordered**: one charge per billable line for the whole quantity. Delivering its items adds no further charge. **Cancelling** the order voids those charges while none is invoiced; once one is invoiced, cancel is refused ("Already invoiced") and a credit memo is the fix. Its stock cannot be marked used internally. If the order charge is voided by hand, the line counts as unbilled again: its items bill at delivery and can be used internally.
+- **Stock** bought with no client named is billed per item when it is **delivered**.
+- Tax follows the taxable flag on the purchase order line, which defaults from the product.
+- **Undo delivery** of stock voids its charge while it is not yet invoiced (an item from a client order has no delivery charge, so the order charge stands).
+- Once the charge is on an invoice, undo is refused ("Already invoiced"); correct it with a credit memo instead.
+- Items marked "used internally" and non-billable lines never create a charge.
 
 ## Not built (by design or deferred)
 No automatic sending (every reminder/statement is approved by a person), no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments

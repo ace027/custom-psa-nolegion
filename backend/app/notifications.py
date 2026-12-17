@@ -6,7 +6,7 @@ to be configured (otherwise nothing is queued, so there is no backlog to flush l
 Notification subjects deliberately contain no `[#12345]` token: a reply to one must not be mistaken
 for a customer reply on that ticket."""
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app import repositories as repo
@@ -21,13 +21,18 @@ PREFERENCE = {
     "sla_at_risk": "notify_sla",
     "sla_breached": "notify_sla",
     "customer_reply": "notify_reply",
+    "rule_notify": "notify_assigned",
 }
 HEADLINE = {
     "assigned": "was assigned to you",
     "sla_at_risk": "is at risk of breaching its SLA",
     "sla_breached": "has breached its SLA",
     "customer_reply": "has a new reply from the customer",
+    "rule_notify": "matched an automation rule",
 }
+# staff_notifications.event is CHECK-constrained to the four original events, so a rule's email
+# is stored as 'assigned' (its dedupe key starts with "rule:", which keeps it apart).
+STORED_EVENT = {"rule_notify": "assigned"}
 
 
 def _line(text: str | None) -> str:
@@ -82,7 +87,7 @@ def notify(
                 StaffNotification(
                     user_id=user.id,
                     ticket_id=ticket.id,
-                    event=event,
+                    event=STORED_EVENT.get(event, event),
                     dedupe_key=key,
                     email_message_id=email.id,
                 )
@@ -111,7 +116,39 @@ def scan_sla(ctx: Ctx) -> int:
         state = sla_state(ticket, cal, settings.sla_at_risk_percent, t)
         if state in ("at_risk", "breached"):
             sent += notify(ctx, ticket.assignee_id, ticket, f"sla_{state}", state)
+    scan_breach_events(ctx)
     return sent + scan_escalations(ctx)
+
+
+def scan_breach_events(ctx: Ctx) -> int:
+    """Emit ticket.sla_breached once per ticket (assigned or not), then remember that we did."""
+    from app import events
+
+    settings = repo.get_settings_row(ctx.db)
+    cal, t = calendar(ctx), now()
+    tickets = list(
+        ctx.db.execute(
+            select(Ticket).where(
+                Ticket.sla_breached_event_at.is_(None), Ticket.status.notin_(("resolved", "closed"))
+            )
+        )
+        .unique()
+        .scalars()
+    )
+    emitted = 0
+    for ticket in tickets:
+        if sla_state(ticket, cal, settings.sla_at_risk_percent, t) != "breached":
+            continue
+        # a core update keeps updated_at as it was: this is bookkeeping, not an edit
+        ctx.db.execute(
+            update(Ticket)
+            .where(Ticket.id == ticket.id)
+            .values(sla_breached_event_at=t, updated_at=Ticket.updated_at)
+        )
+        ticket.sla_breached_event_at = t
+        events.emit(ctx, "ticket.sla_breached", ticket)
+        emitted += 1
+    return emitted
 
 
 def scan_escalations(ctx: Ctx) -> int:

@@ -1,15 +1,17 @@
 from fastapi import APIRouter, HTTPException, Query
 
+from app import hudu_articles, services
 from app import permissions as P
 from app import repositories as repo
-from app import services
 from app.deps import Ctx, require
 from app.schemas import (
     ContactIn,
     ContactOut,
     ContactPatch,
     ErrorOut,
+    HuduArticlesOut,
     OrganizationIn,
+    OrganizationListOut,
     OrganizationOut,
     OrganizationPatch,
     Page,
@@ -29,8 +31,19 @@ def _org_or_404(ctx: Ctx, org_id: int):
     return org
 
 
+def _tenant_needs_permission(ctx: Ctx, data: dict) -> None:
+    """Setting a client's Entra tenant id decides whose Microsoft accounts may sign in to that
+    client's portal, so it is an admin decision like granting portal access. Clearing it is not."""
+    if data.get("entra_tenant_id") and not P.has_permission(ctx.user.role, P.PORTAL_MANAGE):
+        raise HTTPException(
+            status_code=403, detail="Only an admin can set the client's Entra tenant id"
+        )
+
+
 # ---- organizations ----
-@router.get("/organizations", response_model=Page[OrganizationOut], summary="List organizations")
+@router.get(
+    "/organizations", response_model=Page[OrganizationListOut], summary="List organizations"
+)
 def list_organizations(
     q: str | None = Query(None, description="Case-insensitive name search"),
     include_archived: bool = False,
@@ -41,6 +54,13 @@ def list_organizations(
     items, total = repo.list_organizations(
         ctx.db, ctx.scope, q=q, include_archived=include_archived, limit=limit, offset=offset
     )
+    sites, contacts = repo.org_list_extras(ctx.db, [o.id for o in items])
+    items = [
+        OrganizationListOut.model_validate(o).model_copy(
+            update={"site_count": sites.get(o.id, 0), "primary_contact_name": contacts.get(o.id)}
+        )
+        for o in items
+    ]
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -52,7 +72,9 @@ def list_organizations(
     summary="Create an organization",
 )
 def create_organization(body: OrganizationIn, ctx: Ctx = require(P.ORG_WRITE)):
-    return services.create_organization(ctx, body.model_dump())
+    data = body.model_dump()
+    _tenant_needs_permission(ctx, data)
+    return services.create_organization(ctx, data)
 
 
 @router.get(
@@ -65,6 +87,16 @@ def get_organization(org_id: int, ctx: Ctx = require(P.ORG_READ)):
     return _org_or_404(ctx, org_id)
 
 
+@router.get(
+    "/organizations/{organization_id}/hudu-articles",
+    response_model=HuduArticlesOut,
+    responses=ERR,
+    summary="Hudu articles for a client (titles and links only; up to 5)",
+)
+def organization_hudu_articles(organization_id: int, ctx: Ctx = require(P.TICKET_READ)):
+    return hudu_articles.articles_for_org(ctx.db, _org_or_404(ctx, organization_id))
+
+
 @router.patch(
     "/organizations/{org_id}",
     response_model=OrganizationOut,
@@ -72,16 +104,18 @@ def get_organization(org_id: int, ctx: Ctx = require(P.ORG_READ)):
     summary="Update an organization",
 )
 def update_organization(org_id: int, body: OrganizationPatch, ctx: Ctx = require(P.ORG_WRITE)):
-    return services.update_organization(ctx, org_id, body.model_dump(exclude_unset=True))
+    data = body.model_dump(exclude_unset=True)
+    _tenant_needs_permission(ctx, data)
+    return services.update_organization(ctx, org_id, data)
 
 
 @router.post(
     "/organizations/{org_id}/archive",
     response_model=OrganizationOut,
     responses=ERR,
-    summary="Archive an organization (soft delete)",
+    summary="Archive an organization (soft delete; admins only)",
 )
-def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
+def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_ARCHIVE)):
     return services.set_organization_archived(ctx, org_id, True)
 
 
@@ -89,9 +123,9 @@ def archive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
     "/organizations/{org_id}/unarchive",
     response_model=OrganizationOut,
     responses=ERR,
-    summary="Restore an archived organization",
+    summary="Restore an archived organization (admins only)",
 )
-def unarchive_organization(org_id: int, ctx: Ctx = require(P.ORG_WRITE)):
+def unarchive_organization(org_id: int, ctx: Ctx = require(P.ORG_ARCHIVE)):
     return services.set_organization_archived(ctx, org_id, False)
 
 

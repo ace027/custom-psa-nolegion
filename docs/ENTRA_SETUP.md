@@ -1,5 +1,8 @@
 # Microsoft Entra ID (SSO) setup
 
+> **On Azure** the staff sign-in app and the first admin are created by `deploy/azure/deploy.sh`;
+> see [AZURE_DEPLOY.md](AZURE_DEPLOY.md). The manual steps below remain for self-hosting.
+
 Staff sign in with Entra ID using OpenID Connect (authorization code + PKCE). The app is
 **single-tenant**: tokens from any other tenant are rejected.
 
@@ -7,7 +10,7 @@ Staff sign in with Entra ID using OpenID Connect (authorization code + PKCE). Th
 Entra admin center → **App registrations → New registration**
 - Name: `PSA`
 - Supported account types: **Accounts in this organizational directory only** (single tenant)
-- Redirect URI (type *Web*): `https://<your PSA host>/api/auth/callback`
+- Redirect URIs (type *Web*): `https://<your PSA host>/api/v1/auth/callback` and `https://<your PSA host>/api/v1/onboarding/consent/callback` (the setup wizard's admin consent)
 
 ## 2. Create a client secret
 **Certificates & secrets → New client secret.** Copy the *Value* immediately. Put a calendar reminder
@@ -32,6 +35,10 @@ permissions are needed for sign-in. (Mailbox permissions arrive with Phase 2.)
 ## Who may sign in
 The PSA never auto-creates users. An admin must first add the person on the **Users** page
 (email + role). On first sign-in their Entra object id (`oid`) is bound to that record.
+The first sign-in matches on the token's `email` claim only (never `preferred_username`, which
+Microsoft says is mutable): give each staff member a mail address in Entra, or add the optional
+`email` claim under **Token configuration**. Without it the sign-in is denied with reason
+`missing_email` in the audit log. After the first sign-in the `oid` is used and email no longer matters.
 Deactivating a user ends their sessions immediately.
 
 ## First admin (one-time bootstrap)

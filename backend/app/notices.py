@@ -63,18 +63,23 @@ STATEMENT_LOOKBACK_DAYS = 90
 # =========================================================================================
 # Templates
 # =========================================================================================
+_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}|\{(\w+)\}")  # {{name}} tried first, then {name}
+
+
 def validate_template(text: str, allowed: set[str] = PLACEHOLDERS) -> None:
-    unknown = sorted(set(re.findall(r"\{(\w+)\}", text)) - allowed)
+    names = {m.group(1) or m.group(2) for m in _PLACEHOLDER.finditer(text)}
+    unknown = sorted(names - allowed)
     if unknown:
         raise Conflict(
-            f"Unknown placeholder {{{unknown[0]}}}. Allowed: "
-            + ", ".join("{" + p + "}" for p in sorted(allowed))
+            f"Unknown placeholder {{{{{unknown[0]}}}}}. Allowed: "
+            + ", ".join("{{" + p + "}}" for p in sorted(allowed))
         )
 
 
 def render(text: str, values: dict) -> str:
-    """Substitute {name} placeholders. Deliberately NOT str.format: no attribute or index access."""
-    return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), m.group(0))), text)
+    """Substitute {{name}} and {name} placeholders. Deliberately NOT str.format: no attribute or
+    index access."""
+    return _PLACEHOLDER.sub(lambda m: str(values.get(m.group(1) or m.group(2), m.group(0))), text)
 
 
 def update_stage(ctx: Ctx, stage_id: int, data: dict) -> ReminderStage:
@@ -809,6 +814,7 @@ def send_notice(ctx: Ctx, notice_id: int) -> BillingNotice:
         to_emails=emails,
         subject=notice.subject[:998],
         body_text=notice.body_text,
+        from_email=repo.get_settings_row(ctx.db).accounting_mailbox,
         send_status="pending",
     )
     ctx.db.add(email)

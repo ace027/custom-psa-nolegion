@@ -13,7 +13,7 @@ type Handler = (url: URL, init: RequestInit) => Response | Promise<Response>;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const READ = ["schedule:read"];
-const WRITE = ["schedule:read", "schedule:write", "config:manage"];
+const WRITE = ["schedule:read", "schedule:write", "service:configure", "config:manage"];
 const me = (permissions: string[]) => ({ id: 3, email: "a@example.com", display_name: "Alex Admin", role: "admin", permissions });
 const user = (id: number, display_name: string, role = "tech") => ({ id, email: `${id}@example.com`, display_name, role, is_active: true, last_login_at: null });
 const USERS = [user(2, "Sam Tech"), user(3, "Alex Admin", "admin")];
@@ -28,9 +28,9 @@ interface Call { method: string; path: string; body: unknown }
 function setup(ui: React.ReactElement, perms: string[], routes: Record<string, Handler>) {
   const calls: Call[] = [];
   const all: Record<string, Handler> = {
-    "GET /api/auth/me": () => json(me(perms)),
-    "GET /api/users": () => json(USERS),
-    "GET /api/settings": () => json(SETTINGS),
+    "GET /api/v1/auth/me": () => json(me(perms)),
+    "GET /api/v1/users": () => json(USERS),
+    "GET /api/v1/settings": () => json(SETTINGS),
     ...routes,
   };
   vi.stubGlobal("fetch", vi.fn(async (raw: string, init: RequestInit = {}) => {
@@ -61,11 +61,12 @@ const appt = (over: Partial<Appointment> = {}): Appointment => ({
 
 describe("appointment emails setting", () => {
   it("shows the help line and patches the switch", async () => {
-    const calls = setup(<AppointmentEmailsCard />, WRITE, { "PATCH /api/settings": () => json({ ...SETTINGS, appointment_emails_enabled: true }) });
+    const calls = setup(<AppointmentEmailsCard />, WRITE, { "PATCH /api/v1/settings": () => json({ ...SETTINGS, appointment_emails_enabled: true }) });
     const sw = await screen.findByRole("switch", { name: "Send appointment emails" });
     expect(sw).not.toBeChecked();
     expect(screen.getByText("Email the ticket contact when a client-visible appointment is booked, moved or cancelled")).toBeInTheDocument();
     fireEvent.click(sw);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on" })); // turning on asks first: clients will be emailed
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ appointment_emails_enabled: true }));
   });
 });
@@ -73,7 +74,7 @@ describe("appointment emails setting", () => {
 describe("booking and edit dialogs", () => {
   it("sends notify_client false when Don't email client is ticked, and hides it for non-visible bookings", async () => {
     const calls = setup(<BookingDialog open onClose={() => undefined} zone="America/Chicago" initial={{ ticketId: 7, techId: 2, start: new Date(2030, 0, 7, 9), end: new Date(2030, 0, 7, 10) }} />, WRITE, {
-      "POST /api/appointments": () => json(appt(), 201),
+      "POST /api/v1/appointments": () => json(appt(), 201),
     });
     const box = await screen.findByLabelText("Don't email client");
     expect(box).not.toBeChecked();
@@ -122,14 +123,14 @@ describe("booking and edit dialogs", () => {
 
 describe("on-call page", () => {
   const routes = (over: Record<string, Handler> = {}): Record<string, Handler> => ({
-    "GET /api/oncall/rotations": () => json([ROTATION]),
-    "GET /api/oncall/rotations/4/overrides": () => json([{ id: 9, rotation_id: 4, user_id: 3, user_name: "Alex Admin", starts_at: "2030-01-08T15:00:00Z", ends_at: "2030-01-09T15:00:00Z", reason: "Holiday", created_at: "2030-01-01T00:00:00Z" }]),
-    "GET /api/oncall/schedule": () => json([{ rotation_id: 4, user_id: 2, user_name: "Sam Tech", starts_at: "2030-01-07T15:00:00Z", ends_at: "2030-01-14T15:00:00Z", source: "rotation" }]),
+    "GET /api/v1/oncall/rotations": () => json([ROTATION]),
+    "GET /api/v1/oncall/rotations/4/overrides": () => json([{ id: 9, rotation_id: 4, user_id: 3, user_name: "Alex Admin", starts_at: "2030-01-08T15:00:00Z", ends_at: "2030-01-09T15:00:00Z", reason: "Holiday", created_at: "2030-01-01T00:00:00Z" }]),
+    "GET /api/v1/oncall/schedule": () => json([{ rotation_id: 4, user_id: 2, user_name: "Sam Tech", starts_at: "2030-01-07T15:00:00Z", ends_at: "2030-01-14T15:00:00Z", source: "rotation" }]),
     ...over,
   });
 
   it("creates a rotation with ordered members", async () => {
-    const calls = setup(<OnCall />, WRITE, routes({ "POST /api/oncall/rotations": () => json(ROTATION, 201) }));
+    const calls = setup(<OnCall />, WRITE, routes({ "POST /api/v1/oncall/rotations": () => json(ROTATION, 201) }));
     fireEvent.click(await screen.findByRole("button", { name: "New rotation" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Nights" } });
     fireEvent.change(screen.getByLabelText("Handoff weekday"), { target: { value: "2" } });
@@ -153,16 +154,16 @@ describe("on-call page", () => {
   });
 
   it("sends the new member order when editing", async () => {
-    const calls = setup(<OnCall />, WRITE, routes({ "PATCH /api/oncall/rotations/4": () => json(ROTATION) }));
+    const calls = setup(<OnCall />, WRITE, routes({ "PATCH /api/v1/oncall/rotations/4": () => json(ROTATION) }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Weekly" }));
     fireEvent.click(screen.getByRole("button", { name: "Move Alex Admin up" }));
     fireEvent.click(screen.getByRole("button", { name: "Save rotation" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/api/oncall/rotations/4")).toBeTruthy());
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/api/v1/oncall/rotations/4")).toBeTruthy());
     expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ member_ids: [3, 2], active: true, handoff_weekday: 0 });
   });
 
   it("lists overrides and the next 4 weeks, and deletes an override", async () => {
-    const calls = setup(<OnCall />, WRITE, routes({ "DELETE /api/oncall/overrides/9": () => json({}) }));
+    const calls = setup(<OnCall />, WRITE, routes({ "DELETE /api/v1/oncall/overrides/9": () => json({}) }));
     expect(await screen.findByText("Holiday", { exact: false })).toBeInTheDocument();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("Sam Tech")).toBeInTheDocument();
@@ -172,7 +173,7 @@ describe("on-call page", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Delete override for Alex Admin" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete override for Alex Admin" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/oncall/overrides/9")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/v1/oncall/overrides/9")).toBe(true));
   });
 
   it("hides every write control without schedule:write", async () => {
@@ -183,9 +184,31 @@ describe("on-call page", () => {
     expect(screen.queryByRole("button", { name: /Delete override/ })).not.toBeInTheDocument();
   });
 
-  it("explains an empty list", async () => {
-    setup(<OnCall />, READ, routes({ "GET /api/oncall/rotations": () => json([]) }));
+  it("lets a tech add overrides but not create or edit rotations", async () => {
+    setup(<OnCall />, ["schedule:read", "schedule:write"], routes());
+    expect(await screen.findByRole("button", { name: "Add override" })).toBeInTheDocument();
+    for (const name of ["New rotation", "Edit Weekly"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByText("View only")).not.toBeInTheDocument();
+  });
+
+  it("explains an empty list, with a New rotation button only for configure users", async () => {
+    const empty = { "GET /api/v1/oncall/rotations": () => json([]), "GET /api/v1/oncall/now": () => json([]) };
+    setup(<OnCall />, READ, routes(empty));
     expect(await screen.findByText(/No rotations yet/)).toBeInTheDocument();
+    expect(await screen.findByText("Nobody is on call. After-hours tickets wait for the morning.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New rotation" })).not.toBeInTheDocument();
+    cleanup();
+    setup(<OnCall />, WRITE, routes(empty));
+    expect(await screen.findByText(/A rotation hands on-call duty/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "New rotation" })).toHaveLength(2);
+  });
+
+  it("shows a Now on call line per rotation", async () => {
+    const now = (id: number, name: string, who: string) => ({ rotation_id: id, rotation_name: name, user_id: id, user_name: who, until: "2030-01-14T15:00:00Z", source: "rotation" });
+    setup(<OnCall />, READ, routes({ "GET /api/v1/oncall/now": () => json([now(4, "Weekly", "Sam Tech"), now(5, "Nights", "Alex Admin")]) }));
+    const strip = await screen.findByRole("region", { name: "Now on call" });
+    expect(await within(strip).findAllByRole("listitem")).toHaveLength(2);
+    expect(strip).toHaveTextContent("Sam Tech · Weekly · until Mon 14 Jan 2030, 09:00");
   });
 });
 
@@ -193,21 +216,21 @@ describe("on-call widget", () => {
   const now = (over = {}) => ({ rotation_id: 4, rotation_name: "Weekly", user_id: 2, user_name: "Sam Tech", until: "2030-01-14T15:00:00Z", source: "rotation", ...over });
 
   it("shows the current person and the until time", async () => {
-    setup(<OnCallWidget />, READ, { "GET /api/oncall/now": () => json([now()]) });
+    setup(<OnCallWidget />, READ, { "GET /api/v1/oncall/now": () => json([now()]) });
     expect(await screen.findByText("Sam Tech")).toBeInTheDocument();
     expect(await screen.findByText(/until Mon 14 Jan 09:00/)).toBeInTheDocument();
   });
 
   it("says when no one is on, and hides with no rotations or without schedule:read", async () => {
-    setup(<OnCallWidget />, READ, { "GET /api/oncall/now": () => json([now({ user_id: null, user_name: null, until: null, source: null })]) });
+    setup(<OnCallWidget />, READ, { "GET /api/v1/oncall/now": () => json([now({ user_id: null, user_name: null, until: null, source: null })]) });
     expect(await screen.findByText("No one on now")).toBeInTheDocument();
     cleanup();
-    const calls = setup(<OnCallWidget />, READ, { "GET /api/oncall/now": () => json([]) });
-    await waitFor(() => expect(calls.some((c) => c.path === "/api/oncall/now")).toBe(true));
+    const calls = setup(<OnCallWidget />, READ, { "GET /api/v1/oncall/now": () => json([]) });
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/oncall/now")).toBe(true));
     expect(screen.queryByLabelText("On call now")).not.toBeInTheDocument();
     cleanup();
-    const none = setup(<OnCallWidget />, [], { "GET /api/oncall/now": () => json([now()]) });
-    await waitFor(() => expect(none.some((c) => c.path === "/api/auth/me")).toBe(true));
-    expect(none.some((c) => c.path === "/api/oncall/now")).toBe(false);
+    const none = setup(<OnCallWidget />, [], { "GET /api/v1/oncall/now": () => json([now()]) });
+    await waitFor(() => expect(none.some((c) => c.path === "/api/v1/auth/me")).toBe(true));
+    expect(none.some((c) => c.path === "/api/v1/oncall/now")).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
-import { ReactNode } from "react";
+import { ReactNode, cloneElement, isValidElement, useId } from "react";
+import StatusBadge, { Tone } from "./components/StatusBadge";
 import { ThemeChoice, useTheme } from "./theme";
 
 export const inputCls =
@@ -21,12 +22,57 @@ export function Button({
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+// C6: label above; required marked; hint and error under the control. The single child control gets
+// aria-required / aria-invalid / aria-describedby so screen readers hear the same.
+export function Field({
+  label,
+  children,
+  required,
+  hint,
+  error,
+}: {
+  label: string;
+  children: ReactNode;
+  required?: boolean;
+  hint?: ReactNode;
+  error?: ReactNode;
+}) {
+  const id = useId();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  const control = isValidElement<Record<string, unknown>>(children)
+    ? cloneElement(children, {
+        ...(required && { "aria-required": true }),
+        ...(error ? { "aria-invalid": true } : {}),
+        ...(describedBy && { "aria-describedby": describedBy }),
+      })
+    : children;
+  // Hint and error sit outside the <label> so they stay out of the control's accessible name.
   return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
-      {children}
-    </label>
+    <div className="block text-sm">
+      <label className="block">
+        <span className="mb-1 block font-medium text-slate-700">
+          {label}
+          {required && (
+            <>
+              <span aria-hidden="true"> *</span>
+              <span className="sr-only"> (required)</span>
+            </>
+          )}
+        </span>
+        {control}
+      </label>
+      {hint && (
+        <span id={`${id}-hint`} className="mt-1 block text-xs text-slate-500">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span id={`${id}-error`} className="mt-1 flex items-center gap-1 text-xs text-red-700">
+          <span aria-hidden="true">⚠</span>
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -51,18 +97,20 @@ export function Card({ title, actions, children }: { title: string; actions?: Re
   );
 }
 
-const SLA_STYLE: Record<string, string> = {
-  breached: "bg-red-100 text-red-800",
-  at_risk: "bg-amber-100 text-amber-800",
-  ok: "bg-green-100 text-green-800",
-  paused: "bg-slate-100 text-slate-600",
-  done: "bg-slate-100 text-slate-500",
-  none: "hidden",
+const SLA_TONE: Record<string, Tone> = {
+  breached: "danger",
+  at_risk: "warning",
+  ok: "success",
+  met: "success",
+  paused: "neutral",
+  done: "neutral",
+  none: "neutral",
 };
 const SLA_LABEL: Record<string, string> = {
   breached: "SLA breached",
   at_risk: "SLA at risk",
   ok: "SLA ok",
+  met: "SLA met",
   paused: "SLA paused",
   done: "",
   none: "",
@@ -70,7 +118,7 @@ const SLA_LABEL: Record<string, string> = {
 
 export function SlaBadge({ state }: { state: string }) {
   if (!SLA_LABEL[state]) return null;
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SLA_STYLE[state]}`}>{SLA_LABEL[state]}</span>;
+  return <StatusBadge tone={SLA_TONE[state]}>{SLA_LABEL[state]}</StatusBadge>;
 }
 
 export const fmt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : "—");

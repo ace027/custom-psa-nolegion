@@ -1,21 +1,28 @@
 import re
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
+from sqlalchemy import Select, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import InstrumentedAttribute
 
+from app import hudu_articles
 from app import permissions as P
 from app import repositories as repo
 from app import ticket_services as svc
 from app.config import get_settings
 from app.deps import Ctx, require
-from app.models import EmailMessage
+from app.models import Appointment, EmailMessage, Ticket
 from app.schemas import (
     AttachmentOut,
     BulkTicketsIn,
     BulkTicketsOut,
     DashboardOut,
     ErrorOut,
+    HuduArticlesOut,
     NoteIn,
     NoteOut,
     Page,
@@ -26,6 +33,7 @@ from app.schemas import (
     TimeOut,
     TimePatch,
 )
+from app.scope import Scope
 from app.sla import Calendar
 from app.ticket_views import ticket_out
 
@@ -36,7 +44,11 @@ ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
 def _view(ctx: Ctx):
     s = repo.get_settings_row(ctx.db)
     cal, now = Calendar.from_settings(s, repo.holiday_exceptions(ctx.db)), svc.now()
-    return lambda t: ticket_out(t, cal, s.sla_at_risk_percent, now)
+    # shortcut: agreement_id is set here, not in app/ticket_views.ticket_out (outside this change),
+    # so project ticket views (routers/projects.py) report null until it moves there
+    return lambda t: ticket_out(t, cal, s.sla_at_risk_percent, now).model_copy(
+        update={"agreement_id": t.agreement_id}
+    )
 
 
 def _ticket_or_404(ctx: Ctx, ticket_id: int):
@@ -58,6 +70,10 @@ def list_tickets(
     organization_id: int | None = None,
     priority_id: int | None = None,
     needs_triage: bool = False,
+    unscheduled: bool = Query(
+        False,
+        description="Open tickets that are unassigned or have no upcoming (non-cancelled) visit",
+    ),
     q: str | None = Query(None, description="Subject text or ticket number"),
     sort: str = Query("updated", pattern="^(updated|created|number|priority|due)$"),
     descending: bool = True,
@@ -66,13 +82,16 @@ def list_tickets(
     ctx: Ctx = require(P.TICKET_READ),
 ):
     statuses = [s for s in (status or "").split(",") if s] or None
+    scope = ctx.scope
+    if unscheduled:
+        scope = _UnscheduledScope(ctx.scope.org_ids, now=svc.now())
     items, total = repo.list_tickets(
         ctx.db,
-        ctx.scope,
+        scope,
         statuses=statuses,
         status_id=status_id,
         type_id=type_id,
-        open_only=open_only,
+        open_only=open_only or unscheduled,
         queue_id=queue_id,
         assignee_id=assignee_id,
         unassigned=unassigned,
@@ -89,11 +108,52 @@ def list_tickets(
     return Page(items=[view(t) for t in items], total=total, limit=limit, offset=offset)
 
 
+@dataclass(frozen=True)
+class _UnscheduledScope(Scope):
+    """The caller's scope, narrowed to tickets that still need a visit: unassigned, or with no
+    non-cancelled appointment ending at or after `now`.
+    shortcut: rides on Scope.apply because repo.list_tickets takes no extra clauses; move it to a
+    repo filter when repositories.py is next open for edit."""
+
+    now: datetime | None = None
+
+    def apply(self, stmt: Select, column: InstrumentedAttribute) -> Select:
+        booked = (
+            select(Appointment.id)
+            .where(
+                Appointment.ticket_id == Ticket.id,
+                Appointment.status != "cancelled",
+                Appointment.ends_at >= self.now,
+            )
+            .exists()
+        )
+        return super().apply(stmt, column).where(or_(Ticket.assignee_id.is_(None), ~booked))
+
+
+def _check_external_ref_free(ctx: Ctx, source: str, external_ref: str) -> None:
+    existing = repo.get_ticket_by_external_ref(ctx.db, ctx.scope, source, external_ref)
+    if existing is not None:
+        raise HTTPException(409, {"message": "external_ref already used", "ticket_id": existing.id})
+
+
 @router.post(
     "/tickets", response_model=TicketOut, status_code=201, responses=ERR, summary="Create a ticket"
 )
 def create_ticket(body: TicketIn, ctx: Ctx = require(P.TICKET_WRITE)):
-    ticket = svc.create_ticket(ctx, body.model_dump())
+    data = body.model_dump()
+    if "agreement_id" not in body.model_fields_set:
+        del data["agreement_id"]  # omitted: the service picks the client's default agreement
+    external_ref = data.pop("external_ref")
+    source = "api" if ctx.api_key_id is not None else "manual"
+    if external_ref is not None:
+        _check_external_ref_free(ctx, source, external_ref)
+    try:
+        ticket = svc.create_ticket(ctx, data, source=source, external_ref=external_ref)
+    except IntegrityError as exc:
+        if "uq_tickets_source_external_ref" not in str(exc.orig):
+            raise
+        # lost a race, or the existing ticket is outside this caller's scope
+        raise HTTPException(409, {"message": "external_ref already used"}) from exc
     return _view(ctx)(ticket)
 
 
@@ -113,6 +173,16 @@ def bulk_tickets(body: BulkTicketsIn, ctx: Ctx = require(P.TICKET_WRITE)):
 @router.get("/tickets/{ticket_id}", response_model=TicketOut, responses=ERR, summary="Get a ticket")
 def get_ticket(ticket_id: int, ctx: Ctx = require(P.TICKET_READ)):
     return _view(ctx)(_ticket_or_404(ctx, ticket_id))
+
+
+@router.get(
+    "/tickets/{ticket_id}/hudu-articles",
+    response_model=HuduArticlesOut,
+    responses=ERR,
+    summary="Hudu articles related to a ticket (titles and links only; up to 5)",
+)
+def ticket_hudu_articles(ticket_id: int, ctx: Ctx = require(P.TICKET_READ)):
+    return hudu_articles.articles_for(ctx.db, _ticket_or_404(ctx, ticket_id))
 
 
 @router.patch(
@@ -144,6 +214,7 @@ def _note_out(ctx: Ctx, notes) -> list[NoteOut]:
                 author_user_id=n.author_user_id,
                 author_name=n.author.display_name if n.author else None,
                 author_email=n.author_email,
+                author_type=n.author_type,
                 visibility=n.visibility,
                 source=n.source,
                 body=n.body,
@@ -197,7 +268,10 @@ def list_time(ticket_id: int, include_voided: bool = False, ctx: Ctx = require(P
     summary="Log time on a ticket",
 )
 def add_time(ticket_id: int, body: TimeIn, ctx: Ctx = require(P.TIME_WRITE)):
-    return svc.add_time(ctx, ticket_id, body.model_dump())
+    data = body.model_dump()
+    if "agreement_id" not in body.model_fields_set:
+        del data["agreement_id"]  # omitted: the entry takes the ticket's agreement
+    return svc.add_time(ctx, ticket_id, data)
 
 
 @router.patch(

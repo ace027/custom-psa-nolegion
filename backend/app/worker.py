@@ -5,6 +5,7 @@ python -m app.worker --once    # a single cycle (cron / debugging)
 """
 
 import logging
+import os
 import signal
 import sys
 import time
@@ -17,6 +18,8 @@ log = logging.getLogger("psa.worker")
 _stop = False
 BUSY_EVERY = 300  # seconds between free/busy refreshes
 _last_busy: float | None = None
+RETENTION_EVERY = 86400  # seconds between retention purges
+_last_retention: float | None = None
 
 
 def _handle(*_):
@@ -40,6 +43,40 @@ def billing_jobs() -> None:
             log.info("prepared billing notices for review: %s", result)
     except Exception:
         log.exception("billing jobs failed")
+
+    try:
+        from app import renewals
+        from app.billing import today
+
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            counts = renewals.scan(ctx, today(ctx))
+            db.commit()
+        if any(counts.values()):
+            log.info("renewal reminders: %s", counts)
+    except Exception:
+        log.exception("renewal reminder jobs failed")
+
+
+def report_jobs() -> None:
+    """Email scheduled reports that are due, once per schedule and period (idempotent)."""
+    from app import db as dbmod
+    from app import report_schedules
+    from app.billing import today
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            counts = report_schedules.run_due(ctx, today(ctx))
+            db.commit()
+        if any(counts.values()):
+            log.info("scheduled reports: %s", counts)
+    except Exception:
+        log.exception("report jobs failed")
 
 
 def notify_jobs() -> None:
@@ -131,6 +168,51 @@ def alert_jobs() -> None:
         log.exception("alert jobs failed")
 
 
+def webhook_jobs() -> None:
+    """Send due webhook deliveries (signed, with retries). A failure never raises."""
+    from app import db as dbmod
+    from app.webhooks import deliver_due
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            counts = deliver_due(db)
+        if any(counts.values()):
+            log.info("webhook deliveries: %s", counts)
+    except Exception:
+        log.exception("webhook jobs failed")
+
+
+def retention_jobs() -> None:
+    """Purge old automation runs and webhook deliveries, at most once every RETENTION_EVERY
+    seconds. Windows come from AUTOMATION_RUNS_RETENTION_DAYS (30) and
+    WEBHOOK_DELIVERIES_RETENTION_DAYS (90). A failure never raises."""
+    global _last_retention
+    from app import automation
+    from app import db as dbmod
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    mono = time.monotonic()
+    if _last_retention is not None and mono - _last_retention < RETENTION_EVERY:
+        return
+    _last_retention = mono
+    try:
+        runs_days = int(os.environ.get("AUTOMATION_RUNS_RETENTION_DAYS", "30"))
+        deliveries_days = int(os.environ.get("WEBHOOK_DELIVERIES_RETENTION_DAYS", "90"))
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            runs, deliveries = automation.purge_old(
+                Ctx(db=db, user=None, scope=Scope.all()), runs_days, deliveries_days
+            )
+            db.commit()
+        log.info(
+            "retention purge: %d automation run(s), %d webhook delivery(ies)", runs, deliveries
+        )
+    except Exception:
+        log.exception("retention jobs failed")
+
+
 def calendar_jobs(client) -> None:
     """Push pending appointment changes to Outlook (idempotent; a failure never raises)."""
     from datetime import UTC, datetime
@@ -196,9 +278,12 @@ def main(argv: list[str]) -> int:
         while not _stop:
             heartbeat(None)
             billing_jobs()
+            report_jobs()
             notify_jobs()
             integration_jobs()
             alert_jobs()
+            webhook_jobs()
+            retention_jobs()
             if "--once" in argv:
                 break
             for _ in range(60):
@@ -213,9 +298,12 @@ def main(argv: list[str]) -> int:
         run_cycle(client, s.mail_mailbox)
         calendar_jobs(client)
         billing_jobs()
+        report_jobs()
         notify_jobs()
         integration_jobs()
         alert_jobs()
+        webhook_jobs()
+        retention_jobs()
         if "--once" in argv:
             break
         for _ in range(s.mail_poll_seconds):

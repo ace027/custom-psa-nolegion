@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Me, api } from "../api";
 import { useMe } from "../auth";
-import { Card, ErrorMsg } from "../ui";
+import PageHeader from "../components/PageHeader";
+import SaveStatus, { SaveState } from "../components/SaveStatus";
+import { Card } from "../ui";
 
 const OPTIONS: { key: "notify_assigned" | "notify_sla" | "notify_reply"; label: string; help: string }[] = [
   { key: "notify_assigned", label: "A ticket is assigned to me", help: "Not sent when you assign a ticket to yourself." },
@@ -17,10 +19,16 @@ export default function Profile() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
   if (!me) return null;
+  const role = me.role.charAt(0).toUpperCase() + me.role.slice(1).replace(/_/g, " ");
+  const stateOf = (key: string): SaveState => {
+    if (!save.variables || !(key in save.variables)) return "idle";
+    return save.isPending ? "saving" : save.isError ? "error" : save.isSuccess ? "saved" : "idle";
+  };
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Your settings</h1>
+      <PageHeader title="My profile" subtitle={`${me.display_name} · ${me.email} · ${role}`} />
       <Card title="Email me when…">
+        {!me.staff_emails_enabled && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Your admin has turned staff emails off.</p>}
         <p className="mb-2 text-sm text-slate-600">Sent to {me.email} from the support mailbox, only about tickets assigned to you.</p>
         <ul className="space-y-2 text-sm">
           {OPTIONS.map((o) => (
@@ -29,10 +37,10 @@ export default function Profile() {
                 <input type="checkbox" className="mt-1" checked={me[o.key]} onChange={(e) => save.mutate({ [o.key]: e.target.checked })} />
                 <span>{o.label}<span className="block text-xs text-slate-500">{o.help}</span></span>
               </label>
+              <span className="ml-6"><SaveStatus state={stateOf(o.key)} error={save.error} /></span>
             </li>
           ))}
         </ul>
-        <ErrorMsg error={save.error} />
       </Card>
     </div>
   );

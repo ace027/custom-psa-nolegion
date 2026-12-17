@@ -16,7 +16,17 @@ from app.auth import portal_sessions
 from app.billing import today
 from app.config import get_settings
 from app.errors import Conflict, NotFound
-from app.models import Appointment, Asset, EmailMessage, Invoice, Ticket, TicketNote, User
+from app.models import (
+    Appointment,
+    Asset,
+    EmailMessage,
+    Invoice,
+    Payment,
+    PaymentApplication,
+    Ticket,
+    TicketNote,
+    User,
+)
 from app.payments import payment_state
 from app.portal_deps import PortalCtx
 
@@ -34,26 +44,60 @@ def request_link(db: Session, email: str, ip: str | None) -> dict:
     contact = portal_sessions.find_contact_by_email(db, email)
     if contact is None:
         return {**outcome, "reason": "unknown_email"}
-    outcome["contact_id"] = contact.id
+    return send_link(db, contact, ip)
+
+
+def send_link(
+    db: Session,
+    contact,
+    ip: str | None,
+    *,
+    bind_entra_oid: str | None = None,
+    bind_entra_tenant_id: str | None = None,
+    bind_browser_hash: str | None = None,
+) -> dict:
+    """Rate-limit, issue and queue one sign-in link for an already-resolved contact. With bind_*
+    set the link also confirms linking the contact's Microsoft account (docs/PORTAL_SSO.md)."""
+    outcome = {"contact_id": contact.id, "sent": False, "reason": None}
     if not portal_sessions.may_issue_link(db, contact, ip):
         return {**outcome, "reason": "rate_limited"}
     if repo.get_mailbox_status(db).mailbox is None:
         return {**outcome, "reason": "mail_not_configured"}
-    token = portal_sessions.issue_link_token(db, contact, ip)
+    token = portal_sessions.issue_link_token(
+        db,
+        contact,
+        ip,
+        bind_entra_oid=bind_entra_oid,
+        bind_entra_tenant_id=bind_entra_tenant_id,
+        bind_browser_hash=bind_browser_hash,
+    )
     company = repo.get_settings_row(db).company_name or "your IT provider"
     minutes = get_settings().portal_link_minutes
     url = f"{get_settings().public_url.rstrip('/')}/portal/verify#token={token}"
+    if bind_entra_oid:
+        subject = f"Your sign-in link for {company}: confirm your Microsoft account"
+        body = (
+            f"Hello {contact.name},\n\nSomeone just used Sign in with Microsoft for the {company} "
+            "client portal with an account that has your email address. Use this link to confirm "
+            f"that the Microsoft account is yours, link it, and sign in:\n\n{url}\n\nOpen this "
+            "link in the same browser you used to sign in with Microsoft. It works once and "
+            f"expires in {minutes} minutes. If this was not you, ignore this message: "
+            "nothing is linked and nobody can sign in as you without it."
+        )
+    else:
+        subject = f"Your sign-in link for {company}"
+        body = (
+            f"Hello {contact.name},\n\nUse this link to sign in to the {company} client portal:"
+            f"\n\n{url}\n\nIt works once and expires in {minutes} minutes. If you did not ask "
+            "for it, you can ignore this message; nobody can sign in without it."
+        )
     db.add(
         EmailMessage(
             direction="out",
             organization_id=contact.organization_id,
             to_emails=[contact.email],
-            subject=f"Your sign-in link for {company}",
-            body_text=(
-                f"Hello {contact.name},\n\nUse this link to sign in to the {company} client portal:"
-                f"\n\n{url}\n\nIt works once and expires in {minutes} minutes. If you did not ask "
-                "for it, you can ignore this message; nobody can sign in without it."
-            ),
+            subject=subject,
+            body_text=body,
             send_status="pending",
         )
     )
@@ -85,15 +129,134 @@ def list_devices(ctx: PortalCtx) -> dict:
 # ---- who am I --------------------------------------------------------------------------
 def me(ctx: PortalCtx) -> dict:
     org = repo.get_organization(ctx.db, ctx.scope, ctx.contact.organization_id)
+    row = repo.get_settings_row(ctx.db)
     return dict(
         contact_name=ctx.contact.name,
         email=ctx.contact.email,
         organization_name=org.name,
-        company_name=repo.get_settings_row(ctx.db).company_name,
+        company_name=row.company_name,
+        timezone=row.timezone,
+        support_email=row.support_email,
+        support_phone=row.support_phone,
         can_see_billing=ctx.contact.is_billing_contact,
         can_see_all_tickets=ctx.contact.portal_org_tickets,
         can_see_devices=devices_visible(ctx, org),
+        phone=ctx.contact.phone,
+        title=ctx.contact.title,
     )
+
+
+def update_contact(ctx: PortalCtx, changes: dict) -> dict:
+    """A contact edits their own name, phone and title. Email and access flags are staff-only.
+
+    `changes` holds only the fields the client sent (PATCH): anything left out is kept.
+    """
+    c = ctx.contact
+    before = dict(name=c.name, phone=c.phone, title=c.title)
+    for field in ("name", "phone", "title"):
+        if field in changes:
+            setattr(c, field, changes[field])
+    ctx.db.flush()
+    audit.record(
+        ctx.db,
+        None,
+        "portal.contact_update",
+        c,
+        before=before,
+        after=dict(name=c.name, phone=c.phone, title=c.title),
+        organization_id=c.organization_id,
+        detail={"contact_id": c.id, "organization_id": c.organization_id},
+    )
+    return me(ctx)
+
+
+# ---- CSV export ------------------------------------------------------------------------
+EXPORT_MAX_ROWS = 10000
+
+
+def _audit_export(ctx: PortalCtx, kind: str, rows: int, truncated: bool) -> None:
+    audit.record(
+        ctx.db,
+        None,
+        "portal.export",
+        organization_id=ctx.contact.organization_id,
+        detail={
+            "kind": kind,
+            "rows": rows,
+            "truncated": truncated,
+            "contact_id": ctx.contact.id,
+        },
+    )
+
+
+def export_tickets(ctx: PortalCtx) -> tuple[str, bool]:
+    """(csv text, truncated): truncated when more than EXPORT_MAX_ROWS rows matched."""
+    from app.reports import to_csv
+
+    rows = list(
+        ctx.db.execute(
+            select(Ticket)
+            .where(_visible(ctx))
+            .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+            .limit(EXPORT_MAX_ROWS + 1)
+        )
+        .unique()
+        .scalars()
+    )
+    truncated = len(rows) > EXPORT_MAX_ROWS
+    rows = rows[:EXPORT_MAX_ROWS]
+    _audit_export(ctx, "tickets", len(rows), truncated)
+    text = to_csv(
+        ["number", "subject", "status", "priority", "created_at", "closed_at"],
+        [
+            [
+                t.number,
+                t.subject,
+                t.status_ref.name,
+                t.priority.name,
+                t.created_at.isoformat() if t.created_at else "",
+                t.closed_at.isoformat() if t.closed_at else "",
+            ]
+            for t in rows
+        ],
+    )
+    return text, truncated
+
+
+def export_invoices(ctx: PortalCtx) -> tuple[str, bool]:
+    from app.reports import to_csv
+
+    all_rows = list_invoices(ctx)  # already newest first
+    truncated = len(all_rows) > EXPORT_MAX_ROWS
+    rows = all_rows[:EXPORT_MAX_ROWS]
+    _audit_export(ctx, "invoices", len(rows), truncated)
+    text = to_csv(
+        ["number", "issue_date", "due_date", "status", "total", "balance"],
+        [
+            [
+                r["number"],
+                r["invoice_date"],
+                r["due_date"],
+                r["status"],
+                r["total_cents"],
+                r["balance_cents"],
+            ]
+            for r in rows
+        ],
+        money_cols={4, 5},
+    )
+    return text, truncated
+
+
+def export_devices(ctx: PortalCtx) -> tuple[str, bool]:
+    from app.reports import to_csv
+
+    cols = ["name", "kind", "manufacturer", "model", "warranty_end", "warranty_status"]
+    all_devices = list_devices(ctx)["devices"]
+    truncated = len(all_devices) > EXPORT_MAX_ROWS
+    devices = all_devices[:EXPORT_MAX_ROWS]
+    _audit_export(ctx, "devices", len(devices), truncated)
+    return to_csv(cols, [[d[c] for c in cols] for d in devices]), truncated
 
 
 # ---- appointments ----------------------------------------------------------------------
@@ -186,6 +349,16 @@ def invoice_detail(ctx: PortalCtx, invoice_id: int) -> dict:
     inv = get_final_invoice(ctx, invoice_id)
     applied, written_off, credited = prepo.amounts_for(ctx.db, [inv.id])[inv.id]
     lines = [ln for ln in brepo.invoice_lines(ctx.db, ctx.scope, inv.id) if not ln.voided]
+    payments = ctx.db.execute(
+        select(Payment.received_on, PaymentApplication.amount_cents)
+        .join(Payment, Payment.id == PaymentApplication.payment_id)
+        .where(
+            PaymentApplication.invoice_id == inv.id,
+            PaymentApplication.voided_at.is_(None),
+            Payment.status == "active",
+        )
+        .order_by(Payment.received_on, PaymentApplication.id)
+    ).all()
     return {
         **_invoice_out(inv, applied, written_off, credited, today(ctx)),
         "subtotal_cents": inv.subtotal_cents,
@@ -200,6 +373,7 @@ def invoice_detail(ctx: PortalCtx, invoice_id: int) -> dict:
             )
             for ln in lines
         ],
+        "payments": [dict(received_on=d, amount_cents=amt) for d, amt in payments],
     }
 
 
@@ -219,13 +393,33 @@ def _portal_description(ctx: PortalCtx, t: Ticket) -> str:
     return f"Monitoring alert on {asset.name}" if asset else "Monitoring alert"
 
 
+CLIENT_STATUS = {
+    "new": "New",
+    "open": "In progress",
+    "waiting_on_customer": "Waiting for you",
+    "resolved": "Resolved",
+    "closed": "Closed",
+}
+
+
+def _requested_by(ctx: PortalCtx, t: Ticket) -> str | None:
+    """'First L.' of the ticket's contact, only for contacts who see the whole organization."""
+    if not ctx.contact.portal_org_tickets or t.contact is None:
+        return None
+    words = (t.contact.name or "").split()
+    if not words:
+        return None
+    return f"{words[0]} {words[-1][0]}." if len(words) > 1 else words[0]
+
+
 def _ticket_out(ctx: PortalCtx, t: Ticket) -> dict:
     return dict(
         id=t.id,
         number=t.number,
         subject=t.subject,
         status=t.status,
-        status_name=t.status_ref.name,
+        status_name=CLIENT_STATUS.get(t.status, "In progress"),
+        requested_by=_requested_by(ctx, t),
         created_at=t.created_at,
         updated_at=t.updated_at,
         mine=t.contact_id == ctx.contact.id,
@@ -273,7 +467,8 @@ def ticket_detail(ctx: PortalCtx, ticket_id: int) -> dict:
         if n.author_user_id is not None:
             if n.author_user_id not in staff:
                 u = ctx.db.get(User, n.author_user_id)
-                staff[n.author_user_id] = u.display_name if u else "Support"
+                words = (u.display_name if u else "").split()
+                staff[n.author_user_id] = words[0] if words else "Support"
             author, support, mine = staff[n.author_user_id], True, False
         else:
             mine = (n.author_email or "").lower() == (ctx.contact.email or "").lower()

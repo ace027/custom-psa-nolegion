@@ -23,6 +23,29 @@ def list_organizations(db, scope: Scope, *, q, include_archived, limit, offset):
     return list(rows.scalars()), total
 
 
+def org_list_extras(db, org_ids: list[int]):
+    """Primary contact name and active site count per organization id, for the list page."""
+    sites = dict(
+        db.execute(
+            select(Site.organization_id, func.count())
+            .where(Site.organization_id.in_(org_ids), Site.archived_at.is_(None))
+            .group_by(Site.organization_id)
+        ).all()
+    )
+    contacts = dict(
+        db.execute(
+            select(Contact.organization_id, func.min(Contact.name))
+            .where(
+                Contact.organization_id.in_(org_ids),
+                Contact.is_primary.is_(True),
+                Contact.archived_at.is_(None),
+            )
+            .group_by(Contact.organization_id)
+        ).all()
+    )
+    return sites, contacts
+
+
 def get_organization(db, scope: Scope, org_id: int) -> Organization | None:
     stmt = scope.apply(select(Organization).where(Organization.id == org_id), Organization.id)
     return db.execute(stmt).scalar_one_or_none()
@@ -89,9 +112,23 @@ def get_user_by_oid(db: Session, oid: str) -> User | None:
 
 # ---- audit ----
 def list_audit(
-    db: Session, *, entity_type, entity_id, organization_id, actor_id, action, limit, offset
+    db: Session,
+    *,
+    entity_type,
+    entity_id,
+    organization_id,
+    actor_id,
+    action,
+    limit,
+    offset,
+    occurred_from=None,
+    occurred_before=None,
 ):
     stmt = select(AuditLog)
+    if occurred_from is not None:
+        stmt = stmt.where(AuditLog.occurred_at >= occurred_from)
+    if occurred_before is not None:
+        stmt = stmt.where(AuditLog.occurred_at < occurred_before)
     if entity_type:
         stmt = stmt.where(AuditLog.entity_type == entity_type)
     if entity_id is not None:
@@ -156,6 +193,13 @@ def _ticket_stmt(scope: Scope):
 
 def get_ticket(db: Session, scope: Scope, ticket_id: int) -> Ticket | None:
     stmt = _ticket_stmt(scope).where(Ticket.id == ticket_id)
+    return db.execute(stmt).unique().scalar_one_or_none()
+
+
+def get_ticket_by_external_ref(
+    db: Session, scope: Scope, source: str, external_ref: str
+) -> Ticket | None:
+    stmt = _ticket_stmt(scope).where(Ticket.source == source, Ticket.external_ref == external_ref)
     return db.execute(stmt).unique().scalar_one_or_none()
 
 
@@ -272,9 +316,17 @@ def get_time_entry(db: Session, scope: Scope, entry_id: int) -> TimeEntry | None
 
 
 def list_attachments(db: Session, scope: Scope, ticket_id: int):
-    stmt = select(Attachment).where(Attachment.ticket_id == ticket_id)
+    stmt = (
+        select(Attachment, Contact.name)
+        .join(Contact, Contact.id == Attachment.uploaded_by_contact_id, isouter=True)
+        .where(Attachment.ticket_id == ticket_id)
+    )
     stmt = scope.apply(stmt, Attachment.organization_id)
-    return list(db.execute(stmt.order_by(Attachment.id)).scalars())
+    out = []
+    for att, uploader in db.execute(stmt.order_by(Attachment.id)).all():
+        att.uploaded_by_name = uploader  # plain attribute, read by AttachmentOut
+        out.append(att)
+    return out
 
 
 def get_attachment(db: Session, scope: Scope, attachment_id: int) -> Attachment | None:

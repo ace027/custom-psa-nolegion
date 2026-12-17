@@ -1,10 +1,28 @@
+import re
+import uuid
 from datetime import date, datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-Role = Literal["admin", "tech", "billing", "read_only"]
+Role = Literal["admin", "manager", "tech", "billing", "read_only"]
 OrgStatus = Literal["active", "inactive", "prospect"]
+# 'project' is set by project tasks (app/projects.py); the other six are the integration sources
+TicketSource = Literal["manual", "email", "portal", "rmm", "api", "rule", "project"]
+NoteAuthorType = Literal["human", "system", "ai"]
+TimeEntryType = Literal["labour", "automation"]
+
+
+# one address, no whitespace/control characters or URL/header metacharacters
+_EMAIL_RE = re.compile(r"[^@\s<>/?#%\\,;\"]+@[^@\s<>/?#%\\,;\"]+\.[^@\s<>/?#%\\,;\".]+")
 
 
 class ORM(BaseModel):
@@ -26,11 +44,27 @@ class ErrorOut(BaseModel):
 
 
 # ---- organizations ----
+_TENANT_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _tenant_id(value: str | None) -> str | None:
+    """The client's Entra tenant GUID for portal SSO, stored lower-case. Blank clears it."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip().lower()
+    if not _TENANT_ID.match(value):
+        raise ValueError("must be an Entra tenant id (a GUID such as 0f1e2d3c-...)")
+    return value
+
+
 class OrganizationIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     status: OrgStatus = "active"
     billing_address: str | None = None
     notes: str | None = None
+    entra_tenant_id: str | None = Field(default=None, max_length=64)
+
+    _tenant = field_validator("entra_tenant_id")(_tenant_id)
 
 
 class OrganizationPatch(BaseModel):
@@ -38,18 +72,31 @@ class OrganizationPatch(BaseModel):
     status: OrgStatus | None = None
     billing_address: str | None = None
     notes: str | None = None
+    rmm_client_id: uuid.UUID | None = None  # the future RMM's client id; null clears the link
+    # the client's Entra tenant id for portal SSO; null or blank clears it
+    entra_tenant_id: str | None = Field(default=None, max_length=64)
+
+    _tenant = field_validator("entra_tenant_id")(_tenant_id)
 
 
 class OrganizationOut(ORM):
     id: int
+    uuid: uuid.UUID
+    rmm_client_id: uuid.UUID | None
     name: str
     status: str
     billing_address: str | None
     notes: str | None
     assets_published: bool
+    entra_tenant_id: str | None
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class OrganizationListOut(OrganizationOut):
+    primary_contact_name: str | None = None
+    site_count: int = 0
 
 
 # ---- sites ----
@@ -75,6 +122,7 @@ class SitePatch(BaseModel):
 
 class SiteOut(ORM):
     id: int
+    uuid: uuid.UUID
     organization_id: int
     name: str
     address_line1: str | None
@@ -111,10 +159,13 @@ class ContactPatch(BaseModel):
     portal_access: bool | None = None
     portal_org_tickets: bool | None = None
     portal_assets: bool | None = None
+    # true clears the bound Entra object id so the next portal SSO sign-in matches by email again
+    unlink_entra: bool = False
 
 
 class ContactOut(ORM):
     id: int
+    uuid: uuid.UUID
     organization_id: int
     site_id: int | None
     name: str
@@ -126,6 +177,7 @@ class ContactOut(ORM):
     portal_access: bool
     portal_org_tickets: bool
     portal_assets: bool
+    entra_linked: bool  # an Entra account is bound for portal SSO (the oid itself stays internal)
     archived_at: datetime | None
 
 
@@ -149,6 +201,7 @@ class UserOut(ORM):
     role: str
     is_active: bool
     last_login_at: datetime | None
+    entra_tenant_id: str | None = None
 
 
 class MeOut(UserOut):
@@ -156,6 +209,8 @@ class MeOut(UserOut):
     notify_assigned: bool
     notify_sla: bool
     notify_reply: bool
+    onboarding_enabled: bool
+    staff_emails_enabled: bool  # the settings row's notify_staff
 
 
 class NotificationPrefsPatch(BaseModel):
@@ -164,11 +219,44 @@ class NotificationPrefsPatch(BaseModel):
     notify_reply: bool | None = None
 
 
+NavPageId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
+
+
+class BookmarksIn(BaseModel):
+    """The ordered page ids pinned on the signed-in user's rail (ids come from the front end's
+    nav config; the server only checks their shape)."""
+
+    items: list[NavPageId] = Field(max_length=8)
+
+    @field_validator("items")
+    @classmethod
+    def _unique(cls, v: list[str]) -> list[str]:
+        if len(set(v)) != len(v):
+            raise ValueError("bookmarks must be unique")
+        return v
+
+
+class BookmarksOut(BaseModel):
+    items: list[str] | None  # null = never set; the front end shows the role defaults
+
+
 class DevLoginIn(BaseModel):
     email: EmailStr
 
 
 # ---- audit ----
+class AuditChangeOut(BaseModel):
+    field: str
+    label: str
+    before: str
+    after: str
+
+
+class AuditEntityTypeOut(BaseModel):
+    value: str
+    label: str
+
+
 class AuditOut(ORM):
     id: int
     occurred_at: datetime
@@ -183,6 +271,10 @@ class AuditOut(ORM):
     detail: dict | None
     request_id: str | None
     ip: str | None
+    actor_name: str | None = None
+    organization_name: str | None = None
+    summary: str = ""
+    changes: list[AuditChangeOut] = []
 
 
 # ---------------------------------------------------------------------------------------
@@ -205,6 +297,17 @@ class TicketIn(BaseModel):
     description: str | None = None
     type_id: int | None = None
     custom_values: dict[str, Any] = Field(default_factory=dict)  # keys are custom field ids
+    external_ref: str | None = Field(default=None, max_length=200)  # id in an outside system
+    agreement_id: int | None = Field(
+        default=None,
+        description="Omit to use the client's single active block or all-inclusive agreement;"
+        " null for none",
+    )
+
+    @field_validator("external_ref")
+    @classmethod
+    def _strip_ref(cls, v: str | None) -> str | None:
+        return (v.strip() or None) if v is not None else None
 
 
 class TicketPatch(BaseModel):
@@ -221,6 +324,9 @@ class TicketPatch(BaseModel):
     status_id: int | None = None  # a specific named status (wins over `status`)
     type_id: int | None = None  # null clears the type (stored values are kept, just hidden)
     custom_values: dict[str, Any] | None = None  # merged by field id; null/blank clears one
+    agreement_id: int | None = Field(
+        default=None, description="Agreement for time logged from now on; null for none"
+    )
 
 
 class BulkChanges(BaseModel):
@@ -288,7 +394,11 @@ class TicketOut(BaseModel):
     assignee_name: str | None
     subject: str
     description: str | None
-    source: str
+    source: TicketSource
+    external_ref: str | None = None
+    project_id: int | None = None
+    project_name: str | None = None
+    agreement_id: int | None = None
     requester_email: str | None
     needs_triage: bool
     sla_state: SlaState
@@ -313,6 +423,7 @@ class NoteOut(BaseModel):
     author_user_id: int | None
     author_name: str | None
     author_email: str | None
+    author_type: NoteAuthorType = "human"
     visibility: Visibility
     source: str
     body: str
@@ -325,8 +436,20 @@ class TimeIn(BaseModel):
     minutes: int = Field(ge=1, le=1440)
     work_date: date | None = None  # defaults to today in the business timezone
     billable: bool = True
+    entry_type: TimeEntryType = "labour"  # 'automation' is never billable
     note: str | None = None
     user_id: int | None = None  # admin only; defaults to the caller
+    agreement_id: int | None = Field(
+        default=None, description="Omit to use the ticket's agreement; null for none"
+    )
+
+    @model_validator(mode="after")
+    def _automation_unbilled(self):
+        if self.entry_type == "automation":
+            if self.billable and "billable" in self.model_fields_set:
+                raise ValueError("Automation time is never billable")
+            self.billable = False
+        return self
 
 
 class TimePatch(BaseModel):
@@ -335,6 +458,7 @@ class TimePatch(BaseModel):
     work_date: date | None = None
     billable: bool | None = None
     note: str | None = None
+    agreement_id: int | None = None  # null detaches; locked once the entry is billed
 
 
 class TimeOut(ORM):
@@ -348,8 +472,10 @@ class TimeOut(ORM):
     minutes_actual: int
     minutes_billable: int
     billable: bool
+    entry_type: TimeEntryType = "labour"
     note: str | None
     voided_at: datetime | None
+    agreement_id: int | None = None
 
 
 class InternalTimeIn(BaseModel):
@@ -411,6 +537,7 @@ class TimesheetEntryOut(BaseModel):
     label: str
     detail: str | None
     ticket_id: int | None
+    entry_type: TimeEntryType
     minutes_actual: int
     minutes_billable: int
     billable: bool
@@ -434,6 +561,7 @@ class TimesheetOut(BaseModel):
     total_minutes: int
     billable_minutes: int
     internal_minutes: int
+    automation_minutes: int
     days: list[TimesheetDayOut]
     entries: list[TimesheetEntryOut]
 
@@ -445,6 +573,8 @@ class AttachmentOut(ORM):
     content_type: str | None
     size_bytes: int
     created_at: datetime
+    source: str = "email"
+    uploaded_by_name: str | None = None
 
 
 class LookupOut(ORM):
@@ -657,7 +787,12 @@ class SettingsOut(ORM):
     auto_ack_subject: str
     auto_ack_body: str
     escalation_email: str | None
+    accounting_mailbox: str | None
     escalation_bump_priority: bool
+    renewal_reminder_days: list[int]
+    renewal_email: str | None
+    support_email: str | None
+    support_phone: str | None
     csat_enabled: bool
     mileage_rate_cents: int
     portal_enabled: bool
@@ -685,6 +820,7 @@ class SettingsOut(ORM):
     business_end_minute: int
     billing_increment_minutes: int
     sla_at_risk_percent: int
+    default_markup_bp: int
 
 
 class SettingsPatch(BaseModel):
@@ -693,7 +829,16 @@ class SettingsPatch(BaseModel):
     auto_ack_body: str | None = Field(default=None, min_length=1, max_length=10_000)
     # An empty string clears the address (None means "leave unchanged", like every other field).
     escalation_email: str | None = Field(default=None, max_length=320)
+    # Billing notices are sent from this mailbox. An empty string clears it (back to support).
+    accounting_mailbox: str | None = Field(default=None, max_length=320)
     escalation_bump_priority: bool | None = None
+    # Days before an agreement ends to remind (1..365 each, 1..5 unique values).
+    renewal_reminder_days: list[int] | None = None
+    # An empty string clears the address.
+    renewal_email: str | None = Field(default=None, max_length=320)
+    # Shown to clients on the portal. An empty string clears either.
+    support_email: str | None = Field(default=None, max_length=254)
+    support_phone: str | None = Field(default=None, max_length=50)
     csat_enabled: bool | None = None
     mileage_rate_cents: int | None = Field(default=None, ge=0, le=10_000)
     portal_enabled: bool | None = None
@@ -721,16 +866,36 @@ class SettingsPatch(BaseModel):
     business_end_minute: int | None = None
     billing_increment_minutes: int | None = Field(default=None, ge=1, le=240)
     sla_at_risk_percent: int | None = Field(default=None, ge=0, le=100)
+    default_markup_bp: int | None = Field(default=None, ge=0, le=100_000, description="1500 = 15%")
 
-    @field_validator("escalation_email")
+    @field_validator("renewal_reminder_days")
+    @classmethod
+    def _renewal_days(cls, v: list[int] | None) -> list[int] | None:
+        if v is None:
+            return v
+        if not 1 <= len(v) <= 5:
+            raise ValueError("Give between 1 and 5 reminder times")
+        if any(not 1 <= n <= 365 for n in v):
+            raise ValueError("Each reminder time must be between 1 and 365 days")
+        if len(set(v)) != len(v):
+            raise ValueError("Reminder times must be different")
+        return sorted(v, reverse=True)
+
+    @field_validator("escalation_email", "renewal_email", "support_email")
     @classmethod
     def _email(cls, v: str | None) -> str | None:
         if v is None or v == "":
             return v
         v = v.strip()
-        if " " in v or v.count("@") != 1 or "." not in v.split("@")[1] or v.startswith("@"):
+        if not _EMAIL_RE.fullmatch(v):
             raise ValueError("Enter a valid email address")
         return v
+
+    @field_validator("accounting_mailbox")
+    @classmethod
+    def _accounting_mailbox(cls, v: str | None) -> str | None:
+        # "" is kept so the settings service sees an explicit clear; Settings stores it as NULL.
+        return cls._email(v.strip().lower() if v else v)
 
 
 class DashboardOut(BaseModel):
@@ -748,6 +913,9 @@ class MailStatusOut(BaseModel):
     last_success_at: datetime | None
     last_error: str | None
     last_error_at: datetime | None
+    accounting_mailbox: str | None
+    last_send_error: str | None
+    last_send_error_at: datetime | None
     messages_ingested: int
     outbound_pending: int
     outbound_failed: int
@@ -766,9 +934,11 @@ from decimal import Decimal  # noqa: E402
 AgreementType = Literal["per_user", "per_device", "flat", "block"]
 # Included minutes on a block agreement: at most a month of round-the-clock hours (31 x 24 h)
 BLOCK_MINUTES_MAX = 44_640
+ROLLOVER_CAP_MAX = 12 * BLOCK_MINUTES_MAX  # a year of round-the-clock months
+Rollover = Literal["expire", "roll"]
 InvoiceStatus = Literal["draft", "final", "void"]
 RunStatus = Literal["draft", "reviewed", "finalized", "cancelled"]
-LineKind = Literal["time", "product", "agreement", "manual", "proration"]
+LineKind = Literal["time", "product", "agreement", "manual", "proration", "project"]
 Cents = int
 
 
@@ -864,6 +1034,7 @@ class ProductIn(BaseModel):
     unit_price_cents: int = Field(ge=0, le=1_000_000_00)
     cost_cents: int | None = Field(default=None, ge=0, le=1_000_000_00)
     taxable: bool = True
+    category: Literal["hardware", "software", "license", "other"] | None = None
 
 
 class ProductPatch(BaseModel):
@@ -873,6 +1044,7 @@ class ProductPatch(BaseModel):
     unit_price_cents: int | None = Field(default=None, ge=0, le=1_000_000_00)
     cost_cents: int | None = Field(default=None, ge=0, le=1_000_000_00)
     taxable: bool | None = None
+    category: Literal["hardware", "software", "license", "other"] | None = None
 
 
 class ProductOut(ORM):
@@ -884,6 +1056,7 @@ class ProductOut(ORM):
     cost_cents: int | None
     taxable: bool
     archived_at: datetime | None
+    category: str | None = None
 
 
 class AgreementIn(BaseModel):
@@ -901,6 +1074,13 @@ class AgreementIn(BaseModel):
         le=BLOCK_MINUTES_MAX,
         description="Included minutes per month; required for (and only for) type block",
     )
+    all_inclusive: bool = Field(
+        default=False, description="Flat only: attached time is covered by the fee"
+    )
+    rollover: Rollover = Field(default="expire", description="Block only: unused minutes")
+    rollover_cap_minutes: int | None = Field(
+        default=None, ge=1, le=ROLLOVER_CAP_MAX, description="Block only: most minutes carried"
+    )
 
 
 class AgreementPatch(BaseModel):
@@ -917,6 +1097,15 @@ class AgreementPatch(BaseModel):
         le=BLOCK_MINUTES_MAX,
         description="Included minutes per month (block only); cleared when the type changes",
     )
+    all_inclusive: bool | None = Field(
+        default=None, description="Flat only; reset when the type changes"
+    )
+    rollover: Rollover | None = Field(
+        default=None, description="Block only; reset when the type changes"
+    )
+    rollover_cap_minutes: int | None = Field(
+        default=None, ge=1, le=ROLLOVER_CAP_MAX, description="Block only; null clears the cap"
+    )
     reason: str | None = Field(default=None, max_length=500, description="Why the quantity changed")
 
 
@@ -926,14 +1115,22 @@ class AgreementOut(ORM):
     organization_name: str
     name: str
     type: AgreementType
-    unit_price_cents: int
+    unit_price_cents: int | None = Field(
+        description="Withheld (null) for people without invoice:read"
+    )
     quantity: int
     taxable: bool
     start_date: date
     end_date: date | None
     notes: str | None
     block_minutes: int | None
-    monthly_amount_cents: int  # unit price x quantity (block: the price), before tax
+    all_inclusive: bool
+    rollover: Rollover
+    rollover_cap_minutes: int | None
+    monthly_amount_cents: int | None = Field(
+        description="Unit price x quantity (block: the price), before tax."
+        " Null without invoice:read",
+    )
 
 
 class QuantityLogOut(ORM):
@@ -1008,7 +1205,7 @@ class LinePatch(BaseModel):
         default=None, decimal_places=4, ge=Decimal(-100000), le=Decimal(100000)
     )
     unit_price_cents: int | None = Field(default=None, ge=-1_000_000_00, le=1_000_000_00)
-    tax_rate_bp: int | None = Field(default=None, ge=0, le=10000)
+    taxable: bool | None = Field(default=None, description="Taxed at the client's rate when true")
 
 
 class InvoiceOut(BaseModel):
@@ -1391,6 +1588,7 @@ class RevenueRow(BaseModel):
     product_cents: int
     agreement_cents: int
     manual_cents: int
+    project_cents: int
     subtotal_cents: int
     tax_cents: int
     total_cents: int
@@ -1475,6 +1673,11 @@ class PortalMeOut(BaseModel):
     can_see_billing: bool
     can_see_all_tickets: bool
     can_see_devices: bool = False
+    phone: str | None = None
+    title: str | None = None
+    timezone: str
+    support_email: str | None = None
+    support_phone: str | None = None
 
 
 class PortalNoticeOut(BaseModel):
@@ -1502,10 +1705,16 @@ class PortalLineOut(BaseModel):
     tax_cents: int
 
 
+class PortalPaymentOut(BaseModel):
+    received_on: date
+    amount_cents: int
+
+
 class PortalInvoiceDetail(PortalInvoiceOut):
     subtotal_cents: int
     tax_cents: int
     lines: list[PortalLineOut]
+    payments: list[PortalPaymentOut]
 
 
 class PortalTicketOut(BaseModel):
@@ -1517,6 +1726,7 @@ class PortalTicketOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     mine: bool
+    requested_by: str | None = None
 
 
 class PortalNoteOut(BaseModel):
@@ -1652,3 +1862,258 @@ class ExpenseOut(BaseModel):
     invoiced: bool
     voided_at: datetime | None
     receipts: list[ReceiptOut]
+
+
+# ---- api keys ----
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    permissions: list[str]
+    expires_in_days: int = Field(365, ge=1, le=730)
+
+
+class ApiKeyOut(BaseModel):
+    id: int
+    name: str
+    prefix: str
+    permissions: list[str]
+    owner_id: int
+    owner_name: str
+    expires_at: datetime | None
+    revoked_at: datetime | None
+    last_used_at: datetime | None
+    created_at: datetime
+    state: Literal["active", "expired", "revoked"]
+
+
+class ApiKeyCreated(BaseModel):
+    key: ApiKeyOut
+    token: str
+
+
+# ---- webhooks ----
+class WebhookCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    kind: str
+    url: str = Field(min_length=1, max_length=2000)
+    events: list[str]
+
+
+class WebhookPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    url: str | None = Field(None, min_length=1, max_length=2000)
+    events: list[str] | None = None
+    enabled: bool | None = None
+
+
+class WebhookOut(BaseModel):
+    id: int
+    name: str
+    kind: Literal["generic", "teams"]
+    url_host: str
+    url_preview: str
+    events: list[str]
+    enabled: bool
+    consecutive_failures: int
+    last_success_at: datetime | None
+    last_failure_at: datetime | None
+    created_at: datetime
+
+
+class WebhookCreated(BaseModel):
+    endpoint: WebhookOut
+    secret: str
+
+
+class WebhookDeliveryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    endpoint_id: int
+    event_id: uuid.UUID
+    event_type: str
+    status: Literal["pending", "delivered", "failed"]
+    attempts: int
+    next_attempt_at: datetime
+    last_status_code: int | None
+    last_error: str | None
+    delivered_at: datetime | None
+    created_at: datetime
+
+
+class WebhookTestOut(BaseModel):
+    queued: int
+
+
+# ---- automation ----
+class RuleIn(BaseModel):
+    name: str
+    trigger: str
+    enabled: bool = True
+    conditions: list[dict[str, Any]] = Field(default_factory=list)
+    actions: list[dict[str, Any]] = Field(default_factory=list)
+    position: int = 0
+
+
+class RulePatch(BaseModel):
+    name: str | None = None
+    trigger: str | None = None
+    enabled: bool | None = None
+    conditions: list[dict[str, Any]] | None = None
+    actions: list[dict[str, Any]] | None = None
+    position: int | None = None
+
+
+class RuleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    enabled: bool
+    trigger: str
+    conditions: list[dict[str, Any]]
+    actions: list[dict[str, Any]]
+    position: int
+    disabled_reason: str | None
+    fire_count: int
+    last_fired_at: datetime | None
+    archived_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class RuleTest(BaseModel):
+    rule_id: int | None = None
+    rule: RuleIn | None = None
+    ticket_id: int
+
+
+class TraceCondition(BaseModel):
+    field: str | None
+    op: str | None
+    value: Any = None
+    actual: Any = None
+    matched: bool
+
+
+class TraceAction(BaseModel):
+    type: str
+    params: dict[str, Any]
+    status: str
+    detail: str
+
+
+class RunTrace(BaseModel):
+    conditions: list[TraceCondition]
+    actions: list[TraceAction]
+
+
+class RuleRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    rule_id: int
+    event_id: uuid.UUID
+    event_type: str
+    ticket_id: int | None
+    matched: bool
+    trace: RunTrace
+    created_at: datetime
+
+
+class RuleTestOut(BaseModel):
+    matched: bool
+    trigger: str
+    conditions: list[TraceCondition]
+    actions: list[TraceAction]
+
+
+class HuduArticleOut(BaseModel):
+    """A link to a Hudu article. The article content never leaves the server."""
+
+    id: str
+    title: str
+    url: str
+    updated_at: datetime | None
+    scope: Literal["client", "global"]
+
+
+class HuduArticlesOut(BaseModel):
+    configured: bool
+    articles: list[HuduArticleOut]
+    error: str | None = None
+    hudu_url: str | None = None  # the Hudu base URL whenever it is configured
+
+
+# ---- setup wizard (onboarding) ----
+# No response here ever carries a client secret or token.
+_APP_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _wizard_mailbox(v: str) -> str:
+    v = v.strip().lower()
+    # The address is pasted into PowerShell inside '...': refuse quote, backtick and $ too.
+    if not _EMAIL_RE.fullmatch(v) or any(c in v for c in "'`$"):
+        raise ValueError("Enter a valid email address")
+    return v
+
+
+WizardMailbox = Annotated[str, AfterValidator(_wizard_mailbox)]
+
+
+class OnboardingMailAppIn(BaseModel):
+    mailbox: WizardMailbox
+
+
+class OnboardingConnectIn(BaseModel):
+    kind: Literal["portal", "mail"]
+    app_id: str
+    mailbox: WizardMailbox | None = None  # mail only: fills the PowerShell and mail-mailbox
+
+    @field_validator("app_id")
+    @classmethod
+    def _app_id(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not _APP_ID.fullmatch(v):
+            raise ValueError("Enter the Application (client) ID, a GUID")
+        return v
+
+
+class OnboardingAppExistsOut(BaseModel):
+    detail: str
+    app_id: str
+
+
+class OnboardingPortalAppOut(BaseModel):
+    app_id: str
+    created: bool
+
+
+class OnboardingMailAppOut(BaseModel):
+    app_id: str
+    service_principal_object_id: str
+    created: bool
+    powershell: str
+
+
+class OnboardingConnectOut(BaseModel):
+    kind: Literal["portal", "mail"]
+    app_id: str
+    connected: bool
+    secret_created: bool
+    differences: list[str]
+    service_principal_object_id: str | None
+    powershell: str | None
+
+
+class OnboardingStepOut(BaseModel):
+    step: Literal["staff_sso", "portal_sso", "mail", "calendar"]
+    status: Literal["ok", "missing", "error", "restart_needed"]
+    message: str
+
+
+class OnboardingStatusOut(BaseModel):
+    steps: list[OnboardingStepOut]
+
+
+class OnboardingFinishOut(BaseModel):
+    removed_scopes: list[str]

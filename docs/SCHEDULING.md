@@ -108,7 +108,7 @@ Intervals are half-open, so back-to-back slots (10:00-11:00 and 11:00-12:00) do 
 
 ## API
 
-All routes are under `/api`, tagged `scheduling`. Errors use `{detail}` with 403, 404, 409 or 422.
+All routes are under `/api/v1`, tagged `scheduling`. Errors use `{detail}` with 403, 404, 409 or 422.
 
 | Method and path | Permission | Notes |
 |---|---|---|
@@ -125,6 +125,7 @@ All routes are under `/api`, tagged `scheduling`. Errors use `{detail}` with 403
 | `PATCH /appointments/{id}` | schedule:write | Any of `tech_id`, `starts_at`, `ends_at`, `notes`, `client_visible`; returns conflicts |
 | `POST /appointments/{id}/cancel` | schedule:write | `{reason?}` |
 | `GET /availability` | schedule:read | Query `user_ids` (comma-separated; omit for all active admins and techs), `from`, `to`. Per user: `timezone`, `working`, approved `time_off`, `time_off_pending` (pending requests overlapping the range; they do not reduce `free`, and move to `time_off` once approved), scheduled `appointments` (with `id`), and `free` = working minus time off minus appointments |
+| `GET /tickets?unscheduled=true` | ticket:read | Open tickets still to schedule: unassigned, or with no non-cancelled appointment ending at or after now. Combines with the other ticket filters; feeds the dispatch board's "To schedule" panel |
 
 ## Outlook sync and free/busy (REQ-04)
 
@@ -183,11 +184,12 @@ On-call is **display only**: no alerts, paging or SLA escalation.
 - **Overrides.** A dated override (`starts_at` to `ends_at`) puts any active user on call for that window; the
   latest created override wins when they overlap. An override for someone later removed from the rotation
   still applies.
-- **Permissions.** Manage with `schedule:write`, read with `schedule:read`. The tables are staff-internal
+- **Permissions.** Creating and editing rotations needs `service:configure` (admin, manager). Overrides
+  (swaps) need `schedule:write`, so techs can add and remove them. Reading needs `schedule:read`. The tables are staff-internal
   (no organization, no RLS), like time off.
-- **API.** `GET/POST /api/oncall/rotations`, `PATCH /api/oncall/rotations/{id}`,
-  `GET/POST /api/oncall/rotations/{id}/overrides`, `DELETE /api/oncall/overrides/{id}`,
-  `GET /api/oncall/now` and `GET /api/oncall/schedule` (window of at most 31 days; `start` and `end` need a
+- **API.** `GET/POST /api/v1/oncall/rotations`, `PATCH /api/v1/oncall/rotations/{id}`,
+  `GET/POST /api/v1/oncall/rotations/{id}/overrides`, `DELETE /api/v1/oncall/overrides/{id}`,
+  `GET /api/v1/oncall/now` and `GET /api/v1/oncall/schedule` (window of at most 31 days; `start` and `end` need a
   timezone offset). Invalid input is 422. `now` and `schedule` cover active rotations only.
 - **Where it appears.** The On-call page, the sidebar widget ("who is on call now") and shading on the
   dispatch board.

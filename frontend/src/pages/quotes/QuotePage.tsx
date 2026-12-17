@@ -1,11 +1,46 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Quote, api } from "../../api";
+import { Quote, api, crmApi } from "../../api";
 import { can, useMe } from "../../auth";
 import { money, parseMoney, percent } from "../../money";
+import ConfirmInline from "../../components/ConfirmInline";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 import { Badge } from "./QuotesList";
+
+function QuoteOpportunity({ quote }: { quote: Quote }) {
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const [pick, setPick] = useState("");
+  const opps = useQuery({
+    queryKey: ["crm", "opportunities", "org", quote.organization_id],
+    queryFn: () => crmApi.opportunities({ organization_id: quote.organization_id }),
+  });
+  const link = useMutation({
+    mutationFn: () => crmApi.linkQuote(Number(pick), quote.id),
+    onSuccess: () => { setPick(""); qc.invalidateQueries({ queryKey: ["crm"] }); },
+  });
+  const all = opps.data ?? [];
+  const linked = all.find((o) => o.quote_id === quote.id);
+  const candidates = all.filter((o) => o.stage_kind === "open" && !o.quote_id);
+  return (
+    <div className="text-sm">
+      <span className="font-medium text-slate-700">Opportunity: </span>
+      {linked ? (
+        <Link className="text-blue-700 hover:underline" to={`/crm/opportunities/${linked.id}`}>{linked.name}</Link>
+      ) : can(me, "crm:write") && candidates.length > 0 ? (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <select aria-label="Link to opportunity" className={inputCls + " max-w-xs"} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Link to an opportunity…</option>
+            {candidates.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+          <Button variant="secondary" disabled={!pick || link.isPending} onClick={() => link.mutate()}>Link</Button>
+        </span>
+      ) : <span className="text-slate-500">None</span>}
+      <ErrorMsg error={link.error} />
+    </div>
+  );
+}
 
 export default function QuotePage() {
   const id = useParams().id as string;
@@ -17,7 +52,9 @@ export default function QuotePage() {
   const quote = useQuery({ queryKey: ["quote", id], queryFn: () => api<Quote>(`/quotes/${id}`) });
   const [price, setPrice] = useState("");
   const [reason, setReason] = useState("");
+  const [priceError, setPriceError] = useState("");
   const [note, setNote] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [email, setEmail] = useState(false);
   const [to, setTo] = useState("");
   const [start, setStart] = useState("");
@@ -28,12 +65,18 @@ export default function QuotePage() {
   });
   const q = quote.data;
   if (!q) return <ErrorMsg error={quote.error} />;
+  const changes = q.snapshot.factors.filter((f) => f.applies && f.bp > 0);
+  const nothing = q.snapshot.factors.filter((f) => !(f.applies && f.bp > 0));
   const adjusted = q.final_price_cents !== q.computed_price_cents;
   const editable = ["draft", "needs_approval", "approved"].includes(q.status);
   const adjust = () => {
     const cents = parseMoney(price);
-    if (cents === null) return act.reset();
-    act.mutate({ path: "", method: "PATCH", json: { final_price_cents: cents, adjustment_reason: reason || null } });
+    if (cents === null) {
+      act.reset();
+      return setPriceError("Enter the price as a dollar amount, like 450.00.");
+    }
+    setPriceError("");
+    act.mutate({ path: "", method: "PATCH", json: { final_price_cents: cents, adjustment_reason: reason.trim() || null } });
   };
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -43,12 +86,13 @@ export default function QuotePage() {
         <Badge status={q.status} expired={q.is_expired} />
         {q.kind === "reprice" && <span className="text-sm text-slate-500">reprice from {q.effective_date}</span>}
       </div>
-      <Card title="Monthly flat fee" actions={<a className="text-sm text-blue-700 hover:underline" href={`/api/quotes/${q.id}/pdf`}>Download proposal PDF</a>}>
+      <Card title="Monthly flat fee" actions={<a className="text-sm text-blue-700 hover:underline" href={`/api/v1/quotes/${q.id}/pdf`}>Download proposal PDF</a>}>
         <p className="text-3xl font-semibold tabular-nums" data-testid="price">{money(q.final_price_cents)}</p>
         <p className="text-sm text-slate-600">{q.term_months}-month agreement. Onboarding is included. {q.valid_until && <>Valid until {q.valid_until}.</>}</p>
         {adjusted && <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">Adjusted from the computed {money(q.computed_price_cents)}: {q.adjustment_reason}</p>}
         {q.decision_note && <p className="mt-2 text-sm text-slate-600">Note: {q.decision_note}</p>}
         {q.sent_to && <p className="mt-2 text-sm text-slate-600">Emailed to {q.sent_to}.</p>}
+        {can(me, "crm:read") && <div className="mt-2"><QuoteOpportunity quote={q} /></div>}
         {q.resulting_agreement_id && <p className="mt-2 text-sm text-green-800">Agreement created. See <Link className="underline" to="/billing/agreements">Billing &gt; Agreements</Link>.</p>}
       </Card>
       <Card title="How the price is built">
@@ -61,22 +105,25 @@ export default function QuotePage() {
           </tbody>
         </table>
         <ul className="mt-3 space-y-1 text-sm">
-          {q.snapshot.factors.map((f) => (
-            <li key={f.key} className={f.applies ? "" : "text-slate-400"}>
-              <b>{f.applies ? `+${percent(f.bp)}` : "no uplift"}</b> {f.label}: {f.reason}
-            </li>
-          ))}
+          {changes.map((f) => <li key={f.key}><b>+{percent(f.bp)}</b> {f.label}: {f.reason}</li>)}
         </ul>
+        {nothing.length > 0 && (
+          <details className="mt-2 text-sm text-slate-500">
+            <summary className="cursor-pointer">{nothing.length} {nothing.length === 1 ? "check" : "checks"} added nothing</summary>
+            <ul className="mt-1 space-y-1">{nothing.map((f) => <li key={f.key}>{f.label}: {f.reason}</li>)}</ul>
+          </details>
+        )}
         <p className="mt-2 text-sm text-slate-600">Total uplift {percent(q.uplift_bp)} (uplifts add). Computed price {money(q.computed_price_cents)}.</p>
         <p className="mt-1 text-sm"><Link className="text-blue-700 hover:underline" to={`/quotes/surveys/${q.survey_id}`}>View the survey</Link></p>
       </Card>
       {editable && write && (
         <Card title="Adjust the price">
           <div className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
-            <Field label="New monthly price ($)"><input aria-label="New monthly price" className={inputCls} value={price} onChange={(e) => setPrice(e.target.value)} placeholder={(q.final_price_cents / 100).toFixed(2)} /></Field>
-            <Field label="Reason (required, internal only)"><input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-            <Button variant="secondary" onClick={adjust} disabled={!price}>Apply</Button>
+            <Field label="New monthly price ($)"><input aria-label="New monthly price" className={inputCls} value={price} aria-invalid={priceError ? true : undefined} onChange={(e) => { setPrice(e.target.value); setPriceError(""); }} placeholder={(q.final_price_cents / 100).toFixed(2)} /></Field>
+            <Field label="Reason (required, internal only)"><input className={inputCls} required aria-required="true" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+            <Button variant="secondary" onClick={adjust} disabled={!price || !reason.trim()}>Apply</Button>
           </div>
+          {priceError && <p role="alert" className="mt-2 text-sm text-red-700">{priceError}</p>}
           <p className="mt-2 text-xs text-slate-500">A changed price must be approved by an admin before it can be sent. Any edit cancels an earlier approval.</p>
         </Card>
       )}
@@ -119,7 +166,8 @@ export default function QuotePage() {
           {write && ["sent", "declined", "draft", "needs_approval", "approved"].includes(q.status) && (
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <Button variant="secondary" onClick={() => act.mutate({ path: "/revise" })}>Revise at today's rates</Button>
-              {q.status !== "declined" && <Button variant="danger" onClick={() => { if (window.confirm("Cancel this quote?")) act.mutate({ path: "/cancel", json: {} }); }}>Cancel quote</Button>}
+              {q.status !== "declined" && !confirmCancel && <Button variant="danger" onClick={() => setConfirmCancel(true)}>Cancel quote</Button>}
+              {confirmCancel && <ConfirmInline danger prompt={`Cancel quote ${q.number} for ${q.organization_name}? This cannot be undone.`} confirmLabel="Cancel quote" onConfirm={() => { setConfirmCancel(false); act.mutate({ path: "/cancel", json: {} }); }} onCancel={() => setConfirmCancel(false)} />}
             </div>
           )}
           {["accepted", "cancelled"].includes(q.status) && <p className="text-sm text-slate-500">This quote is closed.</p>}

@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ClientMap, Integration, Organization, SyncRun, api } from "../api";
+import { ClientMap, Integration, Organization, Page, SyncRun, api } from "../api";
+import ErrorBoundary from "../components/ErrorBoundary";
+import PageHeader from "../components/PageHeader";
+import Panel from "../components/Panel";
+import StatusBadge from "../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import RmmAlertsCard from "./RmmAlertsCard";
 
-const STATUS_STYLE = { ok: "text-green-700", error: "text-red-700", unknown: "text-slate-500" };
+const SYSTEMS = [["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
 const CRED_FIELDS = {
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
@@ -16,26 +20,70 @@ const HUDU_CONFIG = JSON.stringify(
 );
 
 export default function Integrations() {
+  return <ErrorBoundary><IntegrationsPage /></ErrorBoundary>;
+}
+
+function IntegrationsPage() {
   const list = useQuery({ queryKey: ["integrations"], queryFn: () => api<Integration[]>("/integrations") });
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Integrations</h1>
-      <p className="text-sm text-slate-600">
-        The PSA only reads from these systems; it never changes anything in them. Use a dedicated read-only account for each.
-        Credentials are stored encrypted and are never shown again after you save them.
-      </p>
+      <PageHeader
+        title="Integrations"
+        subtitle="The PSA only reads from these systems; it never changes anything in them. Use a dedicated read-only account for each. Credentials are stored encrypted and are never shown again after you save them."
+      />
       <ErrorMsg error={list.error} />
-      {list.data?.map((i) => (
-        <div key={i.id} className="space-y-4">
-          <IntegrationCard integration={i} />
-          {i.kind === "ninjaone" && <RmmAlertsCard integration={i} onSaved={() => list.refetch()} />}
-        </div>
-      ))}
-      {list.data?.length === 0 && <p className="text-sm text-slate-500">No vendors connected yet.</p>}
-      <ConnectForm />
+      {list.data && SYSTEMS.map(([kind, label]) => {
+        const found = list.data.filter((i) => i.kind === kind);
+        // One card per connection; a system with none gets one "Not connected" card.
+        return found.length > 0
+          ? found.map((i) => <SystemCard key={i.id} kind={kind} label={label} integration={i} onSaved={() => list.refetch()} />)
+          : <SystemCard key={kind} kind={kind} label={label} />;
+      })}
     </div>
   );
 }
+
+function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone" | "hudu"; label: string; integration?: Integration; onSaved?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const badge = !i ? <StatusBadge tone="neutral">Not connected</StatusBadge>
+    : !i.enabled ? <StatusBadge tone="neutral">Turned off</StatusBadge>
+    : i.status === "error" ? <StatusBadge tone="danger">Error</StatusBadge>
+    : <StatusBadge tone="success">Connected</StatusBadge>;
+  return (
+    <div className="space-y-4">
+      <Card
+        title={i && i.name !== label ? `${label}: ${i.name}` : label}
+        actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
+      >
+        <p className="text-sm text-slate-600">{kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
+      </Card>
+      {open && (
+        <Panel title={i ? `Manage ${label}` : `Connect ${label}`} onClose={() => setOpen(false)}>
+          {i ? <IntegrationCard integration={i} /> : <ConnectForm kind={kind} onDone={() => setOpen(false)} />}
+        </Panel>
+      )}
+      {open && i && kind === "ninjaone" && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+    </div>
+  );
+}
+
+/** Secret input, masked until the person asks to see it. */
+function SecretField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="flex items-end gap-2">
+      <div className="flex-1">
+        <Field label={label}>
+          <input className={inputCls} type={shown ? "text" : "password"} autoComplete="off" required value={value} onChange={(e) => onChange(e.target.value)} />
+        </Field>
+      </div>
+      <Button type="button" variant="secondary" aria-pressed={shown} onClick={() => setShown(!shown)}>Show</Button>
+    </div>
+  );
+}
+
+const SECRET = new Set(["client_secret", "api_key"]);
 
 function IntegrationCard({ integration: i }: { integration: Integration }) {
   const qc = useQueryClient();
@@ -56,10 +104,7 @@ function IntegrationCard({ integration: i }: { integration: Integration }) {
     onSuccess: () => { setRotate(null); refresh(); },
   });
   return (
-    <Card
-      title={`${i.name} (${i.kind === "ninjaone" ? "NinjaOne" : "Hudu"})`}
-      actions={<span className={`text-sm font-medium ${STATUS_STYLE[i.status]}`}>{i.enabled ? i.status : "turned off"}</span>}
-    >
+    <div>
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
         <div><dt className="inline text-slate-500">Address: </dt><dd className="inline">{i.base_url}</dd></div>
         <div><dt className="inline text-slate-500">Credentials: </dt><dd className="inline">{i.credentials_set ? `set ${fmt(i.credentials_set_at)}` : "not set"}</dd></div>
@@ -82,16 +127,14 @@ function IntegrationCard({ integration: i }: { integration: Integration }) {
       </div>
       {rotate && (
         <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-          {CRED_FIELDS[i.kind].map(([key, label]) => (
-            <Field key={key} label={label}>
-              <input className={inputCls} type="password" autoComplete="off" required value={rotate[key] ?? ""} onChange={(e) => setRotate({ ...rotate, [key]: e.target.value })} />
-            </Field>
-          ))}
+          {CRED_FIELDS[i.kind].map(([key, label]) => SECRET.has(key)
+            ? <SecretField key={key} label={label} value={rotate[key] ?? ""} onChange={(v) => setRotate({ ...rotate, [key]: v })} />
+            : <Field key={key} label={label}><input className={inputCls} autoComplete="off" required value={rotate[key] ?? ""} onChange={(e) => setRotate({ ...rotate, [key]: e.target.value })} /></Field>)}
           <div className="col-span-full"><Button type="submit" disabled={save.isPending}>Save new credentials</Button></div>
         </form>
       )}
       {open && <Detail integration={i} />}
-    </Card>
+    </div>
   );
 }
 
@@ -99,7 +142,7 @@ function Detail({ integration: i }: { integration: Integration }) {
   const qc = useQueryClient();
   const clients = useQuery({ queryKey: ["integration-clients", i.id], queryFn: () => api<ClientMap[]>(`/integrations/${i.id}/clients`) });
   const runs = useQuery({ queryKey: ["integration-runs", i.id], queryFn: () => api<SyncRun[]>(`/integrations/${i.id}/runs`) });
-  const orgs = useQuery({ queryKey: ["orgs-all"], queryFn: () => api<Organization[]>("/organizations") });
+  const orgs = useQuery({ queryKey: ["integration-orgs"], queryFn: () => api<Page<Organization>>("/organizations?limit=200") });
   const reload = () => qc.invalidateQueries({ queryKey: ["integration-clients", i.id] });
   const fetchClients = useMutation({ mutationFn: () => api(`/integrations/${i.id}/clients/refresh`, { method: "POST" }), onSuccess: reload });
   const map = useMutation({
@@ -112,7 +155,7 @@ function Detail({ integration: i }: { integration: Integration }) {
     <div className="mt-4 space-y-4 border-t border-slate-200 pt-3">
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-sm font-medium">Vendor clients {todo > 0 && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">{todo} to map</span>}</h3>
+          <h3 className="text-sm font-medium">Clients in this system {todo > 0 && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">{todo} to map</span>}</h3>
           <Button variant="secondary" onClick={() => fetchClients.mutate()} disabled={fetchClients.isPending}>Fetch client list</Button>
         </div>
         <ErrorMsg error={fetchClients.error ?? map.error} />
@@ -133,7 +176,7 @@ function Detail({ integration: i }: { integration: Integration }) {
                   >
                     <option value="">Not mapped yet</option>
                     <option value="ignore">Ignore this client</option>
-                    {orgs.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                    {orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                   </select>
                 </td>
                 <td className="p-1 text-xs text-slate-500">
@@ -170,11 +213,10 @@ function Detail({ integration: i }: { integration: Integration }) {
   );
 }
 
-function ConnectForm() {
+function ConnectForm({ kind, onDone }: { kind: "ninjaone" | "hudu"; onDone: () => void }) {
   const qc = useQueryClient();
-  const [kind, setKind] = useState<"ninjaone" | "hudu">("ninjaone");
   const [name, setName] = useState("");
-  const [url, setUrl] = useState("https://app.ninjarmm.com");
+  const [url, setUrl] = useState(kind === "ninjaone" ? "https://app.ninjarmm.com" : "https://");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [config, setConfig] = useState(HUDU_CONFIG);
   const connect = useMutation({
@@ -183,46 +225,27 @@ function ConnectForm() {
         method: "POST",
         json: { kind, name, base_url: url, credentials: creds, config: kind === "hudu" ? JSON.parse(config) : {} },
       }),
-    onSuccess: () => { setName(""); setCreds({}); qc.invalidateQueries({ queryKey: ["integrations"] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["integrations"] }); onDone(); },
   });
   return (
-    <Card title="Connect a vendor">
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
-        <Field label="Vendor">
-          <select
-            className={inputCls}
-            value={kind}
-            onChange={(e) => {
-              const k = e.target.value as "ninjaone" | "hudu";
-              setKind(k);
-              setCreds({});
-              setUrl(k === "ninjaone" ? "https://app.ninjarmm.com" : "https://");
-            }}
-          >
-            <option value="ninjaone">NinjaOne</option>
-            <option value="hudu">Hudu</option>
-          </select>
-        </Field>
-        <Field label="Name"><input className={inputCls} required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Address (https)"><input className={inputCls} required value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
-        {CRED_FIELDS[kind].map(([key, label]) => (
-          <Field key={key} label={label}>
-            <input className={inputCls} type="password" autoComplete="off" required value={creds[key] ?? ""} onChange={(e) => setCreds({ ...creds, [key]: e.target.value })} />
+    <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
+      <Field label="Name"><input className={inputCls} required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Address (https)"><input className={inputCls} required value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+      {CRED_FIELDS[kind].map(([key, label]) => SECRET.has(key)
+        ? <SecretField key={key} label={label} value={creds[key] ?? ""} onChange={(v) => setCreds({ ...creds, [key]: v })} />
+        : <Field key={key} label={label}><input className={inputCls} autoComplete="off" required value={creds[key] ?? ""} onChange={(e) => setCreds({ ...creds, [key]: e.target.value })} /></Field>)}
+      {kind === "hudu" && (
+        <div className="col-span-full">
+          <Field label="Which Hudu asset layouts to import, and the warranty field (JSON)">
+            <textarea className={`${inputCls} font-mono`} rows={6} value={config} onChange={(e) => setConfig(e.target.value)} />
           </Field>
-        ))}
-        {kind === "hudu" && (
-          <div className="col-span-full">
-            <Field label="Which Hudu asset layouts to import, and the warranty field (JSON)">
-              <textarea className={`${inputCls} font-mono`} rows={6} value={config} onChange={(e) => setConfig(e.target.value)} />
-            </Field>
-            <p className="mt-1 text-xs text-slate-500">Only layouts listed here are imported. Kinds: computer, server, network, other.</p>
-          </div>
-        )}
-        <div className="col-span-full space-y-2">
-          <ErrorMsg error={connect.error} />
-          <Button type="submit" disabled={connect.isPending}>Connect</Button>
+          <p className="mt-1 text-xs text-slate-500">Only layouts listed here are imported. Kinds: computer, server, network, other.</p>
         </div>
-      </form>
-    </Card>
+      )}
+      <div className="col-span-full space-y-2">
+        <ErrorMsg error={connect.error} />
+        <Button type="submit" disabled={connect.isPending}>Connect</Button>
+      </div>
+    </form>
   );
 }

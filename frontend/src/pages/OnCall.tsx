@@ -20,6 +20,9 @@ import {
   type Rotation,
 } from "../scheduling/oncall";
 import { formatInZone, fromBoardDate } from "../scheduling/zone";
+import PageHeader from "../components/PageHeader";
+import { EmptyState, Skeleton } from "../components/States";
+import { fmtDateTime } from "../format";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 
 interface Draft {
@@ -45,7 +48,8 @@ const draftOf = (r: Rotation): Draft => ({
 
 export default function OnCall() {
   const { data: me } = useMe();
-  const canWrite = can(me, "schedule:write");
+  const canWrite = can(me, "schedule:write"); // overrides (swaps)
+  const canConfigure = can(me, "service:configure"); // create and edit rotations
   const rotations = useQuery({ queryKey: oncallKeys.rotations(), queryFn: listRotations });
   const staff = useQuery({ queryKey: schedulingKeys.staff(), queryFn: listStaff });
   const zoneQ = useQuery({ queryKey: schedulingKeys.orgTimezone(), queryFn: getOrgTimezone });
@@ -55,22 +59,58 @@ export default function OnCall() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">On-call</h1>
-        {!canWrite && me && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">View only</span>}
-        {canWrite && !draft && <Button onClick={() => setDraft(blankDraft())}>New rotation</Button>}
-      </div>
+      <PageHeader
+        title="On-call"
+        actions={<>
+          {!canWrite && me && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">View only</span>}
+          {canConfigure && !draft && <Button onClick={() => setDraft(blankDraft())}>New rotation</Button>}
+        </>}
+      />
+      {can(me, "schedule:read") && <NowStrip zone={zone} />}
       <ErrorMsg error={rotations.error} />
-      {rotations.isLoading && <p>Loading…</p>}
+      {rotations.isLoading && <Skeleton />}
       {rotations.data && list.length === 0 && (
-        <p className="rounded-lg border border-slate-200 bg-surface p-6 text-slate-500">No rotations yet.{canWrite ? " Create one to start scheduling on-call." : ""}</p>
+        <Card title="Rotations">
+          <EmptyState
+            message={<>No rotations yet.{canConfigure ? " A rotation hands on-call duty around a team, for example weekly." : ""}</>}
+            action={canConfigure && !draft ? <Button onClick={() => setDraft(blankDraft())}>New rotation</Button> : undefined}
+          />
+        </Card>
       )}
-      {canWrite && draft && <RotationForm draft={draft} setDraft={setDraft} staff={staff.data ?? []} onDone={() => setDraft(null)} />}
+      {canConfigure && draft && <RotationForm draft={draft} setDraft={setDraft} staff={staff.data ?? []} onDone={() => setDraft(null)} />}
       {list.map((r) => (
-        <RotationCard key={r.id} rotation={r} canWrite={canWrite} zone={zone} staff={staff.data ?? []} onEdit={() => setDraft(draftOf(r))} />
+        <RotationCard key={r.id} rotation={r} canWrite={canWrite} canConfigure={canConfigure} zone={zone} staff={staff.data ?? []} onEdit={() => setDraft(draftOf(r))} />
       ))}
       {list.length > 0 && <ShiftTable rotations={list} zone={zone} />}
     </div>
+  );
+}
+
+/** Who is on call now, one line per rotation. Same endpoint and query key as OnCallWidget. */
+function NowStrip({ zone }: { zone: string }) {
+  const q = useQuery({ queryKey: oncallKeys.now(), queryFn: getOnCallNow, retry: false });
+  if (!q.data) return null;
+  return (
+    <section aria-label="Now on call" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-card">
+      <h2 className="mb-1 text-sm font-semibold text-slate-900">Now on call</h2>
+      {q.data.length === 0 ? (
+        <p className="text-sm text-slate-500">Nobody is on call. After-hours tickets wait for the morning.</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {q.data.map((n) => (
+            <li key={n.rotation_id}>
+              {n.user_name ? (
+                <>
+                  <b>{n.user_name}</b> · {n.rotation_name}{n.until && ` · until ${fmtDateTime(n.until, zone)}`}
+                </>
+              ) : (
+                <span className="text-slate-500">{n.rotation_name}: no one on now</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -143,7 +183,7 @@ function RotationForm({ draft, setDraft, staff, onDone }: { draft: Draft; setDra
   );
 }
 
-function RotationCard({ rotation: r, canWrite, zone, staff, onEdit }: { rotation: Rotation; canWrite: boolean; zone: string; staff: { id: number; display_name: string }[]; onEdit(): void }) {
+function RotationCard({ rotation: r, canWrite, canConfigure, zone, staff, onEdit }: { rotation: Rotation; canWrite: boolean; canConfigure: boolean; zone: string; staff: { id: number; display_name: string }[]; onEdit(): void }) {
   const qc = useQueryClient();
   const overrides = useQuery({ queryKey: oncallKeys.overrides(r.id), queryFn: () => listOverrides(r.id) });
   const [f, setF] = useState({ user: "", start: "", end: "", reason: "" });
@@ -162,7 +202,7 @@ function RotationCard({ rotation: r, canWrite, zone, staff, onEdit }: { rotation
   const del = useMutation({ mutationFn: (id: number) => deleteOverride(id), onSuccess: refresh });
   const members = [...r.members].sort((a, b) => a.position - b.position);
   return (
-    <Card title={`${r.name}${r.active ? "" : " (inactive)"}`} actions={canWrite ? <Button variant="secondary" onClick={onEdit}>Edit {r.name}</Button> : undefined}>
+    <Card title={`${r.name}${r.active ? "" : " (inactive)"}`} actions={canConfigure ? <Button variant="secondary" onClick={onEdit}>Edit {r.name}</Button> : undefined}>
       <p className="text-sm text-slate-600">
         Hands off {WEEKDAYS[r.handoff_weekday]}s at {r.handoff_time.slice(0, 5)} ({zone}), from {r.anchor_date}.
       </p>

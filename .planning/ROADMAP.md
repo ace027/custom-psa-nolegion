@@ -8,14 +8,19 @@
 - [x] Phase 4: Outlook push + free/busy (3 plans)
 - [x] Phase 5: Client confirmations + on-call (3 plans)
 - [x] Phase 6: RMM alerts to tickets (3 plans)
-- [ ] Phase 7: Automation & API (4 plans)
-- [ ] Phase 8: Projects & project billing (4 plans)
-- [ ] Phase 9: CRM & renewals (3 plans)
-- [ ] Phase 10: Procurement & inventory (3 plans)
-- [ ] Phase 11: Reporting & dashboards (3 plans)
-- [ ] Phase 12: Knowledge base (2 plans)
-- [ ] Phase 13: Portal polish (3 plans)
-- [ ] Phase 14: Verify (owner manual testing) (1 plan)
+- [x] Phase 7: Automation & API (4 plans)
+- [x] Phase 8: Projects & project billing (4 plans)
+- [x] Phase 9: CRM & renewals (3 plans)
+- [x] Phase 10: Procurement & inventory (3 plans)
+- [x] Phase 11: Reporting & dashboards (3 plans)
+- [x] Phase 12: Integration readiness (3 plans)
+- [x] Phase 13: Knowledge base (2 plans)
+- [x] Phase 14: Portal polish (3 plans)
+- [x] Phase 15: Verify (owner manual testing) (1 plan)
+- [x] Phase 16: Front-end redesign (navigation and layout)
+- [x] Phase 17: Agreement billing and profitability
+- [x] Phase 18: Accounting mail and readable audit log
+- [x] Phase 19: Azure deployment and onboarding wizard
 
 ## Phase Details
 
@@ -56,7 +61,7 @@
 **Requirements**: REQ-04
 **Recommended Agents**: engineering-backend-architect, engineering-security-engineer, engineering-infrastructure-devops
 **Success Criteria**:
-- [ ] Owner approves RBAC-scoped Calendars.ReadWrite (real-tenant spike deferred to Phase 14: Verify)
+- [ ] Owner approves RBAC-scoped Calendars.ReadWrite (real-tenant spike deferred to Phase 15: Verify)
 - [ ] Outbox push is idempotent (create/update/delete/reassign) and tested against fake_graph
 - [ ] getSchedule cache refreshes and renders on the board; failed syncs are visible
 - [ ] MAIL_SETUP/calendar setup docs updated
@@ -133,7 +138,23 @@
 - [ ] Scheduled report emails sent by the worker
 **Plans**: 3
 
-### Phase 12: Knowledge base
+### Phase 12: Integration readiness
+**Goal**: Before first release, add the small forward-compatible hooks the future RMM (Rust) and vCISO modules need (stable UUIDs, external IDs, typed note authors, automation time, a versioned API with a committed OpenAPI spec, Entra tenant IDs and white-label branding), without building any integration.
+**Requirements**: REQ-14
+**Recommended Agents**: engineering-backend-architect, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Organizations, sites and contacts have a backfilled, unique, NOT NULL uuid exposed in every API response; integer ids and routes unchanged
+- [ ] organizations.rmm_client_id (nullable unique UUID); assets.source (manual/rmm/import) and external_id unique per (source, external_id)
+- [ ] tickets.source is manual/email/portal/rmm/api/rule (ui renamed to manual) and tickets.external_ref is unique per (source, external_ref)
+- [ ] ticket_notes.author_type human/system/ai (author-less notes backfilled as system), rendered distinctly and filterable on the ticket page
+- [ ] time_entries.entry_type labour/automation; automation can never be billable or invoiced; reports show automation minutes separately, outside utilisation % and labour cost
+- [ ] Every route under /api/v1 (no /api alias); openapi.json exported and committed, with a test that fails when it is stale
+- [ ] users.entra_tenant_id stored at login beside entra_oid
+- [ ] Product name, logo and colours come from one branding config; client-scoped frontend calls go through one useClientScope hook
+- [ ] Migrations reversible and run cleanly on a seeded copy of current data; full suites pass
+**Plans**: 3
+
+### Phase 13: Knowledge base
 **Goal**: Staff and clients find answers in internal and client-facing articles, suggested on tickets.
 **Requirements**: REQ-12
 **Recommended Agents**: engineering-backend-architect, support-support-responder
@@ -142,7 +163,7 @@
 - [ ] Search and suggestions on the ticket page
 **Plans**: 2
 
-### Phase 13: Portal polish
+### Phase 14: Portal polish
 **Goal**: Client users sign in with Entra SSO, attach files, manage their contact details and export their data.
 **Requirements**: REQ-13
 **Recommended Agents**: engineering-security-engineer, engineering-frontend-developer
@@ -152,8 +173,8 @@
 - [ ] Contact self-service and CSV export, isolation tested
 **Plans**: 3
 
-### Phase 14: Verify (owner manual testing)
-**Goal**: The owner runs every manual check deferred from phases 1-13 in one pass: real-tenant and real-vendor checks, and the docs/verify/ checklists. Failures become fix tasks before release.
+### Phase 15: Verify (owner manual testing)
+**Goal**: The owner runs every manual check deferred from phases 1-14 in one pass: real-tenant and real-vendor checks, and the docs/verify/ checklists. Failures become fix tasks before release.
 **Requirements**: none (verification only)
 **Recommended Agents**: testing-qa-verification-specialist
 **Success Criteria**:
@@ -162,21 +183,163 @@
 - [ ] Real-tenant Outlook spike (graph_calendar_spike.py, including --write and --outside) passes
 **Plans**: 1
 
+### Phase 16: Front-end redesign (navigation and layout)
+**Goal**: Staff find what they need without scanning a long sidebar. The owner compares 2-3 navigation/layout mockups, picks one, and the app moves to it.
+**Requirements**: owner test note 4 (too many options in the left sidebar)
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] 2-3 mockups of the navigation and layout reviewed by the owner, one chosen and recorded in .planning/designs/
+- [ ] The sidebar is replaced by the chosen structure (mockup C: icon rail, All pages, command palette); every existing page stays reachable and existing deep links keep working
+- [ ] Each user's bookmarks follow them between machines and can be reordered at any time (drag, menu or keyboard) without unpinning
+- [ ] Role access follows .planning/designs/16-navigation/DECISIONS.md (finance hidden from techs and read-only, new manager role, Users admin-only), enforced by the API, not only hidden in the navigation; no page is shown to a role that cannot use it
+- [ ] Keyboard and screen-reader navigation work; layout works at 1280px and on a tablet width
+**Plans**: TBD
+
+### Phase 17: Agreement billing and profitability
+**Goal**: Every ticket and time entry is billed to an agreement, so utilisation and per-agreement profitability are true, including flat-fee all-you-can-eat clients.
+**Requirements**: owner test note 8; P01-01 note (flat-fee AYCE: all time attaches to the flat-fee agreement, nothing extra billed, profitability tracked); block-hour rollover configurable (runbook owner decision)
+**Recommended Agents**: engineering-backend-architect, support-finance-tracker, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Tickets and time entries carry an agreement (defaulted from the client's active agreement, changeable by staff)
+- [ ] Time on a flat-fee agreement is recorded and costed but never billed as extra
+- [ ] Profitability and utilisation reports break down by agreement, including flat-fee agreements
+- [ ] Block-hour unused-hour handling is configurable per agreement (expire at period end, or roll over with an optional cap)
+**Plans**: TBD
+
+### Phase 18: Accounting mail and readable audit log
+**Goal**: Statements and payment reminders come from the accounting mailbox, and the audit log reads like plain English.
+**Requirements**: owner test notes 2 and 9
+**Recommended Agents**: engineering-backend-architect, engineering-frontend-developer, product-technical-writer
+**Success Criteria**:
+- [ ] Settings has an accounting sender address (e.g. accounting@mymsp.com, a mailbox in the same Microsoft 365 tenant); statements and reminders are sent from it, everything else from the support mailbox
+- [ ] docs/MAIL_SETUP.md covers adding the accounting mailbox to the mail app's access scope; a missing permission shows a clear error
+- [ ] Each audit entry shows a one-line human sentence (who did what to which record), with field-level before/after shown as readable changes; raw JSON stays available on demand
+- [ ] The audit log can be filtered by person, record type and date
+**Plans**: TBD
+
+### Phase 19: Azure deployment and onboarding wizard
+**Goal**: The PSA runs on Azure in Docker with its secrets in Azure Key Vault, and a first-run wizard creates and connects the SSO, Mail and Calendar app registrations.
+**Requirements**: owner test note 3
+**Recommended Agents**: engineering-infrastructure-devops, engineering-security-engineer, engineering-backend-architect
+**Success Criteria**:
+- [ ] A documented, repeatable Azure deployment (container hosting, PostgreSQL, storage for attachments) with secrets read from Key Vault, none in .env
+- [ ] A first-run onboarding wizard, admin-only, that creates or connects the staff SSO, portal SSO, Mail and Calendar app registrations with least-privilege permissions, and verifies each
+- [ ] Secrets created by the wizard go straight to Key Vault and are never shown again or logged
+- [ ] Security review passes with no unresolved CRITICAL/HIGH findings
+**Plans**: TBD
+
+### Phase 20: UI review: daily service desk
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Dashboard, search, tickets list, ticket detail, dispatch, on-call, timesheet, expenses, and the app shell (nav rail, header, command palette, bookmarks, timer bar)
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/20-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 21: UI review: billing and finance
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Billing runs, invoices, receivables, reminders, payments, credit memos, late fees, agreements, products, rates and billing reports
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/21-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 22: UI review: clients and sales
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Organizations and the client page, CRM pipeline/leads/forecast/renewals and opportunities, quotes, rates and surveys, procurement (POs, inventory, markup), warranty
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/22-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 23: UI review: projects, reports, knowledge and admin
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Projects, SLA/utilisation/aging/profitability reports and schedules, knowledge base, audit log, users, settings, API keys, webhooks, automation, integrations, setup, profile
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/23-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+### Phase 24: UI review: client portal
+**Goal**: The owner and Claude go through each page in this group together and agree how it should look and work; the agreed changes are built and checked in a browser.
+**Requirements**: owner request 2026-12-13 (page-by-page UI review, group by group)
+**Pages**: Portal sign-in, home, tickets, appointments, invoices, devices and profile
+**Recommended Agents**: design-ux-architect, design-ui-designer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] Every page in the group has desktop (1280) and phone (390) screenshots, checker findings and Claude's proposals in .planning/designs/ui-review/24-*.md
+- [ ] The owner and Claude agreed each page; the decision is recorded under "Agreed" for every page
+- [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
+**Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
+
+## Milestones
+
+### Milestone 1: Scheduling, dispatch and agreements
+- **Phases**: 1-5
+- **Goal**: Block-hour agreements, technician scheduling, the dispatch board, Outlook sync, client confirmations and on-call.
+- **Status**: Archived
+- **Completed**: 2026-12-17
+
+### Milestone 2: Automation, projects, sales and operations
+- **Phases**: 6-12
+- **Goal**: RMM alerts to tickets, automation and API, projects and project billing, CRM and renewals, procurement, reporting and integration readiness.
+- **Status**: Archived
+- **Completed**: 2026-12-17
+
+### Milestone 3: Knowledge, portal and owner verification
+- **Phases**: 13-15
+- **Goal**: Knowledge base, client portal polish and the owner's manual test pass.
+- **Status**: Archived
+- **Completed**: 2026-12-17
+
+### Milestone 4: Redesign, billing, mail and deployment
+- **Phases**: 16-19
+- **Goal**: New navigation and layout, agreement billing and profitability, accounting mail and audit log, Azure deployment and onboarding.
+- **Status**: Archived
+- **Completed**: 2026-12-17
+
+### Milestone 5: Page-by-page UI review
+- **Phases**: 20-24
+- **Goal**: Review every page with the owner, agree the UI and build it: service desk, billing, clients and sales, projects to admin, and the client portal.
+- **Status**: Archived
+- **Completed**: 2026-12-17
+
 ## Progress
 
 | Phase | Plans | Completed | Status |
 |-------|-------|-----------|--------|
-| 1 | 3 | 3 | Complete |
-| 2 | 3 | 3 | Shipped |
-| 3 | 3 | 3 | Shipped |
-| 4 | 4 | 4 | Shipped |
-| 5 | 5 | 5 | Shipped |
-| 6 | 3 | 3 | Shipped |
-| 7 | 4 | 0 | Pending |
-| 8 | 4 | 0 | Pending |
-| 9 | 3 | 0 | Pending |
-| 10 | 3 | 0 | Pending |
-| 11 | 3 | 0 | Pending |
-| 12 | 2 | 0 | Pending |
-| 13 | 3 | 0 | Pending |
-| 14 | 1 | 0 | Pending |
+| 1 | 3 | 3 | Complete (Archived) |
+| 2 | 3 | 3 | Complete (Archived) |
+| 3 | 3 | 3 | Complete (Archived) |
+| 4 | 4 | 4 | Complete (Archived) |
+| 5 | 5 | 5 | Complete (Archived) |
+| 6 | 3 | 3 | Complete (Archived) |
+| 7 | 4 | 4 | Complete (Archived) |
+| 8 | 4 | 4 | Complete (Archived) |
+| 9 | 3 | 3 | Complete (Archived) |
+| 10 | 3 | 3 | Complete (Archived) |
+| 11 | 3 | 3 | Complete (Archived) |
+| 12 | 4 | 4 | Complete (Archived) |
+| 13 | 2 | 2 | Complete (Archived) |
+| 14 | 3 | 3 | Complete (Archived) |
+| 15 | 1 | 1 | Complete (Archived) |
+| 16 | 4 | 4 | Complete (Archived) |
+| 17 | 4 | 4 | Complete (Archived) |
+| 18 | 4 | 4 | Complete (Archived) |
+| 19 | 4 | 4 | Complete (Archived) |
+| 20 | 10 | 10 | Complete (Archived) |
+| 21 | 8 | 8 | Complete (Archived) |
+| 22 | 8 | 8 | Complete (Archived) |
+| 23 | 11 | 11 | Complete (Archived) |
+| 24 | 7 | 7 | Complete (Archived) |

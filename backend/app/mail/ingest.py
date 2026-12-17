@@ -17,13 +17,14 @@ from app import ticket_services as tsvc
 from app.autoreply import AUTO_HEADERS, maybe_acknowledge
 from app.config import get_settings
 from app.deps import Ctx
-from app.mail.graph import InboundMessage, MailClient
+from app.mail.graph import GraphError, InboundMessage, MailClient
 from app.models import Attachment, EmailMessage, MailboxStatus, OutboundAttachment
 from app.scope import Scope
 
 log = logging.getLogger("psa.mail")
 
-TOKEN_RE = re.compile(r"\[#(\d{4,12})\]")
+# "[#10001]" (tickets mails) and "[Ticket #10001]" (appointment notices)
+TOKEN_RE = re.compile(r"\[(?:Ticket )?#(\d{4,12})\]")
 FREEMAIL = {
     "gmail.com",
     "googlemail.com",
@@ -104,16 +105,19 @@ def _sender_allowed_on(ctx: Ctx, ticket, sender: str) -> bool:
     )
 
 
+def _thread_ids(msg: InboundMessage) -> list[str]:
+    return re.findall(
+        r"<[^>]+>", msg.headers.get("in-reply-to", "") + " " + msg.headers.get("references", "")
+    )
+
+
 def _find_ticket(ctx: Ctx, msg: InboundMessage):
     m = TOKEN_RE.search(msg.subject)
     if m:
         t = repo.get_ticket_by_number(ctx.db, ctx.scope, int(m.group(1)))
         if t:
             return t, f"subject token #{m.group(1)}"
-    ids = re.findall(
-        r"<[^>]+>", msg.headers.get("in-reply-to", "") + " " + msg.headers.get("references", "")
-    )
-    tid = repo.find_ticket_by_internet_message_ids(ctx.db, ids)
+    tid = repo.find_ticket_by_internet_message_ids(ctx.db, _thread_ids(msg))
     if tid:
         t = repo.get_ticket(ctx.db, ctx.scope, tid)
         if t:
@@ -229,7 +233,21 @@ def process_message(db: Session, client: MailClient, msg: InboundMessage, mailbo
             written = (
                 _store_attachments(ctx, client, msg, email, new) if msg.has_attachments else []
             )
-            maybe_acknowledge(ctx, new, sender, mailbox)
+            # Defence in depth: a reply (valid ticket token, or headers pointing at mail we
+            # sent) that fell through to here is never acknowledged as a "new" request.
+            ids = _thread_ids(msg)
+            replied_to_us = (
+                bool(ids)
+                and db.execute(
+                    select(EmailMessage.id)
+                    .where(
+                        EmailMessage.direction == "out", EmailMessage.internet_message_id.in_(ids)
+                    )
+                    .limit(1)
+                ).first()
+            )
+            if ticket is None and not replied_to_us:
+                maybe_acknowledge(ctx, new, sender, mailbox)
             outcome = "ticket_created"
         db.flush()
     except BaseException:
@@ -267,6 +285,15 @@ def poll_once(client: MailClient, mailbox: str, max_batches: int = 4) -> dict[st
     return stats
 
 
+def _public_error(exc: Exception) -> str:
+    """The error text safe to store and show to staff."""
+    if isinstance(exc, GraphError):
+        return exc.public[:1000]
+    if isinstance(exc, ValueError):  # our own messages, e.g. "no recipients"
+        return str(exc)[:1000]
+    return f"Unexpected error ({type(exc).__name__}); see the worker log"
+
+
 def send_pending(client: MailClient, mailbox: str, batch: int = 20) -> dict[str, int]:
     """Send queued outbound mail. Failed sends retry on later cycles, then are marked failed."""
     stats = {"sent": 0, "failed": 0, "retry": 0}
@@ -283,8 +310,11 @@ def send_pending(client: MailClient, mailbox: str, batch: int = 20) -> dict[str,
             .scalars()
             .all()
         )
+        status = db.get(MailboxStatus, 1)
         for e in rows:
             e.send_attempts += 1
+            # a queued notice keeps the sender recorded when it was created
+            sender = e.from_email or mailbox
             try:
                 if not e.to_emails:
                     raise ValueError("no recipients")
@@ -297,16 +327,38 @@ def send_pending(client: MailClient, mailbox: str, batch: int = 20) -> dict[str,
                     ).scalars()
                 ]
                 extra = {"headers": AUTO_HEADERS} if e.auto_generated else {}
-                client.send_mail(
-                    e.to_emails, e.subject or "", e.body_text or "", attachments or None, **extra
+                e.internet_message_id = client.send_mail(
+                    e.to_emails,
+                    e.subject or "",
+                    e.body_text or "",
+                    attachments or None,
+                    from_mailbox=sender if sender.lower() != mailbox.lower() else None,
+                    **extra,
                 )
                 e.send_status, e.sent_at, e.send_error = "sent", datetime.now(UTC), None
-                e.from_email = mailbox
+                e.from_email = sender
                 stats["sent"] += 1
             except Exception as exc:
-                e.send_error = str(exc)[:1000]
-                if e.send_attempts >= MAX_SEND_ATTEMPTS:
+                denied = isinstance(exc, GraphError) and exc.access_denied
+                if denied:
+                    section = (
+                        "Scope the app to the one mailbox"
+                        if sender.lower() == mailbox.lower()
+                        else "Accounting mailbox"
+                    )
+                    e.send_error = (
+                        f"The mail app is not allowed to send as {sender}. Add {sender} to the "
+                        f"app's mailbox scope (docs/MAIL_SETUP.md, '{section}')."
+                    )
+                else:
+                    # store only text safe to show (no tenant ids, no response bodies); log the rest
+                    log.warning("send of email %s failed: %s", e.id, exc)
+                    e.send_error = _public_error(exc)
+                if denied or e.send_attempts >= MAX_SEND_ATTEMPTS:
                     e.send_status = "failed"
+                    if status is not None:
+                        status.last_send_error = e.send_error
+                        status.last_send_error_at = datetime.now(UTC)
                     audit.record(
                         db,
                         None,
@@ -331,7 +383,7 @@ def run_cycle(client: MailClient, mailbox: str) -> None:
         send_pending(client, mailbox)
     except Exception as exc:  # network/auth problems: log, record, keep the worker alive
         log.exception("mail cycle failed")
-        error, ingest = str(exc)[:1000], {}
+        error, ingest = _public_error(exc), {}
     with dbmod.new_session() as db:
         st = db.get(MailboxStatus, 1)
         st.mailbox, st.worker_seen_at = mailbox, now

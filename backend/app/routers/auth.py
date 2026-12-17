@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
@@ -8,9 +10,19 @@ from app import repositories as repo
 from app.auth import oidc, sessions
 from app.config import get_settings
 from app.deps import Ctx, authenticated
-from app.schemas import DevLoginIn, ErrorOut, MeOut, NotificationPrefsPatch
+from app.schemas import (
+    BookmarksIn,
+    BookmarksOut,
+    DevLoginIn,
+    ErrorOut,
+    MeOut,
+    NotificationPrefsPatch,
+)
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
+
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
+me_router = APIRouter(prefix="/me", tags=["auth"])
 
 
 def _set_cookie(response: Response, token: str) -> None:
@@ -30,7 +42,7 @@ def _client(request: Request) -> tuple[str | None, str | None]:
     return (request.client.host if request.client else None), request.headers.get("user-agent")
 
 
-@router.get(
+@auth_router.get(
     "/login",
     summary="Start Entra ID sign-in (redirects to Microsoft)",
     responses={503: {"model": ErrorOut}},
@@ -39,11 +51,11 @@ async def login(request: Request):
     s = get_settings()
     if not s.entra_configured:
         raise HTTPException(503, "Entra ID sign-in is not configured")
-    redirect_uri = f"{s.public_url}/api/auth/callback"
-    return await oidc.get_oauth().entra.authorize_redirect(request, redirect_uri)
+    redirect_uri = f"{s.public_url}/api/v1/auth/callback"
+    return await oidc.get_oauth().entra_staff.authorize_redirect(request, redirect_uri)
 
 
-@router.get(
+@auth_router.get(
     "/callback",
     summary="Entra ID redirect target; creates the session",
     responses={403: {"model": ErrorOut}, 503: {"model": ErrorOut}},
@@ -53,9 +65,12 @@ async def callback(request: Request):
     if not s.entra_configured:
         raise HTTPException(503, "Entra ID sign-in is not configured")
     try:
-        token = await oidc.get_oauth().entra.authorize_access_token(request)
+        token = await oidc.get_oauth().entra_staff.authorize_access_token(request)
         claims = dict(token.get("userinfo") or {})
-    except Exception:
+    except Exception as exc:
+        # The audit row records only a generic reason; the log keeps the cause (state mismatch,
+        # bad issuer, expired code, network error) without the token itself.
+        logger.warning("staff sign-in token exchange failed: %s: %s", type(exc).__name__, exc)
         audit.record_auth_event("auth.login_failed", detail={"reason": "token_exchange"})
         raise HTTPException(403, "Sign-in failed") from None
 
@@ -83,7 +98,7 @@ async def callback(request: Request):
     return response
 
 
-@router.post(
+@auth_router.post(
     "/dev-login",
     response_model=MeOut,
     summary="DEV ONLY: sign in as an existing user",
@@ -122,6 +137,8 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
                     )
                 },
                 "permissions": sorted(P.MATRIX[user.role]),
+                "onboarding_enabled": s.onboarding_enabled,
+                "staff_emails_enabled": repo.get_settings_row(db).notify_staff,
             }
         )
     audit.record_auth_event("auth.login", user_id=out.id, detail={"method": "dev"})
@@ -129,7 +146,7 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
     return out
 
 
-@router.post("/logout", status_code=204, summary="End the current session")
+@auth_router.post("/logout", status_code=204, summary="End the current session")
 def logout(request: Request, response: Response, ctx: Ctx = authenticated()):
     token = request.cookies.get(get_settings().session_cookie_name)
     if token:
@@ -140,7 +157,7 @@ def logout(request: Request, response: Response, ctx: Ctx = authenticated()):
     return response
 
 
-@router.get("/me", response_model=MeOut, summary="The signed-in user and their permissions")
+@auth_router.get("/me", response_model=MeOut, summary="The signed-in user and their permissions")
 def me(ctx: Ctx = authenticated()):
     u = ctx.user
     return MeOut(
@@ -154,10 +171,12 @@ def me(ctx: Ctx = authenticated()):
         notify_assigned=u.notify_assigned,
         notify_sla=u.notify_sla,
         notify_reply=u.notify_reply,
+        onboarding_enabled=get_settings().onboarding_enabled,
+        staff_emails_enabled=repo.get_settings_row(ctx.db).notify_staff,
     )
 
 
-@router.patch(
+@auth_router.patch(
     "/me/notifications",
     response_model=MeOut,
     summary="Choose which ticket emails you receive (your own preferences only)",
@@ -171,3 +190,32 @@ def update_my_notifications(body: NotificationPrefsPatch, ctx: Ctx = authenticat
     ctx.db.flush()
     audit.record(ctx.db, u, "user.notification_prefs", u, before=before, after=audit.snapshot(u))
     return me(ctx)
+
+
+# Bookmarks are a personal UI preference: authenticated() refuses API keys (403), and both
+# handlers only touch ctx.user, the signed-in person's own row. No audit row: reordering the
+# rail is not a business change and would flood the log.
+@me_router.get(
+    "/bookmarks",
+    response_model=BookmarksOut,
+    summary="Your rail bookmarks in order (null until you change them)",
+)
+def get_my_bookmarks(ctx: Ctx = authenticated()):
+    return BookmarksOut(items=ctx.user.nav_bookmarks)
+
+
+@me_router.put(
+    "/bookmarks",
+    response_model=BookmarksOut,
+    summary="Replace your rail bookmarks (up to 8 unique page ids, in order)",
+)
+def put_my_bookmarks(body: BookmarksIn, ctx: Ctx = authenticated()):
+    ctx.user.nav_bookmarks = list(body.items)
+    ctx.db.flush()
+    return BookmarksOut(items=ctx.user.nav_bookmarks)
+
+
+# main.py mounts `router` under /api/v1: /auth/* plus /me/*.
+router = APIRouter()
+router.include_router(auth_router)
+router.include_router(me_router)

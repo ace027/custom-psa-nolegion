@@ -11,6 +11,7 @@ from sqlalchemy import func, or_, select
 from app import audit
 from app import payment_repo as prepo
 from app.billing import today
+from app.billing_repo import _not_all_inclusive
 from app.deps import Ctx
 from app.errors import Conflict
 from app.models import (
@@ -26,7 +27,7 @@ from app.models import (
 from app.money import hours, line_amounts, marked_up
 from app.payments import payment_state
 
-KINDS = ("time", "product", "agreement", "manual")
+KINDS = ("time", "product", "agreement", "manual", "project")
 
 
 def month_start(d: date) -> date:
@@ -163,11 +164,14 @@ def unbilled(ctx: Ctx, through: date | None) -> dict:
                 func.min(TimeEntry.work_date),
             )
             .where(
+                # owner decision 2026-10-30: automation time is never invoiced
+                TimeEntry.entry_type == "labour",
                 TimeEntry.billable.is_(True),
                 TimeEntry.voided_at.is_(None),
                 TimeEntry.invoice_line_id.is_(None),
                 TimeEntry.minutes_billable > 0,
                 TimeEntry.work_date <= through,
+                _not_all_inclusive(),
             )
             .group_by(TimeEntry.organization_id, TimeEntry.work_type_id),
             TimeEntry.organization_id,

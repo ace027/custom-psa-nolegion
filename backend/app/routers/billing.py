@@ -80,7 +80,7 @@ def _org_billing(ctx: Ctx, org_id: int) -> OrgBillingOut:
     responses=ERR,
     summary="An organization's payment terms, tax rate and hourly-rate overrides",
 )
-def get_org_billing(org_id: int, ctx: Ctx = require(P.BILLING_READ)):
+def get_org_billing(org_id: int, ctx: Ctx = require(P.INVOICE_READ)):
     return _org_billing(ctx, org_id)
 
 
@@ -172,21 +172,26 @@ def unarchive_product(product_id: int, ctx: Ctx = require(P.BILLING_WRITE)):
 
 
 # ---- agreements ----
-def _agreement_out(a) -> AgreementOut:
+def _agreement_out(ctx: Ctx, a) -> AgreementOut:
+    """Prices are finance data: people without invoice:read see the coverage, not the money."""
+    priced = has_permission(ctx.user.role, P.INVOICE_READ)
     return AgreementOut(
         id=a.id,
         organization_id=a.organization_id,
         organization_name=a.organization.name,
         name=a.name,
         type=a.type,
-        unit_price_cents=a.unit_price_cents,
+        unit_price_cents=a.unit_price_cents if priced else None,
         quantity=a.quantity,
         taxable=a.taxable,
         start_date=a.start_date,
         end_date=a.end_date,
         notes=a.notes,
         block_minutes=a.block_minutes,
-        monthly_amount_cents=svc.monthly_amount_cents(a),
+        all_inclusive=a.all_inclusive,
+        rollover=a.rollover,
+        rollover_cap_minutes=a.rollover_cap_minutes,
+        monthly_amount_cents=svc.monthly_amount_cents(a) if priced else None,
     )
 
 
@@ -199,7 +204,7 @@ def list_agreements(
     ctx: Ctx = require(P.BILLING_READ),
 ):
     return [
-        _agreement_out(a)
+        _agreement_out(ctx, a)
         for a in brepo.list_agreements(
             ctx.db, ctx.scope, org_id=organization_id, active_on=active_on
         )
@@ -215,7 +220,7 @@ def list_agreements(
 )
 def create_agreement(body: AgreementIn, ctx: Ctx = require(P.BILLING_WRITE)):
     try:
-        return _agreement_out(svc.create_agreement(ctx, body.model_dump()))
+        return _agreement_out(ctx, svc.create_agreement(ctx, body.model_dump()))
     except svc.InvalidAgreement as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -230,7 +235,7 @@ def get_agreement(agreement_id: int, ctx: Ctx = require(P.BILLING_READ)):
     a = brepo.get_agreement(ctx.db, ctx.scope, agreement_id)
     if a is None:
         raise HTTPException(404, "Agreement not found")
-    return _agreement_out(a)
+    return _agreement_out(ctx, a)
 
 
 @router.patch(
@@ -242,7 +247,7 @@ def get_agreement(agreement_id: int, ctx: Ctx = require(P.BILLING_READ)):
 def update_agreement(agreement_id: int, body: AgreementPatch, ctx: Ctx = require(P.BILLING_WRITE)):
     try:
         return _agreement_out(
-            svc.update_agreement(ctx, agreement_id, body.model_dump(exclude_unset=True))
+            ctx, svc.update_agreement(ctx, agreement_id, body.model_dump(exclude_unset=True))
         )
     except svc.InvalidAgreement as exc:
         raise HTTPException(422, str(exc)) from exc

@@ -98,7 +98,10 @@ if [ -z "${CHROMIUM_PATH:-}" ]; then
   fi
 fi
 set +e
-( cd "$ROOT/frontend" && E2E_BASE_URL="http://localhost:$WEB_PORT" npx playwright test "$@" )
+( cd "$ROOT/frontend" && E2E_BASE_URL="http://localhost:$WEB_PORT" E2E_BACKEND_DIR="$ROOT/backend" \
+    E2E_DATABASE_URL="postgresql+psycopg://psa_app:app_dev@localhost:5432/$DB" \
+    E2E_MIGRATION_DATABASE_URL="postgresql+psycopg://psa_owner:owner_dev@localhost:5432/$DB" \
+    npx playwright test "$@" )
 RESULT=$?
 set -e
 exit "$RESULT"

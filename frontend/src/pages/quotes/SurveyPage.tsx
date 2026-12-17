@@ -5,7 +5,10 @@ import { Agreement, DeviceClass, Organization, Quote, Survey, SurveyApp, SurveyD
 import { can, useMe } from "../../auth";
 import { money } from "../../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
-import { Badge } from "./QuotesList";
+import PageHeader from "../../components/PageHeader";
+import usePhone from "../../components/usePhone";
+import { Badge, RateCardWarning } from "./QuotesList";
+import { clientApiPath } from "../../clientScope";
 
 interface Form {
   user_count: string;
@@ -15,6 +18,7 @@ interface Form {
   apps: SurveyApp[];
 }
 const CLASS_LABEL: Record<DeviceClass, string> = { workstation: "Workstation", server: "Server", network: "Network", other: "Other" };
+const WARRANTY_LABEL: Record<SurveyDevice["warranty_status"], string> = { in_warranty: "In warranty", out_of_warranty: "Out of warranty", unknown: "Unknown" };
 const blankDevice = (device_class: DeviceClass): SurveyDevice => ({ device_class, label: "", make_model: "", serial: "", warranty_end: null, warranty_status: "unknown", priced: true, notes: null });
 const draftKey = (id: string) => `psa-survey-draft-${id}`;
 
@@ -30,6 +34,7 @@ function writeDraft(id: string, form: Form | null) {
 export default function SurveyPage() {
   const id = useParams().id as string;
   const qc = useQueryClient();
+  const phone = usePhone();
   const survey = useQuery({ queryKey: ["survey", id], queryFn: () => api<Survey>(`/surveys/${id}`) });
   const [form, setForm] = useState<Form | null>(null);
   const [restored, setRestored] = useState(false);
@@ -64,15 +69,13 @@ export default function SurveyPage() {
   const setDevice = (i: number, patch: Partial<SurveyDevice>) => update({ ...form, devices: form.devices.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
   const setApp = (i: number, patch: Partial<SurveyApp>) => update({ ...form, apps: form.apps.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className={`mx-auto space-y-4 ${locked || phone ? "max-w-3xl" : "max-w-5xl"}`}>
       <p><Link className="text-sm text-blue-700 hover:underline" to="/quotes">← Quotes</Link></p>
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Site survey: {s.organization_name}</h1>
-        <Badge status={s.status} />
-      </div>
+      <PageHeader title={<span className="flex flex-wrap items-center gap-2">Site survey: {s.organization_name} <Badge status={s.status} /></span>} />
       {locked && <p className="rounded bg-slate-100 px-3 py-2 text-sm">This survey is completed and can no longer be edited. It is the evidence behind the quote.</p>}
       {restored && <p role="status" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">Restored unsaved changes from this device. Press Save to send them to the server.</p>}
-      <fieldset disabled={locked} className="space-y-4">
+      {locked ? <Summary survey={s} phone={phone} /> : (
+      <fieldset className="space-y-4">
         <Card title="Environment">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Users"><input className={inputCls} inputMode="numeric" value={form.user_count} onChange={(e) => update({ ...form, user_count: e.target.value })} /></Field>
@@ -82,7 +85,12 @@ export default function SurveyPage() {
         </Card>
         <Card title={`Devices (${priced.length} priced, ${out} out of warranty or unknown)`}>
           <div className="space-y-3">
-            {form.devices.map((d, i) => (
+            {form.devices.length > 0 && !phone && (
+              <div aria-hidden className="grid grid-cols-[7rem_1fr_1fr_1fr_9rem_8rem_5rem_4rem] gap-2 text-xs font-medium text-slate-500">
+                <span>Type</span><span>Name</span><span>Make / model</span><span>Serial</span><span>Warranty ends</span><span>If no date</span><span>Covered</span><span />
+              </div>
+            )}
+            {form.devices.map((d, i) => phone ? (
               <div key={i} className="space-y-2 rounded border border-slate-200 p-3" aria-label={`Device ${i + 1}`}>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <Field label="Type"><select className={inputCls} value={d.device_class} onChange={(e) => setDevice(i, { device_class: e.target.value as DeviceClass })}>{Object.entries(CLASS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
@@ -100,6 +108,17 @@ export default function SurveyPage() {
                   <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" checked={d.priced} onChange={(e) => setDevice(i, { priced: e.target.checked })} />Covered by the contract</label>
                   <button type="button" className="pb-2 text-left text-sm text-red-700 hover:underline" onClick={() => update({ ...form, devices: form.devices.filter((_, j) => j !== i) })}>Remove</button>
                 </div>
+              </div>
+            ) : (
+              <div key={i} role="group" aria-label={`Device ${i + 1}`} className="grid grid-cols-[7rem_1fr_1fr_1fr_9rem_8rem_5rem_4rem] items-center gap-2">
+                <select aria-label="Type" className={inputCls} value={d.device_class} onChange={(e) => setDevice(i, { device_class: e.target.value as DeviceClass })}>{Object.entries(CLASS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <input aria-label="Name" className={inputCls} value={d.label ?? ""} onChange={(e) => setDevice(i, { label: e.target.value })} />
+                <input aria-label="Make / model" className={inputCls} value={d.make_model ?? ""} onChange={(e) => setDevice(i, { make_model: e.target.value })} />
+                <input aria-label="Serial" className={inputCls} value={d.serial ?? ""} onChange={(e) => setDevice(i, { serial: e.target.value })} />
+                <input aria-label="Warranty ends" className={inputCls} type="date" value={d.warranty_end ?? ""} onChange={(e) => setDevice(i, { warranty_end: e.target.value || null })} />
+                <select aria-label="Warranty if no date" className={inputCls} disabled={!!d.warranty_end} value={d.warranty_status} onChange={(e) => setDevice(i, { warranty_status: e.target.value as SurveyDevice["warranty_status"] })}><option value="unknown">Unknown</option><option value="in_warranty">In warranty</option><option value="out_of_warranty">Out of warranty</option></select>
+                <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={d.priced} onChange={(e) => setDevice(i, { priced: e.target.checked })} />Covered</label>
+                <button type="button" aria-label={`Remove device ${i + 1}`} className="text-left text-sm text-red-700 hover:underline" onClick={() => update({ ...form, devices: form.devices.filter((_, j) => j !== i) })}>Remove</button>
               </div>
             ))}
             {form.devices.length === 0 && <p className="text-sm text-slate-500">No devices yet.</p>}
@@ -122,6 +141,7 @@ export default function SurveyPage() {
           </div>
         </Card>
       </fieldset>
+      )}
       <ErrorMsg error={save.error ?? complete.error} />
       {!locked && (
         <div className="sticky bottom-0 flex gap-2 border-t border-slate-200 bg-surface/95 py-3">
@@ -139,7 +159,7 @@ function PriceIt({ survey }: { survey: Survey }) {
   const { data: me } = useMe();
   const nav = useNavigate();
   const quotes = useQuery({ queryKey: ["quotes", "org", survey.organization_id], queryFn: () => api<Quote[]>(`/quotes?organization_id=${survey.organization_id}`) });
-  const org = useQuery({ queryKey: ["org", survey.organization_id], queryFn: () => api<Organization>(`/organizations/${survey.organization_id}`) });
+  const org = useQuery({ queryKey: ["org", survey.organization_id], queryFn: () => api<Organization>(clientApiPath(survey.organization_id)) });
   const ags = useQuery({ queryKey: ["agreements", "org", survey.organization_id], queryFn: () => api<Agreement[]>(`/agreements?organization_id=${survey.organization_id}`), enabled: can(me, "billing:read") });
   const flat = (ags.data ?? []).filter((a) => a.type === "flat" && !a.end_date);
   const now = new Date();
@@ -158,12 +178,13 @@ function PriceIt({ survey }: { survey: Survey }) {
   return (
     <Card title="Price this survey">
       <div className="space-y-3">
+        <RateCardWarning />
         {org.data?.status === "active" && flat.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Reprice an existing flat-fee agreement?">
               <select className={inputCls} value={agreementId} onChange={(e) => setAgreementId(e.target.value)}>
                 <option value="">No, this is a new contract</option>
-                {flat.map((a) => <option key={a.id} value={a.id}>{a.name} ({money(a.unit_price_cents)}/month)</option>)}
+                {flat.map((a) => <option key={a.id} value={a.id}>{a.name}{a.unit_price_cents !== null && ` (${money(a.unit_price_cents)}/month)`}</option>)}
               </select>
             </Field>
             {agreementId && <Field label="New price starts (first of a month)"><input className={inputCls} type="date" value={eff} onChange={(e) => setEff(e.target.value)} /></Field>}
@@ -173,5 +194,59 @@ function PriceIt({ survey }: { survey: Survey }) {
         <Button onClick={() => create.mutate()} disabled={create.isPending}>Create quote</Button>
       </div>
     </Card>
+  );
+}
+
+// SV1: a completed survey is evidence, so it reads as a summary, not a disabled form.
+function Summary({ survey, phone }: { survey: Survey; phone: boolean }) {
+  const groups = (Object.keys(CLASS_LABEL) as DeviceClass[]).map((c) => ({ c, list: survey.devices.filter((d) => d.device_class === c) })).filter((g) => g.list.length > 0);
+  const warranty = (d: SurveyDevice) => (d.warranty_end ? `Ends ${d.warranty_end}` : WARRANTY_LABEL[d.warranty_status]);
+  return (
+    <>
+      <Card title="Environment">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div><dt className="text-slate-500">Users</dt><dd>{survey.user_count}</dd></div>
+          <div><dt className="text-slate-500">Sites</dt><dd>{survey.site_count}</dd></div>
+          <div className="col-span-2"><dt className="text-slate-500">Notes</dt><dd className="whitespace-pre-wrap">{survey.notes || "None"}</dd></div>
+        </dl>
+      </Card>
+      <Card title={`Devices (${survey.devices.length})`}>
+        {groups.length === 0 && <p className="text-sm text-slate-500">No devices.</p>}
+        {groups.map(({ c, list }) => (
+          <section key={c} aria-label={CLASS_LABEL[c]} className="mb-4 last:mb-0">
+            <h3 className="mb-1 text-sm font-semibold">{CLASS_LABEL[c]} ({list.length})</h3>
+            {phone ? (
+              <ul className="space-y-2">
+                {list.map((d, i) => (
+                  <li key={i} className="rounded border border-slate-200 p-3 text-sm">
+                    <p className="font-medium">{d.label || "Unnamed"}</p>
+                    <p className="text-slate-600">{d.make_model || "—"}</p>
+                    <p className="text-slate-600">{warranty(d)}{d.priced ? ", covered" : ", not covered"}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="text-slate-500"><tr><th className="py-1 font-medium">Type</th><th className="font-medium">Name</th><th className="font-medium">Make/model</th><th className="font-medium">Warranty ends</th><th className="font-medium">Status</th><th className="font-medium">Covered</th></tr></thead>
+                <tbody>
+                  {list.map((d, i) => (
+                    <tr key={i} className="border-t border-slate-100">
+                      <td className="py-1">{CLASS_LABEL[d.device_class]}</td><td>{d.label || "—"}</td><td>{d.make_model || "—"}</td><td>{d.warranty_end ?? "—"}</td><td>{WARRANTY_LABEL[d.warranty_status]}</td><td>{d.priced ? "Yes" : "No"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        ))}
+      </Card>
+      <Card title="Line-of-business applications">
+        {survey.apps.length === 0 ? <p className="text-sm text-slate-500">None reported.</p> : (
+          <ul className="space-y-1 text-sm">
+            {survey.apps.map((a, i) => <li key={i}>{a.name}{a.vendor ? `, ${a.vendor}` : ""}{a.legacy && <span className="ml-1 text-amber-800">(legacy)</span>}</li>)}
+          </ul>
+        )}
+      </Card>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 """Restore drill: dump the database, restore into a scratch DB, verify data AND security
 settings (RLS, append-only grants) survive. Catches "backups exist but can't be restored"."""
 
+import os
 import shutil
 import subprocess
 
@@ -20,7 +21,8 @@ SCRATCH = "psa_restore_drill"
 def test_dump_and_restore_preserves_data_and_security(admin, make_org, owner_engine):
     make_org("Backed Up Co")
     url = make_url(owner_engine.url.render_as_string(hide_password=False))
-    env = {"PGPASSWORD": url.password, "PATH": "/usr/bin:/bin:/usr/local/bin"}
+    # keep the caller's PATH: CI puts the client tools matching the server's major version first
+    env = {"PGPASSWORD": url.password, "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
     conn = ["-h", HOST, "-p", PORT, "-U", url.username]
 
     dump = subprocess.run(

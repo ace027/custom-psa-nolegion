@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime, time
 from decimal import Decimal
 
@@ -22,8 +23,8 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, validates
 
 
 class Base(DeclarativeBase):
@@ -44,6 +45,13 @@ class Organization(TimestampMixin, Base):
     __tablename__ = "organizations"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uuid: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),  # str values keep audit snapshots JSON-safe
+        nullable=False,
+        unique=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    rmm_client_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), unique=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="active")
     billing_address: Mapped[str | None] = mapped_column(Text)
@@ -60,12 +68,20 @@ class Organization(TimestampMixin, Base):
     assets_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # The client's Entra tenant GUID (lower-case) for portal SSO; partial-unique in migration 0035
+    entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class Site(TimestampMixin, Base):
     __tablename__ = "sites"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uuid: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),  # str values keep audit snapshots JSON-safe
+        nullable=False,
+        unique=True,
+        server_default=text("gen_random_uuid()"),
+    )
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
@@ -83,6 +99,12 @@ class Contact(TimestampMixin, Base):
     __tablename__ = "contacts"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    uuid: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),  # str values keep audit snapshots JSON-safe
+        nullable=False,
+        unique=True,
+        server_default=text("gen_random_uuid()"),
+    )
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
@@ -104,7 +126,13 @@ class Contact(TimestampMixin, Base):
     portal_assets: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # Entra object id bound on the first portal SSO sign-in; partial-unique in migration 0035
+    entra_oid: Mapped[str | None] = mapped_column(String(64))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def entra_linked(self) -> bool:
+        return self.entra_oid is not None
 
 
 class User(TimestampMixin, Base):
@@ -114,6 +142,7 @@ class User(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     entra_oid: Mapped[str | None] = mapped_column(String(64), unique=True)
+    entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -125,6 +154,10 @@ class User(TimestampMixin, Base):
     notify_sla: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     notify_reply: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     timezone: Mapped[str | None] = mapped_column(String(64))  # None = the Settings timezone
+    # Hourly internal cost of this person's time; set and read only through admin endpoints
+    cost_rate_cents: Mapped[int | None] = mapped_column(BigInteger)
+    # Ordered nav page ids pinned on this person's rail; None = use the role defaults
+    nav_bookmarks: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
 
 
 class Session(Base):
@@ -140,6 +173,22 @@ class Session(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(300))
+
+
+class OnboardingToken(Base):
+    """The admin's one-time Microsoft consent token for the setup wizard: Fernet ciphertext only,
+    at most 60 minutes, one row per admin. Not organization-scoped (like `sessions`)."""
+
+    __tablename__ = "onboarding_tokens"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, unique=True)
+    token_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    scopes: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class AuditLog(Base):
@@ -259,6 +308,12 @@ class Settings(Base):
     statement_body: Mapped[str] = mapped_column(Text, nullable=False)
     notify_staff: Mapped[bool] = mapped_column(Boolean, nullable=False)
     portal_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    renewal_reminder_days: Mapped[list[int]] = mapped_column(
+        ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
+    )
+    renewal_email: Mapped[str | None] = mapped_column(String(320))
+    support_email: Mapped[str | None] = mapped_column(String(254))
+    support_phone: Mapped[str | None] = mapped_column(String(50))
     invoice_email_subject: Mapped[str] = mapped_column(Text, nullable=False)
     invoice_email_body: Mapped[str] = mapped_column(Text, nullable=False)
     auto_prepare_invoice_emails: Mapped[bool] = mapped_column(Boolean, nullable=False)
@@ -283,12 +338,19 @@ class Settings(Base):
     auto_ack_subject: Mapped[str] = mapped_column(Text, nullable=False)
     auto_ack_body: Mapped[str] = mapped_column(Text, nullable=False)
     escalation_email: Mapped[str | None] = mapped_column(String(320))
+    # Billing notices are sent from this address; NULL = the support mailbox.
+    accounting_mailbox: Mapped[str | None] = mapped_column(String(320))
     escalation_bump_priority: Mapped[bool] = mapped_column(Boolean, nullable=False)
     csat_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     mileage_rate_cents: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    default_markup_bp: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+    @validates("accounting_mailbox")
+    def _blank_accounting_mailbox(self, _key, value):
+        return value or None
 
 
 class Holiday(Base):
@@ -564,6 +626,8 @@ class MailboxStatus(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     messages_ingested: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    last_send_error: Mapped[str | None] = mapped_column(Text)
+    last_send_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Ticket(TimestampMixin, Base):
@@ -592,10 +656,12 @@ class Ticket(TimestampMixin, Base):
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     subject: Mapped[str] = mapped_column(String(300), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
-    source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="ui")
+    source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="manual")
+    external_ref: Mapped[str | None] = mapped_column(String(200))
     requester_email: Mapped[str | None] = mapped_column(String(320))
     sla_first_response_due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sla_resolution_due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sla_breached_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -604,9 +670,20 @@ class Ticket(TimestampMixin, Base):
     created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # composite FK (asset_id, organization_id) lives in migration 0027
     asset_id: Mapped[int | None] = mapped_column(BigInteger)
+    # composite FK (project_id, organization_id) lives in migration 0029
+    project_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Agreement new time on this ticket is billed to by default (NULL = none); migration 0041
+    agreement_id: Mapped[int | None] = mapped_column(ForeignKey("agreements.id"), index=True)
 
     organization: Mapped[Organization | None] = relationship(lazy="joined")
     contact: Mapped[Contact | None] = relationship(lazy="joined")
+    project: Mapped["Project | None"] = relationship(
+        "Project",
+        primaryjoin="Project.id == Ticket.project_id",
+        foreign_keys="[Ticket.project_id]",
+        lazy="select",
+        viewonly=True,
+    )
     asset: Mapped["Asset | None"] = relationship(
         "Asset",
         primaryjoin="Asset.id == Ticket.asset_id",
@@ -660,6 +737,7 @@ class TicketNote(Base):
     organization_id: Mapped[int | None] = mapped_column(BigInteger)
     author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     author_email: Mapped[str | None] = mapped_column(String(320))
+    author_type: Mapped[str] = mapped_column(String(10), nullable=False, server_default="human")
     visibility: Mapped[str] = mapped_column(String(10), nullable=False)
     source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="ui")
     body: Mapped[str] = mapped_column(Text, nullable=False)
@@ -682,11 +760,14 @@ class TimeEntry(TimestampMixin, Base):
     minutes_actual: Mapped[int] = mapped_column(Integer, nullable=False)
     minutes_billable: Mapped[int] = mapped_column(Integer, nullable=False)
     billable: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    entry_type: Mapped[str] = mapped_column(String(12), nullable=False, server_default="labour")
     note: Mapped[str | None] = mapped_column(Text)
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invoice_line_id: Mapped[int | None] = mapped_column(ForeignKey("invoice_lines.id"))
     # Part of minutes_billable drawn from a block agreement by a billing run (0 = none)
     block_minutes_covered: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # Agreement this time is billed to (NULL = none); defaults to the ticket's agreement
+    agreement_id: Mapped[int | None] = mapped_column(ForeignKey("agreements.id"), index=True)
 
 
 class TimeCategory(_Lookup, Base):
@@ -791,9 +872,12 @@ class Attachment(Base):
     __tablename__ = "attachments"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    email_message_id: Mapped[int] = mapped_column(ForeignKey("email_messages.id"), nullable=False)
+    # Required when source is 'email' (CHECK in migration 0035); NULL for portal uploads
+    email_message_id: Mapped[int | None] = mapped_column(ForeignKey("email_messages.id"))
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), nullable=False)
     organization_id: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="email")
+    uploaded_by_contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
     filename: Mapped[str] = mapped_column(String(300), nullable=False)
     content_type: Mapped[str | None] = mapped_column(String(200))
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -827,6 +911,7 @@ class Product(TimestampMixin, Base):
     cost_cents: Mapped[int | None] = mapped_column(BigInteger)
     taxable: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    category: Mapped[str | None] = mapped_column(String(10))  # hardware|software|license|other
 
 
 class Agreement(TimestampMixin, Base):
@@ -843,6 +928,13 @@ class Agreement(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # Included minutes per month; set only (and always) for type 'block'
     block_minutes: Mapped[int | None] = mapped_column(Integer)
+    # Flat only: time attached to the agreement is covered by the fee (never billed extra)
+    all_inclusive: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    # Block only: unused minutes 'expire' at month end or 'roll' over, up to the optional cap
+    rollover: Mapped[str] = mapped_column(String(10), nullable=False, server_default="expire")
+    rollover_cap_minutes: Mapped[int | None] = mapped_column(Integer)
     organization: Mapped[Organization] = relationship(lazy="joined")
 
 
@@ -923,6 +1015,7 @@ class InvoiceLine(Base):
     tax_cents: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     agreement_id: Mapped[int | None] = mapped_column(ForeignKey("agreements.id"))
     period_start: Mapped[date | None] = mapped_column(Date)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
     voided: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -1218,6 +1311,141 @@ class StaffNotification(Base):
     )
 
 
+class ApiKey(Base):
+    """A staff-owned API key. Only the SHA-256 of the secret is stored; `prefix` finds the row."""
+
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    prefix: Mapped[str] = mapped_column(String(8), nullable=False, unique=True)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    permissions: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    user: Mapped["User"] = relationship(foreign_keys=[user_id], lazy="joined")
+
+
+class WebhookEndpoint(Base):
+    """An outbound webhook target (generic JSON or Microsoft Teams). `secret` is encrypted."""
+
+    __tablename__ = "webhook_endpoints"
+    __table_args__ = (
+        CheckConstraint("kind IN ('generic','teams')", name="ck_webhook_endpoints_kind"),
+        CheckConstraint(
+            "consecutive_failures >= 0", name="ck_webhook_endpoints_consecutive_failures"
+        ),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    secret: Mapped[str] = mapped_column(Text, nullable=False)
+    events: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class WebhookDelivery(Base):
+    """One event queued for one endpoint; unique per (endpoint, event), so no duplicates."""
+
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        UniqueConstraint("endpoint_id", "event_id", name="uq_webhook_deliveries_event"),
+        CheckConstraint(
+            "status IN ('pending','delivered','failed')", name="ck_webhook_deliveries_status"
+        ),
+        CheckConstraint("attempts >= 0", name="ck_webhook_deliveries_attempts"),
+        Index("ix_webhook_deliveries_due", "status", "next_attempt_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    endpoint_id: Mapped[int] = mapped_column(ForeignKey("webhook_endpoints.id"), nullable=False)
+    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_status_code: Mapped[int | None] = mapped_column(Integer)
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    endpoint: Mapped["WebhookEndpoint"] = relationship()
+
+
+class AutomationRule(Base):
+    """A staff-defined trigger / conditions / actions rule."""
+
+    __tablename__ = "automation_rules"
+    __table_args__ = (
+        CheckConstraint("trigger <> ''", name="ck_automation_rules_trigger"),
+        CheckConstraint("fire_count >= 0", name="ck_automation_rules_fire_count"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    trigger: Mapped[str] = mapped_column(String(40), nullable=False)
+    conditions: Mapped[list] = mapped_column(JSONB, nullable=False, server_default="[]")
+    actions: Mapped[list] = mapped_column(JSONB, nullable=False, server_default="[]")
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disabled_reason: Mapped[str | None] = mapped_column(String(200))
+    fire_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AutomationRun(Base):
+    """One evaluation of a rule against an event; real runs are unique per (rule, event)."""
+
+    __tablename__ = "automation_runs"
+    __table_args__ = (
+        Index(
+            "uq_automation_runs_event",
+            "rule_id",
+            "event_id",
+            unique=True,
+            postgresql_where=text("NOT dry_run"),
+        ),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    rule_id: Mapped[int] = mapped_column(ForeignKey("automation_rules.id"), nullable=False)
+    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"))
+    matched: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    dry_run: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    trace: Mapped[list] = mapped_column(JSONB, nullable=False, server_default="[]")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    rule: Mapped["AutomationRule"] = relationship()
+
+
 class TicketLink(Base):
     """A relationship between two tickets of the same client (see docs/TICKETS_PLAN.md)."""
 
@@ -1292,6 +1520,11 @@ class PortalLoginToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     requested_ip: Mapped[str | None] = mapped_column(String(64))
+    # Set only on links that confirm a first "Sign in with Microsoft": the oid/tid to bind on use.
+    bind_entra_oid: Mapped[str | None] = mapped_column(String(64))
+    bind_entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
+    # sha256 of the secret in the signing-in browser's psa_portal_sso_confirm cookie
+    bind_browser_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class PortalSession(Base):
@@ -1469,6 +1702,8 @@ class Asset(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="manual")
+    external_id: Mapped[str | None] = mapped_column(String(100))
     name: Mapped[str] = mapped_column(String(300), nullable=False)
     manufacturer: Mapped[str | None] = mapped_column(String(200))
     model: Mapped[str | None] = mapped_column(String(200))
@@ -1562,4 +1797,292 @@ class RmmAlert(Base):
         foreign_keys="[RmmAlert.ticket_id]",
         lazy="selectin",
         viewonly=True,
+    )
+
+
+class Project(TimestampMixin, Base):
+    """Client-scoped project; the migration owns constraints, RLS and grants."""
+
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("id", "organization_id", name="uq_projects_id_org"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="draft")
+    billing_mode: Mapped[str | None] = mapped_column(String(20))
+    fixed_fee_cents: Mapped[int | None] = mapped_column(BigInteger)
+    budget_cents: Mapped[int | None] = mapped_column(BigInteger)
+    taxable: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    start_date: Mapped[date | None] = mapped_column(Date)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    fixed_fee_invoice_line_id: Mapped[int | None] = mapped_column(ForeignKey("invoice_lines.id"))
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ProjectPhase(Base):
+    __tablename__ = "project_phases"
+    __table_args__ = (UniqueConstraint("id", "organization_id", name="uq_project_phases_id_org"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    # composite FK (project_id, organization_id) lives in migration 0029
+    project_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    due_date: Mapped[date | None] = mapped_column(Date)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ProjectTask(Base):
+    """Each task owns exactly one ticket; composite FKs keep everything in one org."""
+
+    __tablename__ = "project_tasks"
+    __table_args__ = (UniqueConstraint("id", "organization_id", name="uq_project_tasks_id_org"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    project_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    phase_id: Mapped[int | None] = mapped_column(BigInteger)
+    ticket_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    estimate_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    start_date: Mapped[date | None] = mapped_column(Date)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+    ticket: Mapped[Ticket] = relationship(
+        primaryjoin="Ticket.id == ProjectTask.ticket_id",
+        foreign_keys="[ProjectTask.ticket_id]",
+        lazy="joined",
+        viewonly=True,
+    )
+    phase: Mapped[ProjectPhase | None] = relationship(
+        primaryjoin="ProjectPhase.id == ProjectTask.phase_id",
+        foreign_keys="[ProjectTask.phase_id]",
+        lazy="select",
+        viewonly=True,
+    )
+    project: Mapped[Project] = relationship(
+        primaryjoin="Project.id == ProjectTask.project_id",
+        foreign_keys="[ProjectTask.project_id]",
+        lazy="select",
+        viewonly=True,
+    )
+
+
+class ProjectTaskDependency(Base):
+    __tablename__ = "project_task_dependencies"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    task_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    depends_on_task_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class Lead(TimestampMixin, Base):
+    """Staff-internal sales lead (no organization_id, no RLS)."""
+
+    __tablename__ = "leads"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    company: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(50))
+    source: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="new")
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    notes: Mapped[str | None] = mapped_column(Text)
+    converted_organization_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id"))
+    converted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OpportunityStage(Base):
+    """Pipeline stage config (staff-internal); seeded by migration 0030."""
+
+    __tablename__ = "opportunity_stages"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    probability_bp: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # open|won|lost
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+
+
+class Opportunity(TimestampMixin, Base):
+    """Client-scoped; the migration owns constraints, composite FKs, RLS and grants."""
+
+    __tablename__ = "opportunities"
+    __table_args__ = (UniqueConstraint("id", "organization_id", name="uq_opportunities_id_org"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, server_default="new")
+    stage_id: Mapped[int] = mapped_column(ForeignKey("opportunity_stages.id"), nullable=False)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    monthly_cents: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    term_months: Mapped[int] = mapped_column(Integer, nullable=False, server_default="12")
+    expected_close_date: Mapped[date | None] = mapped_column(Date)
+    # composite FKs (quote_id|agreement_id, organization_id) live in migration 0030
+    quote_id: Mapped[int | None] = mapped_column(BigInteger)
+    agreement_id: Mapped[int | None] = mapped_column(BigInteger)
+    lost_reason: Mapped[str | None] = mapped_column(String(300))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class RenewalReminder(Base):
+    __tablename__ = "renewal_reminders"
+    __table_args__ = (
+        UniqueConstraint("agreement_id", "lead_days", name="uq_renewal_reminders_once"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    agreement_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    lead_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    due_on: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="open")
+    opportunity_id: Mapped[int | None] = mapped_column(BigInteger)
+    email_message_id: Mapped[int | None] = mapped_column(ForeignKey("email_messages.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+# ---- procurement (migration 0031; staff-internal, no RLS) ----
+class Vendor(TimestampMixin, Base):
+    __tablename__ = "vendors"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    account_number: Mapped[str | None] = mapped_column(String(64))
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    website: Mapped[str | None] = mapped_column(String(300))
+    notes: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PurchaseOrder(TimestampMixin, Base):
+    __tablename__ = "purchase_orders"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    number: Mapped[str | None] = mapped_column(String(20), unique=True)  # 'PO-<id>', set by service
+    vendor_id: Mapped[int] = mapped_column(ForeignKey("vendors.id"), nullable=False)
+    organization_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id"))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="draft")
+    ordered_on: Mapped[date | None] = mapped_column(Date)
+    expected_on: Mapped[date | None] = mapped_column(Date)
+    vendor_reference: Mapped[str | None] = mapped_column(String(100))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    vendor: Mapped[Vendor] = relationship(lazy="joined")
+    lines: Mapped[list["PurchaseOrderLine"]] = relationship(
+        order_by="PurchaseOrderLine.position, PurchaseOrderLine.id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class PurchaseOrderLine(TimestampMixin, Base):
+    __tablename__ = "purchase_order_lines"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    purchase_order_id: Mapped[int] = mapped_column(
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_cost_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    received_quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    serialised: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    billable: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    taxable: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    markup_bp: Mapped[int | None] = mapped_column(Integer)
+    # set when a client PO is ordered: the line was billed then, so delivery adds no charge
+    product_charge_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_charges.id"), unique=True
+    )
+
+
+class InventoryItem(TimestampMixin, Base):
+    """Stock received against a PO line. Serial uniqueness (lower(serial_number)) lives in the
+    migration."""
+
+    __tablename__ = "inventory_items"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    purchase_order_line_id: Mapped[int | None] = mapped_column(
+        ForeignKey("purchase_order_lines.id")
+    )
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    serial_number: Mapped[str | None] = mapped_column(String(120))
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_cost_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="in_stock")
+    organization_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id"))
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("assets.id"))
+    delivered_on: Mapped[date | None] = mapped_column(Date)
+    markup_bp: Mapped[int | None] = mapped_column(Integer)  # frozen at delivery
+    product_charge_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_charges.id"), unique=True
+    )
+    received_on: Mapped[date] = mapped_column(Date, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class MarkupRule(TimestampMixin, Base):
+    """Exactly one of product_id / category is set (CHECK in the migration)."""
+
+    __tablename__ = "markup_rules"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"), unique=True)
+    category: Mapped[str | None] = mapped_column(String(10), unique=True)
+    markup_bp: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+# ---------------------------------------------------------------------------------------
+# Phase 11: reporting. Staff-internal (no RLS); schedules are deactivated, never deleted.
+# ---------------------------------------------------------------------------------------
+class ReportSchedule(TimestampMixin, Base):
+    __tablename__ = "report_schedules"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    report: Mapped[str] = mapped_column(String(15), nullable=False)
+    frequency: Mapped[str] = mapped_column(String(10), nullable=False)
+    weekday: Mapped[int | None] = mapped_column(SmallInteger)  # weekly: 0 = Monday
+    day_of_month: Mapped[int | None] = mapped_column(SmallInteger)  # monthly: 1..28
+    recipient_user_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ReportScheduleRun(Base):
+    """One row per schedule and period (UNIQUE), which keeps the worker idempotent."""
+
+    __tablename__ = "report_schedule_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    schedule_id: Mapped[int] = mapped_column(ForeignKey("report_schedules.id"), nullable=False)
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    period_end: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)  # sent|skipped|failed
+    recipients: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
+    )
+    email_message_id: Mapped[int | None] = mapped_column(ForeignKey("email_messages.id"))
+    detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
