@@ -1,12 +1,12 @@
 wave: A
 phase: 23
-status: failed
-timestamp: "2026-12-17T01:17:09Z"
+status: complete
+timestamp: "2026-12-17T01:30:23Z"
 service_groups:
   frontend:
-    status: partial
+    status: complete
     plans: [23-01, 23-04, 23-05, 23-06, 23-07, 23-08, 23-09, 23-10, 23-11]
-    files: [frontend/src/pages/ProjectDetail.tsx, frontend/src/Projects.test.tsx, frontend/src/pages/Projects.tsx, frontend/src/Reports.test.tsx, frontend/src/pages/Audit.test.tsx, frontend/src/pages/Audit.tsx, frontend/src/pages/auditLabels.ts, frontend/src/pages/billing/Reports.tsx, frontend/src/pages/reports/AgingReport.tsx, frontend/src/pages/reports/ProfitabilityReport.tsx, frontend/src/pages/reports/ReportLayout.tsx, frontend/src/pages/reports/ReportSchedules.tsx, frontend/src/pages/reports/SlaReport.tsx, frontend/src/pages/reports/UtilisationReport.tsx, frontend/src/ApiKeys.test.tsx, frontend/src/Automation.test.tsx, frontend/src/Phase1A.test.tsx, frontend/src/Webhooks.test.tsx, frontend/src/pages/ApiKeys.tsx, frontend/src/pages/Automation.tsx, frontend/src/pages/Users.tsx, frontend/src/pages/Webhooks.tsx, frontend/src/pages/permissionLabels.ts, frontend/src/Clients.test.tsx, frontend/src/HuduArticles.test.tsx, frontend/src/Integrations.test.tsx, frontend/src/Profile.test.tsx, frontend/src/pages/HuduArticlesCard.tsx, frontend/src/pages/Integrations.tsx, frontend/src/pages/OrganizationDetail.tsx, frontend/src/pages/Profile.tsx, frontend/src/pages/admin/Setup.test.tsx, frontend/src/pages/admin/Setup.tsx, frontend/src/SettingsTickets.test.tsx, frontend/src/pages/admin/settings/GeneralSettings.tsx, frontend/src/pages/admin/settings/SchedulingSettings.tsx, frontend/src/pages/admin/settings/TicketSettings.tsx, frontend/src/BillingSetup.test.tsx, frontend/src/Crm.test.tsx, frontend/src/OutlookSync.test.tsx, frontend/src/PortalPolish.test.tsx, frontend/src/Reminders.test.tsx, frontend/src/pages/LateFeesCard.tsx, frontend/src/pages/RemindersCard.tsx, frontend/src/pages/admin/settings/BillingSettings.tsx, frontend/src/pages/admin/settings/MailCalendarSettings.test.tsx, frontend/src/pages/admin/settings/MailCalendarSettings.tsx, frontend/src/pages/admin/settings/PortalSettings.tsx, frontend/src/pages/admin/settings/SalesSettings.tsx, frontend/src/pages/admin/settings/TemplateField.tsx]
+    files: [frontend/src/pages/ProjectBoard.tsx, frontend/e2e/ui-review-groups.ts, frontend/src/AgreementAttachment.test.tsx, frontend/src/Dashboards.test.tsx, frontend/src/IntegrationReadiness.test.tsx, frontend/src/OnCall.test.tsx, frontend/src/RmmAlerts.test.tsx]
   default:
     status: complete
     plans: [23-02]
@@ -15,3 +15,15 @@ service_groups:
     status: complete
     plans: [23-03]
     files: []
+analysis_findings:
+  count: 6
+  by_agent:
+    engineering-backend-architect: {blockers: 0, warnings: 6}
+    engineering-security-engineer: {blockers: 0, warnings: 0}
+outputs:
+  total_files: 7
+  total_plans: 11
+  passed: 11
+  failed: 0
+gate: architecture
+gate_status: passed

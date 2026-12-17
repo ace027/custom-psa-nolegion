@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "status": "ran",
+  "routes": [
+    "/admin/settings/tickets",
+    "/admin/settings/general",
+    "/admin/settings/scheduling"
+  ],
+  "widths": [
+    1280,
+    390
+  ],
+  "pages": [
+    {
+      "route": "/admin/settings/tickets",
+      "width": 1280,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-tickets-1280.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/admin/settings/tickets",
+      "width": 390,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-tickets-390.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/admin/settings/general",
+      "width": 1280,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-general-1280.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/admin/settings/general",
+      "width": 390,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-general-390.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/admin/settings/scheduling",
+      "width": 1280,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-scheduling-1280.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    },
+    {
+      "route": "/admin/settings/scheduling",
+      "width": 390,
+      "screenshot": ".triad/ui/settings-23-09/admin-settings-scheduling-390.png",
+      "steps": [],
+      "problems": {
+        "consoleErrors": [
+          "error: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+        ],
+        "pageErrors": [],
+        "failedRequests": [
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
+        ],
+        "overflowX": [],
+        "offscreen": [],
+        "overlaps": [],
+        "clipped": [],
+        "brokenImages": [],
+        "unnamed": [],
+        "noAlt": [],
+        "unlabeled": [],
+        "lowContrast": [],
+        "stepErrors": []
+      }
+    }
+  ],
+  "url": "http://127.0.0.1:4173",
+  "installedPlaywright": false,
+  "issues": 12,
+  "createdAt": 1797470877507
+}
