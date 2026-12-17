@@ -9,8 +9,8 @@ import { EmptyState, ErrorState } from "../components/States";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import usePhone from "../components/usePhone";
 import { money } from "../money";
-import { pDate } from "./portalFormat";
 import DownloadButton from "./DownloadButton";
+import { pDate } from "./portalFormat";
 
 export const STATUS: Record<PortalInvoice["status"], string> = { paid: "Paid", partial: "Partly paid", unpaid: "Unpaid", written_off: "Closed" };
 const TONE: Record<PortalInvoice["status"], Tone> = { paid: "success", partial: "info", unpaid: "warning", written_off: "neutral" };

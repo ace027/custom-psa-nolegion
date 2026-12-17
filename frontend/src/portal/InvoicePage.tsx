@@ -10,8 +10,6 @@ import DownloadButton from "./DownloadButton";
 import { InvoiceStatus, SupportLine } from "./InvoicesPage";
 import { pDate } from "./portalFormat";
 
-type Line = PortalInvoiceDetail["lines"][number];
-
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -28,7 +26,6 @@ export default function InvoicePage() {
   const back = <Link className="text-blue-700 hover:underline" to="/portal/invoices">← Invoices</Link>;
   if (q.error) return <><PageHeader title="Invoice" breadcrumb={back} /><ErrorState error={q.error} onRetry={() => q.refetch()} /></>;
   if (!i) return <><PageHeader title="Invoice" breadcrumb={back} /><Skeleton lines={5} /></>;
-  const lines: Line[] = i.lines;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -57,7 +54,7 @@ export default function InvoicePage() {
       )}
       <DataTable
         caption="Invoice lines"
-        rows={lines.map((l, n) => ({ ...l, n }))}
+        rows={i.lines.map((l, n) => ({ ...l, n }))}
         rowKey={(l) => l.n}
         columns={[
           { key: "description", header: "Description", cell: (l) => l.description },
