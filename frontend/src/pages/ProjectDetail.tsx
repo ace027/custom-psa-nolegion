@@ -141,7 +141,6 @@ export default function ProjectDetail() {
   );
 }
 
-// ---- tasks ----
 interface TaskValues {
   title: string;
   phase: string;
@@ -371,7 +370,6 @@ function TaskForm({ project, task, phaseId, onDone }: { project: Project; task?:
   );
 }
 
-// ---- budget ----
 function BudgetTab({ project: p, canBill, onDone }: { project: Project; canBill: boolean; onDone: () => void }) {
   const b = p.budget;
   const cap = p.billing_mode === "fixed_fee" ? p.fixed_fee_cents : p.budget_cents;
