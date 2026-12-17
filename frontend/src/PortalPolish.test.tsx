@@ -50,12 +50,12 @@ describe("portal Microsoft sign-in", () => {
 
   it("shows the denied alert for ?sso=denied", async () => {
     portal("/portal?sso=denied", { ...signedOut, "/api/v1/portal/login-options": json({ sso: true }) });
-    expect(await screen.findByRole("alert")).toHaveTextContent("We could not sign you in with Microsoft. Ask your IT contact to check your account, or use an email link.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not sign you in with Microsoft. Use an email link instead, or contact your IT provider.");
   });
 
   it("shows an info message, not an error, for ?sso=confirm", async () => {
     portal("/portal?sso=confirm", { ...signedOut, "/api/v1/portal/login-options": json({ sso: true }) });
-    expect(await screen.findByRole("status")).toHaveTextContent("Check your email: we sent a link to confirm your Microsoft account. It works once.");
+    expect(await screen.findByText("Check your email: we sent a link to confirm your Microsoft account. It works once.")).toHaveAttribute("role", "status");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -64,12 +64,12 @@ describe("My details", () => {
   const base = { "/api/v1/portal/me": json(me({ phone: "555-0100", title: "Owner" })), "/api/v1/portal/tickets": json([]) };
   it("shows email read-only and saves name, phone and title", async () => {
     const calls: string[] = [];
-    portal("/portal/me", { ...base, "PATCH /api/v1/portal/me/contact": json(me({ contact_name: "Patricia Payer" })) }, calls);
+    portal("/portal/me", { ...base, "PATCH /api/v1/portal/me/contact": json(me({ contact_name: "Patricia Payer", phone: "555-0100", title: "Owner" })) }, calls);
     expect(await screen.findByText("Contact us to change your email")).toBeInTheDocument();
     expect(screen.getByLabelText("Email address")).toHaveAttribute("readonly");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Patricia Payer" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved"));
     const sent = calls.find((c) => c.startsWith("PATCH /api/v1/portal/me/contact"))!;
     expect(sent).toContain('"name":"Patricia Payer"');
     expect(sent).toContain('"phone":"555-0100"');
@@ -79,6 +79,8 @@ describe("My details", () => {
   it("shows the API error inline", async () => {
     portal("/portal/me", { ...base, "PATCH /api/v1/portal/me/contact": json({ detail: "Name is too long" }, 422) });
     await screen.findByText("Contact us to change your email");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Patricia Payer" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/Name is too long/)).toBeInTheDocument();
     expect(screen.queryByText("Saved")).toBeNull();

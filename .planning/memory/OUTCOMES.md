@@ -359,3 +359,5 @@ verification: 4/4 passed
 | O-266 | 2026-12-17 | dev | 24 | 24-00 | engineering-backend-architect | quality-review | success | 3 | review, engineering | Phase 24 review PASSED in 1 cycle(s), 0 finding(s) |
 | O-267 | 2026-12-17 | dev | 24 | 24-03 | engineering-backend-architect | implementation | failed | 5 | ui-review-client-portal, engineering | Server: client status labels, staff first names, support contact, portal time zone, invoice payments: BLOCKED |
 | O-268 | 2026-12-17 | dev | 24 | 24-03 | engineering-backend-architect | implementation | success | 2 | ui-review-client-portal, engineering | Server: client status labels, staff first names, support contact, portal time zone, invoice payments: Complete |
+| O-269 | 2026-12-17 | dev | 24 | 24-04 | engineering-frontend-developer | implementation | failed | 5 | ui-review-client-portal, engineering | Portal shell, sign-in, my details, appointments, downloads and dates: Partial |
+| O-270 | 2026-12-17 | dev | 24 | 24-04 | engineering-frontend-developer | implementation | success | 2 | ui-review-client-portal, engineering | Portal shell, sign-in, my details, appointments, downloads and dates: Complete |
