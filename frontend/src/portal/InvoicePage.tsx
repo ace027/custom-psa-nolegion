@@ -57,8 +57,8 @@ export default function InvoicePage() {
       )}
       <DataTable
         caption="Invoice lines"
-        rows={lines}
-        rowKey={(l) => `${l.description}-${l.unit_price_cents}-${l.quantity}`}
+        rows={lines.map((l, n) => ({ ...l, n }))}
+        rowKey={(l) => l.n}
         columns={[
           { key: "description", header: "Description", cell: (l) => l.description },
           { key: "quantity", header: "Quantity", numeric: true, cell: (l) => qty(l.quantity) },

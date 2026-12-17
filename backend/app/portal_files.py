@@ -138,8 +138,6 @@ def _unlink_on_rollback(db, path: Path) -> None:
 
 def upload(ctx: PortalCtx, ticket_id: int, filename: str, content_base64: str) -> dict:
     t = svc._get_ticket(ctx, ticket_id)
-    if t.status == "closed":
-        raise HTTPException(409, "This ticket is closed; open a new one")
     settings = get_settings()
     name = safe_filename(filename)
     if Path(name).suffix.lower() not in ALLOWED_EXTENSIONS:

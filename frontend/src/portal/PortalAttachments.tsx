@@ -49,7 +49,12 @@ export function AttachControl({ ticketId }: { ticketId: number }) {
       const content_base64 = await readBase64(file);
       return api<PortalAttachment>(`/portal/tickets/${ticketId}/attachments`, { method: "POST", json: { filename: file.name, content_base64 } });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: key(ticketId) }),
+    // An upload reopens a waiting, resolved or closed ticket, so refresh its status too.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: key(ticketId) });
+      qc.invalidateQueries({ queryKey: ["portal", "ticket", ticketId] });
+      qc.invalidateQueries({ queryKey: ["portal", "tickets"] });
+    },
   });
   return (
     <div className="space-y-2">

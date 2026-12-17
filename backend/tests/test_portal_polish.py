@@ -197,9 +197,11 @@ def test_upload_on_unassigned_active_ticket_keeps_status(admin, sign_in, world):
     assert admin.get(f"/api/v1/tickets/{tid}").json()["status"] == before == "new"
 
 
-def test_closed_ticket_refuses_uploads(admin, sign_in, world):
-    admin.patch(f"/api/v1/tickets/{world['ticket']['id']}", json={"status": "closed"})
-    assert upload(sign_in("pat@acme.com"), world["ticket"]["id"]).status_code == 409
+def test_closed_ticket_accepts_upload_and_reopens(admin, sign_in, world):
+    tid = world["ticket"]["id"]
+    admin.patch(f"/api/v1/tickets/{tid}", json={"status": "closed"})
+    assert upload(sign_in("pat@acme.com"), tid).status_code == 201
+    assert admin.get(f"/api/v1/tickets/{tid}").json()["status"] == "open"
 
 
 def test_hourly_upload_limit(admin, sign_in, world):
