@@ -17,6 +17,7 @@ def test_login_me_logout(admin):
     me = admin.get("/api/v1/auth/me").json()
     assert me["email"] == "admin@example.com" and "audit:read" in me["permissions"]
     assert me["last_login_at"]
+    assert me["onboarding_enabled"] is False and isinstance(me["staff_emails_enabled"], bool)
     assert admin.post("/api/v1/auth/logout").status_code == 204
     assert admin.get("/api/v1/auth/me").status_code == 401
 

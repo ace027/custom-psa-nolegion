@@ -95,8 +95,12 @@ def test_render_substitutes_only_known_placeholders_and_never_evaluates():
         nsvc.render("{unknown} {client.__class__} {0}", values)
         == "{unknown} {client.__class__} {0}"
     )
+    assert nsvc.render("{{client}} and {client} {{x}", values) == "Acme and Acme {{x}"
     with pytest.raises(Exception, match="Unknown placeholder"):
         nsvc.validate_template("{nope}")
+    with pytest.raises(Exception, match=r"Unknown placeholder \{\{nope\}\}.*\{\{client\}\}"):
+        nsvc.validate_template("{{client}} {{nope}}")
+    nsvc.validate_template("{{client}} {invoice_list}")
     nsvc.validate_template("{client} {invoice_list} {company}")
 
 

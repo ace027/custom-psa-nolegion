@@ -204,11 +204,17 @@ class UserOut(ORM):
     entra_tenant_id: str | None = None
 
 
+class UserListOut(UserOut):
+    cost_rate_cents: int | None = None  # only filled for callers with user:manage
+
+
 class MeOut(UserOut):
     permissions: list[str]
     notify_assigned: bool
     notify_sla: bool
     notify_reply: bool
+    onboarding_enabled: bool
+    staff_emails_enabled: bool  # the settings row's notify_staff
 
 
 class NotificationPrefsPatch(BaseModel):
@@ -2024,6 +2030,7 @@ class HuduArticlesOut(BaseModel):
     configured: bool
     articles: list[HuduArticleOut]
     error: str | None = None
+    hudu_url: str | None = None  # the Hudu base URL whenever it is configured
 
 
 # ---- setup wizard (onboarding) ----

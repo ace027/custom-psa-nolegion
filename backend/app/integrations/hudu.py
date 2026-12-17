@@ -170,3 +170,18 @@ class HuduClient:
                     found[article.id] = article
         newest = sorted(found.values(), key=lambda x: x.updated_at or OLDEST, reverse=True)
         return newest[:limit]
+
+    def company_articles(self, company_external_id: str, limit: int = 5) -> list[RemoteArticle]:
+        """The company's newest articles. UNVERIFIED AGAINST A LIVE TENANT, same as
+        search_articles: GET /api/v1/articles with company_id, first page only."""
+        company = str(company_external_id)
+        params = {"company_id": company, "page": 1, "page_size": SEARCH_PAGE_SIZE}
+        body = self._get("/articles", params, timeout=SEARCH_TIMEOUT)
+        found = []
+        for a in body.get("articles", []) if isinstance(body, dict) else body:
+            owner = a.get("company_id")
+            article = self._article(a, "client") if str(owner) == company else None
+            if article:
+                found.append(article)
+        found.sort(key=lambda x: x.updated_at or OLDEST, reverse=True)
+        return found[:limit]

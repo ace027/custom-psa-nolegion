@@ -137,6 +137,8 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
                     )
                 },
                 "permissions": sorted(P.MATRIX[user.role]),
+                "onboarding_enabled": s.onboarding_enabled,
+                "staff_emails_enabled": repo.get_settings_row(db).notify_staff,
             }
         )
     audit.record_auth_event("auth.login", user_id=out.id, detail={"method": "dev"})
@@ -169,6 +171,8 @@ def me(ctx: Ctx = authenticated()):
         notify_assigned=u.notify_assigned,
         notify_sla=u.notify_sla,
         notify_reply=u.notify_reply,
+        onboarding_enabled=get_settings().onboarding_enabled,
+        staff_emails_enabled=repo.get_settings_row(ctx.db).notify_staff,
     )
 
 

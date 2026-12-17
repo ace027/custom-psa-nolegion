@@ -28,7 +28,7 @@ from app.models import (
     WorkType,
 )
 from app.money import hours, line_amounts
-from app.permissions import BILLING_WRITE, has_permission
+from app.permissions import BILLING_WRITE, INVOICE_READ, PROJECT_CANCEL, has_permission
 
 BILLING_FIELDS = ("billing_mode", "fixed_fee_cents", "budget_cents", "taxable")
 LOCKED_AFTER_APPROVAL = ("billing_mode", "fixed_fee_cents", "taxable")
@@ -44,13 +44,21 @@ CLOSED_PROJECT = ("completed", "cancelled")
 
 
 # ---- permissions / lookups ------------------------------------------------------------------
-def can_bill(ctx: Ctx) -> bool:
+def _can(ctx: Ctx, permission: str) -> bool:
     if ctx.user is None:
         return False
     if ctx.api_key_id is not None:
         key = ctx.db.get(ApiKey, ctx.api_key_id)
-        return key is not None and api_keys.effective_permission(key, BILLING_WRITE)
-    return has_permission(ctx.user.role, BILLING_WRITE)
+        return key is not None and api_keys.effective_permission(key, permission)
+    return has_permission(ctx.user.role, permission)
+
+
+def can_bill(ctx: Ctx) -> bool:
+    return _can(ctx, BILLING_WRITE)
+
+
+def money_visible(ctx: Ctx) -> bool:
+    return _can(ctx, INVOICE_READ)
 
 
 def _require_billing(ctx: Ctx) -> None:
@@ -226,6 +234,8 @@ def approve(ctx: Ctx, project_id: int) -> Project:
 
 def set_status(ctx: Ctx, project_id: int, status: str) -> Project:
     project = get_project(ctx, project_id)
+    if status == "cancelled" and not _can(ctx, PROJECT_CANCEL):
+        raise HTTPException(403, "Not permitted")
     if status == "active" and project.status == "draft":
         raise Conflict("Approve the project to activate it")
     if status not in TRANSITIONS.get(project.status, set()):
@@ -631,6 +641,9 @@ def budget(ctx: Ctx, project_id: int) -> dict:
         cap = project.budget_cents
     elif project.billing_mode == "fixed_fee":
         cap = project.fixed_fee_cents
+    over_budget = cap is not None and cost > cap
+    if not money_visible(ctx):
+        cost = billed = remaining = None
     return {
         "estimate_minutes": int(estimate),
         "actual_minutes": minutes,
@@ -638,7 +651,7 @@ def budget(ctx: Ctx, project_id: int) -> dict:
         "cost_at_rates_cents": cost,
         "billed_cents": billed,
         "remaining_cents": remaining,
-        "over_budget": cap is not None and cost > cap,
+        "over_budget": over_budget,
     }
 
 
@@ -718,6 +731,7 @@ def phase_rows(ctx: Ctx, project: Project) -> list[dict]:
 
 
 def summary(ctx: Ctx, project: Project) -> dict:
+    money = money_visible(ctx)
     org = repo.get_organization(ctx.db, ctx.scope, project.organization_id)
     row = ctx.db.execute(
         select(func.count(), func.count().filter(Ticket.status.in_(DONE_STATUSES)))
@@ -737,8 +751,8 @@ def summary(ctx: Ctx, project: Project) -> dict:
         "owner_id": project.owner_id,
         "approved_at": project.approved_at,
         "billing_mode": project.billing_mode,
-        "fixed_fee_cents": project.fixed_fee_cents,
-        "budget_cents": project.budget_cents,
+        "fixed_fee_cents": project.fixed_fee_cents if money else None,
+        "budget_cents": project.budget_cents if money else None,
         "taxable": project.taxable,
         "fixed_fee_billed": project.fixed_fee_invoice_line_id is not None,
         "task_count": row[0],

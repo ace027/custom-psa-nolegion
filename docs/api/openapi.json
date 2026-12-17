@@ -1970,12 +1970,26 @@
             "type": "integer"
           },
           "billed_cents": {
-            "title": "Billed Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed Cents"
           },
           "cost_at_rates_cents": {
-            "title": "Cost At Rates Cents",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost At Rates Cents"
           },
           "estimate_minutes": {
             "title": "Estimate Minutes",
@@ -4659,6 +4673,17 @@
               }
             ],
             "title": "Error"
+          },
+          "hudu_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hudu Url"
           }
         },
         "required": [
@@ -7141,6 +7166,10 @@
             "title": "Notify Sla",
             "type": "boolean"
           },
+          "onboarding_enabled": {
+            "title": "Onboarding Enabled",
+            "type": "boolean"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -7151,6 +7180,10 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "staff_emails_enabled": {
+            "title": "Staff Emails Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7163,7 +7196,9 @@
           "permissions",
           "notify_assigned",
           "notify_sla",
-          "notify_reply"
+          "notify_reply",
+          "onboarding_enabled",
+          "staff_emails_enabled"
         ],
         "title": "MeOut",
         "type": "object"
@@ -20209,6 +20244,74 @@
           "role"
         ],
         "title": "UserIn",
+        "type": "object"
+      },
+      "UserListOut": {
+        "properties": {
+          "cost_rate_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Rate Cents"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "entra_tenant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entra Tenant Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "role",
+          "is_active",
+          "last_login_at"
+        ],
+        "title": "UserListOut",
         "type": "object"
       },
       "UserOut": {
@@ -33334,6 +33437,68 @@
         ]
       }
     },
+    "/api/v1/organizations/{organization_id}/hudu-articles": {
+      "get": {
+        "operationId": "organization_hudu_articles_api_v1_organizations__organization_id__hudu_articles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "title": "Organization Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuduArticlesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hudu articles for a client (titles and links only; up to 5)",
+        "tags": [
+          "organizations"
+        ]
+      }
+    },
     "/api/v1/payment-applications/{application_id}/void": {
       "post": {
         "operationId": "void_application_api_v1_payment_applications__application_id__void_post",
@@ -45569,7 +45734,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/UserOut"
+                    "$ref": "#/components/schemas/UserListOut"
                   },
                   "title": "Response List Users Api V1 Users Get",
                   "type": "array"
@@ -45579,7 +45744,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "List staff users",
+        "summary": "List staff users (cost rate only with user:manage)",
         "tags": [
           "users"
         ]

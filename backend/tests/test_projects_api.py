@@ -267,8 +267,36 @@ def test_tech_can_work_but_not_bill(tech, admin, org):
     admin.patch(f"/api/v1/projects/{pid}", json={"billing_mode": "tm", "budget_cents": 1000})
     assert tech.post(f"/api/v1/projects/{pid}/approve").status_code == 403
     assert (
-        tech.post(f"/api/v1/projects/{pid}/status", json={"status": "cancelled"}).status_code == 200
+        tech.post(f"/api/v1/projects/{pid}/status", json={"status": "cancelled"}).status_code == 403
     )
+
+
+def test_tech_sees_no_money_and_cannot_cancel(tech, admin, biller, org):
+    pid = create(admin, org, billing_mode="tm", budget_cents=50_000)["id"]
+    admin.post(f"/api/v1/projects/{pid}/approve")
+    for c, seen in ((admin, True), (biller, True), (tech, False)):
+        row = next(p for p in c.get("/api/v1/projects").json() if p["id"] == pid)
+        det = c.get(f"/api/v1/projects/{pid}").json()
+        bud = c.get(f"/api/v1/projects/{pid}/budget").json()
+        for src in (row, det):
+            assert (src["budget_cents"] == 50_000) is seen
+        assert (bud["remaining_cents"] is not None) is seen
+        assert (bud["cost_at_rates_cents"] is not None) is seen
+        assert (bud["billed_cents"] is not None) is seen
+        assert bud["estimate_minutes"] == 0 and "actual_minutes" in bud
+    for st in ("on_hold", "active", "completed"):
+        assert tech.post(f"/api/v1/projects/{pid}/status", json={"status": st}).status_code == 200
+    p2 = create(admin, org)["id"]
+    r = tech.post(f"/api/v1/projects/{p2}/status", json={"status": "cancelled"})
+    assert r.status_code == 403
+    assert (
+        admin.post(f"/api/v1/projects/{p2}/status", json={"status": "cancelled"}).status_code == 200
+    )
+
+
+def test_fixed_fee_remaining_stays_null(admin, org):
+    pid = create(admin, org, billing_mode="fixed_fee", fixed_fee_cents=9_000)["id"]
+    assert admin.get(f"/api/v1/projects/{pid}/budget").json()["remaining_cents"] is None
 
 
 def test_billing_role_approves_but_cannot_write_projects(biller, admin, org):

@@ -64,6 +64,14 @@ client, priority, status and assignee, and an **Open ticket** button).
 The secret is shown once when you create the webhook or rotate its secret. Store it where your
 receiver can read it.
 
+### Rotating the secret (24-hour grace)
+
+For 24 hours after a rotation the signature header lists two signatures, the new secret first:
+`v1=<new>,v1=<old>`. After that only `v1=<new>` is sent. Rotating again inside the window keeps
+only the immediately previous secret. Receivers should split the header on `,` and accept the
+request if **any** listed `v1=` value matches, so you can deploy the new secret without dropping
+events.
+
 ## Verifying the signature
 
 Always verify against the **raw bytes** of the request body, reject timestamps more than 5 minutes
@@ -79,7 +87,7 @@ def verify(secret: str, headers: dict, raw: bytes) -> bool:
     if abs(time.time() - ts) > 300:
         return False
     expected = "v1=" + hmac.new(secret.encode(), f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, headers["X-PSA-Signature"])
+    return any(hmac.compare_digest(expected, sig) for sig in headers["X-PSA-Signature"].split(","))
 ```
 
 Node:

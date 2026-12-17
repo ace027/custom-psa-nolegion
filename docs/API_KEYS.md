@@ -27,7 +27,8 @@ allowed only if the key lists the permission **and** the owner's role still hold
 owner therefore narrows the key at once (403 on routes it no longer reaches). A key can only be
 given permissions the creating admin holds.
 
-Keys can never hold `user:manage`, `apikey:manage` or `portal:manage`. Endpoints that need only a
+Keys can never hold `user:manage`, `apikey:manage`, `portal:manage`, `config:manage` or
+`audit:read`; a key row that already lists one of them is refused with 403 on routes needing it. Endpoints that need only a
 login (such as `/api/v1/auth/me`) and the API key routes themselves refuse keys with 403.
 
 ## Expiry, revocation and owner status

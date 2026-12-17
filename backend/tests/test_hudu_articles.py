@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from app import hudu_articles
 from app.db import new_session, set_org_scope
 from app.deps import Ctx
-from app.integrations.base import RemoteArticle
+from app.integrations.base import RemoteArticle, VendorError
 from app.integrations.hudu import HuduClient
 from app.models import User
 from app.routers import tickets as tickets_router
@@ -104,7 +104,7 @@ def test_not_configured(admin, make_ticket, vendors):  # noqa: F811
     t = make_ticket(subject="The printer is offline")
     r = admin.get(f"/api/v1/tickets/{t['id']}/hudu-articles")
     assert r.status_code == 200
-    assert r.json() == {"configured": False, "articles": [], "error": None}
+    assert r.json() == {"configured": False, "articles": [], "error": None, "hudu_url": None}
     assert admin.get("/api/v1/tickets/999999/hudu-articles").status_code == 404
 
 
@@ -117,6 +117,7 @@ def test_success_searches_mapped_company_and_caches(login, admin, org_ctx, make_
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["configured"] is True and body["error"] is None
+    assert body["hudu_url"] == "https://hudu.example.com"
     assert [(a["id"], a["scope"], a["title"]) for a in body["articles"]] == [
         ("1", "client", "T1"),
         ("2", "global", "T2"),
@@ -137,6 +138,7 @@ def test_hudu_error_is_200_with_message_and_not_cached(admin, make_ticket, vendo
             "configured": True,
             "articles": [],
             "error": "Hudu request failed: ReadTimeout",
+            "hudu_url": "https://hudu.example.com",
         }
     assert fake.article_searches == [("VPN drops", None)] * 2
     assert "ReadTimeout" in caplog.text
@@ -160,3 +162,63 @@ def test_query_drops_stop_words_and_is_bounded():
     assert hudu_articles.query_for("Fwd: How do I reset my password?") == "reset password"
     assert len(hudu_articles.query_for("word " * 100)) <= 100
     assert hudu_articles.query_for("the a an") == ""
+
+
+# ---- GET /organizations/{id}/hudu-articles ----
+def test_company_articles_filters_to_the_company_newest_first():
+    def handler(req: httpx.Request):
+        assert dict(req.url.params)["company_id"] == "3"
+        items = [
+            article(1, 3, "2026-01-01T00:00:00Z"),
+            article(2, 3, "2026-03-01T00:00:00Z"),
+            article(9, 4, "2026-05-01T00:00:00Z"),
+            article(5, None, "2026-04-01T00:00:00Z"),
+        ]
+        return httpx.Response(200, json={"articles": items})
+
+    c = HuduClient("https://hudu.test", "key", {}, httpx.MockTransport(handler))
+    found = c.company_articles("3")
+    assert [(a.id, a.scope) for a in found] == [("2", "client"), ("1", "client")]
+    assert len(c.company_articles("3", limit=1)) == 1
+
+
+def test_org_articles_states(admin, org_ctx, vendors):  # noqa: F811
+    url = f"/api/v1/organizations/{org_ctx['org']}/hudu-articles"
+    assert admin.get(url).json() == {
+        "configured": False,
+        "articles": [],
+        "error": None,
+        "hudu_url": None,
+    }
+    assert admin.get("/api/v1/organizations/999999/hudu-articles").status_code == 404
+    fake = connect_hudu(admin, vendors)  # connected, no client mapped
+    body = admin.get(url).json()
+    assert body["configured"] is True and body["articles"] == []
+    assert body["hudu_url"] == "https://hudu.example.com"
+    hudu_articles._cache.clear()
+    iid = next(iter(vendors))
+    fake.clients = {"33": "Acme"}
+    (row,) = admin.post(f"/api/v1/integrations/{iid}/clients/refresh").json()
+    r = admin.put(
+        f"/api/v1/integrations/{iid}/clients/{row['id']}", json={"organization_id": org_ctx["org"]}
+    )
+    assert r.status_code == 200, r.text
+    asked = []
+
+    def company_articles(company, limit=5):
+        asked.append(company)
+        return [remote("1", "client")]
+
+    fake.company_articles = company_articles
+    body = admin.get(url).json()
+    assert [a["id"] for a in body["articles"]] == ["1"] and asked == ["33"]
+    assert admin.get(url).json() == body and asked == ["33"]  # cached
+
+    hudu_articles._cache.clear()
+
+    def boom(company, limit=5):
+        raise VendorError("Hudu request failed: ReadTimeout")
+
+    fake.company_articles = boom
+    body = admin.get(url).json()
+    assert body["error"] == "Hudu request failed: ReadTimeout" and body["articles"] == []

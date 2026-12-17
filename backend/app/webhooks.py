@@ -46,6 +46,9 @@ class WebhookBlocked(Exception):
     """The destination is not allowed (private address) or could not be resolved."""
 
 
+GRACE_HOURS = 24  # the previous secret keeps signing this long after a rotation
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -222,7 +225,8 @@ def enqueue(
 def _attempt(ep: WebhookEndpoint, row: WebhookDelivery, now: datetime, transport) -> tuple:
     """Send once. Returns (status_code or None, error text or None)."""
     try:
-        secret = crypto.decrypt_credentials(ep.secret)["secret"]
+        creds = crypto.decrypt_credentials(ep.secret)
+        secret = creds["secret"]
         url = check_url(ep.url)
         raw = render(ep, row.payload)
         ts = int(now.timestamp())
@@ -234,6 +238,9 @@ def _attempt(ep: WebhookEndpoint, row: WebhookDelivery, now: datetime, transport
             "X-PSA-Timestamp": str(ts),
             "X-PSA-Signature": sign(secret, ts, raw),
         }
+        # after a rotation the previous secret also signs until previous_until
+        if creds.get("previous") and now < datetime.fromisoformat(creds["previous_until"]):
+            headers["X-PSA-Signature"] += "," + sign(creds["previous"], ts, raw)
         with httpx.Client(timeout=10, follow_redirects=False, transport=transport) as client:
             resp = client.post(url, content=raw, headers=headers)
     except Conflict as exc:  # the destination is no longer allowed
@@ -444,10 +451,21 @@ def update(ctx: Ctx, endpoint_id: int, data: dict) -> WebhookEndpoint:
 
 def rotate_secret(ctx: Ctx, endpoint_id: int) -> tuple[WebhookEndpoint, str]:
     ep = _get(ctx, endpoint_id)
-    secret, ep.secret = _new_secret()
-    ep.updated_at = _now()
+    old = crypto.decrypt_credentials(ep.secret)["secret"]
+    secret, _ = _new_secret()
+    now = _now()
+    ep.secret = crypto.encrypt_credentials(
+        {
+            "secret": secret,
+            "previous": old,
+            "previous_until": (now + timedelta(hours=GRACE_HOURS)).isoformat(),
+        }
+    )
+    ep.updated_at = now
     ctx.db.flush()
-    audit.record(ctx.db, ctx.user, "webhook.secret_rotated", ep)
+    audit.record(
+        ctx.db, ctx.user, "webhook.secret_rotated", ep, detail={"grace_hours": GRACE_HOURS}
+    )
     return ep, secret
 
 

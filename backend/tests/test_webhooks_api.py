@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -249,3 +250,29 @@ def test_api_key_without_permission_cannot_manage_webhooks(admin):
 
     c = TestClient(app, headers={"Authorization": f"Bearer {r.json()['token']}"})
     assert c.get("/api/v1/webhooks").status_code == 403
+
+
+def _sigs(admin, wid, now):
+    seen = []
+    queue(wid, sample_body(), at=now)
+    deliver(now=now, handler=lambda r: seen.append(r) or httpx.Response(200))
+    [req] = seen
+    ts = int(req.headers["x-psa-timestamp"])
+    return req.headers["x-psa-signature"].split(","), ts, req.content
+
+
+def test_rotate_keeps_only_the_previous_secret_for_24_hours(admin, made, owner):
+    from app import webhooks
+
+    wid = made["endpoint"]["id"]
+    s1 = made["secret"]
+    s2 = admin.post(f"/api/v1/webhooks/{wid}/rotate-secret").json()["secret"]
+    now = datetime.now(UTC)
+    sigs, ts, raw = _sigs(admin, wid, now + timedelta(hours=1))
+    assert sigs == [webhooks.sign(s2, ts, raw), webhooks.sign(s1, ts, raw)]
+    s3 = admin.post(f"/api/v1/webhooks/{wid}/rotate-secret").json()["secret"]
+    sigs, ts, raw = _sigs(admin, wid, now + timedelta(hours=2))
+    assert sigs == [webhooks.sign(s3, ts, raw), webhooks.sign(s2, ts, raw)]
+    sigs, ts, raw = _sigs(admin, wid, now + timedelta(hours=26))
+    assert sigs == [webhooks.sign(s3, ts, raw)]
+    assert '"grace_hours": 24' in audit_rows(owner, "webhook.secret_rotated")[0].d

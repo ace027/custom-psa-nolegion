@@ -21,7 +21,16 @@ def test_automation_permissions_admin_only():
             assert not P.has_permission(role, perm)
     assert P.APIKEY_MANAGE == "apikey:manage"
     assert P.AUTOMATION_MANAGE == "automation:manage"
-    assert frozenset({P.USER_MANAGE, P.APIKEY_MANAGE, P.PORTAL_MANAGE}) == P.KEY_FORBIDDEN
+    assert (
+        frozenset({P.USER_MANAGE, P.APIKEY_MANAGE, P.PORTAL_MANAGE, P.CONFIG_MANAGE, P.AUDIT_READ})
+        == P.KEY_FORBIDDEN
+    )
+
+
+def test_project_cancel_admin_only():
+    assert P.PROJECT_CANCEL == "project:cancel"
+    for role in P.ROLES:
+        assert P.has_permission(role, P.PROJECT_CANCEL) is (role == "admin"), role
 
 
 def test_project_write_admin_and_tech_only():

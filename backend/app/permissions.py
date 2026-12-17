@@ -37,13 +37,14 @@ APIKEY_MANAGE = "apikey:manage"  # create / revoke API keys (admins)
 AUTOMATION_MANAGE = "automation:manage"  # automation rules and outbound webhooks (admins)
 # projects, phases, tasks, dependencies; billing fields need billing:write
 PROJECT_WRITE = "project:write"
+PROJECT_CANCEL = "project:cancel"  # cancel a project (admins)
 CRM_READ = "crm:read"  # leads, opportunities, pipeline, forecast, renewals (every staff role)
 CRM_WRITE = "crm:write"  # create / edit / convert leads and opportunities (admin, tech)
 PROCUREMENT_READ = "procurement:read"  # vendors, purchase orders, inventory, markup rules
 PROCUREMENT_WRITE = "procurement:write"  # edit those, receive stock, deliver to clients
 
 # API keys can never carry these, whatever the owner's role
-KEY_FORBIDDEN = frozenset({USER_MANAGE, APIKEY_MANAGE, PORTAL_MANAGE})
+KEY_FORBIDDEN = frozenset({USER_MANAGE, APIKEY_MANAGE, PORTAL_MANAGE, CONFIG_MANAGE, AUDIT_READ})
 
 ROLES = ("admin", "manager", "tech", "billing", "read_only")
 
@@ -93,6 +94,7 @@ MATRIX: dict[str, frozenset[str]] = {
             APIKEY_MANAGE,
             AUTOMATION_MANAGE,
             PROJECT_WRITE,
+            PROJECT_CANCEL,
             CRM_WRITE,
             PROCUREMENT_WRITE,
         }

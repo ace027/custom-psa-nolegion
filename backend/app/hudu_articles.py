@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.asset_sync import safe_error
 from app.integrations import registry
-from app.models import Integration, IntegrationClientMap, Ticket
+from app.models import Integration, IntegrationClientMap, Organization, Ticket
 from app.schemas import HuduArticleOut, HuduArticlesOut
 
 log = logging.getLogger("psa.hudu")
@@ -52,9 +52,8 @@ def _remember(key: tuple[int, str], value: HuduArticlesOut) -> None:
     _cache[key] = (now, value)
 
 
-def articles_for(db, ticket: Ticket) -> HuduArticlesOut:
-    """`ticket` must come from an RLS-scoped lookup; the cache is only reached after it."""
-    integration = db.scalars(
+def _integration(db) -> Integration | None:
+    return db.scalars(
         select(Integration)
         .where(
             Integration.kind == "hudu",
@@ -63,27 +62,67 @@ def articles_for(db, ticket: Ticket) -> HuduArticlesOut:
         )
         .order_by(Integration.id)
     ).first()
-    if integration is None:
-        return HuduArticlesOut(configured=False, articles=[])
-    query = query_for(ticket.subject)
-    if not query:
-        return HuduArticlesOut(configured=True, articles=[])
-    key = (ticket.id, query)
-    if (hit := _cached(key)) is not None:
-        return hit
-    company = db.scalars(
+
+
+def _company(db, integration: Integration, organization_id: int) -> str | None:
+    return db.scalars(
         select(IntegrationClientMap.external_id).where(
             IntegrationClientMap.integration_id == integration.id,
-            IntegrationClientMap.psa_organization_id == ticket.organization_id,
+            IntegrationClientMap.psa_organization_id == organization_id,
             IntegrationClientMap.ignored.is_(False),
         )
     ).first()
+
+
+def articles_for(db, ticket: Ticket) -> HuduArticlesOut:
+    """`ticket` must come from an RLS-scoped lookup; the cache is only reached after it."""
+    integration = _integration(db)
+    if integration is None:
+        return HuduArticlesOut(configured=False, articles=[])
+    url = integration.base_url
+    query = query_for(ticket.subject)
+    if not query:
+        return HuduArticlesOut(configured=True, articles=[], hudu_url=url)
+    key = (ticket.id, query)
+    if (hit := _cached(key)) is not None:
+        return hit
+    company = _company(db, integration, ticket.organization_id)
     try:
         found = registry.build_adapter(integration).search_articles(query, company)
     except Exception as exc:  # noqa: BLE001 - any Hudu or key failure is shown, never raised
         error = safe_error(exc)
         log.warning("Hudu article search for ticket %s failed: %s", ticket.id, error)
-        return HuduArticlesOut(configured=True, articles=[], error=error)
-    out = HuduArticlesOut(configured=True, articles=[HuduArticleOut(**asdict(a)) for a in found])
+        return HuduArticlesOut(configured=True, articles=[], error=error, hudu_url=url)
+    out = HuduArticlesOut(
+        configured=True, articles=[HuduArticleOut(**asdict(a)) for a in found], hudu_url=url
+    )
+    _remember(key, out)
+    return out
+
+
+def articles_for_org(db, org: Organization) -> HuduArticlesOut:
+    """The client's newest Hudu articles. `org` must come from an RLS-scoped lookup."""
+    integration = _integration(db)
+    if integration is None:
+        return HuduArticlesOut(configured=False, articles=[])
+    url = integration.base_url
+    company = _company(db, integration, org.id)
+    if company is None:
+        return HuduArticlesOut(configured=True, articles=[], hudu_url=url)
+    key = (
+        -org.id,
+        "org",
+    )  # shortcut: negative id keeps the (int, str) cache key apart from tickets
+    if (hit := _cached(key)) is not None:
+        return hit
+    try:
+        found = registry.build_adapter(integration).company_articles(company)
+    except Exception as exc:  # noqa: BLE001 - any Hudu or key failure is shown, never raised
+        error = safe_error(exc)
+        log.warning("Hudu articles for client %s failed: %s", org.id, error)
+        return HuduArticlesOut(configured=True, articles=[], error=error, hudu_url=url)
+    out = HuduArticlesOut(
+        configured=True, articles=[HuduArticleOut(**asdict(a)) for a in found], hudu_url=url
+    )
     _remember(key, out)
     return out

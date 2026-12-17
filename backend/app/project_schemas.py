@@ -117,8 +117,8 @@ class BudgetOut(BaseModel):
     estimate_minutes: int
     actual_minutes: int
     billable_minutes: int
-    cost_at_rates_cents: int
-    billed_cents: int
+    cost_at_rates_cents: int | None  # null without invoice:read
+    billed_cents: int | None
     remaining_cents: int | None  # T&M: max(0, budget - max(logged at rates, billed)); fixed: null
     over_budget: bool
 

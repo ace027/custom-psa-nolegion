@@ -1,14 +1,15 @@
 from fastapi import APIRouter, HTTPException, Query
 
+from app import hudu_articles, services
 from app import permissions as P
 from app import repositories as repo
-from app import services
 from app.deps import Ctx, require
 from app.schemas import (
     ContactIn,
     ContactOut,
     ContactPatch,
     ErrorOut,
+    HuduArticlesOut,
     OrganizationIn,
     OrganizationListOut,
     OrganizationOut,
@@ -84,6 +85,16 @@ def create_organization(body: OrganizationIn, ctx: Ctx = require(P.ORG_WRITE)):
 )
 def get_organization(org_id: int, ctx: Ctx = require(P.ORG_READ)):
     return _org_or_404(ctx, org_id)
+
+
+@router.get(
+    "/organizations/{organization_id}/hudu-articles",
+    response_model=HuduArticlesOut,
+    responses=ERR,
+    summary="Hudu articles for a client (titles and links only; up to 5)",
+)
+def organization_hudu_articles(organization_id: int, ctx: Ctx = require(P.TICKET_READ)):
+    return hudu_articles.articles_for_org(ctx.db, _org_or_404(ctx, organization_id))
 
 
 @router.patch(

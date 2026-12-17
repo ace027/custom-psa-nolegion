@@ -29,6 +29,9 @@ Hudu is documented from its public REST API (`/api/v1/companies`, `/asset_layout
 2. Address by region: `https://app.ninjarmm.com` (US), `https://eu.ninjarmm.com`, `https://ca.ninjarmm.com`, `https://oc.ninjarmm.com`.
 3. In the PSA: Integrations > Connect a vendor > NinjaOne.
 
+## Hudu articles
+Ticket pages (`GET /tickets/{id}/hudu-articles`) and client pages (`GET /organizations/{id}/hudu-articles`, `ticket:read`) show article titles and links only, never content, up to 5, cached for 5 minutes. The client list is the mapped company's newest articles. Both answers carry `hudu_url` (the connected Hudu address) whenever Hudu is connected: `configured` is false when it is not, and a client with no Hudu mapping gets `configured: true` and no articles.
+
 ## Connecting Hudu
 1. In Hudu: Admin > API Keys > New. Use a key limited to read access if your plan allows it.
 2. Address is your Hudu URL, for example `https://yourcompany.huducloud.com`.
