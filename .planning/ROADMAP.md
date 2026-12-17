@@ -309,5 +309,5 @@
 | 20 | 10 | 10 | Complete |
 | 21 | 8 | 8 | Complete |
 | 22 | 8 | 8 | Complete |
-| 23 | 11 | 10 | In Progress |
+| 23 | 11 | 11 | Executed |
 | 24 | 1 | 0 | Pending |
