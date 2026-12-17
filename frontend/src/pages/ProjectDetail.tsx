@@ -325,7 +325,7 @@ function BudgetTab({ project: p, canBill, onDone }: { project: Project; canBill:
     <div className="space-y-4">
       {b.over_budget && (
         <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
-          Over budget: work at rates costs {money(b.cost_at_rates_cents)}{cap != null && ` against ${money(cap)}`}. Further time is billed at $0.
+          Over budget: work at rates costs {b.cost_at_rates_cents == null ? "—" : money(b.cost_at_rates_cents)}{cap != null && ` against ${money(cap)}`}. Further time is billed at $0.
         </div>
       )}
       <Card title="Budget vs actual">
@@ -333,8 +333,8 @@ function BudgetTab({ project: p, canBill, onDone }: { project: Project; canBill:
           <StatTile value={hours(b.estimate_minutes)} label="Estimated" />
           <StatTile value={hours(b.actual_minutes)} label="Actual" />
           <StatTile value={hours(b.billable_minutes)} label="Billable" />
-          <StatTile value={money(b.cost_at_rates_cents)} label="Cost at rates" />
-          <StatTile value={money(b.billed_cents)} label="Billed" />
+          <StatTile value={b.cost_at_rates_cents == null ? "—" : money(b.cost_at_rates_cents)} label="Cost at rates" />
+          <StatTile value={b.billed_cents == null ? "—" : money(b.billed_cents)} label="Billed" />
           <StatTile
             value={b.remaining_cents === null ? "—" : `${money(b.remaining_cents)}${b.over_budget ? " (over)" : ""}`}
             label={b.remaining_cents === null ? "Remaining (fixed fee)" : "Remaining"}
