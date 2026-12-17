@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 23 of 13 (executing)
-- **Status**: Phase 23 executing — Plan 23-04 complete
-- **Last Activity**: Plan 23-04 execution (2026-12-17)
+- **Status**: Phase 23 executing — Plan 23-10 failed
+- **Last Activity**: Plan 23-10 execution (2026-12-17)
 
 ## Progress
 ```
@@ -270,3 +270,9 @@ Run `/triad:build` to execute Phase 23: UI review: projects, reports, knowledge 
 - Plan 23-03 (Wave 1): Server: project money and cancel, key permissions, webhook grace, placeholders, me flags, client Hudu articles — Complete
 - Plan 23-04 (Wave 1): Shell: admin URLs and side list, menus, reports tabs, shared settings list, api types — PARTIAL: Admin pages, side list, menus M1-M4, ReportsTabs, SettingsList and the api.ts types are done. The six listed test files pass (127 tests). `npm run typecheck` fails in ProjectDetail.tsx (23-03's file) 
 - Plan 23-04 (Wave 1): Shell: admin URLs and side list, menus, reports tabs, shared settings list, api types — Complete
+- Plan 23-05 (Wave 2): Projects list, project detail, board and budget — PARTIAL: The Projects list, project detail and Budget tab are rebuilt to the agreed lines, and `Projects.test.tsx` passes (19 tests). `npm run typecheck` still exits non-zero, but none of the errors are in my 
+- Plan 23-06 (Wave 2): Report pages, report schedules and audit log (A2) — PARTIAL: The five report pages, Report schedules and the Audit log are on the A2 layout. The three listed test files and typecheck pass. Two older tests in files I may not edit now fail, and I could not see th
+- Plan 23-07 (Wave 2): Users, API keys, webhooks and automation — PARTIAL: Users, API keys, Webhooks, Automation and permissionLabels.ts are rebuilt on the kit (PageHeader, Panel, DataTable, ConfirmInline, StatusBadge, SaveStatus, Toast). Typecheck passes and the 4 planned t
+- Plan 23-08 (Wave 2): Integrations, setup, profile and Hudu articles — PARTIAL: All three tasks are done and the 5 test files pass (38 tests). `npm run typecheck` still exits non-zero, but only on files owned by the parallel plans 23-05 to 23-07. The errors are in `ProjectDetail.
+- Plan 23-09 (Wave 2): Settings: Tickets, Scheduling and General — PARTIAL: Tickets, Scheduling and General settings are rebuilt per the plan, and typecheck passes. The three vitest files named in the plan could not run here, and 5 tests in SettingsSplit.test.tsx (not in my f
+- Plan 23-10 (Wave 2): Settings: Mail and calendar, Billing, Portal, Sales — PARTIAL: Mail and calendar, Billing, Portal and Sales settings are rebuilt per the plan. Typecheck passes, and the 6 listed test files pass (81 tests). Two things need a decision. The setup guides can't load f
