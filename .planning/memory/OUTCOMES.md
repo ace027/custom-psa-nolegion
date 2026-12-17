@@ -357,3 +357,4 @@ verification: 4/4 passed
 | O-264 | 2026-12-17 | dev | 24 | 24-02 | design-ui-designer | design | partial | 3 | ui-review-client-portal, design | Findings and proposals for the client portal: Complete with Warnings |
 | O-265 | 2026-12-17 | dev | 24 | 24-00 | testing-qa-verification-specialist | quality-review | success | 2 | review, testing | Phase 24 review PASSED in 1 cycle(s), 0 finding(s) |
 | O-266 | 2026-12-17 | dev | 24 | 24-00 | engineering-backend-architect | quality-review | success | 3 | review, engineering | Phase 24 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-267 | 2026-12-17 | dev | 24 | 24-03 | engineering-backend-architect | implementation | failed | 5 | ui-review-client-portal, engineering | Server: client status labels, staff first names, support contact, portal time zone, invoice payments: BLOCKED |

@@ -1,0 +1,17 @@
+wave: A
+phase: 24
+status: failed
+timestamp: "2026-12-17T03:10:02Z"
+service_groups:
+  mixed:
+    status: partial
+    plans: [24-01, 24-03]
+    files: []
+  default:
+    status: failed
+    plans: [24-02]
+    files: []
+  frontend:
+    status: failed
+    plans: [24-04, 24-05, 24-06, 24-07]
+    files: []
