@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 24 of 13 (executing)
-- **Status**: Phase 24 executing — Plan 24-04 failed
+- **Status**: Phase 24 executing — Plan 24-04 complete
 - **Last Activity**: Plan 24-04 execution (2026-12-17)
 
 ## Progress
 ```
-[###################.] 96% — 104/108 plans complete
+[###################.] 97% — 105/108 plans complete
 ```
 
 ## Recent Decisions
@@ -291,3 +291,4 @@ Run `/triad:build` to execute Phase 24: UI review: client portal
 - Plan 24-03 (Wave 1): Server: client status labels, staff first names, support contact, portal time zone, invoice payments — BLOCKED: I need approval to edit `backend/app/portal_schemas.py` and `backend/tests/test_portal_sso.py`, or an alternative. The retry message does not authorize those edits. Once you approve, I will run all th
 - Plan 24-03 (Wave 1): Server: client status labels, staff first names, support contact, portal time zone, invoice payments — Complete
 - Plan 24-04 (Wave 2): Portal shell, sign-in, my details, appointments, downloads and dates — PARTIAL: Portal split into page files, new PortalShell, sign-in, My details, Appointments, portalFormat and DownloadButton are built. The api.ts types and the Settings support fields are done. The three plan t
+- Plan 24-04 (Wave 2): Portal shell, sign-in, my details, appointments, downloads and dates — Complete
