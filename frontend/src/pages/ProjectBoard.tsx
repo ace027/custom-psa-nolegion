@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Project, ProjectTask, TicketStatus, TicketStatusRow, api } from "../api";
+import { fmtDuration } from "../format";
 import { ErrorMsg, inputCls } from "../ui";
 
 // Columns follow the ticket status behavior, so custom status names still land in the right column.
@@ -51,6 +52,7 @@ export default function ProjectBoard({ project, canWrite }: { project: Project; 
                     <Link className="font-medium text-blue-700 hover:underline" to={`/tickets/${t.ticket_id}`}>#{t.ticket_number}</Link> {t.title}
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                       <span>{t.assignee_name ?? "Unassigned"}</span>
+                      <span>{fmtDuration(t.actual_minutes)} / {fmtDuration(t.estimate_minutes)}</span>
                       {t.due_date && <span>Due {t.due_date}</span>}
                       {t.blocked && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Blocked</span>}
                     </div>
