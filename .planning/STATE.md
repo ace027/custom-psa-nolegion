@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 23 of 13 (planned)
-- **Status**: Phase 23 planned -- 11 plans across 3 waves
-- **Last Activity**: Phase 23 planning (2026-12-17)
+- **Phase**: 23 of 13 (executing)
+- **Status**: Phase 23 executing — Plan 23-04 failed
+- **Last Activity**: Plan 23-04 execution (2026-12-17)
 
 ## Progress
 ```
-[###################.] 98% — 92/93 plans complete
+[##################..] 91% — 93/102 plans complete
 ```
 
 ## Recent Decisions
@@ -267,3 +267,5 @@ Run `/triad:build` to execute Phase 23: UI review: projects, reports, knowledge 
 (build started 2026-12-16)
 - Plan 23-01 (Wave 1): Capture groups for projects, reports, knowledge and admin — Complete
 - Plan 23-02 (Wave 2): Findings and proposals for projects, reports, knowledge and admin — Complete with Warnings
+- Plan 23-03 (Wave 1): Server: project money and cancel, key permissions, webhook grace, placeholders, me flags, client Hudu articles — Complete
+- Plan 23-04 (Wave 1): Shell: admin URLs and side list, menus, reports tabs, shared settings list, api types — PARTIAL: Admin pages, side list, menus M1-M4, ReportsTabs, SettingsList and the api.ts types are done. The six listed test files pass (127 tests). `npm run typecheck` fails in ProjectDetail.tsx (23-03's file) 
