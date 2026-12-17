@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 24 of 13 (executing)
-- **Status**: Phase 24 executing — Plan 24-06 failed
+- **Status**: Phase 24 executing — Plan 24-06 complete
 - **Last Activity**: Plan 24-06 execution (2026-12-17)
 
 ## Progress
 ```
-[###################.] 98% — 106/108 plans complete
+[###################.] 99% — 107/108 plans complete
 ```
 
 ## Recent Decisions
@@ -294,3 +294,4 @@ Run `/triad:build` to execute Phase 24: UI review: client portal
 - Plan 24-04 (Wave 2): Portal shell, sign-in, my details, appointments, downloads and dates — Complete
 - Plan 24-05 (Wave 3): Portal tickets and ticket detail — Complete
 - Plan 24-06 (Wave 3): Portal invoices, invoice detail and devices — PARTIAL: Invoices, Invoice detail and Devices are rebuilt to the agreed design. Typecheck passes, and 28 of 29 tests pass. The one failure is "has no upload input on a closed ticket", which is the ticket page 
+- Plan 24-06 (Wave 3): Portal invoices, invoice detail and devices — Complete
