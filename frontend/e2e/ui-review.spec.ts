@@ -138,6 +138,8 @@ test.describe("ui review capture", () => {
       const token = execFileSync("python", ["-m", "app.dev_portal_link", group.portal.email, ...(group.portal.devices ? ["--devices"] : [])], {
         cwd: process.env.E2E_BACKEND_DIR, env, encoding: "utf8",
       }).trim();
+      // The public captures end at the phone width, where sections are a select, not a nav.
+      await page.setViewportSize({ width: WIDTHS[0], height: HEIGHT[WIDTHS[0]] });
       await page.goto(`/portal/verify#token=${token}`);
       await expect(page.getByRole("navigation", { name: "Portal sections" }).getByRole("link", { name: "Tickets" })).toBeVisible();
     } else {

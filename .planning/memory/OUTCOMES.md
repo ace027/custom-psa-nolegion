@@ -364,3 +364,5 @@ verification: 4/4 passed
 | O-271 | 2026-12-17 | dev | 24 | 24-05 | engineering-frontend-developer | implementation | success | 2 | ui-review-client-portal, engineering | Portal tickets and ticket detail: Complete |
 | O-272 | 2026-12-17 | dev | 24 | 24-06 | engineering-frontend-developer | implementation | failed | 5 | ui-review-client-portal, engineering | Portal invoices, invoice detail and devices: Partial |
 | O-273 | 2026-12-17 | dev | 24 | 24-06 | engineering-frontend-developer | implementation | success | 2 | ui-review-client-portal, engineering | Portal invoices, invoice detail and devices: Complete |
+| O-274 | 2026-12-17 | dev | 24 | 24-07 | engineering-frontend-developer | implementation | failed | 5 | ui-review-client-portal, engineering | Full suites and portal recapture: Partial |
+| O-275 | 2026-12-17 | dev | 24 | 24-07 | engineering-frontend-developer | implementation | success | 2 | ui-review-client-portal, engineering | Full suites and portal recapture: Complete |
