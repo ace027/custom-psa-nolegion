@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ToastProvider } from "./components/Toast";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
-const STAFF = ["org:read", "ticket:read", "project:write", "billing:read", "billing:write"];
+const NO_CANCEL = ["org:read", "ticket:read", "project:write", "billing:read", "billing:write", "invoice:read"];
+const STAFF = [...NO_CANCEL, "project:cancel"];
 const TECH = ["org:read", "ticket:read", "project:write"];
 const READ_ONLY = ["org:read", "ticket:read"];
 const me = (role: string, permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "Una", role, permissions });
@@ -47,7 +49,7 @@ function go(path: string, role: string, perms: string[], h: Record<string, () =>
     return Promise.resolve(handlers[key]?.() ?? new Response("{}", { status: 404 }));
   }));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></ToastProvider></QueryClientProvider>);
 }
 const called = (prefix: string, part = "") => calls.some((c) => c.startsWith(prefix) && c.includes(part));
 beforeEach(() => { calls = []; });
@@ -63,14 +65,38 @@ describe("projects list", () => {
       "/api/v1/projects/2/budget": json(budget({ remaining_cents: null, over_budget: true })),
     });
     const row = (await screen.findByRole("link", { name: "Office move" })).closest("tr")!;
-    expect(await within(row).findByText("5.0 h")).toBeInTheDocument();
-    expect(within(row).getAllByText("$1,000.00")).toHaveLength(2); // budget, remaining
+    expect(await within(row).findByText("5h 00m")).toBeInTheDocument();
+    expect(await within(row).findAllByText("$1,000.00")).toHaveLength(2); // budget, remaining
+    expect(await within(row).findByRole("progressbar", { name: "Used" })).toBeInTheDocument();
+    expect(within(row).getByText("75%")).toBeInTheDocument();
+    expect(within(row).getByText("Active")).toBeInTheDocument();
     expect(await within(row).findByText("Time & materials")).toBeInTheDocument();
     const row2 = screen.getByRole("link", { name: "Fixed job" }).closest("tr")!;
     expect(within(row2).getByText("$2,500.00")).toBeInTheDocument();
     expect(await within(row2).findByText("Over budget")).toBeInTheDocument();
+    expect(within(row2).queryByRole("progressbar")).toBeNull(); // fixed fee: no Used bar
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
     expect(await screen.findByText("No projects yet.")).toBeInTheDocument();
+  });
+
+  it("keeps the status filter in the URL", async () => {
+    go("/projects?status=draft", "admin", STAFF, { [ORGS]: orgs, "/api/v1/projects?status=draft": json([summary({ status: "draft" })]), "/api/v1/projects/1/budget": json(budget()) });
+    await screen.findByRole("link", { name: "Office move" });
+    expect(screen.getByLabelText("Status")).toHaveValue("draft");
+    expect(screen.getByRole("button", { name: "Reset filters" })).toBeInTheDocument();
+  });
+
+  it("hides money columns from a tech", async () => {
+    const noMoney = budget({ cost_at_rates_cents: null, billed_cents: null, remaining_cents: null });
+    go("/projects", "tech", TECH, {
+      [ORGS]: orgs,
+      "/api/v1/projects": json([summary({ budget_cents: null })]),
+      "/api/v1/projects/1/budget": json(noMoney),
+    });
+    const row = (await screen.findByRole("link", { name: "Office move" })).closest("tr")!;
+    expect(await within(row).findByText("5h 00m")).toBeInTheDocument();
+    for (const h of ["Budget or fee", "Remaining", "Used"]) expect(screen.queryByRole("columnheader", { name: h })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Actual" })).toBeInTheDocument();
   });
 
   it("creates a project with billing fields for someone who can bill", async () => {
@@ -80,7 +106,7 @@ describe("projects list", () => {
       "POST /api/v1/projects": json(project({ tasks: [], phases: [], task_count: 0 }), 201),
       "/api/v1/projects/1": json(project({ tasks: [], phases: [], task_count: 0 })),
     });
-    await screen.findByText("New project");
+    fireEvent.click(await screen.findByRole("button", { name: "New project" }));
     await screen.findAllByRole("option", { name: "Acme" });
     fireEvent.change(screen.getByLabelText("Project client"), { target: { value: "3" } });
     fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "Office move" } });
@@ -94,12 +120,13 @@ describe("projects list", () => {
 
   it("hides billing fields from a tech and the form from read-only users", async () => {
     const view = go("/projects", "tech", TECH, { [ORGS]: orgs, "/api/v1/projects": json([]) });
-    await screen.findByText("New project");
+    fireEvent.click(await screen.findByRole("button", { name: "New project" }));
+    await screen.findByLabelText("Project name");
     expect(screen.queryByLabelText("Billing mode")).toBeNull();
     view.unmount();
     go("/projects", "read_only", READ_ONLY, { [ORGS]: orgs, "/api/v1/projects": json([]) });
     await screen.findByText("No projects yet.");
-    expect(screen.queryByText("New project")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
   });
 });
 
@@ -156,8 +183,63 @@ describe("project detail", () => {
     });
     fireEvent.click(await screen.findByRole("tab", { name: "Budget" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Over budget/);
+    expect(screen.getByRole("progressbar", { name: "Used" })).toBeInTheDocument();
     expect(screen.getByText("$1,300.00", { selector: "div" })).toBeInTheDocument();
     expect(screen.getByText("Remaining").previousSibling).toHaveTextContent("$0.00");
+  });
+
+  it("opens the Budget tab from the URL and shows a tech only the hour tiles", async () => {
+    const noMoney = budget({ cost_at_rates_cents: null, billed_cents: null, remaining_cents: null });
+    go("/projects/1?tab=budget", "tech", TECH, { "/api/v1/projects/1": json(project({ budget: noMoney, budget_cents: null })) });
+    expect(await screen.findByRole("tab", { name: "Budget", selected: true })).toBeInTheDocument();
+    for (const l of ["Estimated", "Actual", "Billable"]) expect(screen.getByText(l)).toBeInTheDocument();
+    for (const l of ["Cost at rates", "Billed", "Remaining"]) expect(screen.queryByText(l)).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("offers one primary action by state", async () => {
+    const view = go("/projects/1", "admin", STAFF, { "/api/v1/projects/1": json(project()), "POST /api/v1/projects/1/status": json(project()) });
+    fireEvent.click(await screen.findByRole("button", { name: "Complete project" }));
+    await waitFor(() => expect(called("POST /api/v1/projects/1/status ", '"completed"')).toBe(true));
+    view.unmount();
+    go("/projects/1", "admin", STAFF, { "/api/v1/projects/1": json(project({ status: "on_hold" })) });
+    expect(await screen.findByRole("button", { name: "Resume" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete project" })).toBeNull();
+  });
+
+  it("hides Cancel without project:cancel and confirms it with it", async () => {
+    const view = go("/projects/1", "manager", NO_CANCEL, { "/api/v1/projects/1": json(project()) });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("menuitem", { name: "Put on hold" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Cancel project" })).toBeNull();
+    view.unmount();
+    go("/projects/1", "admin", STAFF, { "/api/v1/projects/1": json(project()), "POST /api/v1/projects/1/status": json(project()) });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cancel project" }));
+    const group = await screen.findByRole("group", { name: "Confirm" });
+    expect(group).toHaveTextContent("Its 2 tasks stay open.");
+    expect(called("POST /api/v1/projects/1/status")).toBe(false);
+    fireEvent.click(within(group).getByRole("button", { name: "Cancel project" }));
+    await waitFor(() => expect(called("POST /api/v1/projects/1/status ", '"cancelled"')).toBe(true));
+  });
+
+  it("deletes a phase after the undo toast unless undone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const empty = project({ tasks: [], task_count: 0, phases: [{ id: 7, project_id: 1, name: "Build", position: 0, due_date: null, completed_at: null, task_count: 0 }] });
+      go("/projects/1", "admin", STAFF, { "/api/v1/projects/1": json(empty), "DELETE /api/v1/projects/1/phases/7": json({}) });
+      fireEvent.click(await screen.findByRole("button", { name: "Delete phase Build" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await act(async () => { vi.advanceTimersByTime(7000); });
+      expect(called("DELETE")).toBe(false);
+      expect(screen.getByRole("button", { name: "Delete phase Build" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Delete phase Build" }));
+      expect(called("DELETE")).toBe(false);
+      await act(async () => { vi.advanceTimersByTime(7000); });
+      expect(called("DELETE /api/v1/projects/1/phases/7")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("offers Bill fixed fee now until billed, then says it was billed", async () => {
@@ -183,7 +265,7 @@ describe("project detail", () => {
     go("/projects/1", "tech", TECH, { "/api/v1/projects/1": json(draft) });
     await screen.findByRole("heading", { name: "Office move" });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Add task" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add task to Build" })).toBeInTheDocument();
   });
 
   it("read-only users see no write controls", async () => {
