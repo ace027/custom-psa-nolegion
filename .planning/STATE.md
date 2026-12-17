@@ -297,3 +297,10 @@ All phases complete — project review finished!
 - Plan 24-06 (Wave 3): Portal invoices, invoice detail and devices — Complete
 - Plan 24-07 (Wave 4): Full suites and portal recapture — PARTIAL: Typecheck and the full vitest suite now pass (667 of 667). Neither portal capture runs. Both stop at the spec's sign-in check, and the fix is in `frontend/e2e/ui-review.spec.ts`, which is not in my fi
 - Plan 24-07 (Wave 4): Full suites and portal recapture — Complete
+
+## Milestones
+- Milestone 1: Scheduling, dispatch and agreements — Complete (2026-12-17)
+- Milestone 2: Automation, projects, sales and operations — Complete (2026-12-17)
+- Milestone 3: Knowledge, portal and owner verification — Complete (2026-12-17)
+- Milestone 4: Redesign, billing, mail and deployment — Complete (2026-12-17)
+- Milestone 5: Page-by-page UI review — Complete (2026-12-17)

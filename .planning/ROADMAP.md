@@ -283,6 +283,38 @@
 - [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
 **Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
 
+## Milestones
+
+### Milestone 1: Scheduling, dispatch and agreements
+- **Phases**: 1-5
+- **Goal**: Block-hour agreements, technician scheduling, the dispatch board, Outlook sync, client confirmations and on-call.
+- **Status**: Complete
+- **Completed**: 2026-12-17
+
+### Milestone 2: Automation, projects, sales and operations
+- **Phases**: 6-12
+- **Goal**: RMM alerts to tickets, automation and API, projects and project billing, CRM and renewals, procurement, reporting and integration readiness.
+- **Status**: Complete
+- **Completed**: 2026-12-17
+
+### Milestone 3: Knowledge, portal and owner verification
+- **Phases**: 13-15
+- **Goal**: Knowledge base, client portal polish and the owner's manual test pass.
+- **Status**: Complete
+- **Completed**: 2026-12-17
+
+### Milestone 4: Redesign, billing, mail and deployment
+- **Phases**: 16-19
+- **Goal**: New navigation and layout, agreement billing and profitability, accounting mail and audit log, Azure deployment and onboarding.
+- **Status**: Complete
+- **Completed**: 2026-12-17
+
+### Milestone 5: Page-by-page UI review
+- **Phases**: 20-24
+- **Goal**: Review every page with the owner, agree the UI and build it: service desk, billing, clients and sales, projects to admin, and the client portal.
+- **Status**: Complete
+- **Completed**: 2026-12-17
+
 ## Progress
 
 | Phase | Plans | Completed | Status |
