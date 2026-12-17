@@ -19,12 +19,3 @@ export function splitAppointments(rows: PortalAppointment[], now: Date = new Dat
   const past = rows.filter((a) => new Date(a.ends_at).getTime() < t).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   return { upcoming, past };
 }
-
-export function dateLabel(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
-}
-
-export function timeRange(startIso: string, endIso: string) {
-  const f = (s: string) => new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return `${f(startIso)} – ${f(endIso)}`;
-}

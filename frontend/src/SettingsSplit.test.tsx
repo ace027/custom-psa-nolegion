@@ -36,7 +36,7 @@ const OLD_HEADINGS = [
 const SETTINGS = {
   timezone: "America/Chicago", business_days: [0, 1, 2, 3, 4], business_start_minute: 480, business_end_minute: 1020, billing_increment_minutes: 15,
   sla_at_risk_percent: 25, portal_enabled: false, auto_ack_enabled: false, auto_ack_subject: "Hi", auto_ack_body: "Body", escalation_email: null,
-  escalation_bump_priority: false, csat_enabled: false, mileage_rate_cents: 67, company_name: null, company_address: null, invoice_footer: null,
+  escalation_bump_priority: false, csat_enabled: false, mileage_rate_cents: 67, company_name: null, company_address: null, invoice_footer: null, support_email: null, support_phone: null,
   renewal_reminder_days: [90, 60, 30], renewal_email: null, appointment_emails_enabled: false,
 };
 
@@ -141,5 +141,14 @@ describe("Settings split", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save business hours" }));
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(JSON.parse(patches[0])).toEqual({ timezone: "America/New_York" }); // each card sends only its changed keys
+  });
+
+  it("saves the support email with the company details", async () => {
+    const patches: string[] = [];
+    go("/admin/settings/general", "admin", patches);
+    fireEvent.change(await screen.findByLabelText("Support email"), { target: { value: "help@msp.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(JSON.parse(patches[0])).toEqual({ support_email: "help@msp.test" });
   });
 });

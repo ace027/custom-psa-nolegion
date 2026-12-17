@@ -119,6 +119,8 @@ function InvoicingCard() {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Company name"><input className={inputCls} value={v.company_name ?? ""} onChange={(e) => setEdit({ ...edit, company_name: e.target.value })} /></Field>
         <Field label="Company address"><textarea className={inputCls} rows={2} value={v.company_address ?? ""} onChange={(e) => setEdit({ ...edit, company_address: e.target.value })} /></Field>
+        <Field label="Support email"><input className={inputCls} type="email" value={v.support_email ?? ""} onChange={(e) => setEdit({ ...edit, support_email: e.target.value })} /></Field>
+        <Field label="Support phone"><input className={inputCls} type="tel" value={v.support_phone ?? ""} onChange={(e) => setEdit({ ...edit, support_phone: e.target.value })} /></Field>
         <div className="sm:col-span-2"><Field label="Invoice footer (payment instructions, thank-you...)"><textarea className={inputCls} rows={2} value={v.invoice_footer ?? ""} onChange={(e) => setEdit({ ...edit, invoice_footer: e.target.value })} /></Field></div>
       </div>
       <ErrorMsg error={save.error} />

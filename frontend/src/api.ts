@@ -386,6 +386,8 @@ export interface AppSettings {
   company_name: string | null;
   company_address: string | null;
   invoice_footer: string | null;
+  support_email: string | null;
+  support_phone: string | null;
   timezone: string;
   business_days: number[];
   business_start_minute: number;
@@ -741,9 +743,16 @@ export interface PortalMe {
   // prefill My details so saving never clears them
   phone?: string | null;
   title?: string | null;
+  timezone: string;
+  support_email: string | null;
+  support_phone: string | null;
 }
 export interface PortalLoginOptions {
   sso: boolean;
+  company_name: string | null;
+  support_email: string | null;
+  support_phone: string | null;
+  link_minutes: number;
 }
 export interface PortalAttachment {
   id: number;
@@ -769,6 +778,7 @@ export interface PortalInvoiceDetail extends PortalInvoice {
   subtotal_cents: number;
   tax_cents: number;
   lines: { description: string; quantity: string; unit_price_cents: number; amount_cents: number; tax_cents: number }[];
+  payments: { received_on: string; amount_cents: number }[];
 }
 export interface PortalTicket {
   id: number;
@@ -779,6 +789,7 @@ export interface PortalTicket {
   created_at: string;
   updated_at: string;
   mine: boolean;
+  requested_by?: string | null;
 }
 export interface PortalTicketDetail extends PortalTicket {
   description: string | null;
