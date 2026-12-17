@@ -111,7 +111,7 @@ describe("profitability by agreement", () => {
   it("requests group=agreement and the CSV link carries it", async () => {
     const rep = { range: {}, rows: [], totals: { revenue_cents: 0, labour_cost_cents: 0, goods_cost_cents: 0, expense_cost_cents: 0, cost_cents: 0, margin_cents: 0, margin_bp: null, minutes_without_cost_rate: 0, charges_without_cost: 0 } };
     const calls = run("/reports/profitability", ["org:read", "billing:read", "report:read"], { "/api/v1/reports/profitability": () => json(rep) });
-    fireEvent.click(await screen.findByLabelText("Agreement"));
+    fireEvent.change(await screen.findByLabelText("Group by"), { target: { value: "agreement" } });
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/reports/profitability" && c.query.includes("group=agreement"))).toBe(true));
     expect(screen.getByRole("link", { name: "Download CSV" }).getAttribute("href")).toContain("group=agreement");
   });

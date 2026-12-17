@@ -95,9 +95,10 @@ describe("report pages", () => {
       "/api/v1/reports/sla": json({ range: { start: "2026-10-01", end: "2026-10-29" }, group: "priority", rows: [{ key: 1, label: "High", n: 10, first_response: clock(), resolution: clock({ met: 0, breached: 0, met_bp: null, p50_minutes: null, p90_minutes: null }) }], totals: { n: 10, first_response: clock(), resolution: clock({ met_bp: null }) } }),
     });
     expect(await screen.findByText("High")).toBeInTheDocument();
-    expect(screen.getAllByText("90.00% (n=10)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("90.0 %").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("of 10").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2h 05m").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("-").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     const href = screen.getByRole("link", { name: "Download CSV" }).getAttribute("href") ?? "";
     expect(href).toMatch(/^\/api\/v1\/reports\/sla\.csv\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}&group=priority$/);
   });
@@ -130,7 +131,8 @@ describe("cost rate", () => {
       "/api/v1/users/2/cost-rate": json({ user_id: 2, cost_rate_cents: 4500 }),
       "PUT /api/v1/users/2/cost-rate": json({ user_id: 2, cost_rate_cents: 9000 }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Cost rate for Tom" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Tom" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Set cost rate" }));
     const input = await screen.findByDisplayValue("45.00");
     fireEvent.change(input, { target: { value: "90.00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save cost rate" }));

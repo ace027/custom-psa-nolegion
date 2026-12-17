@@ -176,7 +176,8 @@ describe("utilisation automation column", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })));
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><UtilisationReport /></MemoryRouter></QueryClientProvider>);
     const th = await screen.findByRole("columnheader", { name: "Automation" });
-    expect(th).toHaveAttribute("title", "Not counted in utilisation %");
+    expect(th).toBeInTheDocument();
+    expect(screen.getByText(/Automation time is not counted in utilisation/)).toBeInTheDocument();
     expect((await screen.findAllByText("1h 30m")).length).toBeGreaterThan(0);
     vi.unstubAllGlobals();
   });

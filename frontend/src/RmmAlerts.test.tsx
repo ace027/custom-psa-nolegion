@@ -40,14 +40,18 @@ function go(path: string, h: Record<string, () => Response>) {
 beforeEach(() => { calls = []; });
 afterEach(() => vi.unstubAllGlobals());
 
+// The alerts card sits under the NinjaOne card and opens with Manage.
+const manage = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Manage" }))[0]); // NinjaOne is listed first
+
 const ALERTS_OPEN = "/api/v1/integrations/1/alerts?state=open";
 
 describe("RMM alerts card", () => {
   it("renders only for ninjaone, with defaults for an empty config", async () => {
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ(), integ({ id: 2, kind: "hudu", name: "Hudu" })]),
       [ALERTS_OPEN]: json([]),
     });
+    await manage();
     expect(await screen.findByText("Alerts to tickets")).toBeInTheDocument();
     expect(screen.getAllByText("Alerts to tickets")).toHaveLength(1);
     expect((screen.getByLabelText("Create tickets from alerts") as HTMLInputElement).checked).toBe(false);
@@ -59,11 +63,12 @@ describe("RMM alerts card", () => {
   });
 
   it("saves the merged config", async () => {
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ({ config: { keep: "me" } })]),
       [ALERTS_OPEN]: json([]),
       "PATCH /api/v1/integrations/1": json(integ()),
     });
+    await manage();
     fireEvent.click(await screen.findByLabelText("Create tickets from alerts"));
     fireEvent.change(screen.getByLabelText("Minimum severity"), { target: { value: "CRITICAL" } });
     fireEvent.change(screen.getByLabelText("When an alert clears"), { target: { value: "note_only" } });
@@ -75,24 +80,27 @@ describe("RMM alerts card", () => {
   });
 
   it("shows a server 409 inline", async () => {
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ()]),
       [ALERTS_OPEN]: json([]),
       "PATCH /api/v1/integrations/1": json({ detail: "alert_poll_minutes must be 1-60" }, 409),
     });
+    await manage();
     fireEvent.click(await screen.findByRole("button", { name: "Save alert settings" }));
     expect(await screen.findByText("alert_poll_minutes must be 1-60")).toBeInTheDocument();
   });
 
   it("Check now is disabled while alerts are off and queues a poll when on", async () => {
-    const { unmount } = go("/integrations", { "/api/v1/integrations": json([integ()]), [ALERTS_OPEN]: json([]) });
+    const { unmount } = go("/admin/integrations", { "/api/v1/integrations": json([integ()]), [ALERTS_OPEN]: json([]) });
+    await manage();
     expect(await screen.findByRole("button", { name: "Check now" })).toBeDisabled();
     unmount();
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ({ config: { alerts_enabled: true }, alerts_requested: true, alerts_last_error: "NinjaOne sign-in failed" })]),
       [ALERTS_OPEN]: json([]),
       "POST /api/v1/integrations/1/alerts/poll": json(integ(), 202),
     });
+    await manage();
     const btn = await screen.findByRole("button", { name: "Check now" });
     expect(btn).toBeEnabled();
     expect(screen.getByText("Check queued")).toBeInTheDocument();
@@ -103,19 +111,21 @@ describe("RMM alerts card", () => {
 
   it("shows a deferred or suspicious warning from the last poll", async () => {
     const warning = "3 new alert(s) deferred to the next poll (limit 25 per poll)";
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ({ config: { alerts_enabled: true }, alerts_last_error: warning })]),
       [ALERTS_OPEN]: json([]),
     });
+    await manage();
     expect(await screen.findByText(warning)).toBeInTheDocument();
   });
 
   it("lists alerts with a ticket link and switches the filter", async () => {
-    go("/integrations", {
+    go("/admin/integrations", {
       "/api/v1/integrations": json([integ()]),
       [ALERTS_OPEN]: json([alertRow()]),
       "/api/v1/integrations/1/alerts?state=cleared": json([alertRow({ id: 6, state: "cleared", cleared_at: "2026-10-03T12:00:00Z", resolution: "resolved", ticket_number: 108, ticket_id: 43 })]),
     });
+    await manage();
     const link = await screen.findByRole("link", { name: "#107" });
     expect(link).toHaveAttribute("href", "/tickets/42");
     expect(screen.getByText("Disk almost full")).toBeInTheDocument();

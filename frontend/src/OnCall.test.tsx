@@ -66,6 +66,7 @@ describe("appointment emails setting", () => {
     expect(sw).not.toBeChecked();
     expect(screen.getByText("Email the ticket contact when a client-visible appointment is booked, moved or cancelled")).toBeInTheDocument();
     fireEvent.click(sw);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on" })); // turning on asks first: clients will be emailed
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ appointment_emails_enabled: true }));
   });
 });
