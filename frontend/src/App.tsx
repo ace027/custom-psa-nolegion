@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
 import { can, useMe } from "./auth";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { useToast } from "./components/Toast";
 import Audit from "./pages/Audit";
 import Agreements from "./pages/billing/Agreements";
 import BillingLayout from "./pages/billing/BillingLayout";
@@ -72,7 +73,7 @@ import Setup from "./pages/admin/Setup";
 import AdminLayout from "./nav/AdminLayout";
 import AllPages from "./nav/AllPages";
 import CommandPalette from "./nav/CommandPalette";
-import { NAV_SECTIONS, canOpen, itemForPath, visibleItems } from "./nav/navConfig";
+import { NAV_SECTIONS, canOpen, itemForPath, settingsPages, visibleItems } from "./nav/navConfig";
 import Rail, { Icon } from "./nav/Rail";
 import { useBookmarks } from "./nav/useBookmarks";
 
@@ -89,7 +90,12 @@ function Layout() {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" }); // drop cached client data
     },
   });
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const showToast = useToast();
+  const kbMoved = !!(state as { kbMoved?: boolean } | null)?.kbMoved;
+  useEffect(() => {
+    if (kbMoved) showToast({ message: "The knowledge base moved to Hudu. Related articles show on each ticket." });
+  }, [kbMoved, showToast]);
   const bookmarks = useBookmarks(me);
   const [allOpen, setAllOpen] = useState(false);
   const allButton = useRef<HTMLButtonElement>(null);
@@ -118,7 +124,8 @@ function Layout() {
   const page = itemForPath(pathname);
   const current = page && canOpen(me, page) ? page : undefined;
   const section = NAV_SECTIONS.find((s) => s.id === current?.section);
-  const listPage = !!current && pathname.replace(/\/$/, "") === current.route;
+  const settingsPage = current?.id === "settings" ? settingsPages(me).find((p) => pathname.startsWith(`/admin/settings/${p.path}`)) : undefined;
+  const listPage = !!current && (settingsPage != null || pathname.replace(/\/$/, "") === current.route);
   const starred = !!current && bookmarks.isBookmarked(current.id);
   if (!me) return null;
   return (
@@ -146,7 +153,7 @@ function Layout() {
           {current && (
             <span className="min-w-0 truncate text-sm text-slate-500">
               <span className="hidden sm:inline">{section?.label} › </span>
-              <b className="font-semibold text-slate-900">{current.label}</b>
+              {settingsPage ? <>{current.label} › <b className="font-semibold text-slate-900">{settingsPage.label}</b></> : <b className="font-semibold text-slate-900">{current.label}</b>}
             </span>
           )}
           {/* Detail pages (a ticket, a client) have nothing of their own to bookmark. */}
@@ -239,6 +246,11 @@ function Layout() {
       </div>
     </div>
   );
+}
+
+/** Old top-level admin URLs: same page under /admin/, query string kept. */
+function KeepSearch({ to }: { to: string }) {
+  return <Navigate to={{ pathname: to, search: useLocation().search }} replace />;
 }
 
 export default function App() {
@@ -339,15 +351,16 @@ function StaffApp() {
           </>
         )}
         <Route path="/warranty" element={can(me, "report:read") ? <WarrantyReport /> : <Navigate to="/" replace />} />
-        <Route path="/api-keys" element={can(me, "apikey:manage") ? <ApiKeys /> : <Navigate to="/" replace />} />
-        <Route path="/webhooks" element={can(me, "automation:manage") ? <Webhooks /> : <Navigate to="/" replace />} />
-        <Route path="/automation" element={can(me, "automation:manage") ? <Automation /> : <Navigate to="/" replace />} />
-        <Route path="/integrations" element={can(me, "integration:manage") ? <Integrations /> : <Navigate to="/" replace />} />
-        <Route path="/setup" element={can(me, "config:manage") && me.role === "admin" ? <Setup /> : <Navigate to="/" replace />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to={visibleItems(me).find((i) => i.section === "admin")?.route ?? "/"} replace />} />
           <Route path="users" element={can(me, "user:manage") ? <Users /> : <Navigate to="/admin" replace />} />
+          <Route path="setup" element={can(me, "config:manage") && me.role === "admin" ? <Setup /> : <Navigate to="/admin" replace />} />
+          <Route path="integrations" element={can(me, "integration:manage") ? <Integrations /> : <Navigate to="/admin" replace />} />
+          <Route path="automation" element={can(me, "automation:manage") ? <Automation /> : <Navigate to="/admin" replace />} />
+          <Route path="webhooks" element={can(me, "automation:manage") ? <Webhooks /> : <Navigate to="/admin" replace />} />
+          <Route path="api-keys" element={can(me, "apikey:manage") ? <ApiKeys /> : <Navigate to="/admin" replace />} />
+          <Route path="audit" element={can(me, "audit:read") ? <Audit /> : <Navigate to="/admin" replace />} />
           <Route
             path="settings"
             element={can(me, "config:manage") || can(me, "service:configure") ? <SettingsLayout /> : <Navigate to="/" replace />}
@@ -369,8 +382,10 @@ function StaffApp() {
         {/* Moved and removed pages */}
         <Route path="/settings" element={<Navigate to="/admin/settings" replace />} />
         <Route path="/users" element={<Navigate to="/admin/users" replace />} />
-        <Route path="/kb/*" element={<Navigate to="/tickets" replace />} />
-        <Route path="/audit" element={can(me, "audit:read") ? <Audit /> : <Navigate to="/" replace />} />
+        <Route path="/kb/*" element={<Navigate to="/tickets" replace state={{ kbMoved: true }} />} />
+        {["integrations", "automation", "webhooks", "api-keys", "audit", "setup"].map((p) => (
+          <Route key={p} path={`/${p}`} element={<KeepSearch to={`/admin/${p}`} />} />
+        ))}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

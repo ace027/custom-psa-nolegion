@@ -9,6 +9,7 @@ import FilePicker from "./FilePicker";
 import FilterBar from "./FilterBar";
 import PageHeader from "./PageHeader";
 import PercentInput, { parseBp } from "./PercentInput";
+import SettingsList from "./SettingsList";
 import SaveStatus from "./SaveStatus";
 import { EmptyState, ErrorState, Skeleton } from "./States";
 import StatusBadge from "./StatusBadge";
@@ -349,5 +350,70 @@ describe("PercentInput", () => {
     rerender(<PercentInput label="Markup" value={1500} onChange={onChange} readOnly />);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("15 %")).toBeInTheDocument();
+  });
+});
+
+describe("SettingsList", () => {
+  type Item = { id: number; name: string; archived?: boolean };
+  const setup = (items: Item[] = [{ id: 1, name: "Support" }, { id: 2, name: "Sales", archived: true }]) => {
+    const fns = { onRename: vi.fn(), onArchive: vi.fn(), onRestore: vi.fn(), onAdd: vi.fn() };
+    render(
+      <ToastProvider>
+        <SettingsList items={items} getName={(i) => i.name} getKey={(i) => i.id} isArchived={(i) => !!i.archived} addLabel="Add queue" {...fns} />
+      </ToastProvider>,
+    );
+    return fns;
+  };
+  const open = (name: string, item: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  };
+
+  it("renames inline with Save, and Cancel leaves the name alone", () => {
+    const f = setup();
+    open("Support", "Rename");
+    fireEvent.change(screen.getByLabelText("Name of Support"), { target: { value: "Helpdesk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(f.onRename).toHaveBeenCalledWith({ id: 1, name: "Support" }, "Helpdesk");
+    open("Support", "Rename");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Name of Support")).toBeNull();
+    expect(f.onRename).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the menu with a button, closes it on Escape", () => {
+    setup();
+    const btn = screen.getByRole("button", { name: "Actions for Support" });
+    expect(btn).toHaveAttribute("aria-haspopup", "menu");
+    fireEvent.click(btn);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Rename" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("archives with an Undo toast that restores", () => {
+    const f = setup();
+    open("Support", "Archive");
+    expect(f.onArchive).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Archived Support");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(f.onRestore).toHaveBeenCalledWith({ id: 1, name: "Support" });
+  });
+
+  it("hides archived rows until Show archived, then offers Restore", () => {
+    const f = setup();
+    expect(screen.queryByText("Sales")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show archived (1)" }));
+    open("Sales", "Restore");
+    expect(f.onRestore).toHaveBeenCalledWith({ id: 2, name: "Sales", archived: true });
+  });
+
+  it("adds from the inline row", () => {
+    const f = setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ Add queue" }));
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Add queue"), { target: { value: " Billing " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(f.onAdd).toHaveBeenCalledWith("Billing");
   });
 });

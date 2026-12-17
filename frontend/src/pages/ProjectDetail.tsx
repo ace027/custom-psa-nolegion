@@ -1,13 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BillingMode, PROJECT_STATUS_LABEL, Project, ProjectInput, ProjectPhase, ProjectStatus, ProjectTask, projectsApi } from "../api";
 import { can, useMe } from "../auth";
+import ConfirmInline from "../components/ConfirmInline";
+import PageHeader from "../components/PageHeader";
+import StatusBadge, { ticketStatusTone } from "../components/StatusBadge";
+import { useToast } from "../components/Toast";
+import useUrlState from "../components/useUrlState";
+import usePhone from "../components/usePhone";
+import { fmtDate, fmtDuration } from "../format";
 import { useLookups } from "../lookups";
 import { money, parseMoney } from "../money";
 import { Button, Card, ErrorMsg, Field, StatTile, inputCls } from "../ui";
+import { DropMenu, MenuItem } from "./crm/Sales";
 import ProjectBoard from "./ProjectBoard";
-import { MODE_LABEL, hours } from "./Projects";
+import { MODE_LABEL, PROJECT_TONE, UsedBar } from "./Projects";
 import { clientRoute } from "../clientScope";
 
 type Tab = "tasks" | "board" | "budget";
@@ -16,26 +24,20 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "board", label: "Board" },
   { key: "budget", label: "Budget" },
 ];
-// Mirrors the server rules; draft becomes active only through Approve.
-const NEXT: Record<ProjectStatus, { to: ProjectStatus; label: string }[]> = {
-  draft: [{ to: "cancelled", label: "Cancel project" }],
-  active: [
-    { to: "on_hold", label: "Put on hold" },
-    { to: "completed", label: "Complete" },
-    { to: "cancelled", label: "Cancel project" },
-  ],
-  on_hold: [{ to: "active", label: "Resume" }],
-  completed: [],
-  cancelled: [],
-};
+const UNDO_MS = 6000; // matches the toast's own lifetime
+const day = (iso: string) => fmtDate(`${iso}T12:00:00`); // noon avoids a time-zone shift to the day before
 
 export default function ProjectDetail() {
   const id = Number(useParams().id);
   const { data: me } = useMe();
   const canWrite = can(me, "project:write");
   const canBill = can(me, "billing:write");
+  const canCancel = can(me, "project:cancel");
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>("tasks");
+  const [url, setUrl] = useUrlState({ tab: "tasks" });
+  const tab: Tab = TABS.some((t) => t.key === url.tab) ? (url.tab as Tab) : "tasks";
+  const setTab = (t: Tab) => setUrl({ tab: t });
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const q = useQuery({ queryKey: ["project", id], queryFn: () => projectsApi.get(id) });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["project", id] });
@@ -51,33 +53,56 @@ export default function ProjectDetail() {
   if (!p) return <ErrorMsg error={q.error ?? "Not found"} />;
   const closed = p.status === "completed" || p.status === "cancelled";
   const writable = canWrite && !closed;
+  const menu: MenuItem[] = [];
+  if (writable && p.status === "active") menu.push({ label: "Put on hold", onSelect: () => status.mutate("on_hold") });
+  if (writable && canCancel && (p.status === "draft" || p.status === "active")) menu.push({ label: "Cancel project", onSelect: () => setConfirmCancel(true) });
+  const openTasks = p.task_count - p.done_count;
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-sm"><Link className="text-blue-700 hover:underline" to="/projects">Projects</Link> / <Link className="text-blue-700 hover:underline" to={clientRoute(p.organization_id)}>{p.organization_name}</Link></p>
-        <h1 className="text-2xl font-bold tracking-tight">{p.name}</h1>
-        <p className="text-sm text-slate-600">
-          {PROJECT_STATUS_LABEL[p.status]}
-          {p.billing_mode && ` · ${MODE_LABEL[p.billing_mode]}`}
-          {` · ${p.done_count}/${p.task_count} tasks done`}
-          {p.start_date && ` · starts ${p.start_date}`}
-          {p.due_date && ` · due ${p.due_date}`}
-        </p>
-        {p.description && <p className="mt-1 whitespace-pre-wrap text-sm">{p.description}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {writable && NEXT[p.status].map((n) => (
-          <Button key={n.to} aria-label={n.to === "cancelled" ? `Cancel project ${p.name}` : undefined} variant={n.to === "cancelled" ? "danger" : "secondary"} disabled={status.isPending} onClick={() => { if (n.to !== "cancelled" || window.confirm(`Cancel project "${p.name}"? A cancelled project cannot be reopened.`)) status.mutate(n.to); }}>{n.label}</Button>
-        ))}
-        {canBill && p.status === "draft" && <Button disabled={approve.isPending} onClick={() => approve.mutate()}>Approve</Button>}
-        {p.billing_mode === "fixed_fee" && p.approved_at && (
-          p.fixed_fee_billed ? (
-            <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">Fixed fee billed</span>
-          ) : (
-            canBill && !closed && <Button disabled={bill.isPending} onClick={() => bill.mutate()}>Bill fixed fee now</Button>
-          )
-        )}
-      </div>
+      <PageHeader
+        breadcrumb={<Link className="text-blue-700 hover:underline" to="/projects">← Projects</Link>}
+        title={p.name}
+        subtitle={
+          <>
+            <Link className="text-blue-700 hover:underline" to={clientRoute(p.organization_id)}>{p.organization_name}</Link>
+            {" · "}<StatusBadge tone={PROJECT_TONE[p.status]}>{PROJECT_STATUS_LABEL[p.status]}</StatusBadge>
+            {p.billing_mode && ` · ${MODE_LABEL[p.billing_mode]}`}
+            {` · ${p.done_count}/${p.task_count} tasks done`}
+          </>
+        }
+        actions={
+          <>
+            {writable && p.status === "active" && <Button disabled={status.isPending} onClick={() => status.mutate("completed")}>Complete project</Button>}
+            {writable && p.status === "on_hold" && <Button disabled={status.isPending} onClick={() => status.mutate("active")}>Resume</Button>}
+            {canBill && p.status === "draft" && <Button disabled={approve.isPending} onClick={() => approve.mutate()}>Approve</Button>}
+            {p.billing_mode === "fixed_fee" && p.approved_at && (
+              p.fixed_fee_billed ? (
+                <StatusBadge tone="success">Fixed fee billed</StatusBadge>
+              ) : (
+                canBill && !closed && <Button disabled={bill.isPending} onClick={() => bill.mutate()}>Bill fixed fee now</Button>
+              )
+            )}
+            {menu.length > 0 && <DropMenu ariaLabel="More actions" items={menu}>⋯</DropMenu>}
+          </>
+        }
+      />
+      {(p.description || p.start_date || p.due_date) && (
+        <div className="text-sm">
+          {p.description && <p className="whitespace-pre-wrap">{p.description}</p>}
+          {(p.start_date || p.due_date) && (
+            <p className="text-slate-600">{[p.start_date && `Starts ${day(p.start_date)}`, p.due_date && `Due ${day(p.due_date)}`].filter(Boolean).join(" · ")}</p>
+          )}
+        </div>
+      )}
+      {confirmCancel && (
+        <ConfirmInline
+          danger
+          prompt={`Cancel ${p.name}? A cancelled project cannot be reopened. Its ${openTasks} ${openTasks === 1 ? "task stays" : "tasks stay"} open.`}
+          confirmLabel="Cancel project"
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={() => { setConfirmCancel(false); status.mutate("cancelled"); }}
+        />
+      )}
       <ErrorMsg error={status.error ?? approve.error ?? bill.error} />
       <div role="tablist" aria-label="Project sections" className="flex gap-1 border-b border-slate-200">
         {TABS.map((t, i) => (
@@ -129,45 +154,70 @@ interface TaskValues {
 const blankTask: TaskValues = { title: "", phase: "", assignee: "", estimate: "", start: "", due: "", deps: [] };
 
 function TasksTab({ project: p, canWrite, onDone }: { project: Project; canWrite: boolean; onDone: () => void }) {
-  const [adding, setAdding] = useState(false);
+  const toast = useToast();
+  // adding: a phase id, 0 for "no phase", or null; addingPhase opens the phase form under the last phase.
+  const [adding, setAdding] = useState<number | null>(null);
   const [addingPhase, setAddingPhase] = useState(false);
+  const [hidden, setHidden] = useState<number[]>([]);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const empty = p.phases.length === 0 && p.tasks.length === 0;
   const groups: { phase: ProjectPhase | null; tasks: ProjectTask[] }[] = [
-    ...p.phases.map((ph) => ({ phase: ph, tasks: p.tasks.filter((t) => t.phase_id === ph.id) })),
+    ...p.phases.filter((ph) => !hidden.includes(ph.id)).map((ph) => ({ phase: ph, tasks: p.tasks.filter((t) => t.phase_id === ph.id) })),
     { phase: null, tasks: p.tasks.filter((t) => t.phase_id === null || !p.phases.some((ph) => ph.id === t.phase_id)) },
   ].filter((g) => g.phase || g.tasks.length > 0);
+  // The API has no soft delete, so hide the phase, offer Undo, and delete once the toast has gone.
+  const deleteLater = (ph: ProjectPhase) => {
+    setHidden((h) => [...h, ph.id]);
+    const unhide = () => setHidden((h) => h.filter((x) => x !== ph.id));
+    timers.current.set(ph.id, setTimeout(() => {
+      timers.current.delete(ph.id);
+      projectsApi.deletePhase(p.id, ph.id).then(onDone, (e) => { unhide(); toast({ message: e instanceof Error ? e.message : "Could not delete the phase" }); });
+    }, UNDO_MS));
+    toast({ message: `Phase "${ph.name}" deleted`, undo: () => { clearTimeout(timers.current.get(ph.id)); timers.current.delete(ph.id); unhide(); } });
+  };
   return (
     <div className="space-y-4">
-      {canWrite && !empty && (
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setAdding(!adding)}>Add task</Button>
-          <Button variant="secondary" onClick={() => setAddingPhase(!addingPhase)}>Add phase</Button>
-        </div>
-      )}
-      {addingPhase && canWrite && <PhaseForm project={p} onDone={() => { setAddingPhase(false); onDone(); }} />}
-      {adding && canWrite && <Card title="New task"><TaskForm project={p} onDone={() => { setAdding(false); onDone(); }} /></Card>}
-      {empty && !adding && (
+      {empty && adding === null && !addingPhase && (
         <Card title="Tasks">
           <p className="mb-3 text-sm text-slate-500">This project has no phases or tasks yet.</p>
           {canWrite && (
             <div className="flex gap-2">
-              <Button onClick={() => setAdding(true)}>Add task</Button>
+              <Button onClick={() => setAdding(0)}>Add task</Button>
               <Button variant="secondary" onClick={() => setAddingPhase(true)}>Add phase</Button>
             </div>
           )}
         </Card>
       )}
-      {groups.map((g) => (
-        <Card key={g.phase?.id ?? "none"} title={g.phase ? g.phase.name : "No phase"} actions={g.phase ? <PhaseActions project={p} phase={g.phase} canWrite={canWrite} onDone={onDone} /> : undefined}>
-          {g.tasks.length === 0 ? (
-            <p className="text-sm text-slate-500">No tasks in this phase.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100 text-sm">
-              {g.tasks.map((t) => <TaskRow key={t.id} project={p} task={t} canWrite={canWrite} onDone={onDone} />)}
-            </ul>
-          )}
-        </Card>
+      {empty && adding === 0 && canWrite && <Card title="New task"><TaskForm project={p} onDone={() => { setAdding(null); onDone(); }} /></Card>}
+      {groups.map((g) => {
+        const key = g.phase?.id ?? 0;
+        return (
+          <Card key={key} title={g.phase ? g.phase.name : "No phase"} actions={g.phase ? <PhaseActions project={p} phase={g.phase} canWrite={canWrite} onDone={onDone} onDelete={() => deleteLater(g.phase!)} /> : undefined}>
+            {g.tasks.length === 0 ? (
+              <p className="text-sm text-slate-500">No tasks in this phase.</p>
+            ) : (
+              <ul className="space-y-2 text-sm sm:space-y-0 sm:divide-y sm:divide-slate-100">
+                {g.tasks.map((t) => <TaskRow key={t.id} project={p} task={t} canWrite={canWrite} onDone={onDone} />)}
+              </ul>
+            )}
+            {canWrite && (
+              <div className="mt-2">
+                {adding === key && !empty ? (
+                  <TaskForm project={p} phaseId={key || undefined} onDone={() => { setAdding(null); onDone(); }} />
+                ) : (
+                  <button type="button" className="text-sm text-blue-700 hover:underline" aria-label={`Add task to ${g.phase ? g.phase.name : "no phase"}`} onClick={() => setAdding(key)}>Add task</button>
+                )}
+              </div>
+            )}
+          </Card>
+        );
+      })}
+      {canWrite && !empty && (addingPhase ? (
+        <PhaseForm project={p} onDone={() => { setAddingPhase(false); onDone(); }} />
+      ) : (
+        <button type="button" className="text-sm text-blue-700 hover:underline" onClick={() => setAddingPhase(true)}>Add phase</button>
       ))}
+      {empty && addingPhase && canWrite && <PhaseForm project={p} onDone={() => { setAddingPhase(false); onDone(); }} />}
     </div>
   );
 }
@@ -188,21 +238,20 @@ function PhaseForm({ project, onDone }: { project: Project; onDone: () => void }
   );
 }
 
-function PhaseActions({ project, phase, canWrite, onDone }: { project: Project; phase: ProjectPhase; canWrite: boolean; onDone: () => void }) {
+function PhaseActions({ project, phase, canWrite, onDone, onDelete }: { project: Project; phase: ProjectPhase; canWrite: boolean; onDone: () => void; onDelete: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(phase.name);
   const [due, setDue] = useState(phase.due_date ?? "");
   const save = useMutation({ mutationFn: () => projectsApi.updatePhase(project.id, phase.id, { name, due_date: due || null }), onSuccess: () => { setEditing(false); onDone(); } });
   const toggle = useMutation({ mutationFn: () => projectsApi.updatePhase(project.id, phase.id, { completed: !phase.completed_at }), onSuccess: onDone });
-  const del = useMutation({ mutationFn: () => projectsApi.deletePhase(project.id, phase.id), onSuccess: onDone });
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-slate-500">{phase.due_date ? `due ${phase.due_date}` : ""}{phase.completed_at ? " · complete" : ""}</span>
+      <span className="text-slate-500">{phase.due_date ? `due ${day(phase.due_date)}` : ""}{phase.completed_at ? " · complete" : ""}</span>
       {canWrite && (
         <>
           <Button variant="secondary" aria-label={`Edit phase ${phase.name}`} onClick={() => setEditing(!editing)}>Edit phase</Button>
           <Button variant="secondary" aria-label={`${phase.completed_at ? "Reopen" : "Complete"} phase ${phase.name}`} onClick={() => toggle.mutate()}>{phase.completed_at ? "Reopen phase" : "Complete phase"}</Button>
-          {phase.task_count === 0 && <Button variant="danger" aria-label={`Delete phase ${phase.name}`} onClick={() => { if (window.confirm(`Delete phase "${phase.name}"?`)) del.mutate(); }}>Delete phase</Button>}
+          {phase.task_count === 0 && <Button variant="danger" aria-label={`Delete phase ${phase.name}`} onClick={onDelete}>Delete phase</Button>}
         </>
       )}
       {editing && (
@@ -212,27 +261,32 @@ function PhaseActions({ project, phase, canWrite, onDone }: { project: Project; 
           <Button type="submit">Save</Button>
         </form>
       )}
-      <ErrorMsg error={save.error ?? toggle.error ?? del.error} />
+      <ErrorMsg error={save.error ?? toggle.error} />
     </div>
   );
 }
 
 function TaskRow({ project, task: t, canWrite, onDone }: { project: Project; task: ProjectTask; canWrite: boolean; onDone: () => void }) {
   const [editing, setEditing] = useState(false);
+  const phone = usePhone();
   const byId = new Map(project.tasks.map((x) => [x.id, x]));
   return (
-    <li className="py-2">
+    <li className="rounded-lg border border-slate-200 p-3 sm:rounded-none sm:border-0 sm:px-0 sm:py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          <Link className="font-medium text-blue-700 hover:underline" to={`/tickets/${t.ticket_id}`}>#{t.ticket_number}</Link> {t.title}{" "}
-          <span className="text-xs text-slate-500">({t.status_name})</span>
-          {t.blocked && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Blocked</span>}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Link className="font-medium text-blue-700 hover:underline" to={`/tickets/${t.ticket_id}`}>#{t.ticket_number}</Link> {t.title}
+          <StatusBadge tone={ticketStatusTone(t.status)}>{t.status_name}</StatusBadge>
+          {t.blocked && <StatusBadge tone="warning">Blocked</StatusBadge>}
         </span>
         <span className="flex items-center gap-3 text-xs text-slate-600">
           <span>{t.assignee_name ?? "Unassigned"}</span>
-          <span>{hours(t.actual_minutes)} / {hours(t.estimate_minutes)}</span>
-          {t.due_date && <span>Due {t.due_date}</span>}
-          {canWrite && <Button variant="secondary" onClick={() => setEditing(!editing)}>{editing ? "Close" : `Edit #${t.ticket_number}`}</Button>}
+          <span>{fmtDuration(t.actual_minutes)} / {fmtDuration(t.estimate_minutes)}</span>
+          {t.due_date && <span>Due {day(t.due_date)}</span>}
+          {canWrite && (phone ? (
+            <DropMenu ariaLabel={`More for #${t.ticket_number}`} items={[{ label: `Edit #${t.ticket_number}`, onSelect: () => setEditing(true) }]}>⋯</DropMenu>
+          ) : (
+            <Button variant="secondary" onClick={() => setEditing(!editing)}>{editing ? "Close" : `Edit #${t.ticket_number}`}</Button>
+          ))}
         </span>
       </div>
       {t.depends_on.length > 0 && (
@@ -243,7 +297,7 @@ function TaskRow({ project, task: t, canWrite, onDone }: { project: Project; tas
   );
 }
 
-function TaskForm({ project, task, onDone }: { project: Project; task?: ProjectTask; onDone: () => void }) {
+function TaskForm({ project, task, phaseId, onDone }: { project: Project; task?: ProjectTask; phaseId?: number; onDone: () => void }) {
   const lk = useLookups();
   const [v, setV] = useState<TaskValues>(
     task
@@ -256,7 +310,7 @@ function TaskForm({ project, task, onDone }: { project: Project; task?: ProjectT
           due: task.due_date ?? "",
           deps: task.depends_on,
         }
-      : blankTask,
+      : { ...blankTask, phase: phaseId ? String(phaseId) : "" },
   );
   const others = project.tasks.filter((x) => x.id !== task?.id);
   const save = useMutation({
@@ -321,31 +375,41 @@ function TaskForm({ project, task, onDone }: { project: Project; task?: ProjectT
 function BudgetTab({ project: p, canBill, onDone }: { project: Project; canBill: boolean; onDone: () => void }) {
   const b = p.budget;
   const cap = p.billing_mode === "fixed_fee" ? p.fixed_fee_cents : p.budget_cents;
+  const showMoney = b.cost_at_rates_cents !== null; // null for people without invoice:read
   return (
     <div className="space-y-4">
-      {b.over_budget && (
+      {showMoney && b.over_budget && (
         <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
-          Over budget: work at rates costs {b.cost_at_rates_cents == null ? "—" : money(b.cost_at_rates_cents)}{cap != null && ` against ${money(cap)}`}. Further time is billed at $0.
+          Over budget: work at rates costs {money(b.cost_at_rates_cents!)}{cap != null && ` against ${money(cap)}`}. Further time is billed at $0.
         </div>
       )}
       <Card title="Budget vs actual">
         <div className="grid gap-3 sm:grid-cols-3">
-          <StatTile value={hours(b.estimate_minutes)} label="Estimated" />
-          <StatTile value={hours(b.actual_minutes)} label="Actual" />
-          <StatTile value={hours(b.billable_minutes)} label="Billable" />
-          <StatTile value={b.cost_at_rates_cents == null ? "—" : money(b.cost_at_rates_cents)} label="Cost at rates" />
-          <StatTile value={b.billed_cents == null ? "—" : money(b.billed_cents)} label="Billed" />
-          <StatTile
-            value={b.remaining_cents === null ? "—" : `${money(b.remaining_cents)}${b.over_budget ? " (over)" : ""}`}
-            label={b.remaining_cents === null ? "Remaining (fixed fee)" : "Remaining"}
-            tone={b.over_budget ? "text-red-700" : ""}
-          />
+          <StatTile value={fmtDuration(b.estimate_minutes)} label="Estimated" />
+          <StatTile value={fmtDuration(b.actual_minutes)} label="Actual" />
+          <StatTile value={fmtDuration(b.billable_minutes)} label="Billable" />
+          {showMoney && (
+            <>
+              <StatTile value={money(b.cost_at_rates_cents!)} label="Cost at rates" />
+              <StatTile value={b.billed_cents == null ? "—" : money(b.billed_cents)} label="Billed" />
+              <StatTile
+                value={b.remaining_cents === null ? "—" : `${money(b.remaining_cents)}${b.over_budget ? " (over)" : ""}`}
+                label={b.remaining_cents === null ? "Remaining (fixed fee)" : "Remaining"}
+                tone={b.over_budget ? "text-red-700" : ""}
+              />
+            </>
+          )}
         </div>
-        <p className="mt-3 text-sm text-slate-600">
-          {p.billing_mode ? MODE_LABEL[p.billing_mode] : "No billing mode set"}
-          {cap != null && ` · ${p.billing_mode === "fixed_fee" ? "fee" : "budget"} ${money(cap)}`}
-          {p.billing_mode && ` · ${p.taxable ? "taxable" : "not taxable"}`}
-        </p>
+        {showMoney && p.billing_mode === "tm" && !!p.budget_cents && (
+          <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">Used <UsedBar cost={b.cost_at_rates_cents!} cap={p.budget_cents} /></div>
+        )}
+        {showMoney && (
+          <p className="mt-3 text-sm text-slate-600">
+            {p.billing_mode ? MODE_LABEL[p.billing_mode] : "No billing mode set"}
+            {cap != null && ` · ${p.billing_mode === "fixed_fee" ? "fee" : "budget"} ${money(cap)}`}
+            {p.billing_mode && ` · ${p.taxable ? "taxable" : "not taxable"}`}
+          </p>
+        )}
       </Card>
       {canBill && p.status === "draft" && <BillingForm project={p} onDone={onDone} />}
     </div>

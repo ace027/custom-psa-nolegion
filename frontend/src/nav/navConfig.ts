@@ -69,6 +69,8 @@ export interface NavItem {
   listedWith?: string;
   keywords: string[];
   icon: IconName;
+  /** Extra check beyond `permission` (Setup needs the admin role and the install's onboarding switch). */
+  enabled?: (me: Me | null | undefined) => boolean;
 }
 
 const INV = "invoice:read";
@@ -88,6 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "expenses", section: "scheduling", label: "My expenses", short: "Expenses", route: "/expenses", permission: "time:write", keywords: ["mileage", "receipts"], icon: "receipt" },
   // Clients & sales
   { id: "organizations", section: "clients", label: "Clients", short: "Clients", route: "/organizations", permission: "org:read", keywords: ["organizations", "customers", "companies", "contacts"], icon: "building" },
+  { id: "warranty", section: "clients", label: "Warranty", short: "Warranty", route: "/warranty", permission: REP, keywords: ["devices", "expiring"], icon: "shield" },
   { id: "pipeline", section: "clients", label: "Pipeline", short: "Pipeline", route: "/crm/pipeline", permission: "crm:read", keywords: ["sales", "crm", "opportunities", "deals"], icon: "trend" },
   { id: "leads", section: "clients", label: "Leads", short: "Leads", route: "/crm/leads", permission: "crm:read", keywords: ["sales", "crm", "prospects"], icon: "trend" },
   { id: "forecast", section: "clients", label: "Forecast", short: "Forecast", route: "/crm/forecast", permission: "crm:read", keywords: ["sales", "crm"], icon: "trend" },
@@ -106,25 +109,22 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "products", section: "finance", label: "Products", short: "Products", route: "/billing/products", permission: "billing:read", listedWith: INV, keywords: ["billing", "catalog", "parts"], icon: "cart" },
   { id: "rates", section: "finance", label: "Rates", short: "Rates", route: "/billing/rates", permission: "billing:read", listedWith: INV, keywords: ["billing", "work types", "prices"], icon: "dollar" },
   { id: "billing-reports", section: "finance", label: "Billing reports", short: "Billing reports", route: "/billing/reports", permission: INV, listedWith: REP, keywords: ["revenue", "exports", "csv"], icon: "chart" },
-  { id: "purchase-orders", section: "finance", label: "Orders and vendors", short: "Orders", route: "/procurement", permission: PROC, keywords: ["procurement", "purchase orders", "po", "vendors", "suppliers"], icon: "cart" },
-  { id: "inventory", section: "finance", label: "Inventory", short: "Inventory", route: "/procurement/inventory", permission: PROC, keywords: ["procurement", "stock"], icon: "cart" },
-  { id: "markup-rules", section: "finance", label: "Markup rules", short: "Markup", route: "/procurement/markup", permission: PROC, keywords: ["procurement", "pricing"], icon: "cart" },
+  { id: "purchase-orders", section: "finance", label: "Procurement", short: "Procurement", route: "/procurement", permission: PROC, keywords: ["orders", "purchase orders", "po", "vendors", "suppliers", "inventory", "stock", "markup", "pricing"], icon: "cart" },
   // Reports
   { id: "sla", section: "reports", label: "SLA report", short: "SLA", route: "/reports/sla", permission: REP, keywords: ["response", "resolution"], icon: "chart" },
   { id: "utilisation", section: "reports", label: "Utilisation report", short: "Utilisation", route: "/reports/utilisation", permission: REP, keywords: ["utilization", "billable", "capacity"], icon: "chart" },
   { id: "aging", section: "reports", label: "Aging report", short: "Aging", route: "/reports/aging", permission: REP, keywords: ["ageing", "overdue", "receivables"], icon: "chart" },
   { id: "profitability", section: "reports", label: "Profitability report", short: "Profitability", route: "/reports/profitability", permission: REP, keywords: ["margin", "profit"], icon: "chart" },
   { id: "report-schedules", section: "reports", label: "Report schedules", short: "Schedules", route: "/reports/schedules", permission: REP, keywords: ["email reports"], icon: "mail" },
-  { id: "warranty", section: "reports", label: "Warranty", short: "Warranty", route: "/warranty", permission: REP, keywords: ["devices", "expiring"], icon: "shield" },
   // Admin
   { id: "users", section: "admin", label: "Users", short: "Users", route: "/admin/users", permission: "user:manage", keywords: ["staff", "team", "roles"], icon: "users" },
-  { id: "setup", section: "admin", label: "Setup", short: "Setup", route: "/setup", permission: "user:manage", keywords: ["azure", "onboarding", "microsoft", "wizard"], icon: "cog" },
+  { id: "setup", section: "admin", label: "Setup", short: "Setup", route: "/admin/setup", permission: "config:manage", enabled: (me) => me?.role === "admin" && !!me.onboarding_enabled, keywords: ["azure", "onboarding", "microsoft", "wizard"], icon: "cog" },
   { id: "settings", section: "admin", label: "Settings", short: "Settings", route: "/admin/settings", permission: ["config:manage", "service:configure"], keywords: ["configuration", "queues", "sla", "mail"], icon: "cog" },
-  { id: "integrations", section: "admin", label: "Integrations", short: "Integrations", route: "/integrations", permission: "integration:manage", keywords: ["connections", "rmm", "hudu"], icon: "plug" },
-  { id: "automation", section: "admin", label: "Automation", short: "Automation", route: "/automation", permission: "automation:manage", keywords: ["rules", "workflows"], icon: "bolt" },
-  { id: "webhooks", section: "admin", label: "Webhooks", short: "Webhooks", route: "/webhooks", permission: "automation:manage", keywords: ["events", "outbound"], icon: "link" },
-  { id: "api-keys", section: "admin", label: "API keys", short: "API keys", route: "/api-keys", permission: "apikey:manage", keywords: ["tokens"], icon: "key" },
-  { id: "audit", section: "admin", label: "Audit log", short: "Audit", route: "/audit", permission: "audit:read", keywords: ["history", "changes"], icon: "list" },
+  { id: "integrations", section: "admin", label: "Integrations", short: "Integrations", route: "/admin/integrations", permission: "integration:manage", keywords: ["connections", "rmm", "hudu"], icon: "plug" },
+  { id: "automation", section: "admin", label: "Automation", short: "Automation", route: "/admin/automation", permission: "automation:manage", keywords: ["rules", "workflows"], icon: "bolt" },
+  { id: "webhooks", section: "admin", label: "Webhooks", short: "Webhooks", route: "/admin/webhooks", permission: "automation:manage", keywords: ["events", "outbound"], icon: "link" },
+  { id: "api-keys", section: "admin", label: "API keys", short: "API keys", route: "/admin/api-keys", permission: "apikey:manage", keywords: ["tokens"], icon: "key" },
+  { id: "audit", section: "admin", label: "Audit log", short: "Audit", route: "/admin/audit", permission: "audit:read", keywords: ["history", "changes"], icon: "list" },
 ];
 
 const BY_ID = new Map(NAV_ITEMS.map((i) => [i.id, i]));
@@ -133,7 +133,7 @@ export const navItem = (id: string) => BY_ID.get(id);
 /** The person may open the page (the header breadcrumb and phone title use this). */
 export function canOpen(me: Me | null | undefined, item: NavItem): boolean {
   const any = typeof item.permission === "string" ? [item.permission] : item.permission;
-  return any.some((p) => can(me, p));
+  return any.some((p) => can(me, p)) && (!item.enabled || item.enabled(me));
 }
 
 /** The page is listed in the rail, All pages and the palette for this person. */

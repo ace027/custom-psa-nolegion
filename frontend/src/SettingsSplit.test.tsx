@@ -16,19 +16,19 @@ const PERMS: Record<string, string[]> = {
 
 // Every card heading the old single Settings page had, and the sub-page that now holds it.
 const PAGES: Record<string, string[]> = {
-  "/admin/settings/mail": ["Mailbox connector", "Outlook calendar sync", "Appointment emails", "Auto-acknowledgement and escalation"],
-  "/admin/settings/general": ["Business hours, SLA and billing", "Invoicing: your company details"],
+  "/admin/settings/mail": ["Mailbox connector", "Outlook calendar sync", "Appointment emails", "Auto-acknowledgement and escalation", "Staff email"],
+  "/admin/settings/general": ["Business hours", "Service levels", "Billing", "Invoicing: your company details"],
   "/admin/settings/tickets": [
     "Queues", "Categories", "Work types", "Priorities and SLA targets (business minutes)", "Ticket statuses", "Ticket types and custom fields", "Canned responses",
   ],
   "/admin/settings/scheduling": ["Holidays"],
-  "/admin/settings/billing": ["Payment reminders and statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
+  "/admin/settings/billing": ["Invoice email", "Payment reminders", "Statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
   "/admin/settings/portal": ["Client portal"],
-  "/admin/settings/sales": ["Sales", "Sales pipeline stages"],
+  "/admin/settings/sales": ["Renewal reminders", "Sales pipeline stages"],
 };
 const OLD_HEADINGS = [
-  "Mailbox connector", "Outlook calendar sync", "Appointment emails", "Invoicing: your company details", "Payment reminders and statements", "Late fees",
-  "Client portal", "Sales", "Sales pipeline stages", "Business hours, SLA and billing", "Ticket statuses", "Ticket types and custom fields", "Holidays",
+  "Mailbox connector", "Staff email", "Outlook calendar sync", "Appointment emails", "Invoicing: your company details", "Invoice email", "Payment reminders", "Statements", "Late fees",
+  "Client portal", "Renewal reminders", "Sales pipeline stages", "Business hours", "Service levels", "Billing", "Ticket statuses", "Ticket types and custom fields", "Holidays",
   "Auto-acknowledgement and escalation", "Queues", "Categories", "Work types", "Internal time categories", "Mileage rate", "Expense categories",
   "Priorities and SLA targets (business minutes)", "Canned responses",
 ];
@@ -94,12 +94,14 @@ describe("Settings split", () => {
 
   it("shows a manager the Tickets and Scheduling settings only", async () => {
     go("/admin/settings", "manager");
-    const sub = await screen.findByRole("navigation", { name: "Settings pages" });
-    expect(within(sub).getAllByRole("link").map((a) => a.textContent)).toEqual(["Tickets", "Scheduling"]);
+    const sub = await screen.findByRole("navigation", { name: "Admin" });
+    const settingsLinks = within(sub).getAllByRole("link").filter((a) => a.getAttribute("href")!.startsWith("/admin/settings/"));
+    expect(settingsLinks.map((a) => a.textContent)).toEqual(["Tickets", "Scheduling"]);
+    expect(screen.queryByRole("navigation", { name: "Settings pages" })).toBeNull(); // the tab row is gone
     for (const page of ["mail", "billing", "portal", "general", "sales"]) {
       cleanup();
       go(`/admin/settings/${page}`, "manager");
-      await screen.findByRole("navigation", { name: "Settings pages" });
+      await screen.findByRole("navigation", { name: "Admin" });
       await act(() => new Promise((r) => setTimeout(r, 0)));
       expect(screen.getByTestId("where")).toHaveTextContent(/^\/admin\/settings$/);
     }
@@ -109,11 +111,25 @@ describe("Settings split", () => {
     expect(screen.queryByRole("heading", { name: "Canned responses" })).toBeNull(); // written under config:manage
   });
 
+  it("flags Mail and Portal on the index when they need attention, and names the sub-page in the breadcrumb", async () => {
+    go("/admin/settings", "admin");
+    const cards = await screen.findAllByRole("listitem");
+    const card = (name: string) => cards.find((c) => within(c).queryByRole("link", { name }) && c.className.includes("rounded-xl"))!;
+    await waitFor(() => expect(within(card("Mail and calendar")).getByText("Not configured")).toBeInTheDocument());
+    expect(within(card("Portal")).getByText("Off")).toBeInTheDocument();
+    expect(within(card("Billing")).queryByText(/Not configured|Off/)).toBeNull();
+    cleanup();
+    go("/admin/settings/tickets", "admin");
+    const header = (await screen.findAllByRole("banner"))[0];
+    expect(within(header).getByText("Tickets", { selector: "b" })).toBeInTheDocument();
+    expect(header).toHaveTextContent("Admin › Settings › Tickets");
+  });
+
   it("gives a role with neither permission no Settings pages", async () => {
     go("/admin/settings", "tech");
     await screen.findByRole("navigation", { name: "Main" });
     await act(() => new Promise((r) => setTimeout(r, 0)));
-    expect(screen.queryByRole("navigation", { name: "Settings pages" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Admin" })).toBeNull();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/dashboard$/);
   });
 
@@ -122,8 +138,8 @@ describe("Settings split", () => {
     go("/admin/settings/general", "admin", patches);
     const zone = await screen.findByLabelText("Time zone");
     fireEvent.change(zone, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save business hours" }));
     await waitFor(() => expect(patches).toHaveLength(1));
-    expect(JSON.parse(patches[0])).toEqual({ ...SETTINGS, timezone: "America/New_York" });
+    expect(JSON.parse(patches[0])).toEqual({ timezone: "America/New_York" }); // each card sends only its changed keys
   });
 });

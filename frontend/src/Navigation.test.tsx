@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { isAssignable } from "./api";
-import { NAV_ITEMS, allRoutes, canOpen } from "./nav/navConfig";
+import { NAV_ITEMS, SETTINGS_PAGES, allRoutes, canOpen } from "./nav/navConfig";
 
 // Role permissions as in backend/app/permissions.py MATRIX (phase 16 split).
 const READ = ["org:read", "user:read", "ticket:read", "billing:read", "quote:read", "schedule:read", "crm:read"];
@@ -23,14 +23,14 @@ const PERMS: Record<string, string[]> = {
 
 const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Clients", "Pipeline", "Leads", "Forecast", "Renewals", "Quotes", "Rate card", "Search"];
 const FINANCE_INVOICES = ["Monthly runs", "Invoices", "Receivables", "Client emails", "Payments", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Billing reports"];
-const PROCUREMENT = ["Orders and vendors", "Inventory", "Markup rules"];
+const PROCUREMENT = ["Procurement"];
 const REPORTS = ["SLA report", "Utilisation report", "Aging report", "Profitability report", "Report schedules", "Warranty"];
 const EXPECTED: Record<string, string[]> = {
   read_only: COMMON,
   tech: [...COMMON, "My timesheet", "My expenses"],
   manager: [...COMMON, "My timesheet", "My expenses", ...FINANCE_INVOICES, ...REPORTS, "Settings", "Audit log"],
   billing: [...COMMON, ...FINANCE_INVOICES, ...PROCUREMENT, ...REPORTS],
-  admin: NAV_ITEMS.map((i) => i.label),
+  admin: NAV_ITEMS.filter((i) => i.id !== "setup").map((i) => i.label), // Setup needs onboarding_enabled
 };
 
 function Where() {
@@ -38,15 +38,15 @@ function Where() {
   return <output data-testid="where">{loc.pathname}</output>;
 }
 
-function go(path: string, role: string) {
+function go(path: string, role: string, extra: Record<string, unknown> = {}, bookmarks: string[] | null = null) {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
       const body =
         url === "/api/v1/auth/me"
-          ? { id: 1, email: "u@example.com", display_name: "Una User", role, permissions: PERMS[role] }
+          ? { id: 1, email: "u@example.com", display_name: "Una User", role, permissions: PERMS[role], ...extra }
           : url === "/api/v1/me/bookmarks"
-            ? { items: null }
+            ? { items: bookmarks }
             : null;
       return Promise.resolve(body ? new Response(JSON.stringify(body)) : new Response("{}", { status: 404 }));
     }),
@@ -118,6 +118,11 @@ describe("routes", () => {
 
   it.each([
     ["/settings", "/admin/settings"],
+    ["/webhooks", "/admin/webhooks"],
+    ["/integrations", "/admin/integrations"],
+    ["/automation", "/admin/automation"],
+    ["/api-keys", "/admin/api-keys"],
+    ["/audit", "/admin/audit"],
     ["/users", "/admin/users"],
     ["/kb", "/tickets"],
     ["/kb/123", "/tickets"],
@@ -135,7 +140,7 @@ describe("routes", () => {
     ["manager", "/admin/users", "/admin/settings"],
     ["manager", "/procurement", "/dashboard"],
     ["manager", "/admin/settings/mail", "/admin/settings"],
-    ["manager", "/api-keys", "/dashboard"],
+    ["manager", "/api-keys", "/admin/settings"], // /admin/api-keys, then the first Admin page they may open
   ])("sends %s from %s to %s", async (role, from, to) => {
     go(from, role);
     await settled();
@@ -145,7 +150,7 @@ describe("routes", () => {
   it("offers a manager only the Tickets settings cards their permissions can write", async () => {
     go("/admin/settings/tickets", "manager");
     expect(await screen.findByRole("heading", { name: "Tickets" })).toBeInTheDocument();
-    expect(screen.getByText("Queues")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Queues" })).toBeInTheDocument();
     expect(screen.queryByText("Canned responses")).toBeNull();
     expect(screen.queryByText("Ticket types and custom fields")).toBeNull();
   });
@@ -160,9 +165,61 @@ describe("routes", () => {
   it("gives Admin pages a sub-nav of the admin pages the role can open", async () => {
     go("/admin/users", "admin");
     const sub = await screen.findByRole("navigation", { name: "Admin" });
-    expect(within(sub).getAllByRole("link").map((a) => a.textContent)).toEqual(
-      NAV_ITEMS.filter((i) => i.section === "admin").map((i) => i.label),
-    );
+    expect(within(sub).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Users", "Settings", ...SETTINGS_PAGES.map((p) => p.label), "Integrations", "Automation", "Webhooks", "API keys", "Audit log",
+    ]);
+  });
+
+  it("indents the Settings pages under Settings in the side list", async () => {
+    go("/admin/settings/tickets", "admin");
+    const sub = await screen.findByRole("navigation", { name: "Admin" });
+    const tickets = within(sub).getByRole("link", { name: "Tickets" });
+    expect(tickets.closest("li")).toHaveClass("ml-4");
+    expect(tickets).toHaveAttribute("aria-current", "page");
+    expect(within(sub).getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the query string when an old admin URL redirects", async () => {
+    go("/webhooks?x=1", "admin");
+    await settled();
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/admin\/webhooks$/);
+  });
+
+  it("lists Setup only for an admin on an install with onboarding on", async () => {
+    const adminSideList = async (extra: Record<string, unknown>) => {
+      const { unmount } = go("/admin/users", "admin", extra);
+      const sub = await screen.findByRole("navigation", { name: "Admin" });
+      const names = within(sub).getAllByRole("link").map((a) => a.textContent);
+      unmount();
+      return names;
+    };
+    expect(await adminSideList({ onboarding_enabled: false })).not.toContain("Setup");
+    expect(await adminSideList({ onboarding_enabled: true })).toContain("Setup");
+  });
+
+  it("hides Setup from All pages when onboarding is off, and shows it when on", async () => {
+    const { unmount } = go("/organizations", "admin", { onboarding_enabled: true });
+    expect(within(await openAllPages()).getByRole("button", { name: "Bookmark Setup" })).toBeInTheDocument();
+    unmount();
+    go("/organizations", "admin", { onboarding_enabled: false });
+    expect(within(await openAllPages()).queryByRole("button", { name: "Bookmark Setup" })).toBeNull();
+  });
+
+  it("drops bookmarks to the retired Inventory and Markup rules pages without an error", async () => {
+    go("/organizations", "billing", {}, ["inventory", "markup-rules", "purchase-orders", "invoices"]);
+    const rail = await screen.findByRole("navigation", { name: "Main" });
+    expect(await within(rail).findByRole("link", { name: /Procurement/ })).toBeInTheDocument();
+    expect(within(rail).queryByRole("link", { name: /Inventory|Markup/ })).toBeNull();
+  });
+
+  it("lists Warranty under Clients & sales, after Clients, and Procurement once under Finance", async () => {
+    go("/organizations", "billing");
+    const panel = await openAllPages();
+    const section = (name: string) => within(panel).getByRole("heading", { name }).parentElement!;
+    const clients = within(section("Clients & sales")).getAllByRole("link").map((a) => a.textContent);
+    expect(clients.slice(0, 2)).toEqual(["Clients", "Warranty"]);
+    expect(within(section("Reports")).queryByRole("link", { name: "Warranty" })).toBeNull();
+    expect(within(section("Finance")).getAllByRole("link", { name: /Procurement|Orders|Inventory|Markup/ })).toHaveLength(1);
   });
 });
 

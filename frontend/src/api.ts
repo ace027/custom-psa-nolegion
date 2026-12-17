@@ -55,15 +55,23 @@ export interface Me {
   notify_assigned: boolean;
   notify_sla: boolean;
   notify_reply: boolean;
+  /** The install runs the Azure setup wizard (ONBOARDING_ENABLED). */
+  onboarding_enabled: boolean;
+  /** The company switch for staff ticket emails (Settings). */
+  staff_emails_enabled: boolean;
 }
 /** Rail bookmarks: ordered nav page ids, or null until the person changes them (role defaults). */
 export interface Bookmarks {
   items: string[] | null;
 }
-export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply"> {
+export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "onboarding_enabled" | "staff_emails_enabled"> {
   is_active: boolean;
   last_login_at: string | null;
   entra_tenant_id: string | null;
+}
+/** A row of the Users list; null when no cost rate is set. */
+export interface UserListItem extends User {
+  cost_rate_cents: number | null;
 }
 export interface Organization {
   id: number;
@@ -1187,8 +1195,9 @@ export interface ProjectBudget {
   estimate_minutes: number;
   actual_minutes: number;
   billable_minutes: number;
-  cost_at_rates_cents: number;
-  billed_cents: number;
+  /** Money fields are null for people without invoice:read. */
+  cost_at_rates_cents: number | null;
+  billed_cents: number | null;
   remaining_cents: number | null;
   over_budget: boolean;
 }
@@ -1710,6 +1719,8 @@ export interface HuduArticle {
 }
 export interface HuduArticles {
   configured: boolean;
+  /** Link to the Hudu search for the ticket's client, when the integration knows its base URL. */
+  hudu_url?: string | null;
   articles: HuduArticle[];
   error: string | null;
 }
