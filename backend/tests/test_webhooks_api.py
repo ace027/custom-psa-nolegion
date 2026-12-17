@@ -276,3 +276,21 @@ def test_rotate_keeps_only_the_previous_secret_for_24_hours(admin, made, owner):
     sigs, ts, raw = _sigs(admin, wid, now + timedelta(hours=26))
     assert sigs == [webhooks.sign(s3, ts, raw)]
     assert '"grace_hours": 24' in audit_rows(owner, "webhook.secret_rotated")[0].d
+
+
+def test_rotate_recovers_a_secret_the_key_cannot_decrypt(admin, made, owner, monkeypatch):
+    from app import crypto, webhooks
+
+    wid = made["endpoint"]["id"]
+    real = crypto.decrypt_credentials
+
+    def lost_key(blob):
+        raise crypto.CredentialsKeyError("lost")
+
+    monkeypatch.setattr(crypto, "decrypt_credentials", lost_key)
+    r = admin.post(f"/api/v1/webhooks/{wid}/rotate-secret")
+    assert r.status_code == 200, r.text
+    new = r.json()["secret"]
+    monkeypatch.setattr(crypto, "decrypt_credentials", real)
+    sigs, ts, raw = _sigs(admin, wid, datetime.now(UTC) + timedelta(hours=1))
+    assert sigs == [webhooks.sign(new, ts, raw)]

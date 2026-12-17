@@ -451,16 +451,17 @@ def update(ctx: Ctx, endpoint_id: int, data: dict) -> WebhookEndpoint:
 
 def rotate_secret(ctx: Ctx, endpoint_id: int) -> tuple[WebhookEndpoint, str]:
     ep = _get(ctx, endpoint_id)
-    old = crypto.decrypt_credentials(ep.secret)["secret"]
+    try:
+        old = crypto.decrypt_credentials(ep.secret)["secret"]
+    except crypto.CredentialsKeyError:  # key lost: rotating is the recovery path, no grace
+        old = None
     secret, _ = _new_secret()
     now = _now()
-    ep.secret = crypto.encrypt_credentials(
-        {
-            "secret": secret,
-            "previous": old,
-            "previous_until": (now + timedelta(hours=GRACE_HOURS)).isoformat(),
-        }
-    )
+    creds = {"secret": secret}
+    if old:
+        creds["previous"] = old
+        creds["previous_until"] = (now + timedelta(hours=GRACE_HOURS)).isoformat()
+    ep.secret = crypto.encrypt_credentials(creds)
     ep.updated_at = now
     ctx.db.flush()
     audit.record(
