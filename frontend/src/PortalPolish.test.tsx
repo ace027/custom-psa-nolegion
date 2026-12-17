@@ -137,10 +137,10 @@ describe("portal attachments", () => {
     expect(await screen.findByText(/Too many uploads, try later/)).toBeInTheDocument();
   });
 
-  it("has no upload input on a closed ticket", async () => {
+  it("still offers the upload input on a closed ticket (a reply reopens it)", async () => {
     portal("/portal/tickets/3", h("closed"));
     await screen.findByRole("button", { name: "screenshot.png" });
-    expect(input()).toBeNull();
+    expect(input()).not.toBeNull();
   });
 });
 
@@ -151,22 +151,35 @@ describe("portal CSV exports", () => {
 
   it("offers tickets export; invoices only for billing contacts", async () => {
     portal("/portal/tickets", tickets);
-    expect(await screen.findByRole("button", { name: /export tickets/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /export invoices/i })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: /download csv/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Invoices" })).toBeNull();
   });
 
-  it("offers the invoices and devices exports", async () => {
+  // The page's CSV export sits in its '⋯' menu (the shell has a 'More' menu too, earlier in the page).
+  const openMenu = async (heading: string) => {
+    await screen.findByRole("heading", { name: heading });
+    fireEvent.click((await screen.findAllByRole("button", { name: "More" })).at(-1)!);
+  };
+
+  it("offers the invoices export in the page menu", async () => {
     portal("/portal/invoices", { "/api/v1/portal/me": json(me({ can_see_billing: true })), "/api/v1/portal/invoices": json([]) });
-    expect(await screen.findByRole("button", { name: /export invoices/i })).toBeInTheDocument();
+    await openMenu("Invoices");
+    expect(await screen.findByRole("menuitem", { name: /export invoices/i })).toBeInTheDocument();
+  });
+
+  it("offers the devices export in the page menu", async () => {
     portal("/portal/devices", { "/api/v1/portal/me": json(me({ can_see_devices: true })), "/api/v1/portal/assets": json(assets) });
-    expect(await screen.findByRole("button", { name: /export devices/i })).toBeInTheDocument();
+    await openMenu("Devices");
+    expect(await screen.findByRole("menuitem", { name: /export devices/i })).toBeInTheDocument();
   });
 
   it("shows an alert and saves nothing when the export returns 401", async () => {
     const create = vi.fn(() => "blob:x");
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
     portal("/portal/tickets", { ...tickets, "/api/v1/portal/export/tickets.csv": json({ detail: "Not signed in" }, 401) });
-    fireEvent.click(await screen.findByRole("button", { name: /export tickets/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /download csv/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("session may have expired");
     expect(screen.getByRole("alert")).toHaveTextContent("Not signed in");
     expect(create).not.toHaveBeenCalled();
@@ -177,7 +190,8 @@ describe("portal CSV exports", () => {
     const revoke = vi.fn();
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
     portal("/portal/tickets", { ...tickets, "/api/v1/portal/export/tickets.csv": csv({ "X-Export-Truncated": "true" }) });
-    fireEvent.click(await screen.findByRole("button", { name: /export tickets/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /download csv/i }));
     expect(await screen.findByRole("status")).toHaveTextContent("Only the first 10,000 rows were exported.");
     expect(create).toHaveBeenCalledOnce();
     expect(revoke).toHaveBeenCalledWith("blob:x");
