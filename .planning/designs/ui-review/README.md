@@ -39,7 +39,7 @@ Page lists for phases 21-24 are indicative. Each is fixed when its phase is plan
 | 21 | Billing and finance | Monthly runs, invoices, receivables, client emails, payments, credit memos, late fees, agreements, products, rates, billing reports (procurement moved to phase 22 (owner 2026-12-14)) | [21-billing.md](21-billing.md), In review |
 | 22 | Clients and sales | Clients, client page, pipeline, leads, forecast, renewals, quotes, rate card, purchase orders, inventory, markup rules, warranty (opportunity, quote, survey and PO detail, and Vendors not captured: no seed data or URL) | [22-clients-sales.md](22-clients-sales.md), Agreed 2026-12-16 (all pages, including detail pages and Vendors) |
 | 23 | Projects, reports, knowledge and admin | Projects, project detail, SLA, utilisation, aging and profitability reports, report schedules, audit log, users, settings (index and seven sub-pages), API keys, webhooks, automation, integrations, setup, profile, Hudu articles (knowledge), menu placement of Procurement and Warranty (API keys and Setup judged from the code: no screenshot) | [23-admin-reports.md](23-admin-reports.md), Agreed 2026-12-16 (follow-up pages agreed too) |
-| 24 | Client portal | Portal sign-in, tickets, devices, invoices | _to come_ |
+| 24 | Client portal | Portal sign-in, tickets, ticket detail, appointments, invoices, invoice detail, devices, my details (as a billing contact and as a limited contact with no Invoices or Devices; invoice detail captured blank, judged from the code) | [24-portal.md](24-portal.md), In review |
 
 ## Cross-page conventions (proposed)
 
@@ -384,3 +384,16 @@ C5 and C6 cover the principles, but not the shape of these lists.
 - **B.** As A, without presets. Trade-off: every period is typed as two dates.
 
 **Agreed (2026-12-16):** A (PageHeader with menu name, period subtitle, Download CSV action; period presets with dates in the URL; DataTable with sticky first column; '95.0 %' with muted n; '—' vs grey $0.00; 'Updating…' on change; Billing reports moves onto it).
+
+## Client portal conventions (proposed)
+
+Phase 24 adds this on top of C1-C9, B1-B6, S1-S3 and A1-A2. It repeats on four portal pages (Tickets, Invoices, Invoice detail, Devices) that no earlier convention covers. As before, it changes no calculation and no permission.
+
+### P1. Downloads
+
+**Today:** the portal offers a file on four pages, each differently. CSV exports ("Export tickets (CSV)", "Export invoices (CSV)", "Export devices (CSV)") use the portal's download helper, which shows a plain-English error inline. "Download account statement" and "Download PDF" are plain links to a file URL, so a failed download leaves the portal and shows the server's raw error. All sit as text links beside the card title and wrap on phones. Nothing shows that a file is on its way after a click.
+
+- **A (Recommended).** One download pattern. A file that is the page's purpose (an invoice PDF, the account statement) is a secondary button in the `PageHeader` actions, with the format in the label ("Download PDF"). CSV exports go in a "⋯" menu on the list. Every download goes through the portal's download helper: the button shows "Preparing…" while it works, and an inline message with "Try again" shows if it fails. Trade-off: the two PDF links move onto the helper, and CSV exports are one tap further away.
+- **B.** Files stay text links in the card header and only the failure handling is shared. Trade-off: smallest change, and headers still wrap at 390 px.
+
+**Agreed:** _To be agreed with the owner._
