@@ -21,6 +21,14 @@
 - [x] Phase 17: Agreement billing and profitability
 - [x] Phase 18: Accounting mail and readable audit log
 - [x] Phase 19: Azure deployment and onboarding wizard
+- [ ] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
+- [ ] Phase 26: Client, site, technician-scope and device sync (3 plans)
+- [ ] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
+- [ ] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
+- [ ] Phase 29: RMM tab: devices and enrollment (3 plans)
+- [ ] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
+- [ ] Phase 31: Remote shell and hardware-key registration (3 plans)
+- [ ] Phase 32: RMM admin pages (2 plans)
 
 ## Phase Details
 
@@ -283,6 +291,97 @@
 - [ ] Every agreed change is built, passes typecheck, tests and build, and passes the ui-debug browser check at both widths
 **Plans**: 01 capture and proposals; build plans are written after the review session from the agreed decisions
 
+### Phase 25: Generalize integrations and connect the custom RMM
+**Goal**: The custom RMM is a second integration kind ('rmm') next to NinjaOne, connected with an Entra app-only token (RMM.Integration role), and no PSA code path assumes NinjaOne is the only RMM.
+**Requirements**: REQ-15
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-backend-architect, engineering-senior-developer, testing-api-tester
+**Success Criteria**:
+- [ ] An admin can add an 'rmm' integration (base URL, Entra app credentials stored Fernet-encrypted) and Test connection succeeds against the RMM's /healthz and an Integration-only read
+- [ ] The hard-coded 'ninjaone' checks (asset_schemas.py kind, asset_sync.py source, rmm_alerts.py polling filter, integration_services.py, billing_repo.py device count, Integrations.tsx) work per integration kind; NinjaOne behaviour is unchanged (existing tests pass)
+- [ ] Tests cover the new kind, credential handling and the generalized paths
+**Plans**: 3
+
+### Phase 26: Client, site, technician-scope and device sync
+**Goal**: The PSA is the source of truth for clients, sites and technician-to-client scoping in the RMM, and RMM devices appear as PSA assets.
+**Requirements**: REQ-16, REQ-17
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-backend-architect, testing-api-tester
+**Success Criteria**:
+- [ ] Creating, editing or archiving a PSA client or site pushes it to the RMM (PUT clients/sites, offboard) and records organizations.rmm_client_id; failures are retried by the worker and shown on the integration
+- [ ] Technician-to-client scoping is pushed to the RMM's Integration-only scoping endpoint (RMM phase 0) whenever assignments change
+- [ ] RMM devices sync into assets with source 'rmm' and external_id, de-duplicated against NinjaOne by serial/hostname per the agreed precedence; retired devices are retired
+- [ ] Tests cover push, retry, scoping and device sync
+**Plans**: 3
+
+### Phase 27: Signed webhook receiver and RMM alerts to tickets
+**Goal**: RMM events reach the PSA through a public, signature-verified webhook endpoint, and RMM alerts open and clear tickets like NinjaOne alerts do.
+**Requirements**: REQ-18
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-backend-architect, engineering-security-engineer
+**Success Criteria**:
+- [ ] A public route verifies Standard Webhooks HMAC-SHA256 signatures with a timestamp window and rejects replays (idempotent on event id); the secret is stored encrypted and supports rotation overlap
+- [ ] Thin events are fetched from the RMM with the app token; alert events open [RMM] tickets (source 'rmm', external_ref) and clear them, firing the existing rmm_alert.opened/cleared rule triggers
+- [ ] Tests cover bad signature, stale timestamp, duplicate delivery, open and clear
+**Plans**: 2
+
+### Phase 28: Technician sign-in to the RMM and backend proxy
+**Goal**: Signed-in technicians act in the RMM on their own authority: the PSA exchanges their token on-behalf-of, caches it encrypted, and proxies RMM calls behind new PSA permissions.
+**Requirements**: REQ-19
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-security-engineer, engineering-backend-architect
+**Success Criteria**:
+- [ ] The staff app requests the RMM API scope; the backend performs the OAuth on-behalf-of (jwt-bearer) exchange and the RMM accepts the resulting token (verified against the RMM's auth rules)
+- [ ] Refresh tokens are stored Fernet-encrypted per user and cleared on sign-out and deactivation; a user with no usable token is sent through consent once
+- [ ] New permissions rmm.view, rmm.act and rmm.admin gate a proxy router; RMM role refusals are passed through as clear errors; the RMM audit shows the real technician
+- [ ] Tests cover the exchange (mocked Entra), cache, permission gating and error mapping
+**Plans**: 3
+
+### Phase 29: RMM tab: devices and enrollment
+**Goal**: A new RMM nav section shows devices and lets technicians manage enrollment, all through the proxy.
+**Requirements**: REQ-20
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-frontend-developer, engineering-backend-architect
+**Success Criteria**:
+- [ ] RMM nav section with a device list filterable by client, site and status, and a device page with inventory, metrics, events, audit, linked asset and open tickets
+- [ ] Enrollment tokens can be created per client/site and revoked; pending agents can be approved or rejected and agents revoked
+- [ ] Pages pass typecheck, unit tests and the ui-debug browser check at 1280 and 390 px
+**Plans**: 3
+
+### Phase 30: Actions, bulk actions, scans and action runs
+**Goal**: Technicians run catalog actions, bulk actions and inventory scans from the device, ticket or asset, and see results there.
+**Requirements**: REQ-21
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-frontend-developer, engineering-backend-architect
+**Success Criteria**:
+- [ ] Run a catalog action on one device and see its run status and result on the device page
+- [ ] Bulk actions show a preview and respect the RMM cap (50); scans can be triggered on demand
+- [ ] Starting from a ticket links the run to the ticket and logs automation time (entry_type automation, non-billable)
+- [ ] Tests and the ui-debug check pass
+**Plans**: 3
+
+### Phase 31: Remote shell and hardware-key registration
+**Goal**: Technicians open a remote shell from the PSA, co-signed with their hardware key on the PSA origin.
+**Requirements**: REQ-22
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-security-engineer, engineering-frontend-developer
+**Success Criteria**:
+- [ ] The PSA origin and agreed RP ID are in the RMM's signed manifest (console_origins, console_rp_id); technicians can register a hardware key from the PSA
+- [ ] Shell grant and open go through the proxy; the browser signs with WebAuthn and connects an xterm terminal to the RMM WebSocket with the single-use ticket; the browser never holds an RMM bearer token
+- [ ] Recordings are reachable from the device page; tests cover the proxy steps and the ui-debug check passes
+**Plans**: 3
+
+### Phase 32: RMM admin pages
+**Goal**: RMM admins manage webhooks and the action catalog from the PSA.
+**Requirements**: REQ-23
+**Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
+**Recommended Agents**: engineering-frontend-developer, engineering-backend-architect
+**Success Criteria**:
+- [ ] Webhook subscriptions can be listed, created, deleted and their secrets rotated; dead letters can be viewed and replayed
+- [ ] The action catalog can be viewed and updated
+- [ ] Only users with PSA rmm.admin and the RMM Admin role can use these pages; tests and the ui-debug check pass
+**Plans**: 2
+
 ## Milestones
 
 ### Milestone 1: Scheduling, dispatch and agreements
@@ -315,6 +414,16 @@
 - **Status**: Archived
 - **Completed**: 2026-12-17
 
+### Milestone 6: RMM sync and alerts
+- **Phases**: 25-27
+- **Goal**: Connect the custom RMM: generalized integrations, client/site/scoping push, devices to assets, signed webhooks and alerts to tickets. Depends on the RMM repo's phase 0 (action-run app read, technician-scoping endpoint, Entra token test).
+- **Status**: Planned
+
+### Milestone 7: Operate the RMM from the PSA
+- **Phases**: 28-32
+- **Goal**: On-behalf-of technician authority and an RMM tab: devices, enrollment, actions, bulk actions, scans, remote shell and admin pages.
+- **Status**: Planned
+
 ## Progress
 
 | Phase | Plans | Completed | Status |
@@ -343,3 +452,11 @@
 | 22 | 8 | 8 | Complete (Archived) |
 | 23 | 11 | 11 | Complete (Archived) |
 | 24 | 7 | 7 | Complete (Archived) |
+| 25 | 3 | 0 | Not started |
+| 26 | 3 | 0 | Not started |
+| 27 | 2 | 0 | Not started |
+| 28 | 3 | 0 | Not started |
+| 29 | 3 | 0 | Not started |
+| 30 | 3 | 0 | Not started |
+| 31 | 3 | 0 | Not started |
+| 32 | 2 | 0 | Not started |

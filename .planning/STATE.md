@@ -1,16 +1,19 @@
 # Project State
 
 ## Current Position
-- **Phase**: 24 of 13 (complete)
-- **Status**: Phase 24 shipped (2026-12-17)
-- **Last Activity**: Phase 24 shipped (2026-12-17)
+- **Phase**: 25 of 32 (not started)
+- **Status**: Milestones 6-7 (RMM integration) added 2026-12-18
+- **Last Activity**: Roadmap extended from the RMM tab design exploration (2026-12-18)
 
 ## Progress
 ```
-[####################] 100% — 108/108 plans complete
+[################....] 108/130 plans complete
 ```
 
 ## Recent Decisions
+- RMM integration follows approach B (design 2026-12-18): backend proxy, on-behalf-of tokens, Milestones 6-7
+- Keep NinjaOne; generalize integrations per kind
+- RMM events by signed webhook; PSA pushes technician scoping; technician refresh tokens stored encrypted
 - Block-hour unused hours expire at month end (no rollover)
 - Keep one tax rate per client
 - No payment processor; portal payments stay manual
@@ -26,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-All phases complete — project review finished!
+RMM repo phase 0 first (custom-rmm), then `/triad:plan 25 --repo psa`
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/

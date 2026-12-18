@@ -29,6 +29,15 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - REQ-12: Knowledge base: internal and client-facing articles, article suggestions on tickets.
 - REQ-13: Portal polish: Entra SSO for portal users, file attachments, contact self-service, CSV data export.
 - REQ-14: Integration readiness: forward-compatible hooks for the future RMM and vCISO suite (UUIDs, external IDs, note author types, automation time, /api/v1 with a committed OpenAPI spec, Entra tenant IDs, white-label branding). The integrations themselves are out of scope.
+- REQ-15: Custom RMM connection: a second RMM integration kind next to NinjaOne, app-only Entra auth, no NinjaOne-only code paths.
+- REQ-16: Client and site sync: the PSA pushes clients, sites and offboarding to the RMM and pushes technician-to-client scoping.
+- REQ-17: Devices to assets: RMM devices sync into PSA assets, de-duplicated with NinjaOne.
+- REQ-18: RMM events: a signed webhook receiver; RMM alerts open and clear tickets.
+- REQ-19: Technician authority: on-behalf-of tokens, encrypted refresh token cache, rmm.view/act/admin permissions, backend proxy to the RMM.
+- REQ-20: RMM tab: device list and device page; enrollment tokens; approve, reject and revoke agents.
+- REQ-21: Actions: catalog actions, bulk actions, scans and action runs linked to tickets and assets.
+- REQ-22: Remote shell from the PSA with hardware-key co-signature and key registration.
+- REQ-23: RMM admin pages: webhooks and catalog.
 
 ### Out of Scope
 - Online card/ACH payments or any payment-processor integration (payments stay recorded by hand)
@@ -37,6 +46,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - vCISO phases 2-5 (blocked on ConnectSecure and Compliance Scorecard details)
 - Outlook inbound sync, Graph change notifications/webhooks, recurring appointments
 - Paid calendar libraries (e.g. FullCalendar Premium)
+- New RMM capabilities in the PSA integration (patching, monitors/policies, script library, script.run); a separate RMM web UI; removing NinjaOne; replacing the RMM's hardware-key co-signature
 
 ## Constraints
 - Stack is fixed: FastAPI + SQLAlchemy + Alembic + PostgreSQL backend, React 19 + Vite + Tailwind 4 + react-query frontend, Docker Compose with Caddy, a separate worker process
@@ -61,6 +71,11 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 | Calendar board uses an MIT library (react-big-calendar after a spike) | Owner chose free/MIT only; FullCalendar resource views are paid. | Pending |
 | Appointments link to tickets only (no SLA or billing effect) | Owner chose link-only integration; can start the existing timer. | Pending |
 | Owner manual testing deferred to a final Phase 15: Verify | Owner asked to batch all manual checks (real tenant, vendors, checklists) at the end instead of between phases; phases record them in .planning/VERIFY.md. | Pending |
+| RMM integration follows approach B from .planning/explorations/2026-12-18-rmm-tab-integration-design.md | PSA backend proxies the RMM with app-only and on-behalf-of tokens; the browser only gets the 60 s shell ticket; delivered as Milestones 6 and 7. | Pending |
+| Keep NinjaOne and generalize integrations | Owner keeps both RMMs; NinjaOne-only code paths become per-kind. | Pending |
+| RMM events arrive by signed webhook | Owner chose a receiver over polling; thin events are fetched with the app token. | Pending |
+| PSA pushes technician-to-client scoping to the RMM | PSA is already the source of truth for clients and sites. | Pending |
+| Technician refresh tokens are stored encrypted | Owner accepted Fernet-encrypted storage so RMM actions work without signing in again. | Pending |
 
 ## Architecture Influences
 Layered FastAPI app: routers -> services.py (business rules, audit) -> repositories.py (Scope-filtered queries) over PostgreSQL with forced RLS. A worker process (app.worker) runs mail, billing, notification and integration jobs and alone talks to Microsoft Graph. React SPA with staff app, client portal and public CSAT shells, gated by permissions. Caddy serves the frontend and proxies /api. See .planning/CODEBASE.md.
