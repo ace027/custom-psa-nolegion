@@ -2,3 +2,6 @@
 # Key Vault Secrets User and Key Vault Secrets Officer in deploy/azure/main.bicep
 4b214e09d98d2b294f16c7c7b03a7c0700e8751e:deploy/azure/main.bicep:generic-api-key:57
 4b214e09d98d2b294f16c7c7b03a7c0700e8751e:deploy/azure/main.bicep:generic-api-key:58
+# Triad codebase map index: keyword lists of test function names (e.g. "keys","test_..."), not secrets
+e2fc90051269ad50526d01b36cccbe0fd576fa07:.planning/codebase/index.jsonl:generic-api-key:590
+e2fc90051269ad50526d01b36cccbe0fd576fa07:.planning/codebase/index.jsonl:generic-api-key:620
