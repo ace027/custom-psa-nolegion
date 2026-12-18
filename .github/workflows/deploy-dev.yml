@@ -1,0 +1,36 @@
+name: Deploy dev
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: [self-hosted, linux, dev-server]
+    env:
+      COMPOSE_PROJECT_NAME: psa-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Check server env file
+        run: test -f /srv/psa/.env || { echo "::error::/srv/psa/.env is missing; see docs/dev-server.md"; exit 1; }
+      - name: Up
+        run: docker compose --env-file /srv/psa/.env up -d --build --remove-orphans --wait
+      - name: Status
+        if: always()
+        run: |
+          docker compose --env-file /srv/psa/.env ps
+          docker image prune -f
+      - name: Summary
+        run: echo "Deployed ${{ github.event.workflow_run.head_sha }} to psa-dev" >> "$GITHUB_STEP_SUMMARY"
