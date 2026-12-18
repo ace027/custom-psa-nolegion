@@ -1,21 +1,21 @@
 # Codebase Map
 
-**Analyzed:** 2026-10-09
-**Generated At:** 2026-10-09T00:59:20Z
+**Analyzed:** 2026-12-18
+**Generated At:** 2026-12-18T05:12:21Z
 **Map Schema Version:** 2.0
-**Analyzed Commit:** a4dbbf3
-**Source File Count:** 237
-**Source Fingerprint:** 071000694970ef22
+**Analyzed Commit:** ebfdfd3
+**Source File Count:** 509
+**Source Fingerprint:** 0e412a624f7b7933
 **Scope:** project-root
 **Root:** /home/user/custom-psa-nolegion
-**Confidence:** MEDIUM: architecture, commands and conventions come from manifests and docs actually read; coverage gaps and module paths beyond those come from the code-computed facts and were not individually verified.
+**Confidence:** MEDIUM
 
 ```yaml
 map_schema_version: "2.0"
-generated_at: "2026-10-09T00:59:20Z"
-analyzed_commit: a4dbbf3
-source_file_count: 237
-source_fingerprint: "071000694970ef22"
+generated_at: "2026-12-18T05:12:21Z"
+analyzed_commit: ebfdfd3
+source_file_count: 509
+source_fingerprint: "0e412a624f7b7933"
 source_fingerprint_kind: content
 scope: project-root
 ```
@@ -33,14 +33,14 @@ scope: project-root
 ## Language Distribution
 | Extension | File Count | % of Codebase |
 |-----------|------------|---------------|
-| .py | 164 | 69% |
-| .tsx | 60 | 25% |
-| .ts | 13 | 5% |
+| .py | 291 | 57% |
+| .tsx | 180 | 35% |
+| .ts | 38 | 7% |
 
 ## Detected Stack
 | Layer | Technology | Evidence |
 |-------|------------|----------|
-| Language | Python | 164 .py files |
+| Language | Python | 291 .py files |
 | Framework | fastapi | import or requirement |
 | Testing | pytest | test_*.py / pytest reference |
 
@@ -48,7 +48,7 @@ scope: project-root
 - **File naming**: snake_case
 - **Module structure**: Monorepo
 - **Config location**: .env files, *.config files
-- **Test approach**: separate test directories (75 test files)
+- **Test approach**: separate test directories (180 test files)
 - **Import style**: relative
 - **Linting/formatting**: none detected
 
@@ -105,11 +105,11 @@ _None detected_
 ### Complexity (largest files)
 | File | Lines | Level |
 |------|-------|-------|
-| `backend/app/schemas.py` | 1634 | HIGH |
-| `backend/app/models.py` | 1242 | HIGH |
-| `backend/app/billing.py` | 999 | HIGH |
-| `frontend/src/api.ts` | 905 | HIGH |
-| `backend/app/notices.py` | 899 | HIGH |
+| `backend/app/schemas.py` | 2120 | HIGH |
+| `backend/app/models.py` | 2089 | HIGH |
+| `frontend/src/api.ts` | 1761 | HIGH |
+| `backend/app/billing.py` | 1486 | HIGH |
+| `backend/app/notices.py` | 905 | HIGH |
 
 ### Git Hotspots (90 days)
 _Skipped: fewer than 10 commits in 90 days, or not a git repository._
@@ -127,30 +127,30 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - Do not touch: applied Alembic revisions; RLS policies without an owner decision. Per CLAUDE.md, money/billing math, auth, quoting rules and security review stay with the main model.
 
 ## Dependency Graph
-**Files analyzed**: 237 | **Internal edges**: 203 | **External deps**: 54
+**Files analyzed**: 509 | **Internal edges**: 1042 | **External deps**: 70
 
 ### Fan-out (most imports)
 | File | Imports |
 |------|---------|
-| `frontend/src/App.tsx` | 37 |
-| `frontend/src/pages/OrgBillingCard.tsx` | 6 |
-| `frontend/src/pages/OrganizationDetail.tsx` | 5 |
-| `frontend/src/pages/TicketDetail.tsx` | 5 |
-| `frontend/src/pages/Tickets.tsx` | 5 |
+| `frontend/src/App.tsx` | 76 |
+| `frontend/src/pages/OrganizationDetail.tsx` | 19 |
+| `frontend/src/pages/billing/Invoices.tsx` | 18 |
+| `frontend/src/pages/procurement/Inventory.tsx` | 17 |
+| `frontend/src/pages/ProjectDetail.tsx` | 16 |
 
 ### Fan-in (most imported)
 | File | Imported by |
 |------|-------------|
-| `frontend/src/api.ts` | 43 |
-| `frontend/src/ui.tsx` | 40 |
-| `frontend/src/auth.tsx` | 26 |
-| `frontend/src/money.ts` | 21 |
-| `frontend/src/App.tsx` | 17 |
+| `frontend/src/api.ts` | 109 |
+| `frontend/src/ui.tsx` | 103 |
+| `frontend/src/auth.tsx` | 55 |
+| `frontend/src/components/PageHeader.tsx` | 54 |
+| `frontend/src/components/States.tsx` | 47 |
 
 ### Key Dependency Chains
 - frontend/src/App.tsx → frontend/src/api.ts → frontend/src/auth.tsx
-- frontend/src/pages/OrgBillingCard.tsx → frontend/src/api.ts → frontend/src/auth.tsx
 - frontend/src/pages/OrganizationDetail.tsx → frontend/src/api.ts → frontend/src/auth.tsx
+- frontend/src/pages/billing/Invoices.tsx → frontend/src/api.ts → frontend/src/auth.tsx
 
 ## Test Coverage Map
 **Test convention**: tests/ or test/ directory
@@ -160,17 +160,23 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 ### Critical Untested Files
 | File | Lines | Fan-in | Risk Score | Risk Level |
 |------|-------|--------|------------|------------|
-| `frontend/src/pages/quotes/QuotesList.tsx` | 124 | 3 | 31.2 | CRITICAL |
-| `frontend/src/pages/TicketDetail.tsx` | 453 | 2 | 24.5 | HIGH |
-| `frontend/src/pages/TicketTable.tsx` | 87 | 2 | 20.9 | HIGH |
-| `frontend/src/pages/TimerBar.tsx` | 48 | 2 | 20.5 | HIGH |
-| `frontend/src/lookups.ts` | 27 | 2 | 20.3 | HIGH |
+| `frontend/src/components/PageHeader.tsx` | 73 | 54 | 540.7 | CRITICAL |
+| `frontend/src/components/DataTable.tsx` | 127 | 35 | 351.3 | CRITICAL |
+| `frontend/src/components/StatusBadge.tsx` | 66 | 35 | 350.7 | CRITICAL |
+| `frontend/src/components/ConfirmInline.tsx` | 64 | 28 | 280.6 | CRITICAL |
+| `frontend/src/clientScope.ts` | 48 | 23 | 230.5 | CRITICAL |
 
 ## API Surface
-**Framework**: fastapi | **Routes detected**: 436 | **Resources**: 62
+**Framework**: fastapi | **Routes detected**: 690 | **Resources**: 98
 
 | Method | Path | File |
 |--------|------|------|
+| GET | `requiredResourceAccess` | `backend/app/onboarding.py` |
+| GET | `signInAudience` | `backend/app/onboarding.py` |
+| GET | `web` | `backend/app/onboarding.py` |
+| GET | `web` | `backend/app/onboarding.py` |
+| POST | `/{key_id}/revoke` | `backend/app/routers/api_keys.py` |
+| POST | `/{key_id}/revoke` | `backend/app/routers/api_keys.py` |
 | GET | `/organizations/{org_id}/assets` | `backend/app/routers/assets.py` |
 | GET | `/assets/{asset_id}` | `backend/app/routers/assets.py` |
 | PUT | `/assets/{asset_id}/overrides/{field}` | `backend/app/routers/assets.py` |
@@ -185,18 +191,18 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | PUT | `/organizations/{org_id}/assets-sharing` | `backend/app/routers/assets.py` |
 | GET | `/reports/warranty` | `backend/app/routers/assets.py` |
 | GET | `/reports/warranty.csv` | `backend/app/routers/assets.py` |
-| GET | `/login` | `backend/app/routers/auth.py` |
-| GET | `/callback` | `backend/app/routers/auth.py` |
-| POST | `/dev-login` | `backend/app/routers/auth.py` |
-| POST | `/logout` | `backend/app/routers/auth.py` |
-| GET | `/me` | `backend/app/routers/auth.py` |
-| PATCH | `/me/notifications` | `backend/app/routers/auth.py` |
-| GET | `/login` | `backend/app/routers/auth.py` |
-| GET | `/callback` | `backend/app/routers/auth.py` |
-| POST | `/dev-login` | `backend/app/routers/auth.py` |
-| POST | `/logout` | `backend/app/routers/auth.py` |
-| GET | `/me` | `backend/app/routers/auth.py` |
-| PATCH | `/me/notifications` | `backend/app/routers/auth.py` |
+| GET | `/rules` | `backend/app/routers/automation.py` |
+| POST | `/rules` | `backend/app/routers/automation.py` |
+| POST | `/rules/test` | `backend/app/routers/automation.py` |
+| PATCH | `/rules/{rule_id}` | `backend/app/routers/automation.py` |
+| POST | `/rules/{rule_id}/archive` | `backend/app/routers/automation.py` |
+| GET | `/rules/{rule_id}/runs` | `backend/app/routers/automation.py` |
+| GET | `/rules` | `backend/app/routers/automation.py` |
+| POST | `/rules` | `backend/app/routers/automation.py` |
+| POST | `/rules/test` | `backend/app/routers/automation.py` |
+| PATCH | `/rules/{rule_id}` | `backend/app/routers/automation.py` |
+| POST | `/rules/{rule_id}/archive` | `backend/app/routers/automation.py` |
+| GET | `/rules/{rule_id}/runs` | `backend/app/routers/automation.py` |
 | GET | `/billing/work-types` | `backend/app/routers/billing.py` |
 | PATCH | `/billing/work-types/{work_type_id}` | `backend/app/routers/billing.py` |
 | GET | `/organizations/{org_id}/billing` | `backend/app/routers/billing.py` |
@@ -205,15 +211,9 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | DELETE | `/organizations/{org_id}/billing/rates/{work_type_id}` | `backend/app/routers/billing.py` |
 | GET | `/products` | `backend/app/routers/billing.py` |
 | POST | `/products` | `backend/app/routers/billing.py` |
-| PATCH | `/products/{product_id}` | `backend/app/routers/billing.py` |
-| POST | `/products/{product_id}/archive` | `backend/app/routers/billing.py` |
-| POST | `/products/{product_id}/unarchive` | `backend/app/routers/billing.py` |
-| GET | `/agreements` | `backend/app/routers/billing.py` |
-| POST | `/agreements` | `backend/app/routers/billing.py` |
-| GET | `/agreements/{agreement_id}` | `backend/app/routers/billing.py` |
 
 ## Config & Environment
-**Config files**: 9 detected | **Env variables**: 23 referenced | **Sensitive vars**: 6
+**Config files**: 9 detected | **Env variables**: 36 referenced | **Sensitive vars**: 7
 
 ### Config Files
 | File |
@@ -232,11 +232,17 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | Variable | Source | Sensitive |
 |----------|--------|-----------|
 | APP_DB_PASSWORD | `.env.example` | yes |
+| AUTOMATION_RUNS_RETENTION_DAYS | `backend/app/worker.py` | no |
+| BOOTSTRAP_ADMIN_EMAIL | `backend/app/bootstrap_admin.py` | no |
 | CHROMIUM_PATH | `frontend/playwright.config.ts` | no |
 | CREDENTIALS_KEY | `backend/tests/conftest.py` | yes |
 | DATABASE_URL | `backend/tests/conftest.py` | no |
 | DEV_LOGIN_ENABLED | `backend/tests/conftest.py` | no |
+| E2E_API_PORT | `frontend/vite.config.ts` | no |
+| E2E_BACKEND_DIR | `frontend/e2e/ui-review.spec.ts` | no |
 | E2E_BASE_URL | `frontend/playwright.config.ts` | no |
+| E2E_DATABASE_URL | `frontend/e2e/ui-review.spec.ts` | no |
+| E2E_MIGRATION_DATABASE_URL | `frontend/e2e/ui-review.spec.ts` | no |
 | ENTRA_CLIENT_ID | `backend/tests/conftest.py` | no |
 | ENTRA_CLIENT_SECRET | `backend/tests/conftest.py` | yes |
 | ENTRA_TENANT_ID | `backend/tests/conftest.py` | no |
@@ -245,18 +251,30 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | GRAPH_CLIENT_ID | `.env.example` | no |
 | GRAPH_CLIENT_SECRET | `.env.example` | yes |
 | GRAPH_TENANT_ID | `.env.example` | no |
+| IDENTITY_ENDPOINT | `backend/app/keyvault.py` | no |
+| IDENTITY_HEADER | `backend/app/keyvault.py` | no |
 | MAIL_MAILBOX | `.env.example` | no |
-| MIGRATION_DATABASE_URL | `backend/tests/conftest.py` | no |
+| MIGRATION_DATABASE_URL | `backend/app/dev_portal_link.py` | no |
 | OWNER_DB_PASSWORD | `.env.example` | yes |
+| PATH | `backend/tests/test_backup_restore.py` | no |
+| PORTAL_ENTRA_CLIENT_ID | `.env.example` | no |
+| PORTAL_ENTRA_CLIENT_SECRET | `.env.example` | yes |
 | PSA_TEST_DB_HOST | `backend/tests/conftest.py` | no |
 | PSA_TEST_DB_NAME | `backend/tests/conftest.py` | no |
 | PSA_TEST_DB_PORT | `backend/tests/conftest.py` | no |
 | PUBLIC_URL | `.env.example` | no |
 | SESSION_SECRET | `backend/tests/conftest.py` | yes |
 | SITE_ADDRESS | `.env.example` | no |
+| UI_REVIEW_GROUP | `frontend/e2e/ui-review.spec.ts` | no |
+| WEBHOOK_DELIVERIES_RETENTION_DAYS | `backend/app/worker.py` | no |
 
 ### Secret Exposure Warnings
-_None detected_
+- MEDIUM: backend/tests/test_keyvault.py has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: backend/tests/test_onboarding.py has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: backend/tests/test_onboarding_auth.py has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: frontend/src/ApiKeys.test.tsx has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: frontend/src/Webhooks.test.tsx has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: frontend/src/pages/RemindersCard.tsx has a long literal assigned to a key/secret/token name (value not shown)
 
 ## Setup / Runbook
 - Backend: `cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`.
@@ -284,7 +302,10 @@ _None detected_
 | Category | Primary Location | Priority | Pattern |
 |----------|------------------|----------|---------|
 | tests | `backend/tests` | explicit | `backend/tests/**` |
+| routes | `docs/api` | explicit | `docs/api/**` |
+| components | `frontend/src/components` | explicit | `frontend/src/components/**` |
 | pages | `backend/app` | explicit | `backend/app/**` |
+| scripts | `scripts` | inferred | `scripts/**` |
 | docs | `docs` | inferred | `docs/**` |
 
 ### Path Enforcement Rules
