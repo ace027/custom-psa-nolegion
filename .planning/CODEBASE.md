@@ -1,19 +1,19 @@
 # Codebase Map
 
 **Analyzed:** 2026-12-18
-**Generated At:** 2026-12-18T05:12:21Z
+**Generated At:** 2026-12-18T05:14:21Z
 **Map Schema Version:** 2.0
-**Analyzed Commit:** ebfdfd3
+**Analyzed Commit:** ed72f79
 **Source File Count:** 509
 **Source Fingerprint:** 0e412a624f7b7933
 **Scope:** project-root
 **Root:** /home/user/custom-psa-nolegion
-**Confidence:** MEDIUM
+**Confidence:** MEDIUM: computed data is current (commit ed72f79), but only 14 files were read to verify; the route table and the untested-component list were wrong and are corrected above.
 
 ```yaml
 map_schema_version: "2.0"
-generated_at: "2026-12-18T05:12:21Z"
-analyzed_commit: ebfdfd3
+generated_at: "2026-12-18T05:14:21Z"
+analyzed_commit: ed72f79
 source_file_count: 509
 source_fingerprint: "0e412a624f7b7933"
 source_fingerprint_kind: content
@@ -21,14 +21,13 @@ scope: project-root
 ```
 
 ## Architecture Overview
-- Monorepo: FastAPI + PostgreSQL + React/Vite, run via Docker Compose (README.md).
-- Backend: `backend/app/main.py` builds the app and mounts routers from `backend/app/routers/` under `/api`. OpenAPI at `/api/docs`.
-- Layering: routers -> `backend/app/services.py` (business rules, audit on every write) -> `backend/app/repositories.py` (all queries, `Scope`-filtered).
-- Security: staff sessions via Entra OIDC; every non-public route needs a permission dependency; PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) on client-owned tables. The API runs as `psa_app` (no BYPASSRLS); `psa_owner` is for migrations and backups only (docs/DEVELOPMENT.md).
-- Middleware in main.py: unsafe methods require `X-Requested-With: psa` (CSRF defense); responses set `Cache-Control: no-store`.
-- Frontend: `frontend/src/App.tsx` splits three shells: public `/csat`, client portal `/portal*`, and the staff app behind `useMe()`. Routes are gated by `can(me, "<perm>")`.
-- Worker container (`python -m app.worker`) polls the mailbox via Microsoft Graph and sends queued email.
-- Proxy: Caddy serves the static frontend and proxies `/api` (`deploy/Caddyfile`).
+- Monorepo: FastAPI backend (`backend/app/main.py`), React/Vite frontend (`frontend/src/`), PostgreSQL, Docker Compose, Caddy (`deploy/Caddyfile`).
+- Backend: 34 router modules in `backend/app/routers/`, all mounted under `/api/v1` (not `/api`) in `main.py`. OpenAPI docs at `/api/v1/docs`.
+- Layering: routers -> `backend/app/services.py` (rules, audit row in same transaction) -> `backend/app/repositories.py` (queries filtered by `Scope` in `backend/app/scope.py`).
+- Security: Entra OIDC sessions; permission dependency per route (`backend/app/permissions.py`, default deny); PostgreSQL RLS as backstop; `psa_app` role is non-BYPASSRLS.
+- Middleware (`main.py`): unsafe methods need `X-Requested-With: psa` unless a `Bearer psa_` key; responses set `Cache-Control: no-store`.
+- Frontend: `main.tsx` wraps QueryClient, Toast, BrowserRouter; `App.tsx` routes the public `/csat`, client portal `/portal*`, and staff app; `can(me, perm)` gates routes (`auth.tsx`).
+- Worker (`python -m app.worker`) handles Graph mail and reminders. Caddy serves static files and proxies `/api/*` to the API.
 
 ## Language Distribution
 | Extension | File Count | % of Codebase |
@@ -64,7 +63,7 @@ scope: project-root
 | Orgs, sites, contacts | routers/organizations.py | backend/app/services.py, backend/app/repositories.py |
 | Users and roles | routers/users.py | backend/app/permissions.py |
 | Ticketing, SLA, notes, time | routers/tickets.py, ticket_config.py, ticket_links.py | frontend/src/pages/TicketDetail.tsx, docs/TICKETS_PLAN.md |
-| Billing runs, invoices, credit memos, late fees, payments | routers/billing.py, invoices.py, credit_memos.py, late_fees.py, payments.py | backend/app/billing.py, backend/app/models.py, docs/BILLING.md, frontend/src/pages/billing/ |
+| Billing, invoices, credit memos, late fees, payments | routers/billing.py, invoices.py, credit_memos.py, late_fees.py, payments.py | backend/app/billing.py, backend/app/models.py, docs/BILLING.md, frontend/src/pages/billing/ |
 | Notices and reminders (Graph mail) | routers/notices.py | backend/app/notices.py, docs/MAIL_SETUP.md |
 | Quoting and surveys | routers/quotes.py | frontend/src/pages/quotes/, docs/QUOTING.md |
 | Integrations and assets | routers/integrations.py, assets.py | docs/INTEGRATIONS.md |
@@ -72,30 +71,38 @@ scope: project-root
 | Client portal | routers/portal.py | frontend/src/portal/, docs/PORTAL.md |
 | CSAT | routers/csat.py | frontend/src/portal/CsatPage.tsx |
 | Reports, audit, search, holidays | routers/reports.py, search.py, holidays.py | frontend/src/pages/Audit.tsx, Search.tsx |
+| Projects, CRM, procurement, scheduling, on-call, automation, API keys, webhooks | routers/projects.py, crm.py, procurement.py, scheduling.py, oncall.py, automation.py, api_keys.py, webhooks.py | frontend/src/pages/crm/, procurement/, ProjectDetail.tsx (not in the computed table) |
 
 ## Module Ownership
 | Module | Responsibility | Suggested agent |
 |---|---|---|
-| backend/app/billing.py, schemas.py money paths | Billing math, invoices, payments | engineering-senior-developer |
-| backend/app/services.py, repositories.py, permissions.py | Business rules, scoping, RBAC | engineering-backend-architect |
-| backend/alembic/versions/ | Migrations 0001-0022 | engineering-backend-architect |
+| backend/app/billing.py, schemas.py money paths | Billing math, invoices, payments | engineering-senior-developer (main model only, per CLAUDE.md) |
+| backend/app/services.py, repositories.py, scope.py, permissions.py | Business rules, scoping, RBAC | engineering-backend-architect |
+| backend/alembic/versions/ | 44 revisions, 0001 to 0044 | engineering-backend-architect (main model for schema decisions) |
 | backend/app/notices.py, worker | Mail, Graph, reminders | engineering-backend-architect |
-| backend/app/auth/, main.py middleware | Sessions, CSRF, OIDC | engineering-security-engineer |
+| backend/app/auth/, main.py middleware | Sessions, CSRF, OIDC | engineering-security-engineer (main model only) |
 | backend/tests/ | Pytest suite | testing-api-tester |
 | frontend/src/api.ts, ui.tsx, auth.tsx, money.ts | Shared client code (high fan-in) | engineering-frontend-developer |
 | frontend/src/pages/quotes/, TicketDetail.tsx, TicketTable.tsx, TimerBar.tsx | UI with weak or no tests | engineering-frontend-developer |
-| deploy/, docker-compose.yml | Compose, Caddy, backup/restore | engineering-infrastructure-devops |
+| deploy/, docker-compose.yml, .github/workflows/ci.yml | Compose, Caddy, backup/restore, CI | engineering-infrastructure-devops |
 | docs/*.md | Plans and setup guides | product-technical-writer |
 
 ## Risk Areas
-- Migrations 0001-0022 are applied in production. Editing one breaks deployed databases; schema changes need a new revision.
-- `FORCE RLS` means `pg_dump` as a non-BYPASSRLS role fails. Do not use `--enable-row-security` (partial dump) (docs/DEVELOPMENT.md).
-- Test suite drops and recreates `public` on `psa_test`. Never point it at real data.
-- `CREDENTIALS_KEY` defaults to empty in docker-compose.yml, so vendor credentials cannot be saved until set.
-- Untested: frontend/src/pages/quotes/QuotesList.tsx (CRITICAL); TicketDetail.tsx, TicketTable.tsx, TimerBar.tsx, lookups.ts (HIGH). No frontend linter.
-- High fan-in: frontend/src/api.ts (43), ui.tsx (40), auth.tsx (26), money.ts (21). Largest: backend/app/schemas.py, models.py, billing.py, notices.py.
-- Billing Playwright spec finalizes the current month's run; needs a freshly seeded DB on rerun.
-- Dev login gated by `DEV_LOGIN_ENABLED`, refused when `ENVIRONMENT=production`.
+- Untested per computed map: frontend/src/pages/quotes/QuotesList.tsx (CRITICAL), frontend/src/clientScope.ts (CRITICAL). No test file names them.
+- Correction: the map's "CRITICAL untested" for PageHeader.tsx, DataTable.tsx, StatusBadge.tsx, ConfirmInline.tsx is a name-matching false positive. They are imported by frontend/src/components/Kit.test.tsx and BillingKit.test.tsx. Their risk is fan-in, not absent tests.
+- Untested per computed map (HIGH): TicketDetail.tsx, TicketTable.tsx, TimerBar.tsx, lookups.ts.
+- High fan-in (computed): api.ts 109, ui.tsx 103, auth.tsx 55, PageHeader.tsx 54, States.tsx 47.
+- Largest files (computed): schemas.py 2120, models.py 2089, api.ts 1761, billing.py 1486, notices.py 905 lines.
+- Git hotspots: no data (skipped in the computed run). TODO/FIXME density: 0.
+- Migrations are applied in production, so editing an existing revision breaks deployed databases; schema changes need a new revision.
+- `FORCE RLS`: pg_dump as a non-BYPASSRLS role fails; do not use `--enable-row-security`.
+- The test suite drops and recreates `public` on `psa_test`; never point it at real data.
+- `CREDENTIALS_KEY` defaults to empty in docker-compose.yml, so vendor credentials cannot be saved until it is set.
+- Billing Playwright spec finalizes the current month's run; it needs a freshly seeded DB on rerun.
+- Dev login is gated by `DEV_LOGIN_ENABLED` and refused when `ENVIRONMENT=production`.
+- The API Surface table (690 routes) is unreliable: it lists non-route strings from backend/app/onboarding.py (e.g. `requiredResourceAccess`, `signInAudience`, `web`) and duplicates. Treat route counts as unverified.
+- The "no package manifest" note in the computed Dependency Risk section is wrong; backend/pyproject.toml and frontend/package.json exist.
+- No frontend linter; CI runs ruff for the backend only.
 
 ## Technical Debt Signals
 **TODO/FIXME/HACK/XXX density**: 0 per source file — LOW
@@ -121,10 +128,13 @@ _None detected_
 No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.toml, go.mod). Dependency risk analysis requires a recognized package ecosystem.
 
 ## Agent Guidance
-- Every route uses `ctx: Ctx = require(P.SOME_PERMISSION)`; add permissions in `backend/app/permissions.py`; every write goes through `services.py` with `audit.record(...)`; client-owned queries go through `repositories.py` with a `Scope`; a new client-owned table needs `organization_id`, an RLS policy and an isolation test.
-- Backend tests go in `backend/tests/` (pytest, real PostgreSQL, never SQLite). `test_zz_api_contract.py` requires every route to have a summary, tag, permission and at least one test call.
-- Frontend unit tests: vitest (`npm test`); e2e: Playwright in `frontend/e2e`.
-- Do not touch: applied Alembic revisions; RLS policies without an owner decision. Per CLAUDE.md, money/billing math, auth, quoting rules and security review stay with the main model.
+- Every route uses `ctx: Ctx = require(P.SOME_PERMISSION)`; add permissions in backend/app/permissions.py.
+- Every write goes through services.py with `audit.record(...)`; client-owned queries go through repositories.py with a `Scope`.
+- A new client-owned table needs `organization_id`, an RLS policy, and an isolation test.
+- Backend tests: backend/tests/ (pytest, real PostgreSQL, never SQLite). test_zz_api_contract.py checks every route has summary, tag, permission and a test call.
+- Frontend unit tests: `frontend/src/**/*.test.tsx` (vitest), e2e in frontend/e2e (Playwright).
+- Do not touch applied Alembic revisions or RLS policies without an owner decision. Money, auth, quoting rules and security review stay with the main model (CLAUDE.md).
+- Secret-exposure warnings in the computed map are literal-match hits (test and config files); values were not read and must not be quoted.
 
 ## Dependency Graph
 **Files analyzed**: 509 | **Internal edges**: 1042 | **External deps**: 70
@@ -277,20 +287,20 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - MEDIUM: frontend/src/pages/RemindersCard.tsx has a long literal assigned to a key/secret/token name (value not shown)
 
 ## Setup / Runbook
-- Backend: `cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`.
-- DB: `alembic upgrade head && python -m app.seed`; API: `uvicorn app.main:app --reload` (:8000).
-- Lint: `ruff check app tests && ruff format app tests`.
-- Tests: `cd backend && pytest` (needs local PostgreSQL `psa_test`).
-- Frontend: `cd frontend && npm ci && npm run dev` (:5173); `npm test`, `npm run build`, `npx playwright test`.
-- Compose: `cp .env.example .env` then `docker compose up -d --build`. Required vars: OWNER_DB_PASSWORD, APP_DB_PASSWORD, PUBLIC_URL, SESSION_SECRET, ENTRA_*. Keep values in `.env`.
+- Backend (backend/pyproject.toml, Python >=3.11, CI uses 3.12): `cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`
+- DB and API: `alembic upgrade head && python -m app.seed`; `uvicorn app.main:app --reload` (port 8000).
+- Backend checks (CI): `ruff check app tests`, `ruff format --check app tests`, `pytest -q` (needs local PostgreSQL 16, `psa_test`), `pip-audit`.
+- Frontend (frontend/package.json; Node version in engines and frontend/.nvmrc): `cd frontend && npm ci && npm run dev` (port 5173).
+- Frontend checks (CI): `npm run typecheck`, `npm test` (vitest), `npm run build`, `npm audit --omit=dev`. E2E: `npx playwright test`.
+- Compose: `cp .env.example .env` then `docker compose up -d --build`. Keep values in `.env`; do not paste them.
 
 ## Pattern Library
-1. Permission-guarded route: routers mounted in `backend/app/main.py` with `prefix="/api"`, guarded by `require(P.*)`.
-2. Audited write: `backend/app/services.py` `create_organization` adds, flushes, then `audit.record(...)` in one transaction.
-3. Scoped query: `backend/app/repositories.py` `list_organizations` uses `scope.apply(stmt, Organization.id)`.
-4. Integrity to 409: `backend/app/services.py` `_flush` maps `IntegrityError` to `Conflict` (HTTP 409 in main.py).
-5. Role-gated frontend routes: `frontend/src/App.tsx` `can(me, "billing:read") && <Route ...>`.
-6. Contract test: `backend/tests/test_zz_api_contract.py` iterates `app.routes`.
+1. Permission-guarded route: `backend/app/routers/billing.py` uses `require(P.*)`, mounted in `backend/app/main.py`.
+2. Audited write: `backend/app/services.py` `create_organization` flushes, then `audit.record(...)`.
+3. Scoped query: `backend/app/repositories.py` `list_organizations` uses `scope.apply(...)`; `backend/app/scope.py` defines `Scope`.
+4. Integrity to 409: `backend/app/services.py` `_flush` maps `IntegrityError` to `Conflict`; `main.py` maps it to HTTP 409.
+5. Role-gated frontend: `frontend/src/App.tsx` and `frontend/src/auth.tsx` `can(me, "perm")`.
+6. Client API wrapper: `frontend/src/api.ts` `api()` prefixes `/api/v1` and sends `X-Requested-With: psa` on every request.
 
 ## Monorepo Structure
 | Package | Path |
