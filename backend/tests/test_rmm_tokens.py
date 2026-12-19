@@ -208,6 +208,38 @@ def test_undecryptable_token_is_deleted(make_user, integration_id, entra, owner)
     assert not _has(uid) and entra["calls"] == []
 
 
+def test_rekey_keeps_tokens_usable_after_old_key_removed_and_skips_corrupt_rows(
+    make_user, integration_id, owner, monkeypatch
+):
+    from cryptography.fernet import Fernet
+
+    from app import rekey
+    from app.config import get_settings
+
+    good = make_user("tech")["id"]
+    bad = make_user("tech", email="tech2@example.com")["id"]
+    _stored(good, integration_id)
+    _stored(bad, integration_id)
+    foreign = Fernet(Fernet.generate_key()).encrypt(b"{}").decode()
+    owner.execute(
+        text("UPDATE user_rmm_tokens SET token_enc = :t WHERE user_id = :u"),
+        {"t": foreign, "u": bad},
+    )
+    owner.commit()
+    old = get_settings().credentials_key
+    new = Fernet.generate_key().decode()
+    monkeypatch.setenv("CREDENTIALS_KEY", f"{new},{old}")
+    get_settings.cache_clear()
+    try:
+        assert rekey.main() == 0
+        monkeypatch.setenv("CREDENTIALS_KEY", new)  # old key removed
+        get_settings.cache_clear()
+        assert _access(good, integration_id) == "at-old"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
 def test_logout_clears_the_token(login, integration_id):
     tech = login("tech")
     _stored(tech.user["id"], integration_id)

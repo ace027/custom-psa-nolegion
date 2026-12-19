@@ -157,19 +157,23 @@ def _map(r: httpx.Response) -> Response:
         raise _consent_required()
     if r.status_code >= 500 or r.status_code < 200 or 300 <= r.status_code < 400:
         raise _err(502, "rmm_unavailable")
-    if not r.content:
-        return Response(status_code=r.status_code)
-    try:
-        data = json.loads(r.content)
-    except ValueError:
-        raise _err(502, "rmm_unavailable") from None
-    if r.status_code == 403:
+    if r.status_code == 403:  # always a role refusal, whatever the body (empty, text or JSON)
+        try:
+            data = json.loads(r.content) if r.content else None
+        except ValueError:
+            data = r.text[:500]
         raise _err(
             403,
             "rmm_forbidden",
             detail="The RMM refused this action for your RMM role",
             rmm=data,
         )
+    if not r.content:
+        return Response(status_code=r.status_code)
+    try:
+        json.loads(r.content)
+    except ValueError:
+        raise _err(502, "rmm_unavailable") from None
     return Response(r.content, status_code=r.status_code, media_type="application/json")
 
 

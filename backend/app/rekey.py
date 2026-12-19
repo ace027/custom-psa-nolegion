@@ -7,6 +7,7 @@ run `python -m app.rekey`, then remove the old key. See docs/INTEGRATIONS.md.
 
 import sys
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 
 from app import crypto
@@ -21,11 +22,20 @@ def main() -> int:
         for i in db.scalars(select(Integration).where(Integration.credentials.is_not(None))):
             i.credentials = crypto.reencrypt(i.credentials)
             n += 1
+        skipped = 0
         for t in db.scalars(select(UserRmmToken)):  # user_rmm_tokens.token_enc
-            t.token_enc = crypto.reencrypt(t.token_enc)
+            try:
+                t.token_enc = crypto.reencrypt(t.token_enc)
+            except InvalidToken:
+                # already unusable (access_token() deletes it and asks the user to reconnect);
+                # one corrupt row must not roll back every other technician's token
+                skipped += 1
+                continue
             n += 1
         db.commit()
     print(f"re-encrypted {n} credential set(s)")
+    if skipped:
+        print(f"skipped {skipped} undecryptable RMM token row(s); those users must reconnect")
     return 0
 
 

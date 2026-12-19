@@ -112,6 +112,15 @@ the real technician (and `via` = the PSA staff app).
    integration-app allowlist, so the RMM accepts tokens issued to the PSA and records `via`.
 5. The RMM integration must be enabled in the PSA with `app_id_uri` in its config.
 
+### Decision: refresh-token flow instead of OBO
+The plan called for an OAuth on-behalf-of (`jwt-bearer`) exchange. It is replaced by a one-time
+consent plus the `refresh_token` grant, so the PSA's sign-in session needs no RMM-audience token.
+Reason: the staff sign-in does not keep an Entra access token for the PSA's API to exchange, and
+the refresh token lets the PSA call the RMM later, from the background. Effects: each technician
+consents once (see below); if Entra refuses the refresh token (`invalid_grant`,
+`interaction_required`) the stored token is deleted and they connect again. This amends the
+original criterion.
+
 ### Connecting (each technician, once)
 - A staff user with `rmm:view` (admin, manager, tech; never billing or read-only, never an API key)
   opens `GET /api/v1/auth/rmm/connect?return_to=/some/page`. Microsoft asks for consent and returns

@@ -227,7 +227,13 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
     from app import rekey
     from app.config import get_settings
 
-    connect(admin)
+    i = connect(admin)
+    uid = owner.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
+    tok = crypto.encrypt_credentials({"refresh_token": "rt-1", "access_token": "at-1"})
+    owner.execute(
+        text("INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) VALUES (:u, :i, :t)"),
+        {"u": uid, "i": i["id"], "t": tok},
+    )
     old = get_settings().credentials_key
     new = Fernet.generate_key().decode()
     monkeypatch.setenv("CREDENTIALS_KEY", f"{new},{old}")
@@ -238,6 +244,9 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
         get_settings.cache_clear()
         stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
         assert crypto.decrypt_credentials(stored)["client_secret"] == "super-secret-value"
+        enc = owner.execute(text("SELECT token_enc FROM user_rmm_tokens")).scalar_one()
+        assert enc != tok
+        assert crypto.decrypt_credentials(enc)["refresh_token"] == "rt-1"
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()

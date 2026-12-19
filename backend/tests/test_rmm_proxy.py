@@ -160,6 +160,15 @@ def test_rmm_403_becomes_rmm_forbidden_with_the_rmm_body(login, rmm):
     assert d["code"] == "rmm_forbidden" and d["rmm"] == {"error": "role"}
 
 
+@pytest.mark.parametrize("body, rmm_body", [(b"", None), (b"forbidden", "forbidden")])
+def test_rmm_403_with_empty_or_text_body_is_still_rmm_forbidden(login, rmm, body, rmm_body):
+    rmm.answer(resp(403, body))
+    r = login("tech").get(f"{BASE}/devices")
+    assert r.status_code == 403
+    d = r.json()["detail"]
+    assert d["code"] == "rmm_forbidden" and d["rmm"] == rmm_body
+
+
 def test_rmm_401_then_200_after_forced_refresh(login, rmm):
     rmm.answer(resp(401, b"{}"), resp())
     assert login("tech").get(f"{BASE}/devices").status_code == 200
