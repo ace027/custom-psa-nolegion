@@ -35,6 +35,7 @@ describe("ceremonies", () => {
     expect(pk.attestation).toBe("direct");
     expect(pk.user.displayName).toBe("ann");
     expect(pk.excludeCredentials).toHaveLength(1);
+    expect(pk.authenticatorSelection).toEqual({ userVerification: "required", residentKey: "discouraged" });
     expect(calls[1].path).toContain("register/finish");
     expect(JSON.parse(calls[1].body!)).toEqual({ challenge_id: "c1", attestation_object_b64url: "-_8", client_data_json_b64url: "AQ" });
   });
@@ -57,6 +58,7 @@ describe("ceremonies", () => {
     const pk = get.mock.calls[0][0].publicKey;
     expect(pk.rpId).toBe("psa.test");
     expect(pk.allowCredentials).toHaveLength(1);
+    expect(pk.userVerification).toBe("required");
     expect(out).toEqual({ credential_id_b64url: "AQI", authenticator_data_b64url: "Aw", client_data_json_b64url: "BA", signature_b64url: "BQ" });
   });
 });

@@ -25,7 +25,8 @@ interface BeginResponse {
   user: { id: string; name: string; display_name?: string };
   pub_key_cred_params?: PublicKeyCredentialParameters[];
   attestation?: AttestationConveyancePreference;
-  authenticator_selection?: AuthenticatorSelectionCriteria;
+  // The RMM sends snake_case (user_verification, resident_key), which browsers ignore.
+  authenticator_selection?: { resident_key?: ResidentKeyRequirement };
   exclude_credentials_b64url?: string[];
 }
 
@@ -44,7 +45,8 @@ export async function registerKey(): Promise<void> {
       user: { id: buf(b.user.id), name: b.user.name, displayName: b.user.display_name ?? b.user.name },
       pubKeyCredParams: b.pub_key_cred_params?.length ? b.pub_key_cred_params : DEFAULT_PARAMS,
       attestation: b.attestation ?? "direct",
-      authenticatorSelection: b.authenticator_selection,
+      // The agent refuses a shell without user verification (the key's PIN), so it is always required.
+      authenticatorSelection: { userVerification: "required", residentKey: b.authenticator_selection?.resident_key ?? "discouraged" },
       excludeCredentials: (b.exclude_credentials_b64url ?? []).map((id) => ({ type: "public-key" as const, id: buf(id) })),
     },
   })) as PublicKeyCredential | null;
@@ -72,7 +74,7 @@ export async function signGrant(grant: ShellGrant): Promise<SignedGrant> {
       challenge: buf(grant.challenge_b64url),
       rpId: grant.rp_id,
       allowCredentials: grant.allow_credentials.map((id) => ({ type: "public-key" as const, id: buf(id) })),
-      userVerification: "preferred",
+      userVerification: "required", // the agent rejects an assertion without it
     },
   })) as PublicKeyCredential | null;
   if (!cred) throw new DOMException("No credential returned", "NotAllowedError");
