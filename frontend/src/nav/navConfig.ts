@@ -121,6 +121,7 @@ export const NAV_ITEMS: NavItem[] = [
   // RMM
   { id: "rmm-devices", section: "rmm", label: "Devices", short: "Devices", route: "/rmm/devices", permission: "rmm:view", keywords: ["rmm", "agents", "computers", "endpoints", "monitoring"], icon: "monitor" },
   { id: "rmm-enrollment", section: "rmm", label: "Enrollment", short: "Enrollment", route: "/rmm/enrollment", permission: "rmm:view", keywords: ["rmm", "tokens", "agents", "install"], icon: "key" },
+  { id: "rmm-keys", section: "rmm", label: "Hardware keys", short: "Keys", route: "/rmm/keys", permission: "rmm:act", keywords: ["rmm", "webauthn", "security key", "shell", "yubikey"], icon: "key" },
   // Admin
   { id: "users", section: "admin", label: "Users", short: "Users", route: "/admin/users", permission: "user:manage", keywords: ["staff", "team", "roles"], icon: "users" },
   { id: "setup", section: "admin", label: "Setup", short: "Setup", route: "/admin/setup", permission: "config:manage", enabled: (me) => me?.role === "admin" && !!me.onboarding_enabled, keywords: ["azure", "onboarding", "microsoft", "wizard"], icon: "cog" },

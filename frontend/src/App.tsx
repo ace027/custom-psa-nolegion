@@ -54,6 +54,7 @@ import OnCallWidget from "./OnCallWidget";
 import RmmDevice from "./pages/rmm/RmmDevice";
 import RmmDevices from "./pages/rmm/RmmDevices";
 import RmmEnrollment from "./pages/rmm/RmmEnrollment";
+import RmmKeys from "./pages/rmm/RmmKeys";
 import Login from "./pages/Login";
 import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
@@ -291,6 +292,7 @@ function StaffApp() {
         <Route path="/rmm/devices" element={can(me, "rmm:view") ? <RmmDevices /> : <Navigate to="/" replace />} />
         <Route path="/rmm/devices/:id" element={can(me, "rmm:view") ? <RmmDevice /> : <Navigate to="/" replace />} />
         <Route path="/rmm/enrollment" element={can(me, "rmm:view") ? <RmmEnrollment /> : <Navigate to="/" replace />} />
+        <Route path="/rmm/keys" element={can(me, "rmm:act") ? <RmmKeys /> : <Navigate to="/" replace />} />
         <Route path="/timesheet" element={can(me, "time:write") ? <Timesheet /> : <Navigate to="/" replace />} />
         <Route path="/expenses" element={can(me, "time:write") ? <Expenses /> : <Navigate to="/" replace />} />
         <Route path="/organizations" element={<Organizations />} />
