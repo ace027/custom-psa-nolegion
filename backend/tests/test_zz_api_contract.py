@@ -18,6 +18,7 @@ PUBLIC = {  # deliberately unauthenticated
     ("GET", "/api/v1/portal/sso/login"),
     ("GET", "/api/v1/portal/sso/callback"),
     ("POST", "/api/v1/csat/respond"),
+    ("POST", "/api/v1/rmm/webhooks/{integration_id}"),  # Standard Webhooks signature instead
 }
 
 

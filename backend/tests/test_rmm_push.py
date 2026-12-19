@@ -167,6 +167,8 @@ def test_credentials_can_be_rotated_after_a_reconcile(admin, rmm):
     url = f"/api/v1/integrations/{rmm.integration_id}"
     r = admin.patch(url, json={"credentials": RMM["credentials"]})
     assert r.status_code == 200, r.text
-    r = admin.patch(url, json={"config": {"app_id_uri": "api://other"}, "credentials": RMM["credentials"]})
+    r = admin.patch(
+        url, json={"config": {"app_id_uri": "api://other"}, "credentials": RMM["credentials"]}
+    )
     assert r.status_code == 200, r.text
     assert "rmm_reconciled_at" in r.json()["config"]
