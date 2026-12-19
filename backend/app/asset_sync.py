@@ -273,7 +273,11 @@ def due(ctx: Ctx) -> list[Integration]:
     """Enabled integrations that were asked to sync now or are past their interval."""
     out = []
     t = now()
-    for i in ctx.db.scalars(select(Integration).where(Integration.enabled.is_(True))):
+    for i in ctx.db.scalars(
+        select(Integration).where(
+            Integration.enabled.is_(True), Integration.kind.in_(registry.SYNC_KINDS)
+        )
+    ):
         hours = float(i.config.get("sync_hours", 6))
         if (
             i.sync_requested_at

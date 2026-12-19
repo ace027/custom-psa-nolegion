@@ -207,6 +207,8 @@ def test(ctx: Ctx, integration_id: int) -> dict:
 
 def request_sync(ctx: Ctx, integration_id: int) -> dict:
     i = _get(ctx, integration_id)
+    if i.kind not in registry.SYNC_KINDS:
+        raise Conflict("Syncing is not available for this integration")
     if not i.enabled:
         raise Conflict("This integration is turned off")
     i.sync_requested_at = sync.now()

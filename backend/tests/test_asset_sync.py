@@ -358,6 +358,33 @@ RMM = {
 }
 
 
+def test_an_enabled_custom_rmm_is_never_scheduled_for_sync(admin):
+    from app import db as dbmod
+    from app.asset_sync import due
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    i = connect(admin, RMM)
+    admin.post(f"/api/v1/integrations/{i['id']}/sync")  # even an explicit "sync now"
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        assert due(Ctx(db=db, user=None, scope=Scope.all())) == []
+    assert admin.get(f"/api/v1/integrations/{i['id']}/runs").json() == []
+
+
+def test_custom_rmm_has_no_sync_yet(admin, vendors):  # noqa: F811
+    from app import db as dbmod
+    from app.asset_sync import due
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    i = connect(admin, RMM)
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        assert due(Ctx(db=db, user=None, scope=Scope.all())) == []
+    assert admin.post(f"/api/v1/integrations/{i['id']}/sync").status_code == 409
+
+
 def map_client(admin, vendors, org, body, assets):  # noqa: F811 (vendors is the fixture value)
     i = connect(admin, body)
     vendors[i["id"]].clients = {"R1": org["name"]}
