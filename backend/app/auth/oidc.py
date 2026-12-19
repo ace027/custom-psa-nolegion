@@ -2,7 +2,9 @@
 
 Two app registrations: the single-tenant staff app ('entra_staff') and, for the client portal, a
 multi-tenant app ('entra_portal', authority 'organizations') whose sign-ins are mapped to
-pre-existing contacts of the organization that owns the token's tenant."""
+pre-existing contacts of the organization that owns the token's tenant. A third client,
+'rmmconsent', reuses the staff app for the one-time 'connect to RMM' consent (Phase 28); its scope
+is passed per request (rmm_tokens.SCOPE_TEMPLATE) because it depends on the RMM integration."""
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -13,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import repositories as repo
+from app import rmm_push, rmm_tokens
 from app.config import get_settings
 from app.models import Contact, Organization, User
 
@@ -33,9 +36,10 @@ def _register(oauth: OAuth, name: str, authority: str, client_id: str, secret: s
 def get_oauth() -> OAuth:
     s = get_settings()
     oauth = OAuth()
-    # Neither name may be a prefix of the other: authlib keys its state entries in the shared
-    # OIDC state cookie by client name, and prefix overlap would mix the two namespaces.
+    # No name may be a prefix of another: authlib keys its state entries in the shared OIDC state
+    # cookie by client name, and prefix overlap would mix the namespaces.
     _register(oauth, "entra_staff", s.entra_tenant_id, s.entra_client_id, s.entra_client_secret)
+    _register(oauth, "rmmconsent", s.entra_tenant_id, s.entra_client_id, s.entra_client_secret)
     if s.portal_sso_configured:
         _register(
             oauth,
@@ -101,6 +105,8 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
             raise LoginDenied("oid_mismatch")
         if user.is_active:
             user.entra_oid = oid
+            rmm_tokens.clear(db, user.id)  # a token from another Entra identity must not survive
+            rmm_push.enqueue(db, "technician", user.id)
     if not user.is_active:
         raise LoginDenied("inactive")
     user.entra_tenant_id = claims["tid"]

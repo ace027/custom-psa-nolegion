@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import audit
+from app import audit, rmm_push, rmm_tokens
 from app import repositories as repo
 from app.auth import sessions
 from app.deps import Ctx
@@ -47,6 +47,7 @@ def create_organization(ctx: Ctx, data: dict) -> Organization:
         after=audit.snapshot(org),
         organization_id=org.id,
     )
+    rmm_push.enqueue(ctx.db, "client", org.id)
     return org
 
 
@@ -72,6 +73,8 @@ def update_organization(ctx: Ctx, org_id: int, data: dict) -> Organization:
     )
     if (org.entra_tenant_id or "").lower() != old_tenant:
         _unlink_tenant_contacts(ctx, org)
+    if before.get("name") != org.name or before.get("status") != org.status:
+        rmm_push.enqueue(ctx.db, "client", org.id)
     return org
 
 
@@ -118,6 +121,7 @@ def set_organization_archived(ctx: Ctx, org_id: int, archived: bool) -> Organiza
         after=audit.snapshot(org),
         organization_id=org.id,
     )
+    rmm_push.enqueue(ctx.db, "offboard" if archived else "client", org.id)
     return org
 
 
@@ -131,6 +135,7 @@ def create_site(ctx: Ctx, org_id: int, data: dict) -> Site:
     audit.record(
         ctx.db, ctx.user, "site.create", site, after=audit.snapshot(site), organization_id=org_id
     )
+    rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 
@@ -151,6 +156,7 @@ def update_site(ctx: Ctx, site_id: int, data: dict) -> Site:
         after=audit.snapshot(site),
         organization_id=site.organization_id,
     )
+    rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 
@@ -171,6 +177,8 @@ def set_site_archived(ctx: Ctx, site_id: int, archived: bool) -> Site:
         after=audit.snapshot(site),
         organization_id=site.organization_id,
     )
+    if not archived:
+        rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 
@@ -267,7 +275,6 @@ def set_contact_archived(ctx: Ctx, contact_id: int, archived: bool) -> Contact:
     contact.archived_at = datetime.now(UTC) if archived else None
     if archived:
         _revoke_portal(ctx, contact)
-    if archived:
         contact.is_primary = False
     _flush(ctx, CONTACT_CONFLICT)
     ctx.db.refresh(contact)
@@ -291,6 +298,7 @@ def create_user(ctx: Ctx, data: dict) -> User:
     ctx.db.add(user)
     _flush(ctx, "A user with that email already exists")
     audit.record(ctx.db, ctx.user, "user.create", user, after=audit.snapshot(user))
+    rmm_push.enqueue(ctx.db, "technician", user.id)
     return user
 
 
@@ -307,6 +315,8 @@ def update_user(ctx: Ctx, user_id: int, data: dict) -> User:
     ctx.db.flush()
     ctx.db.refresh(user)
     audit.record(ctx.db, ctx.user, "user.update", user, before=before, after=audit.snapshot(user))
+    if any(k in data and data[k] != before[k] for k in ("role", "is_active", "display_name")):
+        rmm_push.enqueue(ctx.db, "technician", user.id)
     if "role" in data and data["role"] != before["role"]:
         audit.record(
             ctx.db,
@@ -315,6 +325,8 @@ def update_user(ctx: Ctx, user_id: int, data: dict) -> User:
             user,
             detail={"from": before["role"], "to": data["role"]},
         )
+    if data.get("is_active") is False or data.get("role") in ("billing", "read_only"):
+        rmm_tokens.clear(ctx.db, user.id)  # no RMM access any more: drop the delegated token
     if data.get("is_active") is False:
         # deactivation takes effect immediately: kill their sessions
         revoked = sessions.revoke_user_sessions(ctx.db, user.id)

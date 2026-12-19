@@ -141,14 +141,32 @@ def integration_jobs() -> None:
         log.exception("integration jobs failed")
 
 
+def rmm_push_jobs() -> None:
+    """Push queued client/site changes to the custom RMM (retries with backoff; never raises)."""
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app import rmm_push
+
+    try:
+        with dbmod.new_session() as db:
+            n = rmm_push.run(db, datetime.now(UTC))
+        if n:
+            log.info("settled %d RMM push job(s)", n)
+    except Exception:
+        log.exception("rmm push jobs failed")
+
+
 def alert_jobs() -> None:
-    """Poll NinjaOne for alerts on integrations that are due (or were asked to poll now) and turn
-    them into tickets. A vendor failure is recorded on the integration and never raises."""
+    """Poll RMMs that are polled for alerts (NinjaOne; the custom RMM pushes alerts by webhook) on
+    integrations that are due (or were asked to poll now) and turn them into tickets. A vendor
+    failure is recorded on the integration and never raises."""
     from datetime import UTC, datetime
 
     from app import db as dbmod
     from app.deps import Ctx
     from app.rmm_alerts import due, poll
+    from app.rmm_webhooks import recheck_due
     from app.scope import Scope
 
     try:
@@ -166,6 +184,18 @@ def alert_jobs() -> None:
                     log.exception("alert poll for %s failed", name)
     except Exception:
         log.exception("alert jobs failed")
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            try:
+                recheck_due(ctx, datetime.now(UTC))
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.exception("rmm alert re-check failed")
+    except Exception:
+        log.exception("rmm alert re-check failed")
 
 
 def webhook_jobs() -> None:
@@ -281,6 +311,7 @@ def main(argv: list[str]) -> int:
             report_jobs()
             notify_jobs()
             integration_jobs()
+            rmm_push_jobs()
             alert_jobs()
             webhook_jobs()
             retention_jobs()
@@ -301,6 +332,7 @@ def main(argv: list[str]) -> int:
         report_jobs()
         notify_jobs()
         integration_jobs()
+        rmm_push_jobs()
         alert_jobs()
         webhook_jobs()
         retention_jobs()

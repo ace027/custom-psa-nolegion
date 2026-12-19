@@ -5,3 +5,5 @@
 # Triad codebase map index: keyword lists of test function names (e.g. "keys","test_..."), not secrets
 e2fc90051269ad50526d01b36cccbe0fd576fa07:.planning/codebase/index.jsonl:generic-api-key:590
 e2fc90051269ad50526d01b36cccbe0fd576fa07:.planning/codebase/index.jsonl:generic-api-key:620
+# Standard Webhooks spec reference test vector (public, from the spec), not a secret
+642ef49665cbd0a4ac15dae011c7d87647e4cdbf:backend/tests/test_rmm_webhooks.py:generic-api-key:22

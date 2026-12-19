@@ -343,3 +343,101 @@ def test_due_logic_respects_interval_and_sync_now(admin, make_org, vendors, owne
     assert due_ids() == [i["id"]]
     admin.patch(f"/api/v1/integrations/{i['id']}", json={"enabled": False})
     assert due_ids() == []
+
+
+RMM = {
+    "kind": "rmm",
+    "name": "Custom RMM",
+    "base_url": "https://rmm.example.com",
+    "credentials": {
+        "tenant_id": "11111111-2222-3333-4444-555555555555",
+        "client_id": "66666666-7777-8888-9999-000000000000",
+        "client_secret": "rmm-secret",
+    },
+    "config": {"app_id_uri": "api://x"},
+}
+
+
+def test_an_enabled_custom_rmm_is_scheduled_and_accepts_sync_now(admin):
+    from app import db as dbmod
+    from app.asset_sync import due
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    i = connect(admin, RMM)
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        assert [x.id for x in due(Ctx(db=db, user=None, scope=Scope.all()))] == [i["id"]]
+    assert admin.post(f"/api/v1/integrations/{i['id']}/sync").status_code == 200
+
+
+def map_client(admin, vendors, org, body, assets):  # noqa: F811 (vendors is the fixture value)
+    i = connect(admin, body)
+    vendors[i["id"]].clients = {"R1": org["name"]}
+    vendors[i["id"]].assets = {"R1": assets}
+    m = admin.post(f"/api/v1/integrations/{i['id']}/clients/refresh").json()[0]
+    admin.put(
+        f"/api/v1/integrations/{i['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
+    )
+    return i
+
+
+def test_custom_rmm_assets_are_sourced_rmm(admin, make_org, vendors):  # noqa: F811
+    org = make_org("Acme Corp")
+    i = map_client(admin, vendors, org, RMM, [dev("r1", "PC-R", "SN-RMM-00001")])
+    run_sync(i["id"])
+    [row] = assets_of(admin, org)
+    assert row["source"] == "rmm" and row["name"] == "PC-R"
+
+
+def test_custom_rmm_wins_over_ninjaone_for_computers(admin, make_org, vendors):  # noqa: F811
+    org, ninja, _ = setup_ninja(
+        admin, make_org, vendors, [dev("1", "pc-ninja", "SN-ABCD-1234", end=iso(100))]
+    )
+    rmm = map_client(admin, vendors, org, RMM, [dev("r1", "PC-RMM", "SN-ABCD-1234", end=iso(300))])
+    hudu = map_client(
+        admin, vendors, org, HUDU, [dev("h1", "pc-hudu", "SN-ABCD-1234", end=iso(500))]
+    )
+    run_sync(ninja["id"])
+    run_sync(hudu["id"])
+    run_sync(rmm["id"])
+    [row] = assets_of(admin, org)
+    assert row["name"] == "PC-RMM" and row["warranty_end"] == iso(300)
+    assert row["conflict"] is True
+    assert len(admin.get(f"/api/v1/assets/{row['id']}").json()["sources"]) == 3
+
+
+def test_network_gear_still_prefers_hudu_over_custom_rmm(admin, make_org, vendors):  # noqa: F811
+    org = make_org("Acme Corp")
+    rmm = map_client(
+        admin, vendors, org, RMM, [dev("r1", "sw-rmm", "SW-CORE-0001", kind="other", end=iso(100))]
+    )
+    hudu = map_client(
+        admin,
+        vendors,
+        org,
+        HUDU,
+        [dev("h1", "Core Switch", "SW-CORE-0001", kind="network", end=iso(900))],
+    )
+    run_sync(rmm["id"])
+    run_sync(hudu["id"])
+    [row] = assets_of(admin, org)
+    assert row["kind"] == "network" and row["name"] == "Core Switch"
+    assert row["warranty_end"] == iso(900)
+
+
+def test_a_device_the_custom_rmm_stops_reporting_is_retired(admin, make_org, vendors, owner):  # noqa: F811
+    org = make_org("Acme Corp")
+    rmm = map_client(admin, vendors, org, RMM, [dev("r1", "PC-R", "SN-RMM-00001")])
+    run_sync(rmm["id"])
+    vendors[rmm["id"]].assets = {"R1": []}
+    owner.execute(
+        text(
+            "UPDATE asset_sources SET last_seen_at = now() - interval '40 days' "
+            "WHERE integration_id = :i"
+        ),
+        {"i": rmm["id"]},
+    )
+    assert run_sync(rmm["id"])["retired"] == 1
+    assert assets_of(admin, org) == []
+    assert [a["name"] for a in assets_of(admin, org, include_retired=True)] == ["PC-R"]

@@ -6,7 +6,8 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
-		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		# RMM_WS_ORIGIN: the RMM shell WebSocket origin, e.g. wss://rmm.example.com:8443 (empty: 'self' only)
+		Content-Security-Policy "default-src 'self'; connect-src 'self' {$RMM_WS_ORIGIN}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 	}
 
 	handle /api/* {

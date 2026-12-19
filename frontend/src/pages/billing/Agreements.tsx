@@ -192,28 +192,28 @@ function History({ a, onClose }: { a: Agreement; onClose: () => void }) {
   );
 }
 
-// NinjaOne is only offered as a quantity when it reports devices; zero means the integration needs a look.
+// The RMM count is only offered as a quantity when it reports devices; zero means the integration needs a look.
 function DeviceSuggestion({ a }: { a: Agreement }) {
   const qc = useQueryClient();
   const suggest = useQuery({
     queryKey: ["device-count", a.id, a.quantity],
-    queryFn: () => api<{ ninjaone_devices: number; agreement_quantity: number; differs: boolean }>(`/agreements/${a.id}/device-count`),
+    queryFn: () => api<{ rmm_devices: number; agreement_quantity: number; differs: boolean }>(`/agreements/${a.id}/device-count`),
   });
   const adopt = useMutation({
-    mutationFn: (n: number) => api(`/agreements/${a.id}`, { method: "PATCH", json: { quantity: n, reason: "Updated from NinjaOne device count" } }),
+    mutationFn: (n: number) => api(`/agreements/${a.id}`, { method: "PATCH", json: { quantity: n, reason: "Updated from RMM device count" } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["agreements"] }); qc.invalidateQueries({ queryKey: ["qlog", a.id] }); },
   });
   const s = suggest.data;
   if (!s?.differs) return null;
   return (
     <div className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
-      {s.ninjaone_devices > 0 ? (
+      {s.rmm_devices > 0 ? (
         <>
-          {a.organization_name}, {a.name}: NinjaOne reports {s.ninjaone_devices} devices; this agreement says {s.agreement_quantity}.{" "}
-          <button className="text-blue-700 hover:underline" onClick={() => adopt.mutate(s.ninjaone_devices)}>Update quantity to {s.ninjaone_devices}</button>
+          {a.organization_name}, {a.name}: Your RMM reports {s.rmm_devices} devices; this agreement says {s.agreement_quantity}.{" "}
+          <button className="text-blue-700 hover:underline" onClick={() => adopt.mutate(s.rmm_devices)}>Update quantity to {s.rmm_devices}</button>
           <span className="text-slate-600"> (nothing changes unless you click)</span>
         </>
-      ) : <>{a.organization_name}, {a.name}: NinjaOne reports no devices for this client. Check the integration.</>}
+      ) : <>{a.organization_name}, {a.name}: Your RMM reports no devices for this client. Check the integration.</>}
       <ErrorMsg error={adopt.error} />
     </div>
   );

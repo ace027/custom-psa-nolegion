@@ -19,12 +19,13 @@ from app import assets as asvc
 from app import audit
 from app.deps import Ctx
 from app.integrations import registry
-from app.integrations.base import RemoteAsset, VendorError
+from app.integrations.base import RemoteAsset, RemoteClient, VendorError
 from app.models import (
     Asset,
     AssetSource,
     Integration,
     IntegrationClientMap,
+    Organization,
     SyncRun,
 )
 
@@ -38,7 +39,16 @@ def now() -> datetime:
 
 def refresh_clients(ctx: Ctx, integration: Integration, adapter) -> list[IntegrationClientMap]:
     """Record the vendor's clients. New ones start unmapped; existing mappings are untouched."""
-    remote = adapter.list_clients()
+    remote = list(adapter.list_clients())
+    auto: dict[str, int | None] = {}  # custom RMM: rmm_client_id -> PSA org id (None = archived)
+    if integration.kind == "rmm":
+        known = {rc.external_id for rc in remote}
+        for org in ctx.db.scalars(
+            select(Organization).where(Organization.rmm_client_id.isnot(None))
+        ):
+            auto[org.rmm_client_id] = None if org.archived_at else org.id
+            if org.archived_at is None and org.rmm_client_id not in known:
+                remote.append(RemoteClient(org.rmm_client_id, org.name))
     maps = {
         m.external_id: m
         for m in ctx.db.scalars(
@@ -57,6 +67,9 @@ def refresh_clients(ctx: Ctx, integration: Integration, adapter) -> list[Integra
             ctx.db.add(m)
             maps[rc.external_id] = m
         m.external_name, m.last_seen_at = rc.name, stamp
+    for ext, org_id in auto.items():  # archived orgs stay in the list but unmapped, so they retire
+        if ext in maps:
+            maps[ext].psa_organization_id = org_id
     ctx.db.flush()
     return list(maps.values())
 
@@ -120,7 +133,7 @@ def _apply_client(
                 asset = Asset(
                     organization_id=org_id,
                     kind=ra.kind,
-                    source="rmm" if integration.kind == "ninjaone" else "import",
+                    source="rmm" if integration.kind in registry.RMM_KINDS else "import",
                     name=ra.name,
                     first_seen_at=stamp,
                     last_seen_at=stamp,
@@ -144,35 +157,19 @@ def _apply_client(
         asset.retired_at = None
         ctx.db.flush()
         ctx.db.refresh(asset)
-        before = (
-            asset.name,
-            asset.kind,
-            asset.manufacturer,
-            asset.model,
-            asset.serial,
-            asset.warranty_start,
-            asset.warranty_end,
-        )
+        old_end = asset.warranty_end
         asvc.merge(asset, kinds)
-        after = (
-            asset.name,
-            asset.kind,
-            asset.manufacturer,
-            asset.model,
-            asset.serial,
-            asset.warranty_start,
-            asset.warranty_end,
-        )
-        if before[-1] != after[-1] and before[-1] is not None:
+        new_end = asset.warranty_end
+        if old_end != new_end and old_end is not None:
             audit.record(
                 ctx.db,
                 None,
                 "asset.warranty_changed",
                 asset,
                 organization_id=org_id,
-                before={"warranty_end": before[-1].isoformat()},
+                before={"warranty_end": old_end.isoformat()},
                 after={
-                    "warranty_end": after[-1].isoformat() if after[-1] else None,
+                    "warranty_end": new_end.isoformat() if new_end else None,
                     "source": integration.name,
                 },
             )
@@ -273,7 +270,11 @@ def due(ctx: Ctx) -> list[Integration]:
     """Enabled integrations that were asked to sync now or are past their interval."""
     out = []
     t = now()
-    for i in ctx.db.scalars(select(Integration).where(Integration.enabled.is_(True))):
+    for i in ctx.db.scalars(
+        select(Integration).where(
+            Integration.enabled.is_(True), Integration.kind.in_(registry.SYNC_KINDS)
+        )
+    ):
         hours = float(i.config.get("sync_hours", 6))
         if (
             i.sync_requested_at

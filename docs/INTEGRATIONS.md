@@ -94,6 +94,85 @@ Hooks for the future custom RMM and other modules. They are columns and API fiel
 | `entry_type` on a time entry | `labour`, `automation` | Sent when logging time (default `labour`). Automation time is always non-billable: sending `billable: true` returns 422, and the database refuses a billable or invoiced automation row. |
 | `entra_tenant_id` on a user | Entra tenant id or null | Set at every successful Entra sign-in. Read-only. |
 
+## Technician sign-in to the custom RMM
+Technicians act in the RMM on their own authority: the PSA holds a delegated RMM token for each
+technician (encrypted, like vendor credentials) and calls the RMM with it, so the RMM's audit shows
+the real technician (and `via` = the PSA staff app).
+
+### Owner setup (once)
+1. **Staff app registration** (the PSA's Entra sign-in app): add the redirect URI
+   `{PUBLIC_URL}/api/v1/auth/rmm/callback` (Web platform).
+2. Same app, **API permissions**: add the delegated permission `{app_id_uri}/access_as_user` of the
+   RMM's API app (the `app_id_uri` in the RMM integration's config, e.g. `api://custom-rmm`), and
+   grant admin consent if your tenant does not let users consent themselves.
+3. **RMM app roles:** in Entra, Enterprise applications > the RMM API > Users and groups, assign each
+   technician the RMM role **Technician** or **Admin**. The RMM decides what a technician may do
+   there; the PSA permissions below only decide who may try.
+4. **RMM allowlist:** add the PSA staff app's client id (`ENTRA_CLIENT_ID`) to the RMM's
+   integration-app allowlist, so the RMM accepts tokens issued to the PSA and records `via`.
+5. The RMM integration must be enabled in the PSA with `app_id_uri` in its config.
+
+### Decision: refresh-token flow instead of OBO
+The plan called for an OAuth on-behalf-of (`jwt-bearer`) exchange. It is replaced by a one-time
+consent plus the `refresh_token` grant, so the PSA's sign-in session needs no RMM-audience token.
+Reason: the staff sign-in does not keep an Entra access token for the PSA's API to exchange, and
+the refresh token lets the PSA call the RMM later, from the background. Effects: each technician
+consents once (see below); if Entra refuses the refresh token (`invalid_grant`,
+`interaction_required`) the stored token is deleted and they connect again. This amends the
+original criterion.
+
+### Connecting (each technician, once)
+- A staff user with `rmm:view` (admin, manager, tech; never billing or read-only, never an API key)
+  opens `GET /api/v1/auth/rmm/connect?return_to=/some/page`. Microsoft asks for consent and returns
+  to `/api/v1/auth/rmm/callback`, which goes back to `return_to` (only a local path; anything else
+  becomes `/`), or to `/?rmm_connect=failed` if consent was refused or anything went wrong.
+- The callback stores the token **only if the consenting Microsoft account is the signed-in user**
+  (same Entra object id and the staff tenant). Otherwise nothing is stored and the audit log gets
+  `rmm.connect_rejected`. A successful connect is audited as `rmm.connected` (never with token values).
+- `GET /api/v1/auth/rmm/status` returns `{connected, configured, connect_url, ws_base}`. `ws_base` is
+  the RMM WebSocket origin (`wss://host[:port]` from the integration's base URL, `ws://` for an
+  `http` one), or null when no RMM is configured.
+- The token is deleted on sign-out, deactivation, a change of the user's Entra identity, and a role
+  change to billing or read-only. Then the technician connects again.
+
+### Proxy error codes
+RMM calls through the PSA proxy answer with these codes in the JSON body:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `rmm_forbidden` | 403 | The RMM refused the action for your RMM role (the RMM's answer is included). |
+| `rmm_consent_required` | 409 | No usable RMM token (never connected, or Entra refused the stored one). Open `connect_url`. |
+| `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx), or its answer was over 50 MiB. |
+| `rmm_not_configured` | 409 | No enabled RMM integration (also returned by `/auth/rmm/connect`). |
+
+### Remote shell and hardware keys (Phase 31)
+Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
+hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.
+
+What goes through the PSA proxy (all `rmm:act`, each call audited as `rmm.proxy`, never with
+bodies or tokens): `POST agents/{id}/shell` (grant), `POST shell-sessions/{id}/open` (signed
+open), `GET shell-sessions/{id}/recording` (asciicast, passed through as a download, 50 MiB cap),
+`POST technicians/me/credentials/register/begin` and `.../finish` (key registration; only the
+signed-in technician's own `me` path). The terminal itself connects from the browser straight to
+the RMM at `ws_base` + the `ws_url` from the open step. The only RMM credential the browser ever
+holds is that 60 s single-use `ws_ticket`; the RMM bearer token stays in the PSA.
+
+#### Owner setup (once)
+1. **RMM manifest:** sign an RMM manifest whose `console_rp_id` is the PSA's host (the host of
+   `PUBLIC_URL`, e.g. `psa.example.com`) and whose `console_origins` includes the PSA's public
+   origin (e.g. `https://psa.example.com`). The RMM checks every key registration and shell
+   signature against these.
+2. **Re-register keys:** WebAuthn binds a key registration to its RP ID. Keys registered under the
+   RMM's own console (another RP ID) cannot sign for the PSA; each technician registers their key
+   again on the PSA's Hardware keys page.
+3. **CSP:** set `RMM_WS_ORIGIN` in `.env` to the RMM's WebSocket origin, e.g.
+   `wss://rmm.example.com:8443` (one origin, scheme included). docker-compose passes it to Caddy,
+   which adds it to `connect-src`. Empty (the default) allows only `'self'` and the shell cannot
+   connect.
+4. **Browser reach and trust:** technician browsers must reach the RMM host and port directly and
+   trust its TLS certificate (for a private CA, install the CA on technician machines; the
+   `RMM_CA_FILE` setting only covers the PSA server's own calls).
+
 ## Not in Phase 1
 Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).
 

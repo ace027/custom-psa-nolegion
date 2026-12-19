@@ -78,7 +78,7 @@ export default function RmmAlertsCard({ integration: i, onSaved }: { integration
         </Field>
         <div className="col-span-full flex flex-wrap gap-2">
           <Button type="submit" disabled={save.isPending}>Save alert settings</Button>
-          <Button type="button" variant="secondary" disabled={!alertsOn || poll.isPending} onClick={() => poll.mutate()}>Check now</Button>
+          {i.kind !== "rmm" && (<Button type="button" variant="secondary" disabled={!alertsOn || poll.isPending} onClick={() => poll.mutate()}>Check now</Button>)}
         </div>
       </form>
       <div className="mt-2 space-y-1 text-sm">

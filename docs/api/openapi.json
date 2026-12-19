@@ -2998,6 +2998,83 @@
         "title": "ContactPatch",
         "type": "object"
       },
+      "ContextClientOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "rmm_client_id": {
+            "title": "Rmm Client Id",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSiteOut"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organization_id",
+          "name",
+          "rmm_client_id",
+          "sites"
+        ],
+        "title": "ContextClientOut",
+        "type": "object"
+      },
+      "ContextOut": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ContextClientOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients"
+        ],
+        "title": "ContextOut",
+        "type": "object"
+      },
+      "ContextSiteOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rmm_site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Site Id"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "rmm_site_id"
+        ],
+        "title": "ContextSiteOut",
+        "type": "object"
+      },
       "CostRateIn": {
         "properties": {
           "cost_rate_cents": {
@@ -3915,16 +3992,60 @@
             "type": "boolean"
           },
           "ninjaone_devices": {
+            "description": "Deprecated: same value as rmm_devices",
             "title": "Ninjaone Devices",
+            "type": "integer"
+          },
+          "rmm_devices": {
+            "title": "Rmm Devices",
             "type": "integer"
           }
         },
         "required": [
+          "rmm_devices",
           "ninjaone_devices",
           "agreement_quantity",
           "differs"
         ],
         "title": "DeviceCountOut",
+        "type": "object"
+      },
+      "DevicePsaOut": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_tickets": {
+            "items": {
+              "$ref": "#/components/schemas/OpenTicketOut"
+            },
+            "title": "Open Tickets",
+            "type": "array"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "organization",
+          "asset",
+          "open_tickets"
+        ],
+        "title": "DevicePsaOut",
         "type": "object"
       },
       "EmailStatementIn": {
@@ -4717,7 +4838,8 @@
           "kind": {
             "enum": [
               "ninjaone",
-              "hudu"
+              "hudu",
+              "rmm"
             ],
             "title": "Kind",
             "type": "string"
@@ -4738,7 +4860,77 @@
         "title": "IntegrationIn",
         "type": "object"
       },
-      "IntegrationOut": {
+      "IntegrationPatch": {
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 8,
+                "pattern": "^https://",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "credentials": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credentials"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "IntegrationPatch",
+        "type": "object"
+      },
+      "IntegrationView": {
         "properties": {
           "alerts_last_error": {
             "anyOf": [
@@ -4831,6 +5023,16 @@
             "title": "Name",
             "type": "string"
           },
+          "rmm_push": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RmmPushOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -4838,6 +5040,28 @@
           "sync_requested": {
             "title": "Sync Requested",
             "type": "boolean"
+          },
+          "webhook_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Path"
+          },
+          "webhook_secret_set": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret Set"
           }
         },
         "required": [
@@ -4857,77 +5081,7 @@
           "alerts_requested",
           "alerts_last_error"
         ],
-        "title": "IntegrationOut",
-        "type": "object"
-      },
-      "IntegrationPatch": {
-        "properties": {
-          "base_url": {
-            "anyOf": [
-              {
-                "maxLength": 300,
-                "minLength": 8,
-                "pattern": "^https://",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Base Url"
-          },
-          "config": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Config"
-          },
-          "credentials": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credentials"
-          },
-          "enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enabled"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "IntegrationPatch",
+        "title": "IntegrationView",
         "type": "object"
       },
       "InternalTimeIn": {
@@ -8101,6 +8255,29 @@
           "message"
         ],
         "title": "OnboardingStepOut",
+        "type": "object"
+      },
+      "OpenTicketOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "status"
+        ],
+        "title": "OpenTicketOut",
         "type": "object"
       },
       "OpportunityIn": {
@@ -13627,6 +13804,24 @@
         "title": "RecurringOut",
         "type": "object"
       },
+      "RefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RefOut",
+        "type": "object"
+      },
       "RefundIn": {
         "properties": {
           "amount_cents": {
@@ -13985,6 +14180,19 @@
         "title": "ReminderStagePatch",
         "type": "object"
       },
+      "RetryOut": {
+        "properties": {
+          "requeued": {
+            "title": "Requeued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requeued"
+        ],
+        "title": "RetryOut",
+        "type": "object"
+      },
       "RevenueClient": {
         "properties": {
           "agreement_cents": {
@@ -14312,6 +14520,71 @@
           "resolution"
         ],
         "title": "RmmAlertOut",
+        "type": "object"
+      },
+      "RmmPushOut": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "failed",
+          "last_error"
+        ],
+        "title": "RmmPushOut",
+        "type": "object"
+      },
+      "RmmStatusOut": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connect_url": {
+            "title": "Connect Url",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "ws_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ws Base"
+          }
+        },
+        "required": [
+          "connected",
+          "configured",
+          "connect_url",
+          "ws_base"
+        ],
+        "title": "RmmStatusOut",
         "type": "object"
       },
       "RotationCreate": {
@@ -19048,6 +19321,122 @@
         "title": "TicketPatch",
         "type": "object"
       },
+      "TicketRmmRunIn": {
+        "properties": {
+          "definition_content_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Definition Content Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "definition_content_id"
+        ],
+        "title": "TicketRmmRunIn",
+        "type": "object"
+      },
+      "TicketRmmRunOut": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cmd_id": {
+            "title": "Cmd Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "definition_content_id": {
+            "title": "Definition Content Id",
+            "type": "string"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "started_by": {
+            "title": "Started By",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "integer"
+          },
+          "time_entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Entry Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_id",
+          "cmd_id",
+          "device_id",
+          "agent_id",
+          "definition_content_id",
+          "title",
+          "status",
+          "reason",
+          "started_by",
+          "created_at",
+          "finished_at",
+          "time_entry_id"
+        ],
+        "title": "TicketRmmRunOut",
+        "type": "object"
+      },
       "TicketStatusIn": {
         "properties": {
           "behavior": {
@@ -21148,7 +21537,7 @@
       "WebhookCreated": {
         "properties": {
           "endpoint": {
-            "$ref": "#/components/schemas/WebhookOut"
+            "$ref": "#/components/schemas/app__schemas__WebhookOut"
           },
           "secret": {
             "title": "Secret",
@@ -21255,93 +21644,6 @@
         "title": "WebhookDeliveryOut",
         "type": "object"
       },
-      "WebhookOut": {
-        "properties": {
-          "consecutive_failures": {
-            "title": "Consecutive Failures",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "events": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Events",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "generic",
-              "teams"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "last_failure_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Failure At"
-          },
-          "last_success_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Success At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "url_host": {
-            "title": "Url Host",
-            "type": "string"
-          },
-          "url_preview": {
-            "title": "Url Preview",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "url_host",
-          "url_preview",
-          "events",
-          "enabled",
-          "consecutive_failures",
-          "last_success_at",
-          "last_failure_at",
-          "created_at"
-        ],
-        "title": "WebhookOut",
-        "type": "object"
-      },
       "WebhookPatch": {
         "properties": {
           "enabled": {
@@ -21397,6 +21699,20 @@
           }
         },
         "title": "WebhookPatch",
+        "type": "object"
+      },
+      "WebhookSecretIn": {
+        "properties": {
+          "secret": {
+            "maxLength": 200,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "title": "WebhookSecretIn",
         "type": "object"
       },
       "WebhookTestOut": {
@@ -21914,6 +22230,24 @@
         "title": "ScheduleOut",
         "type": "object"
       },
+      "app__routers__rmm_webhooks__WebhookOut": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "duplicate",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
       "app__scheduling_schemas__ScheduleOut": {
         "properties": {
           "timezone": {
@@ -21984,6 +22318,93 @@
           "body"
         ],
         "title": "NoteIn",
+        "type": "object"
+      },
+      "app__schemas__WebhookOut": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "generic",
+              "teams"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url_host": {
+            "title": "Url Host",
+            "type": "string"
+          },
+          "url_preview": {
+            "title": "Url Preview",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "url_host",
+          "url_preview",
+          "events",
+          "enabled",
+          "consecutive_failures",
+          "last_success_at",
+          "last_failure_at",
+          "created_at"
+        ],
+        "title": "WebhookOut",
         "type": "object"
       }
     }
@@ -22314,7 +22735,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "NinjaOne device count for a per-device agreement (a suggestion; nothing changes)",
+        "summary": "RMM device count for a per-device agreement (a suggestion; nothing changes)",
         "tags": [
           "billing"
         ]
@@ -23728,6 +24149,107 @@
           }
         },
         "summary": "Choose which ticket emails you receive (your own preferences only)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/callback": {
+      "get": {
+        "operationId": "rmm_callback_api_v1_auth_rmm_callback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Microsoft redirect target for the RMM consent; stores your delegated RMM token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/connect": {
+      "get": {
+        "operationId": "rmm_connect_api_v1_auth_rmm_connect_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "return_to",
+            "required": false,
+            "schema": {
+              "default": "/",
+              "title": "Return To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Connect your Microsoft account to the RMM (redirects to Microsoft for consent)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/status": {
+      "get": {
+        "operationId": "rmm_status_api_v1_auth_rmm_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RmmStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether you have a usable RMM connection and whether the RMM is set up",
         "tags": [
           "auth"
         ]
@@ -29058,7 +29580,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/IntegrationOut"
+                    "$ref": "#/components/schemas/IntegrationView"
                   },
                   "title": "Response List Integrations Api V1 Integrations Get",
                   "type": "array"
@@ -29090,7 +29612,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntegrationOut"
+                  "$ref": "#/components/schemas/IntegrationView"
                 }
               }
             },
@@ -29162,7 +29684,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntegrationOut"
+                  "$ref": "#/components/schemas/IntegrationView"
                 }
               }
             },
@@ -29317,7 +29839,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntegrationOut"
+                  "$ref": "#/components/schemas/IntegrationView"
                 }
               }
             },
@@ -29573,6 +30095,133 @@
         ]
       }
     },
+    "/api/v1/integrations/{integration_id}/rmm-push/retry": {
+      "post": {
+        "operationId": "retry_rmm_push_api_v1_integrations__integration_id__rmm_push_retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Requeue failed pushes to the custom RMM",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v1/integrations/{integration_id}/rmm-webhook-secret": {
+      "post": {
+        "operationId": "set_rmm_webhook_secret_api_v1_integrations__integration_id__rmm_webhook_secret_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSecretIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Set or rotate the custom RMM's webhook secret (the old one works 24 more hours)",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v1/integrations/{integration_id}/runs": {
       "get": {
         "operationId": "runs_api_v1_integrations__integration_id__runs_get",
@@ -29658,7 +30307,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntegrationOut"
+                  "$ref": "#/components/schemas/IntegrationView"
                 }
               }
             },
@@ -41373,6 +42022,380 @@
         ]
       }
     },
+    "/api/v1/rmm/context": {
+      "get": {
+        "operationId": "context_api_v1_rmm_context_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "RMM-linked clients and their sites",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/devices/{device_id}/psa": {
+      "get": {
+        "operationId": "rmm_device_links",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePsaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "device_id is not a UUID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "PSA organization, asset and open tickets for an RMM device",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/proxy/{path}": {
+      "delete": {
+        "operationId": "proxy_delete_api_v1_rmm_proxy__path__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
+          }
+        },
+        "summary": "Proxy a delete to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "get": {
+        "operationId": "proxy_get_api_v1_rmm_proxy__path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
+          }
+        },
+        "summary": "Proxy a read to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "post": {
+        "operationId": "proxy_post_api_v1_rmm_proxy__path__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
+          }
+        },
+        "summary": "Proxy an action to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "put": {
+        "operationId": "proxy_put_api_v1_rmm_proxy__path__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
+          }
+        },
+        "summary": "Proxy an update to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/webhooks/{integration_id}": {
+      "post": {
+        "operationId": "receive_api_v1_rmm_webhooks__integration_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__routers__rmm_webhooks__WebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Receive a signed event from the custom RMM (public; Standard Webhooks signature)",
+        "tags": [
+          "rmm webhooks"
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Everything goes through the caller's scope (and RLS behind it). Client, contact and device\nresults need the same permission as browsing them.",
@@ -44141,6 +45164,113 @@
         ]
       }
     },
+    "/api/v1/tickets/{ticket_id}/rmm-runs": {
+      "get": {
+        "operationId": "list_ticket_runs_api_v1_tickets__ticket_id__rmm_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TicketRmmRunOut"
+                  },
+                  "title": "Response List Ticket Runs Api V1 Tickets  Ticket Id  Rmm Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Ticket not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "RMM action runs started from a ticket, newest first",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "post": {
+        "operationId": "start_ticket_run_api_v1_tickets__ticket_id__rmm_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRmmRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketRmmRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Ticket not found"
+          },
+          "409": {
+            "description": "No RMM device or agent on the ticket, rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "params over 1 MiB"
+          },
+          "422": {
+            "description": "Unknown catalog item"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Run an RMM catalog action on the ticket's device as you",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
     "/api/v1/tickets/{ticket_id}/time": {
       "get": {
         "operationId": "list_time_api_v1_tickets__ticket_id__time_get",
@@ -46306,7 +47436,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/WebhookOut"
+                    "$ref": "#/components/schemas/app__schemas__WebhookOut"
                   },
                   "title": "Response List Webhooks Api V1 Webhooks Get",
                   "type": "array"
@@ -46472,7 +47602,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebhookOut"
+                  "$ref": "#/components/schemas/app__schemas__WebhookOut"
                 }
               }
             },

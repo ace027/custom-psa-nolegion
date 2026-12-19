@@ -265,3 +265,52 @@ def test_agreement_prices_are_withheld_from_people_without_invoice_read(login, b
     assert p.status_code == 201, p.text
     seen = next(x for x in tech.get("/api/v1/products").json() if x["id"] == p.json()["id"])
     assert seen["unit_price_cents"] == 19900  # sell prices stay visible to techs (they quote)
+
+
+# ---- per-device count across RMM kinds ----
+def _integration(owner, kind):
+    return owner.execute(
+        text(
+            "INSERT INTO integrations (kind, name, base_url) VALUES (:k, :k, 'https://x') "
+            "RETURNING id"
+        ),
+        {"k": kind},
+    ).scalar_one()
+
+
+def _device(owner, org, name, integration_ids, retired=False):
+    aid = owner.execute(
+        text(
+            "INSERT INTO assets (organization_id, kind, name, retired_at) "
+            "VALUES (:o, 'computer', :n, CASE WHEN :r THEN now() END) RETURNING id"
+        ),
+        {"o": org, "n": name, "r": retired},
+    ).scalar_one()
+    for iid in integration_ids:
+        owner.execute(
+            text(
+                "INSERT INTO asset_sources (asset_id, organization_id, integration_id, "
+                "external_id, data, data_hash) VALUES (:a, :o, :i, :e, '{}'::jsonb, 'h')"
+            ),
+            {"a": aid, "o": org, "i": iid, "e": name},
+        )
+
+
+def test_device_count_covers_every_rmm_kind_once(biller, make_org, owner):
+    org = make_org("Acme")["id"]
+    a = agreement(biller, org, type="per_device", quantity=3, unit_price_cents=2500)
+    ninja, rmm, hudu = (_integration(owner, k) for k in ("ninjaone", "rmm", "hudu"))
+    owner.execute(text("UPDATE integrations SET enabled = false WHERE id = :i"), {"i": rmm})
+    _device(owner, org, "PC-NINJA", [ninja])
+    _device(owner, org, "PC-RMM", [rmm])  # integration disabled: its sources still count
+    _device(owner, org, "PC-BOTH", [rmm, ninja, hudu])  # reported by both RMMs: counted once
+    _device(owner, org, "SW-HUDU", [hudu])  # Hudu only: not an RMM device
+    _device(owner, org, "PC-OLD", [rmm], retired=True)  # retired: not counted
+    r = biller.get(f"/api/v1/agreements/{a['id']}/device-count")
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "rmm_devices": 3,
+        "ninjaone_devices": 3,
+        "agreement_quantity": 3,
+        "differs": False,
+    }

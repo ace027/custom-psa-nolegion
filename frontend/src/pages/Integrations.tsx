@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ClientMap, Integration, Organization, Page, SyncRun, api } from "../api";
+import { ClientMap, Integration, Organization, Page, SyncRun, api, setRmmWebhookSecret } from "../api";
 import ErrorBoundary from "../components/ErrorBoundary";
 import PageHeader from "../components/PageHeader";
 import Panel from "../components/Panel";
@@ -8,12 +8,15 @@ import StatusBadge from "../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import RmmAlertsCard from "./RmmAlertsCard";
 
-const SYSTEMS = [["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
+const SYSTEMS = [["rmm", "Custom RMM"], ["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
 const CRED_FIELDS = {
+  rmm: [["tenant_id", "Tenant ID"], ["client_id", "Client ID"], ["client_secret", "Client secret"]],
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
-const HUDU_CONFIG = JSON.stringify(
+// Kinds with alert settings (registry.ALERT_KINDS); keep in step.
+const ALERT_KINDS: readonly string[] = ["ninjaone", "rmm"];
+const HUDU_CONFIG =JSON.stringify(
   { layouts: { Switches: "network", Firewalls: "network" }, warranty_end_field: "Warranty Expiration" },
   null,
   2,
@@ -43,7 +46,7 @@ function IntegrationsPage() {
   );
 }
 
-function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone" | "hudu"; label: string; integration?: Integration; onSaved?: () => void }) {
+function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integration["kind"]; label: string; integration?: Integration; onSaved?: () => void }) {
   const [open, setOpen] = useState(false);
   const badge = !i ? <StatusBadge tone="neutral">Not connected</StatusBadge>
     : !i.enabled ? <StatusBadge tone="neutral">Turned off</StatusBadge>
@@ -55,7 +58,9 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone"
         title={i && i.name !== label ? `${label}: ${i.name}` : label}
         actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
       >
-        <p className="text-sm text-slate-600">{kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM."
+          : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        {i?.rmm_push && <RmmPushStatus integration={i} push={i.rmm_push} onDone={onSaved} />}
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
       </Card>
       {open && (
@@ -63,7 +68,56 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone"
           {i ? <IntegrationCard integration={i} /> : <ConnectForm kind={kind} onDone={() => setOpen(false)} />}
         </Panel>
       )}
-      {open && i && kind === "ninjaone" && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+      {open && i && kind === "rmm" && <RmmWebhookCard integration={i} onSaved={onSaved ?? (() => {})} />}
+      {open && i && ALERT_KINDS.includes(kind) && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+    </div>
+  );
+}
+
+function RmmWebhookCard({ integration: i, onSaved }: { integration: Integration; onSaved: () => void }) {
+  const [secret, setSecret] = useState("");
+  const url = `${window.location.origin}${i.webhook_path ?? ""}`;
+  const save = useMutation({
+    mutationFn: () => setRmmWebhookSecret(i.id, secret),
+    onSuccess: () => { setSecret(""); onSaved(); },
+  });
+  return (
+    <Card title="Webhook">
+      <div className="space-y-3 text-sm">
+        <div>
+          <p className="text-slate-600">Receiver URL</p>
+          <div className="flex items-center gap-2">
+            <code className="break-all rounded bg-slate-100 px-2 py-1">{url}</code>
+            <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(url)}>Copy</Button>
+          </div>
+        </div>
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+          <div className="flex-1">
+            <Field label="Webhook secret">
+              <input className={inputCls} type="password" autoComplete="off" required placeholder="whsec_..." value={secret} onChange={(e) => setSecret(e.target.value)} />
+            </Field>
+          </div>
+          <Button type="submit" disabled={save.isPending}>Save</Button>
+        </form>
+        <p className="text-slate-600">Secret: {i.webhook_secret_set ? "Set" : "Not set"}</p>
+        <ErrorMsg error={save.error} />
+      </div>
+    </Card>
+  );
+}
+
+function RmmPushStatus({ integration: i, push, onDone }: { integration: Integration; push: NonNullable<Integration["rmm_push"]>; onDone?: () => void }) {
+  const retry = useMutation({ mutationFn: () => api(`/integrations/${i.id}/rmm-push/retry`, { method: "POST" }), onSuccess: () => onDone?.() });
+  return (
+    <div className="mt-2 text-sm text-slate-600">
+      <p>Sync to RMM: {push.pending} pending, {push.failed} failed</p>
+      {push.failed > 0 && (
+        <div className="mt-1 flex items-center gap-2">
+          {push.last_error && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-red-700">{push.last_error}</p>}
+          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry failed</Button>
+        </div>
+      )}
+      <ErrorMsg error={retry.error} />
     </div>
   );
 }
@@ -213,27 +267,39 @@ function Detail({ integration: i }: { integration: Integration }) {
   );
 }
 
-function ConnectForm({ kind, onDone }: { kind: "ninjaone" | "hudu"; onDone: () => void }) {
+function ConnectForm({ kind, onDone }: { kind: Integration["kind"]; onDone: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [url, setUrl] = useState(kind === "ninjaone" ? "https://app.ninjarmm.com" : "https://");
+  const [appIdUri, setAppIdUri] = useState("");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [config, setConfig] = useState(HUDU_CONFIG);
   const connect = useMutation({
     mutationFn: () =>
       api("/integrations", {
         method: "POST",
-        json: { kind, name, base_url: url, credentials: creds, config: kind === "hudu" ? JSON.parse(config) : {} },
+        json: { kind, name, base_url: url, credentials: creds, config: kind === "hudu" ? JSON.parse(config) : kind === "rmm" ? { app_id_uri: appIdUri } : {} },
       }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["integrations"] }); onDone(); },
   });
   return (
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
       <Field label="Name"><input className={inputCls} required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Address (https)"><input className={inputCls} required value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+      <div>
+        <Field label="Address (https)"><input className={inputCls} type="url" required placeholder="https://rmm.example.com" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+        {kind === "rmm" && <p className="mt-1 text-xs text-slate-500">The PSA calls /healthz at this address to test the connection.</p>}
+      </div>
       {CRED_FIELDS[kind].map(([key, label]) => SECRET.has(key)
         ? <SecretField key={key} label={label} value={creds[key] ?? ""} onChange={(v) => setCreds({ ...creds, [key]: v })} />
         : <Field key={key} label={label}><input className={inputCls} autoComplete="off" required value={creds[key] ?? ""} onChange={(e) => setCreds({ ...creds, [key]: e.target.value })} /></Field>)}
+      {kind === "rmm" && (
+        <div className="col-span-full">
+          <Field label="Application ID URI">
+            <input className={inputCls} required placeholder="api://..." autoComplete="off" value={appIdUri} onChange={(e) => setAppIdUri(e.target.value)} />
+          </Field>
+          <p className="mt-1 text-xs text-slate-500">The RMM app registration's Application ID URI. The PSA's Entra app needs the RMM.Integration app role.</p>
+        </div>
+      )}
       {kind === "hudu" && (
         <div className="col-span-full">
           <Field label="Which Hudu asset layouts to import, and the warranty field (JSON)">

@@ -21,10 +21,13 @@ def test_automation_permissions_admin_only():
             assert not P.has_permission(role, perm)
     assert P.APIKEY_MANAGE == "apikey:manage"
     assert P.AUTOMATION_MANAGE == "automation:manage"
-    assert (
-        frozenset({P.USER_MANAGE, P.APIKEY_MANAGE, P.PORTAL_MANAGE, P.CONFIG_MANAGE, P.AUDIT_READ})
-        == P.KEY_FORBIDDEN
-    )
+    assert {
+        P.USER_MANAGE,
+        P.APIKEY_MANAGE,
+        P.PORTAL_MANAGE,
+        P.CONFIG_MANAGE,
+        P.AUDIT_READ,
+    } <= P.KEY_FORBIDDEN
 
 
 def test_project_cancel_admin_only():
@@ -72,6 +75,30 @@ def test_procurement_permissions():
         assert P.has_permission(role, P.PROCUREMENT_READ) is allowed, role
         assert P.has_permission(role, P.PROCUREMENT_WRITE) is allowed, role
     assert not {P.PROCUREMENT_READ, P.PROCUREMENT_WRITE} & P.KEY_FORBIDDEN
+
+
+def test_rmm_permissions():
+    assert (P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN) == ("rmm:view", "rmm:act", "rmm:admin")
+    expected = {
+        "admin": {P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN},
+        "manager": {P.RMM_VIEW, P.RMM_ACT},
+        "tech": {P.RMM_VIEW, P.RMM_ACT},
+        "billing": set(),
+        "read_only": set(),
+    }
+    for role in P.ROLES:
+        granted = {p for p in (P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN) if P.has_permission(role, p)}
+        assert granted == expected[role], role
+    assert P.KEY_FORBIDDEN == {
+        P.USER_MANAGE,
+        P.APIKEY_MANAGE,
+        P.PORTAL_MANAGE,
+        P.CONFIG_MANAGE,
+        P.AUDIT_READ,
+        P.RMM_VIEW,
+        P.RMM_ACT,
+        P.RMM_ADMIN,
+    }
 
 
 @pytest.fixture

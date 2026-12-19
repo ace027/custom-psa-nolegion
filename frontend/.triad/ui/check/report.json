@@ -2,7 +2,7 @@
   "version": 1,
   "status": "ran",
   "routes": [
-    "/portal"
+    "/rmm/webhooks"
   ],
   "widths": [
     1280,
@@ -10,9 +10,9 @@
   ],
   "pages": [
     {
-      "route": "/portal",
+      "route": "/rmm/webhooks",
       "width": 1280,
-      "screenshot": ".triad/ui/check/portal-1280.png",
+      "screenshot": ".triad/ui/check/rmm-webhooks-1280.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -20,7 +20,7 @@
         ],
         "pageErrors": [],
         "failedRequests": [
-          "502 http://127.0.0.1:4173/api/v1/portal/me"
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
         ],
         "overflowX": [],
         "offscreen": [],
@@ -30,16 +30,14 @@
         "unnamed": [],
         "noAlt": [],
         "unlabeled": [],
-        "lowContrast": [
-          "p.rounded-lg.bg-red-50 \"Bad Gateway\" 1.0:1"
-        ],
+        "lowContrast": [],
         "stepErrors": []
       }
     },
     {
-      "route": "/portal",
+      "route": "/rmm/webhooks",
       "width": 390,
-      "screenshot": ".triad/ui/check/portal-390.png",
+      "screenshot": ".triad/ui/check/rmm-webhooks-390.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -47,7 +45,7 @@
         ],
         "pageErrors": [],
         "failedRequests": [
-          "502 http://127.0.0.1:4173/api/v1/portal/me"
+          "502 http://127.0.0.1:4173/api/v1/auth/me"
         ],
         "overflowX": [],
         "offscreen": [],
@@ -57,15 +55,13 @@
         "unnamed": [],
         "noAlt": [],
         "unlabeled": [],
-        "lowContrast": [
-          "p.rounded-lg.bg-red-50 \"Bad Gateway\" 1.0:1"
-        ],
+        "lowContrast": [],
         "stepErrors": []
       }
     }
   ],
   "url": "http://127.0.0.1:4173",
   "installedPlaywright": false,
-  "issues": 6,
-  "createdAt": 1797479758382
+  "issues": 4,
+  "createdAt": 1797714888247
 }

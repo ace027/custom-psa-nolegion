@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  Attachment, CannedResponse, Charge, CustomFieldDef, Csat, LinkRelation, TicketLink, Contact, Note, Organization, Page, Product, Ticket, TimeEntry, api,
+  Asset, Attachment, CannedResponse, Charge, CustomFieldDef, Csat, LinkRelation, TicketLink, Contact, Note, Organization, Page, Product, Ticket, TimeEntry, api,
 } from "../api";
 import { can, useMe } from "../auth";
 import { useLookups } from "../lookups";
@@ -15,6 +15,7 @@ import { Button, Card, ErrorMsg, Field, SlaBadge, inputCls } from "../ui";
 import HuduArticlesCard from "./HuduArticlesCard";
 import TicketDetailsPanel from "./TicketDetailsPanel";
 import TicketTimeCard from "./TicketTimeCard";
+import TicketRmmRunsCard from "./TicketRmmRunsCard";
 import TicketPicker from "./TicketPicker";
 import TicketAppointmentsCard from "./TicketAppointmentsCard";
 import { clientApiPath, clientRoute } from "../clientScope";
@@ -34,6 +35,9 @@ export default function TicketDetail() {
   const files = useQuery({ queryKey: ["files", id], queryFn: () => api<Attachment[]>(`/tickets/${id}/attachments`) });
 
   const t = ticket.data;
+  const assetId = t?.asset_id ?? null;
+  // The ticket only carries the asset id; its source says whether it is an RMM device.
+  const asset = useQuery({ queryKey: ["asset", assetId], enabled: assetId != null, queryFn: () => api<Asset>(`/assets/${assetId}`) });
   if (ticket.isLoading) {
     // C4: a placeholder outline of the page (title, main column, sidebar) instead of "Loading…".
     return (
@@ -95,6 +99,7 @@ export default function TicketDetail() {
           </Card>
           <NotesCard ticket={t} notes={notes.data ?? []} canWrite={canWrite} onDone={refresh} />
           <TicketTimeCard ticket={t} entries={time.data ?? []} canWrite={can(me, "time:write")} meId={me?.id ?? 0} isAdmin={me?.role === "admin"} onDone={refresh} />
+          {asset.data?.source === "rmm" && <TicketRmmRunsCard ticket={t} />}
         </div>
         <aside aria-label="Ticket details" className="min-w-0 space-y-4 lg:row-span-2">
           <TicketDetailsPanel ticket={t} canWrite={canWrite} onDone={refresh} />

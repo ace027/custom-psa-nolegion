@@ -377,3 +377,117 @@ agent: ship-pipeline
 result: success
 pr: N/A
 verification: 22/22 passed
+| O-280 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-01 | engineering-backend-architect | implementation | failed | 5 | generalize-integrations-and-connect-the-custom-rmm, engineering | 'rmm' integration kind with Entra app-token adapter: Partial |
+| O-281 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-01 | engineering-backend-architect | implementation | failed | 5 | generalize-integrations-and-connect-the-custom-rmm, engineering | 'rmm' integration kind with Entra app-token adapter: Failed — Verification failed: grep -q "'rmm'" backend/app/integrations/registry.py |
+| O-282 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-01 | engineering-backend-architect | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | 'rmm' integration kind with Entra app-token adapter: Complete |
+| O-283 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-02 | engineering-backend-architect | implementation | failed | 5 | generalize-integrations-and-connect-the-custom-rmm, engineering | Generalize NinjaOne-only paths per integration kind: Partial |
+| O-284 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-03 | engineering-frontend-developer | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | Integrations UI: Custom RMM and device-count banner: Complete |
+| O-285 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-01 | engineering-backend-architect | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | 'rmm' integration kind with Entra app-token adapter: Complete |
+| O-286 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-02 | engineering-backend-architect | implementation | failed | 5 | generalize-integrations-and-connect-the-custom-rmm, engineering | Generalize NinjaOne-only paths per integration kind: Partial |
+| O-287 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-03 | engineering-frontend-developer | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | Integrations UI: Custom RMM and device-count banner: Complete |
+| O-288 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-01 | engineering-backend-architect | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | 'rmm' integration kind with Entra app-token adapter: Complete |
+| O-289 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-02 | engineering-backend-architect | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | Generalize NinjaOne-only paths per integration kind: Complete |
+| O-290 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-03 | engineering-frontend-developer | implementation | success | 2 | generalize-integrations-and-connect-the-custom-rmm, engineering | Integrations UI: Custom RMM and device-count banner: Complete |
+| O-291 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
+| O-292 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
+| O-293 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | engineering-backend-architect | quality-review | success | 4 | review, engineering | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
+| O-294 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | design-ui-designer | quality-review | success | 4 | review, design | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
+| O-295 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-01 | engineering-backend-architect | implementation | success | 2 | client-site-technician-scope-and-device-sync, engineering | RMM push outbox with client and site push: Complete |
+| O-296 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-02 | engineering-backend-architect | implementation | success | 2 | client-site-technician-scope-and-device-sync, engineering | Technician scoping push, reconcile and failure display: Complete |
+| O-297 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-03 | engineering-backend-architect | implementation | success | 2 | client-site-technician-scope-and-device-sync, engineering | RMM devices into PSA assets: Complete |
+| O-298 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-00 | testing-qa-verification-specialist | quality-review | success | 4 | review, testing | Phase 26 review PASSED in 2 cycle(s), 11 finding(s) |
+| O-299 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-00 | design-ux-researcher | quality-review | success | 5 | review, design | Phase 26 review PASSED in 2 cycle(s), 11 finding(s) |
+| O-300 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-00 | design-ui-designer | quality-review | success | 5 | review, design | Phase 26 review PASSED in 2 cycle(s), 11 finding(s) |
+| O-301 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-00 | engineering-frontend-developer | quality-review | success | 5 | review, engineering | Phase 26 review PASSED in 2 cycle(s), 11 finding(s) |
+| O-302 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-01 | engineering-backend-architect | implementation | failed | 5 | signed-webhook-receiver-and-rmm-alerts-to-tickets, engineering | Signed webhook receiver, replay table and secret rotation: Partial |
+| O-303 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-01 | engineering-backend-architect | implementation | success | 2 | signed-webhook-receiver-and-rmm-alerts-to-tickets, engineering | Signed webhook receiver, replay table and secret rotation: Complete |
+| O-304 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-02 | engineering-backend-architect | implementation | failed | 5 | signed-webhook-receiver-and-rmm-alerts-to-tickets, engineering | RMM offline alerts to tickets, clear re-check and settings UI: Partial |
+| O-305 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-02 | engineering-backend-architect | implementation | success | 2 | signed-webhook-receiver-and-rmm-alerts-to-tickets, engineering | RMM offline alerts to tickets, clear re-check and settings UI: Complete |
+| O-306 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 27 review PASSED in 3 cycle(s), 3 finding(s) |
+| O-307 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 27 | 27-00 | engineering-backend-architect | quality-review | success | 4 | review, engineering | Phase 27 review PASSED in 3 cycle(s), 3 finding(s) |
+| O-308 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-01 | engineering-security-engineer | implementation | failed | 5 | technician-sign-in-to-the-rmm-and-backend-proxy, engineering | Permissions, encrypted token store and token service: Partial |
+| O-309 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-01 | engineering-security-engineer | implementation | success | 2 | technician-sign-in-to-the-rmm-and-backend-proxy, engineering | Permissions, encrypted token store and token service: Complete |
+| O-310 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-02 | engineering-security-engineer | implementation | partial | 3 | technician-sign-in-to-the-rmm-and-backend-proxy, engineering | Connect-to-RMM consent flow: Complete with Warnings |
+| O-311 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-03 | engineering-backend-architect | implementation | success | 2 | technician-sign-in-to-the-rmm-and-backend-proxy, engineering | Permission-gated RMM proxy: Complete |
+| O-312 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-00 | testing-qa-verification-specialist | quality-review | partial | 4 | review, testing | Phase 28 review ESCALATED in 3 cycle(s), 11 finding(s) |
+| O-313 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-00 | engineering-senior-developer | quality-review | partial | 5 | review, engineering | Phase 28 review ESCALATED in 3 cycle(s), 11 finding(s) |
+| O-314 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-00 | engineering-laravel-specialist | quality-review | partial | 5 | review, engineering | Phase 28 review ESCALATED in 3 cycle(s), 11 finding(s) |
+| O-315 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-01 | engineering-backend-architect | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | RMM site ids, context and device-to-PSA endpoints: Complete |
+| O-316 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-02 | engineering-frontend-developer | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | RMM nav, device list and device page: Complete |
+| O-317 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-03 | engineering-frontend-developer | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | Enrollment page and device approve, reject and revoke: Complete |
+| O-318 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | testing-qa-verification-specialist | quality-review | success | 4 | review, testing | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
+| O-319 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | design-ui-designer | quality-review | success | 5 | review, design | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
+| O-320 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | engineering-senior-developer | quality-review | success | 5 | review, engineering | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
+| O-321 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | engineering-frontend-developer | quality-review | success | 5 | review, engineering | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
+| O-322 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-01 | engineering-backend-architect | implementation | partial | 3 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket-linked action runs, automation time and catalog access: Complete with Warnings |
+| O-323 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-02 | engineering-frontend-developer | implementation | success | 2 | actions-bulk-actions-scans-and-action-runs, engineering | Device actions, action runs, scans and bulk actions: Complete |
+| O-324 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | partial | 3 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Complete with Warnings |
+| O-325 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | failed | 5 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Partial |
+| O-326 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | failed | 5 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Partial |
+| O-327 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | testing-qa-verification-specialist | quality-review | partial | 4 | review, testing | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-328 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ui-designer | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-329 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | engineering-senior-developer | quality-review | partial | 5 | review, engineering | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-330 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ux-researcher | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-331 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-01 | engineering-security-engineer | implementation | partial | 3 | remote-shell-and-hardware-key-registration, engineering | Shell and key proxy routes, recording pass-through, ws_base and CSP: Complete with Warnings |
+| O-332 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-02 | engineering-frontend-developer | implementation | failed | 5 | remote-shell-and-hardware-key-registration, engineering | WebAuthn helpers and hardware-key registration page: Partial |
+| O-333 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-02 | engineering-frontend-developer | implementation | success | 2 | remote-shell-and-hardware-key-registration, engineering | WebAuthn helpers and hardware-key registration page: Complete |
+| O-334 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-03 | engineering-frontend-developer | implementation | partial | 3 | remote-shell-and-hardware-key-registration, engineering | Shell dialog, xterm terminal and recordings on the device page: Complete with Warnings |
+| O-335 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | testing-qa-verification-specialist | quality-review | success | 2 | review, testing | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-336 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | design-ui-designer | quality-review | success | 3 | review, design | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-337 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | engineering-infrastructure-devops | quality-review | success | 4 | review, engineering | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-338 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | engineering-frontend-developer | quality-review | success | 3 | review, engineering | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-339 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-01 | engineering-backend-architect | implementation | success | 2 | rmm-admin-pages, engineering | Binary catalog upload through the proxy, and admin API helpers: Complete |
+| O-340 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-02 | engineering-frontend-developer | implementation | success | 2 | rmm-admin-pages, engineering | Webhook and catalog admin pages: Complete |
+| O-341 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-00 | testing-qa-verification-specialist | quality-review | success | 2 | review, testing | Phase 32 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-342 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-00 | marketing-content-social-strategist | quality-review | success | 4 | review, marketing | Phase 32 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-343 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | engineering-security-engineer | quality-review | success | 4 | review, engineering | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-344 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | testing-api-tester | quality-review | success | 2 | review, testing | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
+
+## Phase 32 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 6/6 passed
+
+## Phase 26 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 7/7 passed
+
+## Phase 27 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 5/5 passed
+
+## Phase 28 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 6/6 passed
+
+## Phase 29 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 6/6 passed
+
+## Phase 30 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 6/6 passed
+
+## Phase 31 — Shipped 2026-12-19
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 6/6 passed

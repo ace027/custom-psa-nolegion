@@ -93,6 +93,7 @@ class Site(TimestampMixin, Base):
     postal_code: Mapped[str | None] = mapped_column(String(20))
     notes: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rmm_site_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), unique=True)
 
 
 class Contact(TimestampMixin, Base):
@@ -1461,6 +1462,29 @@ class TicketLink(Base):
     )
 
 
+class TicketRmmRun(Base):
+    """An RMM action run started from a ticket (Phase 30). Client-scoped (RLS); the migration owns
+    the composite ticket FK, the status check and the indexes."""
+
+    __tablename__ = "ticket_rmm_runs"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    ticket_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    cmd_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    device_id: Mapped[str] = mapped_column(Text, nullable=False)
+    agent_id: Mapped[str] = mapped_column(Text, nullable=False)
+    definition_content_id: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default="queued")
+    reason: Mapped[str | None] = mapped_column(Text)
+    started_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_entry_id: Mapped[int | None] = mapped_column(ForeignKey("time_entries.id"))
+
+
 class CsatSurvey(Base):
     """A satisfaction survey sent when a ticket is first resolved. Only the token's hash is
     stored; it answers once and expires."""
@@ -1662,6 +1686,73 @@ class Integration(TimestampMixin, Base):
     alerts_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     alerts_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     alerts_last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class RmmPushJob(Base):
+    """One pending push to the custom RMM; unique per (integration, kind, key) so it coalesces."""
+
+    __tablename__ = "rmm_push_jobs"
+    __table_args__ = (
+        UniqueConstraint("integration_id", "kind", "key", name="uq_rmm_push_jobs_key"),
+        CheckConstraint(
+            "kind IN ('client','site','offboard','technician')", name="ck_rmm_push_jobs_kind"
+        ),
+        CheckConstraint("status IN ('pending','done','failed')", name="ck_rmm_push_jobs_status"),
+        Index("ix_rmm_push_jobs_due", "status", "next_attempt_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    key: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RmmWebhookEvent(Base):
+    """One verified webhook event from the custom RMM; the unique key makes a replay a no-op."""
+
+    __tablename__ = "rmm_webhook_events"
+    __table_args__ = (
+        UniqueConstraint("integration_id", "event_id", name="uq_rmm_webhook_events_event"),
+        Index("ix_rmm_webhook_events_received_at", "received_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    event_id: Mapped[str] = mapped_column(Text, nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class UserRmmToken(Base):
+    """A technician's delegated RMM token; token_enc is ciphertext (see app/rmm_tokens.py)."""
+
+    __tablename__ = "user_rmm_tokens"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    token_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class IntegrationClientMap(Base):

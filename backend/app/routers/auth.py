@@ -1,15 +1,22 @@
 import logging
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app import audit, services
+from app import audit, rmm_tokens, services
 from app import db as dbmod
 from app import permissions as P
 from app import repositories as repo
 from app.auth import oidc, sessions
 from app.config import get_settings
-from app.deps import Ctx, authenticated
+from app.deps import Ctx, authenticated, require
+from app.integrations.base import VendorError
+from app.models import Integration
 from app.schemas import (
     BookmarksIn,
     BookmarksOut,
@@ -148,6 +155,7 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
 
 @auth_router.post("/logout", status_code=204, summary="End the current session")
 def logout(request: Request, response: Response, ctx: Ctx = authenticated()):
+    rmm_tokens.clear(ctx.db, ctx.user.id)  # signing out also drops the delegated RMM token
     token = request.cookies.get(get_settings().session_cookie_name)
     if token:
         sessions.delete_session(ctx.db, token)
@@ -155,6 +163,157 @@ def logout(request: Request, response: Response, ctx: Ctx = authenticated()):
     response.delete_cookie(get_settings().session_cookie_name, path="/")
     response.status_code = 204
     return response
+
+
+# ---- Connect to the RMM (Phase 28): one-time delegated consent, see docs/INTEGRATIONS.md ----
+RMM_CONNECT_URL = "/api/v1/auth/rmm/connect"
+
+
+class RmmStatusOut(BaseModel):
+    connected: bool
+    configured: bool
+    connect_url: str
+    ws_base: str | None
+
+
+_RMM_SESSION_KEY = "rmm_connect"
+
+
+def _enabled_rmm(db: Session) -> Integration | None:
+    return db.scalars(
+        select(Integration)
+        .where(Integration.kind == "rmm", Integration.enabled.is_(True))
+        .order_by(Integration.id)
+        .limit(1)
+    ).one_or_none()
+
+
+_WS_SCHEMES = {"https": "wss", "http": "ws"}
+
+
+def _ws_base(integration: Integration | None) -> str | None:
+    """The RMM WebSocket origin ('wss://host[:port]') from the integration's base_url; the
+    browser opens the shell socket at ws_base + ws_url. No path, no userinfo."""
+    if integration is None or not integration.base_url:
+        return None
+    parts = urlsplit(integration.base_url)
+    host = parts.netloc.rpartition("@")[2]
+    scheme = _WS_SCHEMES.get(parts.scheme.lower())
+    return f"{scheme}://{host}" if scheme and host else None
+
+
+def _safe_return_to(value: str | None) -> str:
+    """Only a same-site absolute path: '//host', '/\\host', schemes and control characters would
+    let the redirect leave the PSA (open redirect), so they fall back to '/'."""
+    if (
+        not value
+        or len(value) > 512
+        or not value.startswith("/")
+        or value.startswith("//")
+        or "\\" in value
+        or any(ord(c) < 0x21 or ord(c) == 0x7F for c in value)
+    ):
+        return "/"
+    return value
+
+
+def _rmm_failed() -> RedirectResponse:
+    return RedirectResponse(f"{get_settings().public_url}/?rmm_connect=failed", status_code=302)
+
+
+@auth_router.get(
+    "/rmm/connect",
+    summary="Connect your Microsoft account to the RMM (redirects to Microsoft for consent)",
+    responses={409: {"model": ErrorOut}, 503: {"model": ErrorOut}},
+)
+async def rmm_connect(request: Request, return_to: str = "/", ctx: Ctx = require(P.RMM_VIEW)):
+    s = get_settings()
+    if not s.entra_configured:
+        raise HTTPException(503, "Entra ID sign-in is not configured")
+    integration = _enabled_rmm(ctx.db)
+    try:
+        scope = rmm_tokens.SCOPE_TEMPLATE.format(
+            app_id_uri=rmm_tokens.app_id_uri(integration) if integration else ""
+        )
+    except VendorError:
+        integration = None
+    if integration is None:
+        raise HTTPException(409, {"code": "rmm_not_configured"})
+    if not ctx.user.entra_oid:
+        raise HTTPException(409, "Sign in with Microsoft once before connecting to the RMM")
+    request.session[_RMM_SESSION_KEY] = {
+        "user_id": ctx.user.id,
+        "integration_id": integration.id,
+        "return_to": _safe_return_to(return_to),
+    }
+    return await oidc.get_oauth().rmmconsent.authorize_redirect(
+        request,
+        f"{s.public_url}/api/v1/auth/rmm/callback",
+        scope=scope,
+        login_hint=ctx.user.email,
+    )
+
+
+@auth_router.get(
+    "/rmm/callback",
+    summary="Microsoft redirect target for the RMM consent; stores your delegated RMM token",
+)
+async def rmm_callback(request: Request, ctx: Ctx = require(P.RMM_VIEW)):
+    pending = request.session.pop(_RMM_SESSION_KEY, None) or {}
+    user = ctx.user
+    try:
+        token = await oidc.get_oauth().rmmconsent.authorize_access_token(request)
+    except Exception as exc:
+        # Entra error (consent_required, access_denied), state mismatch or network failure
+        logger.warning("RMM consent token exchange failed: %s: %s", type(exc).__name__, exc)
+        return _rmm_failed()
+    if pending.get("user_id") != user.id:  # consent started in another PSA session
+        return _rmm_failed()
+    claims = dict(token.get("userinfo") or {})
+    tenant = get_settings().entra_tenant_id
+    if (
+        not user.entra_oid
+        or claims.get("oid") != user.entra_oid
+        or not tenant
+        or claims.get("tid") != tenant
+    ):
+        # A different Microsoft account consented: its token must never act as this user.
+        audit.record(
+            ctx.db,
+            user,
+            "rmm.connect_rejected",
+            user,
+            detail={"reason": "identity_mismatch", "tid": claims.get("tid")},
+        )
+        return _rmm_failed()
+    integration = ctx.db.get(Integration, pending.get("integration_id"))
+    if integration is None or integration.kind != "rmm" or not integration.enabled:
+        return _rmm_failed()
+    try:
+        rmm_tokens.store(ctx.db, user, integration, token, datetime.now(UTC))
+    except VendorError as exc:  # e.g. no refresh token because offline_access was not granted
+        logger.warning("RMM consent returned an unusable token response: %s", exc)
+        return _rmm_failed()
+    audit.record(ctx.db, user, "rmm.connected", user, detail={"integration_id": integration.id})
+    return RedirectResponse(
+        f"{get_settings().public_url}{_safe_return_to(pending.get('return_to'))}",
+        status_code=302,
+    )
+
+
+@auth_router.get(
+    "/rmm/status",
+    response_model=RmmStatusOut,
+    summary="Whether you have a usable RMM connection and whether the RMM is set up",
+)
+def rmm_status(ctx: Ctx = require(P.RMM_VIEW)):
+    integration = _enabled_rmm(ctx.db)
+    return RmmStatusOut(
+        connected=rmm_tokens.has_token(ctx.db, ctx.user.id),
+        configured=integration is not None,
+        connect_url=RMM_CONNECT_URL,
+        ws_base=_ws_base(integration),
+    )
 
 
 @auth_router.get("/me", response_model=MeOut, summary="The signed-in user and their permissions")

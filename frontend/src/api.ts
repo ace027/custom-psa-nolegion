@@ -899,7 +899,7 @@ export const WARRANTY_LABEL: Record<WarrantyState, string> = {
 };
 export interface Integration {
   id: number;
-  kind: "ninjaone" | "hudu";
+  kind: "rmm" | "hudu" | "ninjaone";
   name: string;
   base_url: string;
   config: Record<string, unknown>;
@@ -913,6 +913,9 @@ export interface Integration {
   alerts_polled_at?: string | null;
   alerts_requested?: boolean;
   alerts_last_error?: string | null;
+  rmm_push?: { pending: number; failed: number; last_error: string | null };
+  webhook_secret_set?: boolean; // kind rmm only; the secret itself is never returned
+  webhook_path?: string; // kind rmm only
 }
 export interface RmmAlert {
   id: number;
@@ -934,6 +937,8 @@ export interface RmmAlert {
 export type RmmAlertState = "open" | "cleared" | "all";
 export const listRmmAlerts = (id: number, state: RmmAlertState) =>
   api<RmmAlert[]>(`/integrations/${id}/alerts?state=${state}`);
+export const setRmmWebhookSecret = (id: number, secret: string) =>
+  api(`/integrations/${id}/rmm-webhook-secret`, { method: "POST", json: { secret } });
 export const requestAlertPoll = (id: number) => api<Integration>(`/integrations/${id}/alerts/poll`, { method: "POST" });
 export interface SyncRun {
   id: number;
@@ -1758,3 +1763,22 @@ export interface OnboardingConnected {
   differences: string[];
   powershell: string | null;
 }
+
+export interface TicketRmmRun {
+  id: number;
+  ticket_id: number;
+  cmd_id: string;
+  device_id: string;
+  agent_id: string;
+  definition_content_id: string;
+  title: string;
+  status: string;
+  reason: string | null;
+  started_by: string | null;
+  created_at: string;
+  finished_at: string | null;
+  time_entry_id: number | null;
+}
+export const listTicketRmmRuns =(ticketId: number) => api<TicketRmmRun[]>(`/tickets/${ticketId}/rmm-runs`);
+export const startTicketRmmRun = (ticketId: number, body: { definition_content_id: string; params: Record<string, unknown> }) =>
+  api<TicketRmmRun>(`/tickets/${ticketId}/rmm-runs`, { method: "POST", json: body });

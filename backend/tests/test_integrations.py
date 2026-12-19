@@ -227,7 +227,15 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
     from app import rekey
     from app.config import get_settings
 
-    connect(admin)
+    i = connect(admin)
+    uid = owner.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
+    tok = crypto.encrypt_credentials({"refresh_token": "rt-1", "access_token": "at-1"})
+    owner.execute(
+        text(
+            "INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) VALUES (:u, :i, :t)"
+        ),
+        {"u": uid, "i": i["id"], "t": tok},
+    )
     old = get_settings().credentials_key
     new = Fernet.generate_key().decode()
     monkeypatch.setenv("CREDENTIALS_KEY", f"{new},{old}")
@@ -238,6 +246,96 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
         get_settings.cache_clear()
         stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
         assert crypto.decrypt_credentials(stored)["client_secret"] == "super-secret-value"
+        enc = owner.execute(text("SELECT token_enc FROM user_rmm_tokens")).scalar_one()
+        assert enc != tok
+        assert crypto.decrypt_credentials(enc)["refresh_token"] == "rt-1"
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_rekey_skips_an_undecryptable_token_row_and_keeps_the_rest(
+    admin, owner, make_user, monkeypatch, capsys
+):
+    from cryptography.fernet import Fernet
+
+    from app import rekey
+    from app.config import get_settings
+
+    i = connect(admin)
+    good_uid = admin.user["id"]
+    bad_uid = make_user("tech")["id"]
+    good = crypto.encrypt_credentials({"refresh_token": "rt-1", "access_token": "at-1"})
+    bad = Fernet(Fernet.generate_key()).encrypt(b"{}").decode()  # an unrelated key
+    for uid, enc in ((good_uid, good), (bad_uid, bad)):
+        owner.execute(
+            text(
+                "INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) "
+                "VALUES (:u, :i, :t)"
+            ),
+            {"u": uid, "i": i["id"], "t": enc},
+        )
+    old = get_settings().credentials_key
+    new = Fernet.generate_key().decode()
+    monkeypatch.setenv("CREDENTIALS_KEY", f"{new},{old}")
+    get_settings.cache_clear()
+    try:
+        assert rekey.main() == 0
+        assert "skipped 1" in capsys.readouterr().out
+        rows = dict(owner.execute(text("SELECT user_id, token_enc FROM user_rmm_tokens")).all())
+        assert rows[bad_uid] == bad
+        assert rows[good_uid] != good
+        monkeypatch.setenv("CREDENTIALS_KEY", new)
+        get_settings.cache_clear()
+        assert crypto.decrypt_credentials(rows[good_uid])["refresh_token"] == "rt-1"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+RMM = {
+    "kind": "rmm",
+    "name": "Custom RMM",
+    "base_url": "https://rmm.msp.example:8443",
+    "credentials": {
+        "tenant_id": "11111111-2222-3333-4444-555555555555",
+        "client_id": "66666666-7777-8888-9999-000000000000",
+        "client_secret": "rmm-secret-value",
+        "extra": "dropped",
+    },
+    "config": {"app_id_uri": "api://custom-rmm"},
+}
+
+
+def test_rmm_integration_stores_only_its_three_encrypted_fields(admin, owner):
+    i = connect(admin, RMM)
+    assert i["base_url"] == "https://rmm.msp.example:8443"
+    assert "rmm-secret-value" not in admin.get("/api/v1/integrations").text
+    stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
+    assert "rmm-secret-value" not in stored
+    assert set(crypto.decrypt_credentials(stored)) == {"tenant_id", "client_id", "client_secret"}
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"config": {}},
+        {"config": {"app_id_uri": "http://rmm"}},
+        {"config": {"app_id_uri": "api://x", "other": 1}},
+        {"config": {"app_id_uri": "api://x", "alert_bogus": True}},
+        {"credentials": {**RMM["credentials"], "tenant_id": "not-a-guid"}},
+        {"base_url": "https://rmm.msp.example:70000"},
+    ],
+)
+def test_rmm_validation_rejects_bad_input(admin, patch):
+    assert admin.post("/api/v1/integrations", json={**RMM, **patch}).status_code == 409
+
+
+def test_rmm_test_connection_uses_the_adapter(admin, vendors):  # noqa: F811
+    i = connect(admin, RMM)
+    assert admin.post(f"/api/v1/integrations/{i['id']}/test").json() == {"ok": True, "error": None}
+
+
+def test_ninjaone_still_rejects_other_ports(admin):
+    body = {**NINJA, "base_url": "https://app.ninjarmm.com:8443"}
+    assert admin.post("/api/v1/integrations", json=body).status_code == 409

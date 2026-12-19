@@ -5,7 +5,7 @@ import { can } from "../auth";
  *  the command palette (16-04) and the navigation tests all read it. Ids are saved in users'
  *  bookmarks on the server, so never rename an id; retire it instead (unknown ids are hidden). */
 
-export type SectionId = "service" | "scheduling" | "clients" | "finance" | "reports" | "admin";
+export type SectionId = "service" | "scheduling" | "clients" | "finance" | "reports" | "rmm" | "admin";
 
 export interface NavSection {
   id: SectionId;
@@ -18,6 +18,7 @@ export const NAV_SECTIONS: NavSection[] = [
   { id: "clients", label: "Clients & sales" },
   { id: "finance", label: "Finance" },
   { id: "reports", label: "Reports" },
+  { id: "rmm", label: "RMM" },
   { id: "admin", label: "Admin" },
 ];
 
@@ -49,6 +50,7 @@ export const ICON_PATHS = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
   star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  monitor: "M3 4h18v12H3zM8 20h8M12 16v4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 } as const;
 
@@ -116,6 +118,12 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "aging", section: "reports", label: "Aging report", short: "Aging", route: "/reports/aging", permission: REP, keywords: ["ageing", "overdue", "receivables"], icon: "chart" },
   { id: "profitability", section: "reports", label: "Profitability report", short: "Profitability", route: "/reports/profitability", permission: REP, keywords: ["margin", "profit"], icon: "chart" },
   { id: "report-schedules", section: "reports", label: "Report schedules", short: "Schedules", route: "/reports/schedules", permission: REP, keywords: ["email reports"], icon: "mail" },
+  // RMM
+  { id: "rmm-devices", section: "rmm", label: "Devices", short: "Devices", route: "/rmm/devices", permission: "rmm:view", keywords: ["rmm", "agents", "computers", "endpoints", "monitoring"], icon: "monitor" },
+  { id: "rmm-enrollment", section: "rmm", label: "Enrollment", short: "Enrollment", route: "/rmm/enrollment", permission: "rmm:view", keywords: ["rmm", "tokens", "agents", "install"], icon: "key" },
+  { id: "rmm-keys", section: "rmm", label: "Hardware keys", short: "Keys", route: "/rmm/keys", permission: "rmm:act", keywords: ["rmm", "webauthn", "security key", "shell", "yubikey"], icon: "key" },
+  { id: "rmm-webhooks", section: "rmm", label: "Webhooks", short: "Webhooks", route: "/rmm/admin/webhooks", permission: "rmm:admin", keywords: ["rmm", "events", "outbound", "dead letters", "replay"], icon: "plug" },
+  { id: "rmm-catalog", section: "rmm", label: "Action catalog", short: "Catalog", route: "/rmm/admin/catalog", permission: "rmm:admin", keywords: ["rmm", "actions", "definitions", "upload", "signed"], icon: "list" },
   // Admin
   { id: "users", section: "admin", label: "Users", short: "Users", route: "/admin/users", permission: "user:manage", keywords: ["staff", "team", "roles"], icon: "users" },
   { id: "setup", section: "admin", label: "Setup", short: "Setup", route: "/admin/setup", permission: "config:manage", enabled: (me) => me?.role === "admin" && !!me.onboarding_enabled, keywords: ["azure", "onboarding", "microsoft", "wizard"], icon: "cog" },

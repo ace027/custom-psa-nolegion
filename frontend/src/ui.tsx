@@ -123,6 +123,18 @@ export function SlaBadge({ state }: { state: string }) {
 
 export const fmt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : "—");
 
+export function fmtBytes(n: number | null | undefined): string {
+  if (n == null) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${i === 0 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")} ${units[i]}`;
+}
+
 const WARRANTY_STYLE: Record<string, string> = {
   expired: "bg-red-100 text-red-800",
   expiring_30: "bg-amber-100 text-amber-800",

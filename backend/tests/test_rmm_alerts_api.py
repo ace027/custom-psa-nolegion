@@ -56,7 +56,7 @@ def test_invalid_alert_config_is_refused(admin, cfg):
 def test_alert_keys_on_hudu_are_refused(admin):
     h = connect(admin, HUDU)
     r = patch(admin, h["id"], alerts_enabled=True)
-    assert r.status_code == 409 and "only available for NinjaOne" in r.json()["detail"]
+    assert r.status_code == 409 and "not available for this integration" in r.json()["detail"]
     bad = admin.post(
         "/api/v1/integrations",
         json={**HUDU, "config": {**HUDU["config"], "alert_clear_rule": "note_only"}},

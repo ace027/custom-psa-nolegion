@@ -1,16 +1,17 @@
 # Project State
 
 ## Current Position
-- **Phase**: 25 of 32 (not started)
-- **Status**: Milestones 6-7 (RMM integration) added 2026-12-18
-- **Last Activity**: Roadmap extended from the RMM tab design exploration (2026-12-18)
+- **Phase**: 31 of 32 (complete)
+- **Status**: Phase 31 shipped (2026-12-19)
+- **Last Activity**: Phase 31 shipped (2026-12-19)
 
 ## Progress
 ```
-[################....] 108/130 plans complete
+[####################] 100% — 130/130 plans complete
 ```
 
 ## Recent Decisions
+- Technician RMM tokens: one-time consent plus refresh-token redemption instead of a jwt-bearer on-behalf-of exchange (owner, 2026-12-19)
 - RMM integration follows approach B (design 2026-12-18): backend proxy, on-behalf-of tokens, Milestones 6-7
 - Keep NinjaOne; generalize integrations per kind
 - RMM events by signed webhook; PSA pushes technician scoping; technician refresh tokens stored encrypted
@@ -29,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-RMM repo phase 0 first (custom-rmm), then `/triad:plan 25 --repo psa`
+Run `/triad:plan 32` to plan Phase 32: RMM admin pages
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -47,6 +48,14 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 12 issue: #17
 - Phase 13 issue: #18
 - Phase 14 issue: #19
+- Phase 25 issue: #25
+- Phase 26 issue: #26
+- Phase 27 issue: #27
+- Phase 28 issue: #28
+- Phase 29 issue: #29
+- Phase 30 issue: #30
+- Phase 31 issue: #31
+- Phase 32 issue: #32
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
@@ -55,6 +64,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-sch
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/03-dispatch-board/
 
 ## Quick Tasks
+- 2026-12-19: Shell socket URL must stay on the RMM origin (SEC LOW, Phase 31 security review)
 - 2026-10-10: date tests use the business timezone (fixes PR #4 CI failing between 00:00 and 05:00 UTC), f69cd2f
 - 2026-10-20: phase 6 low and info security items: NinjaOne host allowlist, credentials re-entered on host change, inactive or archived clients skipped
 - 2026-10-24: Node.js October 2026 security releases: frontend build requires patched Node 22.23.4 (Dockerfile, CI via .nvmrc, engines), c24004a; npm audit fix for dev-only vite, vitest, undici and source-map-js advisories
@@ -144,3 +154,63 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
+
+## Phase 25 Results
+(build started 2026-12-19)
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — PARTIAL: The 'rmm' kind, RmmClient adapter with Entra app token, extra CA support and per-kind validation are all implemented. All verification passes except one test in a file outside my write list. tests/tes
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — FAILED: Verification failed: grep -q "'rmm'" backend/app/integrations/registry.py
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are implemented and their tests pass. Asset sync now uses source 'rmm' for every kind in RMM_KINDS, the merge order puts the custom RMM ahead of NinjaOne (Hudu still wins for network g
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are on disk. Most of the code was already there from the earlier attempt; this run fixed the tests that attempt left broken.
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — Complete
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+
+## Phase 26 Results
+(build started 2026-12-19)
+- Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
+- Plan 26-02 (Wave 2): Technician scoping push, reconcile and failure display — Complete
+- Plan 26-03 (Wave 2): RMM devices into PSA assets — Complete
+
+## Phase 27 Results
+(build started 2026-12-19)
+- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
+- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
+- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — PARTIAL: Webhook event handling, the get_device fetch, the worker re-check, alert settings for rmm and the Custom RMM UI are done. One existing test in a file I may not edit now fails, and the Poll now button 
+- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — Complete
+
+## Phase 28 Results
+(build started 2026-12-19)
+- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — PARTIAL: All 3 tasks are implemented and 71 tests pass. The ruff check still fails, but only on one line in backend/app/rmm_webhooks.py, a file I did not touch and may not edit. It is the only failure.
+- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — Complete
+- Plan 28-02 (Wave 2): Connect-to-RMM consent flow — Complete with Warnings
+- Plan 28-03 (Wave 3): Permission-gated RMM proxy — Complete
+
+## Phase 29 Results
+(build started 2026-12-19)
+- Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
+- Plan 29-02 (Wave 2): RMM nav, device list and device page — Complete
+- Plan 29-03 (Wave 3): Enrollment page and device approve, reject and revoke — Complete
+
+## Phase 30 Results
+(build started 2026-12-19)
+- Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
+- Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, asset link, API helpers and tests were already on disk when I started, and I changed nothing. tsc, vitest and the build all pass. I did not run the triad:ui-debug browser check at 128
+
+## Phase 31 Results
+(build started 2026-12-19)
+- Plan 31-01 (Wave 1): Shell and key proxy routes, recording pass-through, ws_base and CSP — Complete with Warnings
+- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — PARTIAL: The WebAuthn helpers, the /rmm/keys page, the nav item and the route are done. tsc, webauthn.test.ts and RmmKeys.test.tsx pass. Navigation.test.tsx fails, so the plan's verify command fails overall. I
+- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — Complete
+- Plan 31-03 (Wave 2): Shell dialog, xterm terminal and recordings on the device page — Complete with Warnings
+
+## Phase 32 Results
+(build started 2026-12-19)
+- Plan 32-01 (Wave 1): Binary catalog upload through the proxy, and admin API helpers — Complete
+- Plan 32-02 (Wave 2): Webhook and catalog admin pages — Complete

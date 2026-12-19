@@ -21,14 +21,14 @@
 - [x] Phase 17: Agreement billing and profitability
 - [x] Phase 18: Accounting mail and readable audit log
 - [x] Phase 19: Azure deployment and onboarding wizard
-- [ ] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
-- [ ] Phase 26: Client, site, technician-scope and device sync (3 plans)
-- [ ] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
-- [ ] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
-- [ ] Phase 29: RMM tab: devices and enrollment (3 plans)
-- [ ] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
-- [ ] Phase 31: Remote shell and hardware-key registration (3 plans)
-- [ ] Phase 32: RMM admin pages (2 plans)
+- [x] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
+- [x] Phase 26: Client, site, technician-scope and device sync (3 plans)
+- [x] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
+- [x] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
+- [x] Phase 29: RMM tab: devices and enrollment (3 plans)
+- [x] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
+- [x] Phase 31: Remote shell and hardware-key registration (3 plans)
+- [x] Phase 32: RMM admin pages (2 plans)
 
 ## Phase Details
 
@@ -326,12 +326,12 @@
 **Plans**: 2
 
 ### Phase 28: Technician sign-in to the RMM and backend proxy
-**Goal**: Signed-in technicians act in the RMM on their own authority: the PSA exchanges their token on-behalf-of, caches it encrypted, and proxies RMM calls behind new PSA permissions.
+**Goal**: Signed-in technicians act in the RMM on their own authority: the PSA obtains a delegated RMM token for them (one-time consent, refresh token redeemed for RMM tokens), caches it encrypted, and proxies RMM calls behind new PSA permissions.
 **Requirements**: REQ-19
 **Design**: .planning/explorations/2026-12-18-rmm-tab-integration-design.md
 **Recommended Agents**: engineering-security-engineer, engineering-backend-architect
 **Success Criteria**:
-- [ ] The staff app requests the RMM API scope; the backend performs the OAuth on-behalf-of (jwt-bearer) exchange and the RMM accepts the resulting token (verified against the RMM's auth rules)
+- [ ] The staff app requests the RMM API scope; a one-time consent stores a refresh token that the backend redeems for RMM-audience tokens (azp = the PSA app, as with on-behalf-of; owner decision 2026-12-19 replaces the jwt-bearer exchange), and the RMM accepts the resulting token (owner check on the dev server)
 - [ ] Refresh tokens are stored Fernet-encrypted per user and cleared on sign-out and deactivation; a user with no usable token is sent through consent once
 - [ ] New permissions rmm.view, rmm.act and rmm.admin gate a proxy router; RMM role refusals are passed through as clear errors; the RMM audit shows the real technician
 - [ ] Tests cover the exchange (mocked Entra), cache, permission gating and error mapping
@@ -452,11 +452,11 @@
 | 22 | 8 | 8 | Complete (Archived) |
 | 23 | 11 | 11 | Complete (Archived) |
 | 24 | 7 | 7 | Complete (Archived) |
-| 25 | 3 | 0 | Not started |
-| 26 | 3 | 0 | Not started |
-| 27 | 2 | 0 | Not started |
-| 28 | 3 | 0 | Not started |
-| 29 | 3 | 0 | Not started |
-| 30 | 3 | 0 | Not started |
-| 31 | 3 | 0 | Not started |
-| 32 | 2 | 0 | Not started |
+| 25 | 3 | 3 | Complete |
+| 26 | 3 | 3 | Shipped |
+| 27 | 2 | 2 | Shipped |
+| 28 | 3 | 3 | Shipped |
+| 29 | 3 | 3 | Shipped |
+| 30 | 3 | 3 | Shipped |
+| 31 | 3 | 3 | Shipped |
+| 32 | 2 | 2 | Shipped |

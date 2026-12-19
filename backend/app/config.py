@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # Fernet key(s) protecting vendor API credentials stored in the database. Comma-separated for
     # rotation: the FIRST key encrypts, every key can decrypt. Generate with
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    rmm_ca_file: str = "/run/rmm-ca.pem"  # optional extra CA for a custom RMM; empty/missing = none
     credentials_key: str = ""
 
     # Outbound webhooks refuse private, loopback and link-local destinations (SSRF guard). Set

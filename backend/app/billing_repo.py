@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.integrations import registry
 from app.models import (
     Agreement,
     AgreementQuantityLog,
@@ -506,8 +507,8 @@ def run_invoices(db: Session, scope: Scope, run_id: int, include_void: bool = Tr
     return list(db.execute(stmt.order_by(Invoice.id)).unique().scalars())
 
 
-def ninjaone_device_count(db: Session, scope: Scope, org_id: int) -> int:
-    """Active (not retired) assets of this client that NinjaOne reports."""
+def rmm_device_count(db: Session, scope: Scope, org_id: int) -> int:
+    """Active (not retired) assets of this client that any RMM reports."""
     stmt = scope.apply(
         select(func.count(func.distinct(Asset.id)))
         .join(AssetSource, AssetSource.asset_id == Asset.id)
@@ -515,7 +516,7 @@ def ninjaone_device_count(db: Session, scope: Scope, org_id: int) -> int:
         .where(
             Asset.organization_id == org_id,
             Asset.retired_at.is_(None),
-            Integration.kind == "ninjaone",
+            Integration.kind.in_(registry.RMM_KINDS),
         ),
         Asset.organization_id,
     )

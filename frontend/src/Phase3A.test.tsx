@@ -13,7 +13,7 @@ const agreement = {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("NinjaOne device count suggestion", () => {
+describe("RMM device count suggestion", () => {
   it("shows the difference and only changes the quantity after a click, with a reason", async () => {
     const patches: string[] = [];
     const handlers: Record<string, (init?: RequestInit) => Response> = {
@@ -22,7 +22,7 @@ describe("NinjaOne device count suggestion", () => {
       "/api/v1/organizations": json({ items: [], total: 0 }),
       "/api/v1/receivables": json({ as_of: "2026-10-08", rows: [], totals: { overdue_invoice_count: 0 } }),
       "/api/v1/billing-notices": json({ items: [], total: 0 }),
-      "/api/v1/agreements/4/device-count": json({ ninjaone_devices: 42, agreement_quantity: 40, differs: true }),
+      "/api/v1/agreements/4/device-count": json({ rmm_devices: 42, ninjaone_devices: 42, agreement_quantity: 40, differs: true }),
       "/api/v1/agreements/4": (init) => { patches.push(String(init?.body)); return new Response(JSON.stringify(agreement)); },
     };
     vi.stubGlobal(
@@ -35,10 +35,10 @@ describe("NinjaOne device count suggestion", () => {
         <MemoryRouter initialEntries={["/billing/agreements"]}><App /></MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText(/NinjaOne reports 42 devices; this agreement says 40/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your RMM reports 42 devices; this agreement says 40/)).toBeInTheDocument();
     expect(patches).toHaveLength(0); // showing the suggestion changes nothing
     fireEvent.click(screen.getByRole("button", { name: "Update quantity to 42" }));
     await waitFor(() => expect(patches).toHaveLength(1));
-    expect(JSON.parse(patches[0])).toEqual({ quantity: 42, reason: "Updated from NinjaOne device count" });
+    expect(JSON.parse(patches[0])).toEqual({ quantity: 42, reason: "Updated from RMM device count" });
   });
 });

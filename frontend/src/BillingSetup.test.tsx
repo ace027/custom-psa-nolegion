@@ -49,10 +49,10 @@ describe("agreements coverage view", () => {
     expect(screen.getByText("$50.00", { selector: "b" })).toBeInTheDocument();
   });
 
-  it("explains a NinjaOne count of 0 instead of offering it", async () => {
+  it("explains an RMM count of 0 instead of offering it", async () => {
     mount("/billing/agreements", BILL, { "/api/v1/agreements": json([agr({ unit_price_cents: 1000, monthly_amount_cents: 5000 })]),
-      "/api/v1/agreements/1/device-count": json({ ninjaone_devices: 0, agreement_quantity: 5, differs: true }) });
-    expect(await screen.findByText(/NinjaOne reports no devices for this client. Check the integration./)).toBeInTheDocument();
+      "/api/v1/agreements/1/device-count": json({ rmm_devices: 0, ninjaone_devices: 0, agreement_quantity: 5, differs: true }) });
+    expect(await screen.findByText(/Your RMM reports no devices for this client. Check the integration./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Update quantity/ })).not.toBeInTheDocument();
   });
 });

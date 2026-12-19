@@ -579,12 +579,13 @@ def test_portal_client_is_registered_only_when_configured(monkeypatch):
     oidc.get_oauth.cache_clear()
     try:
         monkeypatch.setattr(s, "portal_entra_client_id", "")
-        assert set(oidc.get_oauth()._clients) == {"entra_staff"}
+        assert set(oidc.get_oauth()._clients) == {"entra_staff", "rmmconsent"}
         oidc.get_oauth.cache_clear()
         monkeypatch.setattr(s, "portal_entra_client_id", "portal-client")
         monkeypatch.setattr(s, "portal_entra_client_secret", "portal-secret")
-        # neither client name is a prefix of the other (shared OIDC state cookie)
-        assert set(oidc.get_oauth()._clients) == {"entra_staff", "entra_portal"}
+        # no client name is a prefix of another (shared OIDC state cookie); rmmconsent is the
+        # Phase 28 RMM consent client and is always registered
+        assert set(oidc.get_oauth()._clients) == {"entra_staff", "entra_portal", "rmmconsent"}
         client = oidc.get_oauth().create_client("entra_portal")
         assert client._server_metadata_url == (
             "https://login.microsoftonline.com/organizations/v2.0/.well-known/openid-configuration"
