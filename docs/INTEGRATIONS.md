@@ -129,7 +129,9 @@ original criterion.
 - The callback stores the token **only if the consenting Microsoft account is the signed-in user**
   (same Entra object id and the staff tenant). Otherwise nothing is stored and the audit log gets
   `rmm.connect_rejected`. A successful connect is audited as `rmm.connected` (never with token values).
-- `GET /api/v1/auth/rmm/status` returns `{connected, configured, connect_url}`.
+- `GET /api/v1/auth/rmm/status` returns `{connected, configured, connect_url, ws_base}`. `ws_base` is
+  the RMM WebSocket origin (`wss://host[:port]` from the integration's base URL, `ws://` for an
+  `http` one), or null when no RMM is configured.
 - The token is deleted on sign-out, deactivation, a change of the user's Entra identity, and a role
   change to billing or read-only. Then the technician connects again.
 
@@ -140,8 +142,36 @@ RMM calls through the PSA proxy answer with these codes in the JSON body:
 |---|---|---|
 | `rmm_forbidden` | 403 | The RMM refused the action for your RMM role (the RMM's answer is included). |
 | `rmm_consent_required` | 409 | No usable RMM token (never connected, or Entra refused the stored one). Open `connect_url`. |
-| `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx). |
+| `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx), or its answer was over 50 MiB. |
 | `rmm_not_configured` | 409 | No enabled RMM integration (also returned by `/auth/rmm/connect`). |
+
+### Remote shell and hardware keys (Phase 31)
+Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
+hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.
+
+What goes through the PSA proxy (all `rmm:act`, each call audited as `rmm.proxy`, never with
+bodies or tokens): `POST agents/{id}/shell` (grant), `POST shell-sessions/{id}/open` (signed
+open), `GET shell-sessions/{id}/recording` (asciicast, passed through as a download, 50 MiB cap),
+`POST technicians/me/credentials/register/begin` and `.../finish` (key registration; only the
+signed-in technician's own `me` path). The terminal itself connects from the browser straight to
+the RMM at `ws_base` + the `ws_url` from the open step. The only RMM credential the browser ever
+holds is that 60 s single-use `ws_ticket`; the RMM bearer token stays in the PSA.
+
+#### Owner setup (once)
+1. **RMM manifest:** sign an RMM manifest whose `console_rp_id` is the PSA's host (the host of
+   `PUBLIC_URL`, e.g. `psa.example.com`) and whose `console_origins` includes the PSA's public
+   origin (e.g. `https://psa.example.com`). The RMM checks every key registration and shell
+   signature against these.
+2. **Re-register keys:** WebAuthn binds a key registration to its RP ID. Keys registered under the
+   RMM's own console (another RP ID) cannot sign for the PSA; each technician registers their key
+   again on the PSA's Hardware keys page.
+3. **CSP:** set `RMM_WS_ORIGIN` in `.env` to the RMM's WebSocket origin, e.g.
+   `wss://rmm.example.com:8443` (one origin, scheme included). docker-compose passes it to Caddy,
+   which adds it to `connect-src`. Empty (the default) allows only `'self'` and the shell cannot
+   connect.
+4. **Browser reach and trust:** technician browsers must reach the RMM host and port directly and
+   trust its TLS certificate (for a private CA, install the CA on technician machines; the
+   `RMM_CA_FILE` setting only covers the PSA server's own calls).
 
 ## Not in Phase 1
 Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).

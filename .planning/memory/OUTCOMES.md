@@ -428,3 +428,4 @@ verification: 22/22 passed
 | O-328 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ui-designer | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
 | O-329 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | engineering-senior-developer | quality-review | partial | 5 | review, engineering | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
 | O-330 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ux-researcher | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-331 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-01 | engineering-security-engineer | implementation | partial | 3 | remote-shell-and-hardware-key-registration, engineering | Shell and key proxy routes, recording pass-through, ws_base and CSP: Complete with Warnings |

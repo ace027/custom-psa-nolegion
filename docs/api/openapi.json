@@ -14565,12 +14565,24 @@
           "connected": {
             "title": "Connected",
             "type": "boolean"
+          },
+          "ws_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ws Base"
           }
         },
         "required": [
           "connected",
           "configured",
-          "connect_url"
+          "connect_url",
+          "ws_base"
         ],
         "title": "RmmStatusOut",
         "type": "object"
@@ -42125,7 +42137,7 @@
             "description": "Validation Error"
           },
           "502": {
-            "description": "rmm_unavailable"
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
           }
         },
         "summary": "Proxy a delete to the RMM as you",
@@ -42181,7 +42193,7 @@
             "description": "Validation Error"
           },
           "502": {
-            "description": "rmm_unavailable"
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
           }
         },
         "summary": "Proxy a read to the RMM as you",
@@ -42237,7 +42249,7 @@
             "description": "Validation Error"
           },
           "502": {
-            "description": "rmm_unavailable"
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
           }
         },
         "summary": "Proxy an action to the RMM as you",
@@ -42293,7 +42305,7 @@
             "description": "Validation Error"
           },
           "502": {
-            "description": "rmm_unavailable"
+            "description": "rmm_unavailable (also an RMM answer over 50 MiB)"
           }
         },
         "summary": "Proxy an update to the RMM as you",

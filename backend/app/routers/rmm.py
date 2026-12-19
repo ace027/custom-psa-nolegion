@@ -23,7 +23,7 @@ from app.deps import Ctx, require
 from app.errors import NotFound
 from app.integrations import registry
 from app.integrations.base import VendorError
-from app.integrations.custom_rmm import RmmHttpError
+from app.integrations.custom_rmm import RmmHttpError, RmmResponseTooLarge
 from app.models import Asset, AssetSource, Integration, Organization, Site, Ticket, TicketRmmRun
 from app.permissions import has_permission
 from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
@@ -67,8 +67,14 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "devices/{id}/reject",
             "enrollment-tokens",
             "enrollment-tokens/{id}/revoke",
+            # remote shell and hardware keys (Phase 31); "me" is literal, no other technician
+            "agents/{id}/shell",
+            "shell-sessions/{id}/open",
+            "technicians/me/credentials/register/begin",
+            "technicians/me/credentials/register/finish",
         )
     ),
+    _route("GET", "shell-sessions/{id}/recording", P.RMM_ACT),  # asciicast, audited
     _route("POST", "agents/{id}/revoke", P.RMM_ADMIN),
     _route("GET", "webhooks", P.RMM_ADMIN),
     _route("POST", "webhooks", P.RMM_ADMIN),
@@ -270,7 +276,7 @@ def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str
         r = client.request_as_user(token(False), method, rmm_path, params, body)
         if r.status_code == 401:  # expired or revoked: one forced refresh, one retry
             r = client.request_as_user(token(True), method, rmm_path, params, body)
-    except httpx.HTTPError:
+    except (httpx.HTTPError, RmmResponseTooLarge):
         r = None
     if permission != P.RMM_VIEW:
         status = r.status_code if r is not None else None
@@ -296,6 +302,16 @@ def _map(r: httpx.Response) -> Response:
         raise _forbidden(data)
     if not r.content:
         return Response(status_code=r.status_code)
+    ctype = r.headers.get("content-type", "")
+    main = ctype.split(";")[0].strip().lower()
+    if main and main != "application/json" and not main.endswith("+json"):
+        # non-JSON (shell recordings): passed through as a download, never rendered on our origin
+        return Response(
+            r.content,
+            status_code=r.status_code,
+            media_type=ctype,
+            headers={"Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff"},
+        )
     try:
         json.loads(r.content)
     except ValueError:
@@ -323,7 +339,7 @@ _RESPONSES = {
     409: {"description": "rmm_not_configured or rmm_consent_required"},
     413: {"description": "Body over 1 MiB"},
     415: {"description": "Body is not application/json"},
-    502: {"description": "rmm_unavailable"},
+    502: {"description": "rmm_unavailable (also an RMM answer over 50 MiB)"},
 }
 
 

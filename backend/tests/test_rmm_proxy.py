@@ -1,11 +1,14 @@
 """Permission-gated RMM proxy (Phase 28): the RMM call and the token service are monkeypatched."""
 
+import json
+
 import httpx
 import pytest
 from sqlalchemy import text
 
 from app import crypto, rmm_tokens
-from app.integrations.custom_rmm import RmmClient
+from app.integrations import custom_rmm
+from app.integrations.custom_rmm import RmmClient, RmmResponseTooLarge
 from tests.test_api_keys import bearer
 
 BASE = "/api/v1/rmm/proxy"
@@ -274,3 +277,116 @@ def test_request_as_user_sends_the_bearer_and_never_retries():
     assert r.status_code == 401 and len(seen) == 1
     assert seen[0].headers["authorization"] == "Bearer tok"
     assert str(seen[0].url) == "https://rmm.example/api/v1/bulk-actions?a=1"
+
+
+# ---- remote shell and hardware keys (Phase 31) -----------------------------------------------
+SHELL_ROUTES = [
+    ("POST", "agents/a1/shell"),
+    ("POST", "shell-sessions/g1/open"),
+    ("GET", "shell-sessions/s1/recording"),
+    ("POST", "technicians/me/credentials/register/begin"),
+    ("POST", "technicians/me/credentials/register/finish"),
+]
+
+
+@pytest.mark.parametrize("method, path", SHELL_ROUTES)
+def test_shell_and_key_routes_are_rmm_act_and_audited(login, rmm, owner, method, path):
+    assert login("billing").request(method, f"{BASE}/{path}").status_code == 403
+    assert rmm.calls == []
+    r = login("tech").request(method, f"{BASE}/{path}")
+    assert r.status_code == 200
+    assert rmm.calls[0][1:3] == (method, f"/api/v1/{path}")
+    [row] = _audit(owner)
+    assert f"/api/v1/{path}" in row and "user-token" not in row
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "technicians/t1/credentials/register/begin",
+        "technicians/me/credentials",
+        "technicians/me/credentials/register",
+        "technicians/me/credentials/register/begin/x",
+    ],
+)
+def test_only_the_exact_technicians_me_paths_are_proxied(login, rmm, path):
+    assert login("tech").post(f"{BASE}/{path}", json={}).status_code == 404
+    assert rmm.calls == []
+
+
+def test_shell_grant_and_open_bodies_and_answers_pass_unchanged(login, rmm):
+    grant = {"shell": "powershell", "max_duration_secs": 600, "credential_id_b64url": "Y3Jl"}
+    opened = b'{"session_id": "s1", "ws_ticket": "t", "ws_url": "/api/v1/shell/ws?ticket=t"}'
+    rmm.answer(resp(201, b'{"grant_id_b64url": "g1"}'), resp(200, opened))
+    tech = login("tech")
+    r = tech.post(f"{BASE}/agents/a1/shell", json=grant)
+    assert r.status_code == 201 and r.json() == {"grant_id_b64url": "g1"}
+    signed = {
+        "credential_id_b64url": "Y3Jl",
+        "authenticator_data_b64url": "YXV0aA",
+        "client_data_json_b64url": "Y2Q",
+        "signature_b64url": "c2ln",
+    }
+    r = tech.post(f"{BASE}/shell-sessions/g1/open", json=signed)
+    assert r.status_code == 200 and r.content == opened
+    assert [json.loads(c[4]) for c in rmm.calls] == [grant, signed]
+
+
+def test_key_registration_begin_and_finish_are_forwarded(login, rmm):
+    finish = {
+        "challenge_id": "c1",
+        "attestation_object_b64url": "YQ",
+        "client_data_json_b64url": "Yg",
+    }
+    rmm.answer(resp(200, b'{"challenge_id": "c1"}'), resp(201, b""))
+    tech = login("tech")
+    assert tech.post(f"{BASE}/technicians/me/credentials/register/begin").json() == {
+        "challenge_id": "c1"
+    }
+    assert (
+        tech.post(f"{BASE}/technicians/me/credentials/register/finish", json=finish).status_code
+        == 201
+    )
+    assert rmm.calls[0][4] is None and json.loads(rmm.calls[1][4]) == finish
+
+
+def test_recording_is_passed_through_as_a_download(login, rmm):
+    cast = b'{"version": 2, "width": 80}\n[0.1, "o", "<script>x</script>"]\n'
+    rmm.answer(
+        httpx.Response(200, content=cast, headers={"Content-Type": "application/x-asciicast"})
+    )
+    r = login("tech").get(f"{BASE}/shell-sessions/s1/recording")
+    assert r.status_code == 200 and r.content == cast
+    assert r.headers["content-type"] == "application/x-asciicast"
+    assert r.headers["content-disposition"] == "attachment"
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_recording_404_is_passed_through(login, rmm):
+    rmm.answer(resp(404, b'{"error": "not found"}'))
+    r = login("tech").get(f"{BASE}/shell-sessions/s1/recording")
+    assert r.status_code == 404 and r.json() == {"error": "not found"}
+
+
+def test_oversize_recording_is_502_and_audited(login, rmm, owner):
+    rmm.answer(RmmResponseTooLarge("big"))
+    r = login("tech").get(f"{BASE}/shell-sessions/s1/recording")
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "rmm_unavailable"
+    [row] = _audit(owner)
+    assert '"status": null' in row
+
+
+def test_request_as_user_stops_reading_at_the_cap(monkeypatch):
+    monkeypatch.setattr(custom_rmm, "MAX_RESPONSE", 10)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * 11, headers={"Content-Type": "text/plain"})
+
+    client = RmmClient(
+        "https://r", "t", "c", "s", "api://x", transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(RmmResponseTooLarge):
+        client.request_as_user("tok", "GET", "/api/v1/shell-sessions/s/recording", [], None)
+    monkeypatch.setattr(custom_rmm, "MAX_RESPONSE", 11)
+    r = client.request_as_user("tok", "GET", "/api/v1/shell-sessions/s/recording", [], None)
+    assert r.content == b"x" * 11 and r.headers["content-type"] == "text/plain"

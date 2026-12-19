@@ -17,6 +17,7 @@ from app.integrations.base import RemoteAsset, RemoteClient, VendorError
 LOGIN_URL = "https://login.microsoftonline.com"
 PAGE_SIZE = 200
 MAX_DEVICE_PAGES = 100
+MAX_RESPONSE = 50 * 1024 * 1024  # a proxied answer (shell recordings are the largest)
 
 
 def _rmm_verify() -> ssl.SSLContext:
@@ -34,6 +35,10 @@ class RmmHttpError(VendorError):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
+
+
+class RmmResponseTooLarge(VendorError):
+    """A proxied RMM answer over MAX_RESPONSE; reading stopped at the cap."""
 
 
 class RmmClient:
@@ -122,13 +127,21 @@ class RmmClient:
     ) -> httpx.Response:
         """One call to the RMM with a technician's delegated token (never the app token).
         Same base URL and CA as the app calls; 15 s timeout; never retries (httpx errors
-        propagate)."""
+        propagate). The answer is streamed and capped at MAX_RESPONSE (RmmResponseTooLarge)."""
         headers = {"Authorization": f"Bearer {token}"}
         if body:
             headers["Content-Type"] = "application/json"
-        return self._http.request(
+        with self._http.stream(
             method, f"{self.base}{path}", params=params, content=body, headers=headers, timeout=15
-        )
+        ) as r:
+            data = bytearray()
+            for chunk in r.iter_bytes():  # decoded, so the cap also bounds a compressed answer
+                data += chunk
+                if len(data) > MAX_RESPONSE:
+                    raise RmmResponseTooLarge("RMM answer over the size cap")
+        # content-encoding is dropped: the bytes are already decoded
+        kept = {k: v for k, v in r.headers.items() if k.lower() == "content-type"}
+        return httpx.Response(r.status_code, headers=kept, content=bytes(data), request=r.request)
 
     def test_connection(self) -> None:
         r = self._get("/healthz", auth=False)

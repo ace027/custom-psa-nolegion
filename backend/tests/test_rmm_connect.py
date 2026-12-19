@@ -8,7 +8,7 @@ from starlette.responses import RedirectResponse
 
 from app import crypto
 from app.auth import oidc
-from app.routers.auth import _safe_return_to
+from app.routers.auth import _safe_return_to, _ws_base
 
 TENANT, OID = "tenant-1", "oid-tech"
 CLAIMS = {"tid": TENANT, "oid": OID}
@@ -114,6 +114,7 @@ def test_connect_409_when_rmm_not_configured(tech, fake):
         "connected": False,
         "configured": False,
         "connect_url": "/api/v1/auth/rmm/connect",
+        "ws_base": None,
     }
 
 
@@ -194,3 +195,28 @@ def test_status_connected_after_callback_and_not_after_logout(tech, login, rmm, 
     assert _status(tech)["connected"] is True
     assert tech.post("/api/v1/auth/logout").status_code == 204
     assert _status(login("tech"))["connected"] is False
+
+
+def test_status_gives_the_rmm_websocket_base(tech, owner, rmm):
+    assert _status(tech)["ws_base"] == "wss://rmm.example"
+    owner.execute(text("UPDATE integrations SET base_url = 'http://10.0.0.5:8080/api/'"))
+    assert _status(tech)["ws_base"] == "ws://10.0.0.5:8080"
+
+
+@pytest.mark.parametrize(
+    "base_url, ws",
+    [
+        ("https://h:8443", "wss://h:8443"),
+        ("https://h:8443/rmm/path?q=1", "wss://h:8443"),
+        ("HTTP://h", "ws://h"),
+        ("https://user:pw@h:8443", "wss://h:8443"),
+        ("ftp://h", None),
+        ("h:8443", None),
+        ("", None),
+    ],
+)
+def test_ws_base_keeps_host_and_port_only(base_url, ws):
+    from app.models import Integration
+
+    assert _ws_base(Integration(kind="rmm", name="R", base_url=base_url)) == ws
+    assert _ws_base(None) is None

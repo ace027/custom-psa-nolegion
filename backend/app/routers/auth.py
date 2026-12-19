@@ -1,5 +1,6 @@
 import logging
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -172,6 +173,7 @@ class RmmStatusOut(BaseModel):
     connected: bool
     configured: bool
     connect_url: str
+    ws_base: str | None
 
 
 _RMM_SESSION_KEY = "rmm_connect"
@@ -184,6 +186,20 @@ def _enabled_rmm(db: Session) -> Integration | None:
         .order_by(Integration.id)
         .limit(1)
     ).one_or_none()
+
+
+_WS_SCHEMES = {"https": "wss", "http": "ws"}
+
+
+def _ws_base(integration: Integration | None) -> str | None:
+    """The RMM WebSocket origin ('wss://host[:port]') from the integration's base_url; the
+    browser opens the shell socket at ws_base + ws_url. No path, no userinfo."""
+    if integration is None or not integration.base_url:
+        return None
+    parts = urlsplit(integration.base_url)
+    host = parts.netloc.rpartition("@")[2]
+    scheme = _WS_SCHEMES.get(parts.scheme.lower())
+    return f"{scheme}://{host}" if scheme and host else None
 
 
 def _safe_return_to(value: str | None) -> str:
@@ -291,10 +307,12 @@ async def rmm_callback(request: Request, ctx: Ctx = require(P.RMM_VIEW)):
     summary="Whether you have a usable RMM connection and whether the RMM is set up",
 )
 def rmm_status(ctx: Ctx = require(P.RMM_VIEW)):
+    integration = _enabled_rmm(ctx.db)
     return RmmStatusOut(
         connected=rmm_tokens.has_token(ctx.db, ctx.user.id),
-        configured=_enabled_rmm(ctx.db) is not None,
+        configured=integration is not None,
         connect_url=RMM_CONNECT_URL,
+        ws_base=_ws_base(integration),
     )
 
 
