@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 27 of 32 (partial — 1 plan(s) failed)
-- **Status**: Phase 27 partial — 27-01 failed, stopped after wave 1, review needed
+- **Phase**: 27 of 32 (executing)
+- **Status**: Phase 27 executing — Plan 27-01 complete
 - **Last Activity**: Plan 27-01 execution (2026-12-19)
 
 ## Progress
 ```
-[#################...] 87% — 114/130 plans complete
+[#################...] 88% — 115/130 plans complete
 ```
 
 ## Recent Decisions
@@ -171,3 +171,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 ## Phase 27 Results
 (build started 2026-12-19)
 - Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
+- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
