@@ -43,6 +43,7 @@ function CreateForm({ onCreated }: { onCreated: (r: RmmWebhookCreated) => void }
   const [events, setEvents] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const create = useMutation({
+    gcTime: 0,
     mutationFn: () => rmmPost<RmmWebhookCreated>("webhooks", { url: url.trim(), event_types: events }),
     onSuccess: (r) => { setUrl(""); setEvents([]); setSubmitted(false); onCreated(r); },
   });
@@ -118,11 +119,12 @@ function DeadLetters({ id }: { id: string }) {
   );
 }
 
-function WebhookCard({ w, onSecret }: { w: RmmWebhook; onSecret: (title: string, secret: string) => void }) {
+function WebhookCard({ w, secretOpen, onSecret }: { w: RmmWebhook; secretOpen: boolean; onSecret: (title: string, secret: string) => void }) {
   const qc = useQueryClient();
   const [showDead, setShowDead] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const rotate = useMutation({
+    gcTime: 0,
     mutationFn: () => rmmPost<{ secret: string }>(`webhooks/${w.id}/rotate`),
     onSuccess: (r) => { onSecret(`New secret for ${w.url}`, r.secret); qc.invalidateQueries({ queryKey: KEY }); },
   });
@@ -146,7 +148,7 @@ function WebhookCard({ w, onSecret }: { w: RmmWebhook; onSecret: (title: string,
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" aria-expanded={showDead} onClick={() => setShowDead(!showDead)}>Dead letters</Button>
-        <Button type="button" variant="secondary" disabled={rotate.isPending} aria-label={`Rotate secret for ${w.url}`} onClick={() => rotate.mutate()}>Rotate secret</Button>
+        <Button type="button" variant="secondary" disabled={rotate.isPending || secretOpen} title={secretOpen ? "Dismiss the open secret first" : undefined} aria-label={`Rotate secret for ${w.url}`} onClick={() => rotate.mutate()}>Rotate secret</Button>
         <Button type="button" variant="danger" aria-label={`Delete ${w.url}`} onClick={() => setConfirm(true)}>Delete</Button>
       </div>
       <Problem error={rotate.error ?? del.error} />
@@ -160,7 +162,7 @@ function WebhookCard({ w, onSecret }: { w: RmmWebhook; onSecret: (title: string,
 
 export default function RmmWebhooks() {
   const qc = useQueryClient();
-  // The secret lives only in this state: it is never put in query data and goes away on dismiss.
+  // The secret lives only in this state: it is never put in query data, the mutations use gcTime 0, and it goes away on dismiss.
   const [secret, setSecret] = useState<{ title: string; secret: string } | null>(null);
   const q = useQuery({ queryKey: KEY, queryFn: () => rmmGet<RmmWebhook[]>("webhooks") });
   const list = q.data ?? [];
@@ -178,7 +180,7 @@ export default function RmmWebhooks() {
         <EmptyState message="No webhooks yet. Create one above." />
       ) : (
         <ul className="space-y-2" aria-label="Webhooks">
-          {list.map((w) => <WebhookCard key={w.id} w={w} onSecret={(title, s) => setSecret({ title, secret: s })} />)}
+          {list.map((w) => <WebhookCard key={w.id} w={w} secretOpen={secret !== null}onSecret={(title, s) => setSecret({ title, secret: s })} />)}
         </ul>
       )}
     </div>

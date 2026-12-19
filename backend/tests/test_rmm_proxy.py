@@ -100,6 +100,29 @@ def test_tech_cannot_use_admin_routes(login, rmm):
     assert rmm.calls == []
 
 
+WEBHOOK_ROUTES = [
+    ("POST", "webhooks"),
+    ("DELETE", "webhooks/w1"),
+    ("GET", "webhooks/w1/dead-letters"),
+    ("POST", "webhooks/w1/rotate"),
+    ("POST", "webhooks/deliveries/d1/replay"),
+]
+
+
+@pytest.mark.parametrize("method, path", WEBHOOK_ROUTES)
+def test_webhook_routes_are_admin_only_and_forwarded(login, rmm, owner, method, path):
+    rmm.answer(resp(200, b'{"secret": "whsec-leak"}'))
+    kwargs = {"json": {"url": "https://x"}} if (method, path) == ("POST", "webhooks") else {}
+    assert login("tech").request(method, f"{BASE}/{path}", **kwargs).status_code == 403
+    assert rmm.calls == []
+    r = login("admin").request(method, f"{BASE}/{path}", **kwargs)
+    assert 200 <= r.status_code < 300
+    assert rmm.calls[0][1:3] == (method, f"/api/v1/{path}")
+    [row] = _audit(owner)
+    assert set(json.loads(row)) == {"method", "path", "status"}
+    assert "whsec-leak" not in row and "user-token" not in row
+
+
 def test_tech_reads_the_catalog_but_cannot_replace_it(login, rmm):
     tech = login("tech")
     assert tech.get(f"{BASE}/catalog").status_code == 200
