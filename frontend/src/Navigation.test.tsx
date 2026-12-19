@@ -8,7 +8,8 @@ import { NAV_ITEMS, SETTINGS_PAGES, allRoutes, canOpen } from "./nav/navConfig";
 
 // Role permissions as in backend/app/permissions.py MATRIX (phase 16 split).
 const READ = ["org:read", "user:read", "ticket:read", "billing:read", "quote:read", "schedule:read", "crm:read"];
-const TECH = [...READ, "org:write", "ticket:write", "time:write", "charge:write", "quote:write", "schedule:write", "project:write", "crm:write"];
+const RMM = ["rmm:view", "rmm:act"];
+const TECH = [...READ, "org:write", "ticket:write", "time:write", "charge:write", "quote:write", "schedule:write", "project:write", "crm:write", ...RMM];
 const PERMS: Record<string, string[]> = {
   read_only: READ,
   tech: TECH,
@@ -17,18 +18,19 @@ const PERMS: Record<string, string[]> = {
   admin: [
     ...TECH, "invoice:read", "procurement:read", "procurement:write", "service:configure", "user:manage", "audit:read", "timesheet:approve", "config:manage",
     "portal:manage", "quote:manage", "integration:manage", "timeoff:approve", "apikey:manage", "automation:manage", "billing:write", "billing:finalize",
-    "payment:write", "report:read",
+    "payment:write", "report:read", "rmm:admin",
   ],
 };
 
 const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Clients", "Pipeline", "Leads", "Forecast", "Renewals", "Quotes", "Rate card", "Search"];
 const FINANCE_INVOICES = ["Monthly runs", "Invoices", "Receivables", "Client emails", "Payments", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Billing reports"];
 const PROCUREMENT = ["Procurement"];
+const RMM_PAGES = ["Devices", "Enrollment"];
 const REPORTS = ["SLA report", "Utilisation report", "Aging report", "Profitability report", "Report schedules", "Warranty"];
 const EXPECTED: Record<string, string[]> = {
   read_only: COMMON,
-  tech: [...COMMON, "My timesheet", "My expenses"],
-  manager: [...COMMON, "My timesheet", "My expenses", ...FINANCE_INVOICES, ...REPORTS, "Settings", "Audit log"],
+  tech: [...COMMON, "My timesheet", "My expenses", ...RMM_PAGES],
+  manager: [...COMMON, "My timesheet", "My expenses", ...FINANCE_INVOICES, ...REPORTS, ...RMM_PAGES, "Settings", "Audit log"],
   billing: [...COMMON, ...FINANCE_INVOICES, ...PROCUREMENT, ...REPORTS],
   admin: NAV_ITEMS.filter((i) => i.id !== "setup").map((i) => i.label), // Setup needs onboarding_enabled
 };

@@ -1,0 +1,229 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "react-router-dom";
+import { ApiError } from "../../api";
+import PageHeader from "../../components/PageHeader";
+import { EmptyState, ErrorState, Skeleton } from "../../components/States";
+import StatusBadge from "../../components/StatusBadge";
+import { getDevicePsa, getRmmContext, rmmGet } from "../../rmm/api";
+import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
+import Sparkline from "../../rmm/Sparkline";
+import type { RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage } from "../../rmm/types";
+import { Button, Card, fmt } from "../../ui";
+import { deviceStatus } from "./RmmDevices";
+
+// Metric names the agent reports (custom-rmm rmm-proto telemetry.rs). disk.free_bytes:<mount> and
+// uptime_s are left out: the metrics API only accepts [a-z0-9_.] names, so a mount cannot be asked for.
+const pct = (n: number) => `${n.toFixed(1)}%`;
+const METRICS: { name: string; label: string; format: (n: number) => string }[] = [
+  { name: "cpu.usage_pct", label: "CPU usage", format: pct },
+  { name: "mem.used_bytes", label: "Memory used", format: (n) => fmtBytes(n) },
+];
+
+export function fmtBytes(n: number | null | undefined): string {
+  if (n == null) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
+
+const brief = (v: unknown) => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-x-2 py-1 text-sm">
+      <dt className="w-full shrink-0 text-slate-500 sm:w-40">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function MetricRow({ deviceId, metric }: { deviceId: string; metric: (typeof METRICS)[number] }) {
+  const q = useQuery({
+    queryKey: ["rmm", "metrics", deviceId, metric.name],
+    queryFn: () => {
+      const to = new Date();
+      return rmmGet<RmmMetrics>(`devices/${deviceId}/metrics`, { metric: metric.name, from: new Date(to.getTime() - 86_400_000).toISOString(), to: to.toISOString() });
+    },
+  });
+  const pts = q.data?.points ?? [];
+  return (
+    <li className="py-2">
+      <h3 className="text-sm font-medium">{metric.label}</h3>
+      {q.isLoading ? (
+        <Skeleton lines={1} />
+      ) : q.error ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : pts.length === 0 ? (
+        <p className="text-sm text-slate-500">No data in the last 24 hours</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <Sparkline points={pts} label={`${metric.label}, last 24 hours`} />
+          <span className="text-sm tabular-nums text-slate-600">
+            min {metric.format(Math.min(...pts.map((p) => p.min)))} · avg {metric.format(pts.reduce((a, p) => a + p.avg, 0) / pts.length)} · max {metric.format(Math.max(...pts.map((p) => p.max)))}
+          </span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function RmmDevice() {
+  const { id = "" } = useParams();
+  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false });
+  const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
+  const psa = useQuery({ queryKey: ["rmm", "psa", id], queryFn: () => getDevicePsa(id) });
+  const events = useInfiniteQuery({
+    queryKey: ["rmm", "events", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => rmmGet<RmmPage<RmmEvent>>(`devices/${id}/events`, { cursor: pageParam, limit: "50" }),
+    getNextPageParam: (l) => l.next_cursor ?? undefined,
+  });
+  const d = dev.data;
+  const audit = useInfiniteQuery({
+    queryKey: ["rmm", "audit", d?.client_id],
+    enabled: !!d,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, cursor: pageParam, limit: "100" }),
+    getNextPageParam: (l) => l.next_cursor ?? undefined,
+  });
+
+  if (dev.error instanceof ApiError && dev.error.status === 404)
+    return (
+      <div>
+        <PageHeader title="Device not found" breadcrumb={<Link className="text-blue-700 hover:underline" to="/rmm/devices">Devices</Link>} />
+        <EmptyState message="The RMM has no device with this id. It may have been removed." />
+      </div>
+    );
+  if (dev.error)
+    return (
+      <div>
+        <PageHeader title="Device" breadcrumb={<Link className="text-blue-700 hover:underline" to="/rmm/devices">Devices</Link>} />
+        <RmmErrorBanner error={dev.error} />
+        {!isRmmError(dev.error) && <ErrorState error={dev.error} onRetry={() => dev.refetch()} />}
+      </div>
+    );
+  if (!d)
+    return (
+      <div>
+        <PageHeader title="Device" />
+        <Skeleton lines={4} />
+      </div>
+    );
+
+  const client = ctx.data?.clients.find((c) => c.rmm_client_id === d.client_id);
+  const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
+  const st = deviceStatus(d);
+  const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && (a.target === d.id || a.target === d.agent?.id));
+  const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={d.hostname}
+        subtitle={[d.os_family, d.os_version].filter(Boolean).join(" ")}
+        breadcrumb={<Link className="text-blue-700 hover:underline" to="/rmm/devices">Devices</Link>}
+      />
+
+      <Card title="Summary">
+        <dl>
+          <Row label="Status"><StatusBadge tone={st.tone}>{st.label}</StatusBadge></Row>
+          <Row label="Offline since">{d.offline_since ? fmt(d.offline_since) : "Online"}</Row>
+          <Row label="Agent">{d.agent ? `Version ${d.agent.version}, ${d.agent.status}${d.agent.last_seen ? `, last seen ${fmt(d.agent.last_seen)}` : ""}` : "No agent"}</Row>
+          <Row label="Client">{client?.name ?? "Unlinked"}</Row>
+          <Row label="Site">{site?.name ?? "Unlinked"}</Row>
+        </dl>
+      </Card>
+
+      <Card title="Inventory">
+        <dl>
+          <Row label="CPU">{d.cpu_model ?? "—"}</Row>
+          <Row label="Cores">{d.cpu_cores ?? "—"}</Row>
+          <Row label="Memory">{fmtBytes(d.ram_bytes)}</Row>
+          <Row label="Disk">{d.disk_total_bytes != null ? `${fmtBytes(d.disk_free_bytes)} free of ${fmtBytes(d.disk_total_bytes)}` : "—"}</Row>
+          <Row label="Last boot">{fmt(d.last_boot)}</Row>
+          <Row label="Inventory taken">{fmt(d.inventory_at)}</Row>
+        </dl>
+        {d.volumes.length > 0 && (
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {d.volumes.map((v, i) => (
+              <li key={v.mount ?? i} className="py-1">
+                {v.mount ?? "Volume"}: {fmtBytes(v.free_bytes)} free of {fmtBytes(v.total_bytes)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title="Metrics (last 24 hours)">
+        <ul className="divide-y divide-slate-100">
+          {METRICS.map((m) => <MetricRow key={m.name} deviceId={d.id} metric={m} />)}
+        </ul>
+      </Card>
+
+      <Card title="Events">
+        {events.isLoading ? <Skeleton /> : events.error ? <ErrorState error={events.error} onRetry={() => events.refetch()} /> : eventRows.length === 0 ? (
+          <EmptyState message="No events yet." />
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {eventRows.map((e) => (
+              <li key={e.id} className="py-1.5">
+                <span className="text-slate-500">{fmt(e.at)}</span> <b className="font-medium">{e.type}</b>
+                {(e.before != null || e.after != null) && <span className="break-words text-slate-600"> {brief(e.before)} → {brief(e.after)}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {events.hasNextPage && (
+          <Button type="button" variant="secondary" className="mt-2" disabled={events.isFetchingNextPage} onClick={() => events.fetchNextPage()}>Load more events</Button>
+        )}
+      </Card>
+
+      <Card title="Audit">
+        {audit.isLoading ? <Skeleton /> : audit.error ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : auditRows.length === 0 ? (
+          <EmptyState message="No audit entries for this device." />
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {auditRows.map((a) => (
+              <li key={a.id} className="py-1.5">
+                <span className="text-slate-500">{fmt(a.at)}</span> <b className="font-medium">{a.action}</b> by {a.actor}
+                {a.detail != null && <span className="break-words text-slate-600"> {brief(a.detail)}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {audit.hasNextPage && (
+          <Button type="button" variant="secondary" className="mt-2" disabled={audit.isFetchingNextPage} onClick={() => audit.fetchNextPage()}>Load more audit entries</Button>
+        )}
+      </Card>
+
+      <Card title="PSA">
+        {psa.isLoading ? <Skeleton lines={2} /> : psa.error ? <ErrorState error={psa.error} onRetry={() => psa.refetch()} /> : psa.data && (
+          <dl>
+            <Row label="Client">
+              {psa.data.organization ? <Link className="text-blue-700 hover:underline" to={`/organizations/${psa.data.organization.id}`}>{psa.data.organization.name}</Link> : "Not linked"}
+            </Row>
+            <Row label="Asset">
+              {psa.data.asset ? (
+                psa.data.organization ? <Link className="text-blue-700 hover:underline" to={`/organizations/${psa.data.organization.id}?tab=devices`}>{psa.data.asset.name}</Link> : psa.data.asset.name
+              ) : "No asset yet"}
+            </Row>
+            <Row label="Open tickets">
+              {psa.data.open_tickets.length === 0 ? "None" : (
+                <ul>
+                  {psa.data.open_tickets.map((t) => (
+                    <li key={t.id}><Link className="text-blue-700 hover:underline" to={`/tickets/${t.id}`}>#{t.id} {t.subject}</Link> <span className="text-slate-500">({t.status})</span></li>
+                  ))}
+                </ul>
+              )}
+            </Row>
+          </dl>
+        )}
+      </Card>
+    </div>
+  );
+}
