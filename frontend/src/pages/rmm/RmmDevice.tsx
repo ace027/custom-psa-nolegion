@@ -128,7 +128,7 @@ export default function RmmDevice() {
   const client = ctx.data?.clients.find((c) => c.rmm_client_id === d.client_id);
   const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
   const st = deviceStatus(d);
-  const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && (a.target === d.id || a.target === d.agent?.id));
+  const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && ([d.id, `device:${d.id}`, d.agent?.id, d.agent && `agent:${d.agent.id}`].includes(a.target)));
   const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (

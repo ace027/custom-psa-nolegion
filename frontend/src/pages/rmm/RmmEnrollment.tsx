@@ -14,9 +14,8 @@ import type { RmmContextClient, RmmPage } from "../../rmm/types";
 import { Button, ErrorMsg, Field, fmt, inputCls } from "../../ui";
 
 const LIMIT = 100;
-// shortcut: state names are not in the phase context (openapi was not available); upgrade by checking docs/openapi.json.
-const STATES = ["active", "expired", "revoked", "exhausted"];
-const STATE_TONE: Record<string, Tone> = { active: "success", expired: "neutral", revoked: "danger", exhausted: "neutral" };
+const STATES = ["active", "expired", "revoked", "used_up"];
+const STATE_TONE: Record<string, Tone> = { active: "success", expired: "neutral", revoked: "danger", used_up: "neutral" };
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 interface EnrollmentToken {
@@ -160,16 +159,18 @@ export default function RmmEnrollment() {
   const [confirm, setConfirm] = useState<EnrollmentToken | null>(null);
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const clients = ctx.data?.clients ?? [];
-  const client = clients.find((c) => c.rmm_client_id === f.client);
+  const clientId = f.client || clients[0]?.rmm_client_id || "";
+  const client = clients.find((c) => c.rmm_client_id === clientId);
   const clientNames = useMemo(() => new Map(clients.map((c) => [c.rmm_client_id, c.name])), [clients]);
   const siteNames = useMemo(() => new Map(clients.flatMap((c) => syncedSites(c).map((s) => [s.rmm_site_id!, s.name] as const))), [clients]);
   const anySynced = clients.some((c) => syncedSites(c).length > 0);
 
   const q = useInfiniteQuery({
-    queryKey: ["rmm", "enrollment-tokens", f.client, f.site, f.state],
+    queryKey: ["rmm", "enrollment-tokens", clientId, f.site, f.state],
+    enabled: !!clientId,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      rmmGet<RmmPage<EnrollmentToken>>("enrollment-tokens", { client_id: f.client || undefined, site_id: f.site || undefined, state: f.state || undefined, cursor: pageParam, limit: String(LIMIT) }),
+      rmmGet<RmmPage<EnrollmentToken>>("enrollment-tokens", { client_id: clientId, site_id: f.site || undefined, state: f.state || undefined, cursor: pageParam, limit: String(LIMIT) }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
@@ -182,7 +183,7 @@ export default function RmmEnrollment() {
   const columns: Column<EnrollmentToken>[] = [
     { key: "client", header: "Client", cell: (t) => clientNames.get(t.client_id) ?? "Unlinked" },
     { key: "site", header: "Site", cell: (t) => siteNames.get(t.site_id) ?? "Unlinked" },
-    { key: "state", header: "State", cell: (t) => <StatusBadge tone={STATE_TONE[t.state] ?? "neutral"}>{t.revoked ? "revoked" : t.state}</StatusBadge> },
+    { key: "state", header: "State", cell: (t) => <StatusBadge tone={STATE_TONE[t.state] ?? "neutral"}>{(t.revoked ? "revoked" : t.state).replace("_", " ")}</StatusBadge> },
     { key: "uses", header: "Uses", numeric: true, cell: (t) => `${t.uses} / ${t.max_uses}` },
     { key: "expires", header: "Expires", cell: (t) => fmt(t.expires_at) },
     { key: "by", header: "Created by", cell: (t) => t.created_by ?? "—" },
@@ -206,8 +207,7 @@ export default function RmmEnrollment() {
       <FilterBar activeCount={[f.client, f.site, f.state].filter(Boolean).length} onReset={reset}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-slate-700">Client</span>
-          <select className={inputCls} value={f.client} onChange={(e) => set({ client: e.target.value, site: "" })}>
-            <option value="">All clients</option>
+          <select className={inputCls} value={clientId} onChange={(e) => set({ client: e.target.value, site: "" })}>
             {clients.map((c) => <option key={c.rmm_client_id} value={c.rmm_client_id}>{c.name}</option>)}
           </select>
         </label>
@@ -222,7 +222,7 @@ export default function RmmEnrollment() {
           <span className="mb-1 block font-medium text-slate-700">State</span>
           <select className={inputCls} value={f.state} onChange={(e) => set({ state: e.target.value })}>
             <option value="">All</option>
-            {STATES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+            {STATES.map((s) => <option key={s} value={s}>{(s[0].toUpperCase() + s.slice(1)).replace("_", " ")}</option>)}
           </select>
         </label>
       </FilterBar>
@@ -245,7 +245,7 @@ export default function RmmEnrollment() {
             rows={rows}
             rowKey={(t) => t.id}
             loading={q.isLoading}
-            empty={q.error ? "Tokens could not be loaded." : <EmptyState message={f.client || f.site || f.state ? "No tokens match these filters." : "No enrollment tokens yet."} />}
+            empty={q.error ? "Tokens could not be loaded." : <EmptyState message={f.site || f.state ? "No tokens match these filters." : "No enrollment tokens yet."} />}
           />
           {q.hasNextPage && (
             <Button type="button" variant="secondary" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
@@ -257,7 +257,7 @@ export default function RmmEnrollment() {
       {creating && (
         <NewTokenDialog
           clients={clients}
-          defaultClient={f.client}
+          defaultClient={clientId}
           defaultSite={f.site}
           onClose={() => { setCreating(false); refetchList(); }}
         />

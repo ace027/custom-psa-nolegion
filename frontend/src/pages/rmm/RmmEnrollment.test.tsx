@@ -12,6 +12,7 @@ function setup(perms: string[], opts: { postStatus?: number } = {}) {
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.split("?")[0].replace("/api/v1", "");
     const method = init?.method ?? "GET";
+    if (path === "/rmm/proxy/enrollment-tokens" && method === "GET" && !/client_id=c1/.test(raw)) return Promise.resolve(new Response("{}", { status: 400 }));
     calls.push({ path, method, body: (init?.body as string) ?? null });
     const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
     if (path === "/auth/me") return json({ id: 1, permissions: perms });
@@ -56,6 +57,15 @@ describe("RmmEnrollment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByText("SECRET-TOKEN")).toBeNull());
     await waitFor(() => expect(calls.filter((c) => c.path === "/rmm/proxy/enrollment-tokens" && c.method === "GET").length).toBeGreaterThan(1));
+  });
+
+  it("always sends client_id and offers used_up", async () => {
+    const calls = setup(["rmm:view"]);
+    expect(await screen.findByText("ann")).toBeTruthy();
+    const gets = calls.filter((c) => c.path === "/rmm/proxy/enrollment-tokens");
+    expect(gets.length).toBeGreaterThan(0);
+    expect(screen.queryByRole("option", { name: "All clients" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Used up" })).toBeTruthy();
   });
 
   it("blocks out-of-range numbers without a request", async () => {

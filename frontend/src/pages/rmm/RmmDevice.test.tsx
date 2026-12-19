@@ -12,8 +12,8 @@ const DEVICE = {
 };
 const CTX = { clients: [{ organization_id: 1, name: "Acme", rmm_client_id: "c1", sites: [{ site_id: 10, name: "HQ", rmm_site_id: "s1" }] }] };
 const AUDIT = [
-  { id: 1, at: "2026-01-02T10:00:00Z", actor: "ann", action: "device.approve", target: "d1", detail: null, client_id: "c1" },
-  { id: 2, at: "2026-01-02T11:00:00Z", actor: "bob", action: "agent.revoke", target: "ag1", detail: null, client_id: "c1" },
+  { id: 1, at: "2026-01-02T10:00:00Z", actor: "ann", action: "device.approve", target: "device:d1", detail: null, client_id: "c1" },
+  { id: 2, at: "2026-01-02T11:00:00Z", actor: "bob", action: "agent.revoke", target: "agent:ag1", detail: null, client_id: "c1" },
   { id: 3, at: "2026-01-02T12:00:00Z", actor: "cy", action: "device.reject", target: "other", detail: null, client_id: "c1" },
 ];
 

@@ -21,7 +21,7 @@ from app import permissions as P
 from app.deps import Ctx, require
 from app.integrations import registry
 from app.integrations.base import VendorError
-from app.models import Asset, Organization, Site, Ticket
+from app.models import Asset, AssetSource, Integration, Organization, Site, Ticket
 from app.permissions import has_permission
 from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
 
@@ -159,7 +159,9 @@ def device_psa(device_id: str, ctx: Ctx = require(P.RMM_VIEW)):
     db = ctx.db
     asset = db.scalar(
         select(Asset)
-        .where(Asset.source == "rmm", Asset.external_id == external_id)
+        .join(AssetSource, AssetSource.asset_id == Asset.id)
+        .join(Integration, Integration.id == AssetSource.integration_id)
+        .where(Integration.kind == "rmm", AssetSource.external_id == external_id)
         .order_by(Asset.id)
         .limit(1)
     )

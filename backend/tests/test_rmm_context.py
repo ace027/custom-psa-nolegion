@@ -62,11 +62,24 @@ def test_psa_returns_asset_org_and_open_tickets(login, admin, owner, make_ticket
     device = str(uuid.uuid4())
     asset_id = owner.execute(
         text(
-            "INSERT INTO assets (organization_id, kind, source, external_id, name) "
-            "VALUES (:o, 'computer', 'rmm', :d, 'PC-1') RETURNING id"
+            "INSERT INTO assets (organization_id, kind, source, name) "
+            "VALUES (:o, 'computer', 'manual', 'PC-1') RETURNING id"
         ),
-        {"o": org_ctx["org"], "d": device},
+        {"o": org_ctx["org"]},
     ).scalar()
+    integration_id = owner.execute(
+        text(
+            "INSERT INTO integrations (kind, name, base_url) "
+            "VALUES ('rmm', 'RMM', 'http://rmm.test') RETURNING id"
+        )
+    ).scalar()
+    owner.execute(
+        text(
+            "INSERT INTO asset_sources (asset_id, organization_id, integration_id, external_id, "
+            "data, data_hash) VALUES (:a, :o, :i, :d, '{}'::jsonb, 'h')"
+        ),
+        {"a": asset_id, "o": org_ctx["org"], "i": integration_id, "d": device},
+    )
     first, second, closed = make_ticket(subject="One"), make_ticket(subject="Two"), make_ticket()
     make_ticket(subject="Other device")
     for t in (first, second, closed):
