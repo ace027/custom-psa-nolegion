@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 30 of 32 (complete)
-- **Status**: Phase 30 complete — review passed after owner accepted F-009 as a false positive (3 cycle(s))
-- **Last Activity**: Phase 30 review (2026-12-19)
+- **Phase**: 31 of 32 (planned)
+- **Status**: Phase 31 planned -- 3 plans across 2 waves
+- **Last Activity**: Phase 31 planning (2026-12-19)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-/triad:plan 31 — phase 30 is complete
+Run `/triad:build` to execute Phase 31: Remote shell and hardware-key registration
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -54,6 +54,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 28 issue: #28
 - Phase 29 issue: #29
 - Phase 30 issue: #30
+- Phase 31 issue: #31
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
