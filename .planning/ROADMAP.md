@@ -458,5 +458,5 @@
 | 28 | 3 | 3 | Complete |
 | 29 | 3 | 3 | Complete |
 | 30 | 3 | 3 | Complete |
-| 31 | 3 | 1 | Partial |
+| 31 | 3 | 2 | In Progress |
 | 32 | 2 | 0 | Not started |
