@@ -55,9 +55,9 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | info | plan-vs-source | The no-registered-key case is mapped to the grant 403 (rmm_forbidden) and to an empty allow_credentials, not to RMM 409. A grant 409 shows "The agent is not active". | pending | INVALID: type "plan-vs-source" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | warning | scope | frontend/src/rmm/RmmShell.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/RmmShell.test.tsx | pending |  |
-| 3 | warning | scope | frontend/src/rmm/ShellDialog.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/ShellDialog.test.tsx | pending |  |
+| 1 | info | plan-vs-source | The no-registered-key case is mapped to the grant 403 (rmm_forbidden) and to an empty allow_credentials, not to RMM 409. A grant 409 shows "The agent is not active". | approved | Auto-run default: follows the RMM source behaviour (no key gives a grant 403 and an empty allow_credentials). |
+| 2 | warning | scope | frontend/src/rmm/RmmShell.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/RmmShell.test.tsx | rejected | Vitest frontend tests live beside their components in frontend/src; backend/tests is for pytest only. |
+| 3 | warning | scope | frontend/src/rmm/ShellDialog.test.tsx (tests) is outside the directory mappings for tests (backend/tests); suggested location: backend/tests/ShellDialog.test.tsx | rejected | Vitest frontend tests live beside their components in frontend/src; backend/tests is for pytest only. |
 
 - #1 context: custom-rmm crates/rmm-api/src/shell.rs issue_grant returns Forbidden when the technician has no credentials and Conflict("agent is not active") for 409. The PSA proxy turns RMM 403 into 403 rmm_forbidden. Showing the "register a key" link on a 409 would mislead technicians. The owner may want to confirm this mapping.
 

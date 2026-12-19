@@ -41,7 +41,7 @@
 - I did not edit the existing source files because they already match the plan's interfaces and edge cases.
 
 ## Issues Encountered
-- ui-debug with the API mocked is not done. check.cjs has no request-mocking option and the app needs /auth/me, so it needs either a backend or a mock server. The RmmKeys.test.tsx component tests cover the behaviour but not layout at 1280 and 390 px.
+- ui: /rmm/keys and /rmm/devices/a (shell dialog open) at 1280 and 390, run by the orchestrator with a mock API server => 0 fixed, 0 open; the flags are mock gaps (/timer, action-runs 404), the modal overlap and a contrast false positive on the Active badge. Report in .triad/ui/31/report.json.
 
 ## Escalations
 (none)
