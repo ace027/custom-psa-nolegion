@@ -94,6 +94,46 @@ Hooks for the future custom RMM and other modules. They are columns and API fiel
 | `entry_type` on a time entry | `labour`, `automation` | Sent when logging time (default `labour`). Automation time is always non-billable: sending `billable: true` returns 422, and the database refuses a billable or invoiced automation row. |
 | `entra_tenant_id` on a user | Entra tenant id or null | Set at every successful Entra sign-in. Read-only. |
 
+## Technician sign-in to the custom RMM
+Technicians act in the RMM on their own authority: the PSA holds a delegated RMM token for each
+technician (encrypted, like vendor credentials) and calls the RMM with it, so the RMM's audit shows
+the real technician (and `via` = the PSA staff app).
+
+### Owner setup (once)
+1. **Staff app registration** (the PSA's Entra sign-in app): add the redirect URI
+   `{PUBLIC_URL}/api/v1/auth/rmm/callback` (Web platform).
+2. Same app, **API permissions**: add the delegated permission `{app_id_uri}/access_as_user` of the
+   RMM's API app (the `app_id_uri` in the RMM integration's config, e.g. `api://custom-rmm`), and
+   grant admin consent if your tenant does not let users consent themselves.
+3. **RMM app roles:** in Entra, Enterprise applications > the RMM API > Users and groups, assign each
+   technician the RMM role **Technician** or **Admin**. The RMM decides what a technician may do
+   there; the PSA permissions below only decide who may try.
+4. **RMM allowlist:** add the PSA staff app's client id (`ENTRA_CLIENT_ID`) to the RMM's
+   integration-app allowlist, so the RMM accepts tokens issued to the PSA and records `via`.
+5. The RMM integration must be enabled in the PSA with `app_id_uri` in its config.
+
+### Connecting (each technician, once)
+- A staff user with `rmm:view` (admin, manager, tech; never billing or read-only, never an API key)
+  opens `GET /api/v1/auth/rmm/connect?return_to=/some/page`. Microsoft asks for consent and returns
+  to `/api/v1/auth/rmm/callback`, which goes back to `return_to` (only a local path; anything else
+  becomes `/`), or to `/?rmm_connect=failed` if consent was refused or anything went wrong.
+- The callback stores the token **only if the consenting Microsoft account is the signed-in user**
+  (same Entra object id and the staff tenant). Otherwise nothing is stored and the audit log gets
+  `rmm.connect_rejected`. A successful connect is audited as `rmm.connected` (never with token values).
+- `GET /api/v1/auth/rmm/status` returns `{connected, configured, connect_url}`.
+- The token is deleted on sign-out, deactivation, a change of the user's Entra identity, and a role
+  change to billing or read-only. Then the technician connects again.
+
+### Proxy error codes
+RMM calls through the PSA proxy answer with these codes in the JSON body:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `rmm_forbidden` | 403 | The RMM refused the action for your RMM role (the RMM's answer is included). |
+| `rmm_consent_required` | 409 | No usable RMM token (never connected, or Entra refused the stored one). Open `connect_url`. |
+| `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx). |
+| `rmm_not_configured` | 409 | No enabled RMM integration (also returned by `/auth/rmm/connect`). |
+
 ## Not in Phase 1
 Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).
 
