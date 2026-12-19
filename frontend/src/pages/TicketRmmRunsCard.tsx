@@ -9,7 +9,7 @@ import RmmErrorBanner, { isRmmError } from "../rmm/RmmErrorBanner";
 import { Button, Card, ErrorMsg } from "../ui";
 
 const TONE: Record<string, Tone> = { queued: "info", succeeded: "success", failed: "danger", rolled_back: "warning", rejected: "danger", expired: "neutral" };
-const label = (s: string) => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
+const runLabel = (s: string) => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
 const POLL_MS = 10_000;
 
 export default function TicketRmmRunsCard({ ticket: t }: { ticket: Ticket }) {
@@ -36,7 +36,7 @@ export default function TicketRmmRunsCard({ ticket: t }: { ticket: Ticket }) {
           <li key={r.id} className="space-y-0.5 py-2 text-sm">
             <p className="flex flex-wrap items-center gap-2">
               <b className="font-medium">{r.title}</b>
-              <StatusBadge tone={TONE[r.status] ?? "neutral"}>{label(r.status)}</StatusBadge>
+              <StatusBadge tone={TONE[r.status] ?? "neutral"}>{runLabel(r.status)}</StatusBadge>
             </p>
             <p className="text-slate-600">
               Started by {r.started_by ?? "unknown"} on {fmtDateTime(r.created_at)}

@@ -125,7 +125,7 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
     else run.mutate();
   };
 
-  const over = !!preview && (preview.count > preview.cap || preview.count === 0);
+  const isOverCap = !!preview && (preview.count > preview.cap || preview.count === 0);
   const err = run.error ?? previewMut.error;
 
   return (
@@ -180,10 +180,10 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
                     {item.params.map((p) => {
                       const v = values[p.name];
                       const set = (nv: string | boolean) => edit(() => setValues({ ...values, [p.name]: nv }));
-                      const e = submitted ? errors[p.name] : undefined;
+                      const fieldError = submitted ? errors[p.name] : undefined;
                       const hint = p.kind === "int" && (p.min != null || p.max != null) ? `From ${p.min ?? "any"} to ${p.max ?? "any"}` : undefined;
                       return (
-                        <Field key={p.name} label={p.name} required={p.required && p.kind !== "bool"} error={e} hint={hint}>
+                        <Field key={p.name} label={p.name} required={p.required && p.kind !== "bool"} error={fieldError} hint={hint}>
                           {p.kind === "bool" ? (
                             <input type="checkbox" checked={v === true} onChange={(ev) => set(ev.target.checked)} />
                           ) : p.kind === "enum" ? (
@@ -231,7 +231,7 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
               <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {target.mode === "bulk" ? (
                 preview ? (
-                  <Button type="button" disabled={over || run.isPending} onClick={() => run.mutate()}>Run on {preview.count} devices</Button>
+                  <Button type="button" disabled={isOverCap || run.isPending} onClick={() => run.mutate()}>Run on {preview.count} devices</Button>
                 ) : (
                   <Button type="submit" disabled={!item || previewMut.isPending}>Preview</Button>
                 )

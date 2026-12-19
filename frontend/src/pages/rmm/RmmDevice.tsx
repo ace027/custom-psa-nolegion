@@ -199,7 +199,7 @@ export default function RmmDevice() {
         ) : !isRmmError(scan.error) && <ErrorMsg error={scan.error} />}
         {scan.isSuccess && <p role="status" className="mt-2 text-sm text-green-800">Inventory scan requested.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {d.status === "pending_review" && can(me, "rmm:act") && (
+          {d.status === "pending_review" && canAct && (
             <>
               <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>
               <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
