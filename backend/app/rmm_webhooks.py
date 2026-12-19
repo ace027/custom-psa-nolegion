@@ -69,7 +69,10 @@ def verify(headers: Mapping[str, str], body: bytes, secrets: list[bytes], now: d
     if not msg_id or not ts or not sigs or not secrets:
         raise BadSignature
     # len cap: int() raises ValueError on 4301+ digits, which would surface as a 500
-    if not (ts.isascii() and ts.isdigit() and len(ts) <= 12) or abs(now.timestamp() - int(ts)) > TOLERANCE_SECONDS:
+    if (
+        not (ts.isascii() and ts.isdigit() and len(ts) <= 12)
+        or abs(now.timestamp() - int(ts)) > TOLERANCE_SECONDS
+    ):
         raise BadSignature
     content = f"{msg_id}.{ts}.".encode() + body
     expected = [hmac.new(s, content, hashlib.sha256).digest() for s in secrets]
