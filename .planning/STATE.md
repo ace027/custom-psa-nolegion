@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 29 of 32 (complete)
-- **Status**: Phase 29 complete — review passed (2 cycle(s))
-- **Last Activity**: Phase 29 review (2026-12-19)
+- **Phase**: 30 of 32 (planned)
+- **Status**: Phase 30 planned -- 3 plans across 2 waves
+- **Last Activity**: Phase 30 planning (2026-12-19)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 30` to plan Phase 30: Actions, bulk actions, scans and action runs
+Run `/triad:build` to execute Phase 30: Actions, bulk actions, scans and action runs
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -53,6 +53,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 27 issue: #27
 - Phase 28 issue: #28
 - Phase 29 issue: #29
+- Phase 30 issue: #30
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
