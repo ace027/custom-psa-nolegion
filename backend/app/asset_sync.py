@@ -144,35 +144,19 @@ def _apply_client(
         asset.retired_at = None
         ctx.db.flush()
         ctx.db.refresh(asset)
-        before = (
-            asset.name,
-            asset.kind,
-            asset.manufacturer,
-            asset.model,
-            asset.serial,
-            asset.warranty_start,
-            asset.warranty_end,
-        )
+        old_end = asset.warranty_end
         asvc.merge(asset, kinds)
-        after = (
-            asset.name,
-            asset.kind,
-            asset.manufacturer,
-            asset.model,
-            asset.serial,
-            asset.warranty_start,
-            asset.warranty_end,
-        )
-        if before[-1] != after[-1] and before[-1] is not None:
+        new_end = asset.warranty_end
+        if old_end != new_end and old_end is not None:
             audit.record(
                 ctx.db,
                 None,
                 "asset.warranty_changed",
                 asset,
                 organization_id=org_id,
-                before={"warranty_end": before[-1].isoformat()},
+                before={"warranty_end": old_end.isoformat()},
                 after={
-                    "warranty_end": after[-1].isoformat() if after[-1] else None,
+                    "warranty_end": new_end.isoformat() if new_end else None,
                     "source": integration.name,
                 },
             )

@@ -68,7 +68,6 @@ def effective(asset: Asset, field: str) -> tuple[date | None, bool]:
     return getattr(asset, field), False
 
 
-# ---- merging vendor records into one asset ----
 _OWNER_ORDER = {"network": ("hudu", "rmm", "ninjaone")}
 _DEFAULT_ORDER = ("rmm", "ninjaone", "hudu")
 
@@ -122,7 +121,6 @@ def merge(asset: Asset, kinds_by_integration: dict[int, str]) -> None:
     asset.last_seen_at = max(s.last_seen_at for s in sources)
 
 
-# ---- reading ----
 def asset_row(ctx: Ctx, a: Asset, on: date | None = None) -> dict:
     on = on or today(ctx)
     start, start_over = effective(a, "warranty_start")
@@ -247,7 +245,6 @@ def clear_override(ctx: Ctx, asset_id: int, field: str) -> dict:
     return asset_detail(ctx, a.id)
 
 
-# ---- warranty report ----
 def warranty_report(
     ctx: Ctx,
     organization_id: int | None = None,

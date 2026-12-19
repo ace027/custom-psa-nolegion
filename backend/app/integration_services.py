@@ -172,8 +172,7 @@ def update(ctx: Ctx, integration_id: int, data: dict) -> dict:
             raise Conflict("Enter the credentials again when changing the base URL host")
     for key in ("name", "base_url", "config", "enabled"):
         if key in data:
-            v = data[key]
-            setattr(i, key, v)
+            setattr(i, key, data[key])
     if creds is not None:
         _validate(i.kind, i.config, creds, required=True)
         _store(i, creds)
@@ -287,7 +286,6 @@ def runs(ctx: Ctx, integration_id: int, limit: int = 20) -> list[SyncRun]:
     )
 
 
-# ---- client mapping ----
 def _suggestions(ctx: Ctx) -> dict[str, int]:
     return {o.name.strip().lower(): o.id for o in ctx.db.scalars(select(Organization))}
 
