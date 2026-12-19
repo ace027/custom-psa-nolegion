@@ -23,7 +23,7 @@ def main() -> int:
             i.credentials = crypto.reencrypt(i.credentials)
             n += 1
         skipped = 0
-        for t in db.scalars(select(UserRmmToken)):  # user_rmm_tokens.token_enc
+        for t in db.scalars(select(UserRmmToken)):
             try:
                 t.token_enc = crypto.reencrypt(t.token_enc)
             except InvalidToken:

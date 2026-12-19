@@ -275,7 +275,6 @@ def set_contact_archived(ctx: Ctx, contact_id: int, archived: bool) -> Contact:
     contact.archived_at = datetime.now(UTC) if archived else None
     if archived:
         _revoke_portal(ctx, contact)
-    if archived:
         contact.is_primary = False
     _flush(ctx, CONTACT_CONFLICT)
     ctx.db.refresh(contact)
