@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 31 of 32 (planned)
-- **Status**: Phase 31 planned -- 3 plans across 2 waves
-- **Last Activity**: Phase 31 planning (2026-12-19)
+- **Phase**: 31 of 32 (executing)
+- **Status**: Phase 31 executing — Plan 31-02 failed
+- **Last Activity**: Plan 31-02 execution (2026-12-19)
 
 ## Progress
 ```
-[###################.] 96% — 125/130 plans complete
+[###################.] 96% — 126/130 plans complete
 ```
 
 ## Recent Decisions
@@ -200,3 +200,8 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, asset link, API helpers and tests were already on disk when I started, and I changed nothing. tsc, vitest and the build all pass. I did not run the triad:ui-debug browser check at 128
+
+## Phase 31 Results
+(build started 2026-12-19)
+- Plan 31-01 (Wave 1): Shell and key proxy routes, recording pass-through, ws_base and CSP — Complete with Warnings
+- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — PARTIAL: The WebAuthn helpers, the /rmm/keys page, the nav item and the route are done. tsc, webauthn.test.ts and RmmKeys.test.tsx pass. Navigation.test.tsx fails, so the plan's verify command fails overall. I
