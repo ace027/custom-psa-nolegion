@@ -69,3 +69,5 @@
 
 ## Token Usage
 15 requests, 1037357 input tokens (958288 cached), 19421 output tokens, $0.5835
+
+- ui: /rmm/admin/webhooks and /rmm/admin/catalog at 1280 and 390 with a mock API (.triad/ui/mock32.cjs), create-form errors and dead letters opened => 0 open; screenshots checked by the orchestrator. Report in .triad/ui/check32/report.json.
