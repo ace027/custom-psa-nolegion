@@ -14396,6 +14396,29 @@
         "title": "RmmPushOut",
         "type": "object"
       },
+      "RmmStatusOut": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connect_url": {
+            "title": "Connect Url",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connected",
+          "configured",
+          "connect_url"
+        ],
+        "title": "RmmStatusOut",
+        "type": "object"
+      },
       "RotationCreate": {
         "properties": {
           "anchor_date": {
@@ -23842,6 +23865,107 @@
           }
         },
         "summary": "Choose which ticket emails you receive (your own preferences only)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/callback": {
+      "get": {
+        "operationId": "rmm_callback_api_v1_auth_rmm_callback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Microsoft redirect target for the RMM consent; stores your delegated RMM token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/connect": {
+      "get": {
+        "operationId": "rmm_connect_api_v1_auth_rmm_connect_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "return_to",
+            "required": false,
+            "schema": {
+              "default": "/",
+              "title": "Return To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Connect your Microsoft account to the RMM (redirects to Microsoft for consent)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/rmm/status": {
+      "get": {
+        "operationId": "rmm_status_api_v1_auth_rmm_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RmmStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether you have a usable RMM connection and whether the RMM is set up",
         "tags": [
           "auth"
         ]
@@ -41611,6 +41735,232 @@
         "summary": "Warranty report as CSV",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/rmm/proxy/{path}": {
+      "delete": {
+        "operationId": "proxy_delete_api_v1_rmm_proxy__path__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Proxy a delete to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "get": {
+        "operationId": "proxy_get_api_v1_rmm_proxy__path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Proxy a read to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "post": {
+        "operationId": "proxy_post_api_v1_rmm_proxy__path__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Proxy an action to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "put": {
+        "operationId": "proxy_put_api_v1_rmm_proxy__path__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Not an allowlisted RMM route"
+          },
+          "409": {
+            "description": "rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          },
+          "415": {
+            "description": "Body is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Proxy an update to the RMM as you",
+        "tags": [
+          "rmm"
         ]
       }
     },

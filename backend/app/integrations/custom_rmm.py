@@ -112,6 +112,24 @@ class RmmClient:
             return r
         raise AssertionError("unreachable")
 
+    def request_as_user(
+        self,
+        token: str,
+        method: str,
+        path: str,
+        params: list[tuple[str, str]],
+        body: bytes | None,
+    ) -> httpx.Response:
+        """One call to the RMM with a technician's delegated token (never the app token).
+        Same base URL and CA as the app calls; 15 s timeout; never retries (httpx errors
+        propagate)."""
+        headers = {"Authorization": f"Bearer {token}"}
+        if body:
+            headers["Content-Type"] = "application/json"
+        return self._http.request(
+            method, f"{self.base}{path}", params=params, content=body, headers=headers, timeout=15
+        )
+
     def test_connection(self) -> None:
         r = self._get("/healthz", auth=False)
         if r.status_code != 200:

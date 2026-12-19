@@ -1,5 +1,7 @@
 """API contract: every route is documented, permission-guarded and exercised by the suite."""
 
+import re
+
 import pytest
 from fastapi.routing import APIRoute
 
@@ -63,7 +65,8 @@ def test_openapi_schema_builds_and_lists_all_paths():
     spec = app.openapi()
     assert spec["info"]["title"] == "PSA API"
     for method, route in api_routes():
-        assert method.lower() in spec["paths"][route.path]
+        # OpenAPI drops path converters: /rmm/proxy/{path:path} is listed as {path}
+        assert method.lower() in spec["paths"][re.sub(r"\{(\w+):\w+\}", r"{\1}", route.path)]
 
 
 # Routes no test called when the route recorder was fixed (Phase 16). Pre-existing debt: this set
