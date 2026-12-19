@@ -22,3 +22,7 @@
 
 ## Suggestions (Not Required)
 (none)
+
+## Security Review
+
+**Verdict**: PASS — 0 unresolved CRITICAL/HIGH finding(s). Details: `SECURITY-REVIEW.md`.
