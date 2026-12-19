@@ -46,6 +46,19 @@ def test_devices_of_a_linked_org_become_rmm_assets(admin, make_org, vendors, own
     assert (again["added"], again["changed"], again["retired"]) == (0, 0, 0)
 
 
+def test_rmm_is_due_and_sync_now_is_accepted(admin, vendors):  # noqa: F811
+    from app import db as dbmod
+    from app.asset_sync import due
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    i = connect_rmm(admin, vendors, [])
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        assert [x.id for x in due(Ctx(db=db, user=None, scope=Scope.all()))] == [i["id"]]
+    assert admin.post(f"/api/v1/integrations/{i['id']}/sync").status_code == 200
+
+
 def test_an_unlinked_org_gets_no_map_and_no_assets(admin, make_org, vendors, owner):  # noqa: F811
     org = make_org("Acme Corp")
     i = connect_rmm(admin, vendors, [rmm_dev("d1")])

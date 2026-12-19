@@ -58,7 +58,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
         title={i && i.name !== label ? `${label}: ${i.name}` : label}
         actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
       >
-        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM (device sync coming soon)."
+        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM."
           : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
         {i?.rmm_push && <RmmPushStatus integration={i} push={i.rmm_push} onDone={onSaved} />}
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}

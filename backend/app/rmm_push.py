@@ -110,7 +110,10 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
     if org.archived_at is not None:  # archived since; the 'offboard' job handles it
         return True
     resp = adapter.put_client(org.id, org.name, "active")
-    rmm_id = str(uuid.UUID(str(resp["id"])))
+    try:
+        rmm_id = str(uuid.UUID(str(resp["id"])))
+    except (KeyError, ValueError) as exc:
+        raise VendorError("RMM returned no valid client id") from exc
     if org.rmm_client_id != rmm_id:
         org.rmm_client_id = rmm_id
         enqueue_all_technicians(db)
@@ -155,11 +158,15 @@ def deliver_due(db: Session, now: datetime) -> int:
                 continue
             job.status, job.last_error = "done", None
             settled += 1
-        except (VendorError, httpx.HTTPError) as exc:
+        except Exception as exc:
             db.rollback()
+            if not isinstance(exc, (VendorError, httpx.HTTPError)):
+                log.exception("rmm push job %s crashed", job_id)
             job = db.get(RmmPushJob, job_id)
             job.attempts += 1
-            job.last_error = str(exc)[:500]
+            job.last_error = (
+                str(exc) if isinstance(exc, (VendorError, httpx.HTTPError)) else type(exc).__name__
+            )[:500]
             if job.attempts >= MAX_ATTEMPTS:
                 job.status = "failed"
                 settled += 1
@@ -167,10 +174,6 @@ def deliver_due(db: Session, now: datetime) -> int:
                 job.next_attempt_at = now + timedelta(
                     seconds=BACKOFF[min(job.attempts - 1, len(BACKOFF) - 1)]
                 )
-        except Exception:
-            db.rollback()
-            log.exception("rmm push job %s crashed", job_id)
-            continue
         job.updated_at = now
         db.commit()
     return settled

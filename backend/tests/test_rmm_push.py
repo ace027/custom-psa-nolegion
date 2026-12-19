@@ -139,6 +139,17 @@ def test_failure_backs_off_then_fails_after_max_attempts(admin, owner, rmm, make
     assert st["pending"] == 0 and st["failed"] == 1 and "HTTP 500" in st["last_error"]
 
 
+def test_a_2xx_without_a_client_id_counts_as_a_failed_attempt(admin, owner, rmm, make_org):
+    make_org("Acme Corp")
+    rmm.put_client = lambda *a, **k: {}
+    now = datetime.now(UTC) + timedelta(seconds=1)
+    assert deliver(now) == 0
+    row = jobs(owner)[0]
+    assert row[2:4] == ("pending", 1) and "no valid client id" in row[4]
+    assert deliver(now) == 0  # backed off, not retried every tick
+    assert jobs(owner)[0][3] == 1
+
+
 def test_status_counts_pending(admin, rmm, make_org):
     make_org("Acme Corp")
     with dbmod.new_session() as db:
@@ -147,3 +158,15 @@ def test_status_counts_pending(admin, rmm, make_org):
             "failed": 0,
             "last_error": None,
         }
+
+
+def test_credentials_can_be_rotated_after_a_reconcile(admin, rmm):
+    with dbmod.new_session() as db:
+        rmm_push.reconcile_due(db, datetime.now(UTC))
+    assert "rmm_reconciled_at" in admin.get("/api/v1/integrations").json()[0]["config"]
+    url = f"/api/v1/integrations/{rmm.integration_id}"
+    r = admin.patch(url, json={"credentials": RMM["credentials"]})
+    assert r.status_code == 200, r.text
+    r = admin.patch(url, json={"config": {"app_id_uri": "api://other"}, "credentials": RMM["credentials"]})
+    assert r.status_code == 200, r.text
+    assert "rmm_reconciled_at" in r.json()["config"]

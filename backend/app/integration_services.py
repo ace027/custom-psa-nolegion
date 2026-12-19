@@ -117,7 +117,7 @@ def _validate_rmm_config(config: dict) -> None:
     uri = config.get("app_id_uri")
     if not isinstance(uri, str) or not uri.startswith(("api://", "https://")) or len(uri) > 200:
         raise Conflict("app_id_uri must start with api:// or https:// (200 characters at most)")
-    extra = [k for k in config if k != "app_id_uri"]
+    extra = [k for k in config if k not in ("app_id_uri", "rmm_reconciled_at")]
     if extra:
         raise Conflict(f"Unknown RMM setting: {', '.join(sorted(extra))}")
 
@@ -176,6 +176,10 @@ def update(ctx: Ctx, integration_id: int, data: dict) -> dict:
     creds = data.pop("credentials", None)
     if "config" in data:
         _validate(i.kind, data["config"], None, required=False)
+        stamp = (i.config or {}).get("rmm_reconciled_at")
+        if i.kind == "rmm" and stamp:
+            # Internal reconcile marker: a client replacing config must not drop it.
+            data["config"] = {**data["config"], "rmm_reconciled_at": stamp}
     if "base_url" in data:
         data["base_url"] = _clean_url(i.kind, data["base_url"])
         if creds is None and urlsplit(data["base_url"]).hostname != urlsplit(i.base_url).hostname:
