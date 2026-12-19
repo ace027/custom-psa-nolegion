@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 28 of 32 (executed, pending review)
-- **Status**: Phase 28 under review — cycle 2/3, 0 blocker(s) remaining
-- **Last Activity**: Phase 28 review cycle 2 (2026-12-19)
+- **Status**: Phase 28 review escalated — 3 unresolved finding(s) (0 blocker/critical) after 3 cycles
+- **Last Activity**: Phase 28 review (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 28: Technician sign-in to the RMM and backend proxy
+Fix the unresolved findings in 28-REVIEW.md, accept the phase as is, or re-plan; then run `/triad:review --phase 28`
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
