@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 26 of 32 (planned)
-- **Status**: Phase 26 planned -- 3 plans across 2 waves
-- **Last Activity**: Phase 26 planning (2026-12-19)
+- **Phase**: 26 of 32 (executing)
+- **Status**: Phase 26 executing — Plan 26-01 complete
+- **Last Activity**: Plan 26-01 execution (2026-12-19)
 
 ## Progress
 ```
-[#################...] 85% — 111/130 plans complete
+[#################...] 86% — 112/130 plans complete
 ```
 
 ## Recent Decisions
@@ -160,3 +160,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
 - Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — Complete
 - Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+
+## Phase 26 Results
+(build started 2026-12-19)
+- Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
