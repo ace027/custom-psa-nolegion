@@ -198,3 +198,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, asset link, API helpers and tests were already on disk when I started, and I changed nothing. tsc, vitest and the build all pass. I did not run the triad:ui-debug browser check at 128

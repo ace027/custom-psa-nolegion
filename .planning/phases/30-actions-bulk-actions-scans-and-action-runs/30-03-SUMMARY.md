@@ -38,23 +38,23 @@
 | `cd frontend && npx vitest run src/pages/TicketRmmRunsCard.test.tsx` | 0 | PASS |
 
 ## Key Decisions
-- Consent-required errors go through `RmmErrorBanner`, and the 409 shows "This ticket has no RMM device." and hides the run button.
-- `ActionDialog` posts the run itself, so the card does not call `startTicketRmmRun`. The export is unused.
+- The card is hidden entirely without `rmm:view`, and the Run action button needs `rmm:act`.
+- A 409 on the list call shows "This ticket has no RMM device." and hides the button.
 
 ## Issues Encountered
-- `git diff` is unavailable because the directory is not a git repo, so I could not confirm which of these files this plan changed. I inspected them directly.
+- The triad:ui-debug check (ticket card and dialog at 1280 and 390 px with the API mocked) was not run, so the SUMMARY has no browser result to record.
 
 ## Escalations
 (none)
 
 ## Handoff Context
 - **Key outputs**: (none)
-- **Decisions made**: Consent-required errors go through `RmmErrorBanner`, and the 409 shows "This ticket has no RMM device." and hides the run button.; `ActionDialog` posts the run itself, so the card does not call `startTicketRmmRun`. The export is unused.
+- **Decisions made**: The card is hidden entirely without `rmm:view`, and the Run action button needs `rmm:act`.; A 409 on the list call shows "This ticket has no RMM device." and hides the button.
 - **Open questions**: (none)
-- **Conventions established**: (none)
+- **Conventions established**: Runs query key is `["ticket-rmm-runs", ticketId]`.; `onDone` in ticket mode receives the run row.
 
 ## Requirements Covered
 - REQ-21
 
 ## Token Usage
-5 requests, 250400 input tokens (199691 cached), 1938 output tokens, $0.1861
+5 requests, 254092 input tokens (219607 cached), 1998 output tokens, $0.1501
