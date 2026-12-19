@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 30 of 32 (executing)
-- **Status**: Phase 30 executing — Plan 30-02 complete
-- **Last Activity**: Plan 30-02 execution (2026-12-19)
+- **Status**: Phase 30 executing — Plan 30-03 complete
+- **Last Activity**: Plan 30-03 execution (2026-12-19)
 
 ## Progress
 ```
-[###################.] 95% — 124/130 plans complete
+[###################.] 96% — 125/130 plans complete
 ```
 
 ## Recent Decisions
@@ -196,3 +196,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 (build started 2026-12-19)
 - Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
 - Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
