@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 27 of 32 (executing)
-- **Status**: Phase 27 executing — Plan 27-02 complete
+- **Phase**: 27 of 32 (executed, pending review)
+- **Status**: Phase 27 complete — all plans executed successfully
 - **Last Activity**: Plan 27-02 execution (2026-12-19)
 
 ## Progress
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Fix the failed plans and run `/triad:build` again (completed plans are kept), or run `/triad:review`
+Run `/triad:review` to verify Phase 27: Signed webhook receiver and RMM alerts to tickets
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
