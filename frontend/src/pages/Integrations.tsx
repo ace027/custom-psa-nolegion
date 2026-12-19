@@ -14,7 +14,9 @@ const CRED_FIELDS = {
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
-const HUDU_CONFIG = JSON.stringify(
+// Kinds whose alerts the backend polls (registry.ALERT_POLL_KINDS); keep in step.
+const ALERT_KINDS: readonly string[] = ["ninjaone"];
+const HUDU_CONFIG =JSON.stringify(
   { layouts: { Switches: "network", Firewalls: "network" }, warranty_end_field: "Warranty Expiration" },
   null,
   2,
@@ -56,7 +58,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
         title={i && i.name !== label ? `${label}: ${i.name}` : label}
         actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
       >
-        <p className="text-sm text-slate-600">{kind === "rmm" ? "Devices, alerts and remote actions from your own RMM."
+        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM (device sync coming soon)."
           : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
       </Card>
@@ -65,7 +67,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
           {i ? <IntegrationCard integration={i} /> : <ConnectForm kind={kind} onDone={() => setOpen(false)} />}
         </Panel>
       )}
-      {open && i && kind === "ninjaone" && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+      {open && i && ALERT_KINDS.includes(kind) && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
     </div>
   );
 }
@@ -233,7 +235,10 @@ function ConnectForm({ kind, onDone }: { kind: Integration["kind"]; onDone: () =
   return (
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); connect.mutate(); }}>
       <Field label="Name"><input className={inputCls} required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Address (https)"><input className={inputCls} required value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+      <div>
+        <Field label="Address (https)"><input className={inputCls} type="url" required placeholder="https://rmm.example.com" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
+        {kind === "rmm" && <p className="mt-1 text-xs text-slate-500">The PSA calls /healthz at this address to test the connection.</p>}
+      </div>
       {CRED_FIELDS[kind].map(([key, label]) => SECRET.has(key)
         ? <SecretField key={key} label={label} value={creds[key] ?? ""} onChange={(v) => setCreds({ ...creds, [key]: v })} />
         : <Field key={key} label={label}><input className={inputCls} autoComplete="off" required value={creds[key] ?? ""} onChange={(e) => setCreds({ ...creds, [key]: e.target.value })} /></Field>)}

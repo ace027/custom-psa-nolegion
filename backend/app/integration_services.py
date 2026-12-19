@@ -18,7 +18,7 @@ from app.models import Integration, IntegrationClientMap, Organization, RmmAlert
 from app.rmm_alerts import CLEAR_RULES
 from app.rmm_alerts import settings as alert_settings
 
-GUID = re.compile(r"[0-9a-fA-F-]{36}")
+GUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 ALERT_KEYS = ("alerts_enabled", "alert_min_severity", "alert_clear_rule", "alert_poll_minutes")
 # The worker sends the stored client secret to base_url, so NinjaOne may only point at NinjaOne's
 # own regional hosts (app., eu., oc., ca., us2. ...). Hudu is self-hosted and keeps any host.
@@ -76,7 +76,8 @@ def _validate_alert_config(kind: str, config: dict) -> None:
 def _clean_url(kind: str, raw: str) -> str:
     """A bare https origin (no credentials, query or fragment); NinjaOne hosts allowlisted.
 
-    Any port is accepted only for kind rmm."""
+    Any port is accepted only for kind rmm. Private and loopback hosts are accepted on purpose:
+    the custom RMM is self-hosted and admin-configured (accepted SSRF trade-off)."""
     url = raw.strip().rstrip("/")
     try:
         parts = urlsplit(url)
@@ -105,7 +106,7 @@ def _validate_rmm_config(config: dict) -> None:
     uri = config.get("app_id_uri")
     if not isinstance(uri, str) or not uri.startswith(("api://", "https://")) or len(uri) > 200:
         raise Conflict("app_id_uri must start with api:// or https:// (200 characters at most)")
-    extra = [k for k in config if k != "app_id_uri" and not k.startswith("alert")]
+    extra = [k for k in config if k != "app_id_uri"]
     if extra:
         raise Conflict(f"Unknown RMM setting: {', '.join(sorted(extra))}")
 

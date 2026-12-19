@@ -28,13 +28,16 @@ def build_adapter(integration: Integration) -> Adapter:
     if integration.kind == "ninjaone":
         return NinjaOneClient(integration.base_url, creds["client_id"], creds["client_secret"])
     if integration.kind == "rmm":
-        return RmmClient(
-            integration.base_url,
-            creds["tenant_id"],
-            creds["client_id"],
-            creds["client_secret"],
-            integration.config["app_id_uri"],
-        )
+        try:
+            return RmmClient(
+                integration.base_url,
+                creds["tenant_id"],
+                creds["client_id"],
+                creds["client_secret"],
+                integration.config["app_id_uri"],
+            )
+        except KeyError as exc:
+            raise VendorError("RMM integration is missing app_id_uri / tenant_id") from exc
     if integration.kind == "hudu":
         return HuduClient(integration.base_url, creds["api_key"], integration.config)
     raise VendorError(f"unknown integration kind {integration.kind}")
