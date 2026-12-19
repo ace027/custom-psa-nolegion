@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 32 of 32 (executing)
-- **Status**: Phase 32 executing — Plan 32-02 complete
+- **Phase**: 32 of 32 (executed, pending review)
+- **Status**: Phase 32 complete — all plans executed successfully
 - **Last Activity**: Plan 32-02 execution (2026-12-19)
 
 ## Progress
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:build` to execute Phase 32: RMM admin pages
+Run `/triad:review` to verify Phase 32: RMM admin pages
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
