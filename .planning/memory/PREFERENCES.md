@@ -163,6 +163,7 @@ Managed by the memory manager. Learnings recorded with /triad:learn are kept bel
 | D-155 | 2026-12-17 | dev | manual-edit | Phase 24, post-build manual edit to backend/tests/test_dev_portal_link.py | Agent output for backend/tests/test_dev_portal_link.py (see plan 24-01 SUMMARY.md) | User edited backend/tests/test_dev_portal_link.py — +25/-0 lines: +def portal_enabled(owner): / +    return owner.execute(text("SELECT portal_enabled FROM s / + / ... | corrective | engineering-senior-developer | manual-edit, py, engineering |
 | D-156 | 2026-12-17 | dev | review-verdict | Phase 24 review | PASS | accepted | positive | system | review |
 | D-157 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | review-verdict | Phase 25 review | PASS | accepted | positive | system | review |
+| D-158 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | review-verdict | Phase 26 review | PASS | accepted | positive | system | review |
 
 ## PRF-001: Owner does no manual testing until the final Phase 15: Verify
 - **Date**: 2026-10-15
