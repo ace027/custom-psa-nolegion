@@ -27,7 +27,7 @@
 - [x] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
 - [x] Phase 29: RMM tab: devices and enrollment (3 plans)
 - [x] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
-- [ ] Phase 31: Remote shell and hardware-key registration (3 plans)
+- [x] Phase 31: Remote shell and hardware-key registration (3 plans)
 - [ ] Phase 32: RMM admin pages (2 plans)
 
 ## Phase Details
@@ -458,5 +458,5 @@
 | 28 | 3 | 3 | Complete |
 | 29 | 3 | 3 | Complete |
 | 30 | 3 | 3 | Complete |
-| 31 | 3 | 3 | Executed |
+| 31 | 3 | 3 | Complete |
 | 32 | 2 | 0 | Not started |

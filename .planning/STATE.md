@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 31 of 32 (executed, pending review)
-- **Status**: Phase 31 complete — all plans executed successfully
-- **Last Activity**: Plan 31-03 execution (2026-12-19)
+- **Phase**: 31 of 32 (complete)
+- **Status**: Phase 31 complete — review passed (1 cycle(s))
+- **Last Activity**: Phase 31 review (2026-12-19)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 31: Remote shell and hardware-key registration
+Run `/triad:plan 32` to plan Phase 32: RMM admin pages
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
