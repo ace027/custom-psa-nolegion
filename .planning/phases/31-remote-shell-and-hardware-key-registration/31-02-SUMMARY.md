@@ -56,9 +56,9 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope file | Allow editing frontend/src/Navigation.test.tsx so its RMM_PAGES list includes "Hardware keys" for roles with rmm:act. I did not check which roles those are. | pending | INVALID: type "out-of-scope file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | info | verification gap | Run the ui-debug check with a stubbed or running backend (auth/me returning rmm:act), or accept unit tests only. | pending | INVALID: type "verification gap" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 3 | blocker | quality | Resolve: AssertionError: expected [ 'Aging report', 'Agreements', …(35) ] to deeply equal [ 'Aging report', 'Agreements', …(34) ] | pending |  |
+| 1 | warning | out-of-scope file | Allow editing frontend/src/Navigation.test.tsx so its RMM_PAGES list includes "Hardware keys" for roles with rmm:act. I did not check which roles those are. | approved | Approved: add 'Hardware keys' to RMM_PAGES in Navigation.test.tsx for roles with rmm:act (admin, manager, tech; not billing or read_only). The file was added to files_modified. |
+| 2 | info | verification gap | Run the ui-debug check with a stubbed or running backend (auth/me returning rmm:act), or accept unit tests only. | approved | Approved: run ui-debug against a stub server that serves frontend/dist and answers /api/v1/auth/me with rmm:act (pattern: the scratchpad mock3.cjs used for 30-03), not unit tests only. |
+| 3 | blocker | quality | Resolve: AssertionError: expected [ 'Aging report', 'Agreements', …(35) ] to deeply equal [ 'Aging report', 'Agreements', …(34) ] | approved | Resolved by #1; resume the build. |
 
 - #1 context: The plan's own verify command includes this test, and the nav item the plan requires makes it fail.
 - #2 context: The checker has no way to mock the API.
