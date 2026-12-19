@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 25 of 32 (complete)
-- **Status**: Phase 25 complete — review passed (3 cycle(s))
-- **Last Activity**: Phase 25 review (2026-12-19)
+- **Phase**: 26 of 32 (planned)
+- **Status**: Phase 26 planned -- 3 plans across 2 waves
+- **Last Activity**: Phase 26 planning (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 26` to plan Phase 26: Client, site, technician-scope and device sync
+Run `/triad:build` to execute Phase 26: Client, site, technician-scope and device sync
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -48,6 +48,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 13 issue: #18
 - Phase 14 issue: #19
 - Phase 25 issue: #25
+- Phase 26 issue: #26
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
