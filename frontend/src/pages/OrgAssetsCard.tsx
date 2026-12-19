@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Asset, Organization, WARRANTY_LABEL, api } from "../api";
 import { can, useMe } from "../auth";
 import { Button, Card, ErrorMsg, Field, WarrantyBadge, inputCls } from "../ui";
@@ -36,6 +37,12 @@ export default function OrgAssetsCard({ org }: { org: Organization }) {
   });
   const canEdit = can(me, "org:write");
   const phone = usePhone();
+  const canRmm = can(me, "rmm:view");
+  const deviceName = (a: Asset) => (
+    a.source === "rmm" && a.external_id && canRmm
+      ? <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${encodeURIComponent(a.external_id)}`} aria-label={`Open ${a.name} in RMM`}>{a.name}</Link>
+      : a.name
+  );
   const warranty = (a: Asset) => (
     <>
       {a.warranty_end ? fmtDate(`${a.warranty_end}T12:00:00`) : "—"} <WarrantyBadge state={a.warranty_status} label={WARRANTY_LABEL[a.warranty_status]} />
@@ -61,7 +68,7 @@ export default function OrgAssetsCard({ org }: { org: Organization }) {
         <ul className="divide-y divide-slate-100">
           {q.data.map((a) => (
             <li key={a.id} className={`space-y-1 py-2 text-sm ${a.retired_at ? "text-slate-500" : ""}`}>
-              <p className="font-medium">{a.name} {a.retired_at && <StatusBadge tone="neutral">Retired</StatusBadge>}</p>
+              <p className="font-medium">{deviceName(a)} {a.retired_at && <StatusBadge tone="neutral">Retired</StatusBadge>}</p>
               <p className="text-slate-600">{[a.manufacturer, a.model].filter(Boolean).join(" ") || KIND_LABEL[a.kind]}</p>
               <p>{warranty(a)}</p>
               <p>{actions(a)}</p>
@@ -74,7 +81,7 @@ export default function OrgAssetsCard({ org }: { org: Organization }) {
           rows={q.data}
           rowKey={(a) => a.id}
           columns={[
-            { key: "name", header: "Device", cell: (a) => <>{a.name} {a.retired_at && <StatusBadge tone="neutral">Retired</StatusBadge>}</> },
+            { key: "name", header: "Device", cell: (a) => <>{deviceName(a)} {a.retired_at && <StatusBadge tone="neutral">Retired</StatusBadge>}</> },
             { key: "kind", header: "Type", cell: (a) => KIND_LABEL[a.kind] },
             { key: "model", header: "Make / model", cell: (a) => [a.manufacturer, a.model].filter(Boolean).join(" ") || "—" },
             { key: "serial", header: "Serial", cell: (a) => a.serial ?? "—" },

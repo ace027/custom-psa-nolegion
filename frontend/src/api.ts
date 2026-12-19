@@ -1763,3 +1763,22 @@ export interface OnboardingConnected {
   differences: string[];
   powershell: string | null;
 }
+
+export interface TicketRmmRun {
+  id: number;
+  ticket_id: number;
+  cmd_id: string;
+  device_id: string;
+  agent_id: string;
+  definition_content_id: string;
+  title: string;
+  status: string;
+  reason: string | null;
+  started_by: string | null;
+  created_at: string;
+  finished_at: string | null;
+  time_entry_id: number | null;
+}
+export const listTicketRmmRuns = (ticketId: number) => api<TicketRmmRun[]>(`/tickets/${ticketId}/rmm-runs`);
+export const startTicketRmmRun = (ticketId: number, body: { definition_content_id: string; params: Record<string, unknown> }) =>
+  api<TicketRmmRun>(`/tickets/${ticketId}/rmm-runs`, { method: "POST", json: body });
