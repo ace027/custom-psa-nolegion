@@ -79,7 +79,7 @@ def verify(headers: Mapping[str, str], body: bytes, secrets: list[bytes], now: d
             continue
         try:
             got = base64.b64decode(b64, validate=True)
-        except binascii.Error:
+        except ValueError:  # binascii.Error, or plain ValueError for non-ASCII
             continue
         if any(hmac.compare_digest(got, e) for e in expected):
             return msg_id

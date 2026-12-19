@@ -119,6 +119,7 @@ def test_standard_webhooks_reference_vector():
         ({**REF_HEADERS, "webhook-signature": "v2," + REF_SIG[3:]}, REF_BODY, at(0)),
         ({**REF_HEADERS, "webhook-signature": "v1,!!not-base64!!"}, REF_BODY, at(0)),
         ({**REF_HEADERS, "webhook-signature": ""}, REF_BODY, at(0)),
+        ({**REF_HEADERS, "webhook-signature": "v1,\xe9"}, REF_BODY, at(0)),  # non-ASCII: ValueError
     ],
 )
 def test_verify_rejects(headers, body, now):
