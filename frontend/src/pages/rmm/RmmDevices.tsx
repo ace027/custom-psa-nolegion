@@ -1,18 +1,21 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { can, useMe } from "../../auth";
 import DataTable, { Column } from "../../components/DataTable";
 import FilterBar from "../../components/FilterBar";
 import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import useUrlState from "../../components/useUrlState";
+import ActionDialog from "../../rmm/ActionDialog";
 import { getRmmContext, rmmGet } from "../../rmm/api";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import type { RmmDevice, RmmPage } from "../../rmm/types";
 import { Button, fmt, inputCls } from "../../ui";
 
 const LIMIT = 100;
+const BULK_CAP = 50; // the cap the RMM enforces on a bulk action
 const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged" };
 const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger" };
 
@@ -45,7 +48,31 @@ export default function RmmDevices() {
   const all = q.data?.pages.flatMap((p) => p.items) ?? [];
   const rows = f.status === "offline" ? all.filter((d) => d.offline_since) : all;
 
+  const { data: me } = useMe();
+  const canAct = can(me, "rmm:act");
+  const [picked, setPicked] = useState<Map<string, string>>(new Map()); // device id -> client id
+  const [bulk, setBulk] = useState<{ clientId: string; deviceIds: string[] } | null>(null); // snapshot, so the result outlives the cleared selection
+  const pickedClient = [...picked.values()][0];
+  const blocked = (d: RmmDevice) => !picked.has(d.id) && (picked.size >= BULK_CAP || (pickedClient !== undefined && pickedClient !== d.client_id));
+  const toggle = (d: RmmDevice) =>
+    setPicked((m) => { const n = new Map(m); if (n.has(d.id)) n.delete(d.id); else n.set(d.id, d.client_id); return n; });
+  const pageClient = pickedClient ?? rows[0]?.client_id;
+  const pageRows = rows.filter((d) => d.client_id === pageClient); // the rows the page toggle can select
+  const allPicked = pageRows.length > 0 && pageRows.every((d) => picked.has(d.id));
+  const togglePage = () =>
+    setPicked((m) => {
+      const n = new Map(m);
+      if (allPicked) { pageRows.forEach((d) => n.delete(d.id)); return n; }
+      for (const d of pageRows) if (n.size < BULK_CAP) n.set(d.id, d.client_id);
+      return n;
+    });
+
   const columns: Column<RmmDevice>[] = [
+    ...(canAct
+      ? [{ key: "select", header: "Select", cell: (d: RmmDevice) => (
+          <input type="checkbox" aria-label={`Select ${d.hostname}`} checked={picked.has(d.id)} disabled={blocked(d)} onChange={() => toggle(d)} />
+        ) }]
+      : []),
     { key: "hostname", header: "Hostname", cell: (d) => <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${d.id}`}>{d.hostname}</Link> },
     { key: "client", header: "Client", cell: (d) => clientNames.get(d.client_id) ?? "Unlinked" },
     { key: "site", header: "Site", cell: (d) => siteNames.get(d.site_id) ?? "Unlinked" },
@@ -96,6 +123,19 @@ export default function RmmDevices() {
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <>
+          {canAct && rows.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" checked={allPicked} disabled={pageRows.length === 0} onChange={togglePage} />
+                Select all on this page
+              </label>
+              <span className="text-slate-500">
+                {picked.size} selected. Up to {BULK_CAP} devices of one client; other devices are disabled once the limit or a client is reached.
+              </span>
+              <Button type="button" disabled={picked.size === 0} onClick={() => setBulk({ clientId: pickedClient!, deviceIds: [...picked.keys()] })}>Run on selected</Button>
+              {picked.size > 0 && <Button type="button" variant="secondary" onClick={() => setPicked(new Map())}>Clear selection</Button>}
+            </div>
+          )}
           <DataTable
             caption="RMM devices"
             columns={columns}
@@ -123,6 +163,15 @@ export default function RmmDevices() {
             </div>
           )}
         </>
+      )}
+      {bulk && (
+        <ActionDialog
+          mode="bulk"
+          clientId={bulk.clientId}
+          deviceIds={bulk.deviceIds}
+          onClose={() => setBulk(null)}
+          onDone={() => setPicked(new Map())}
+        />
       )}
     </div>
   );

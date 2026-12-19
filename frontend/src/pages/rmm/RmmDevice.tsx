@@ -1,16 +1,17 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api";
 import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
 import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../../components/States";
-import StatusBadge from "../../components/StatusBadge";
+import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
+import ActionDialog from "../../rmm/ActionDialog";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import Sparkline from "../../rmm/Sparkline";
-import type { RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage } from "../../rmm/types";
+import type { ActionRun, CatalogItem, RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage, RunItem, RunStatus } from "../../rmm/types";
 import { Button, Card, ErrorMsg, fmt, fmtBytes } from "../../ui";
 import { deviceStatus } from "./RmmDevices";
 
@@ -22,6 +23,11 @@ const METRICS: { name: string; label: string; format: (n: number) => string }[] 
   { name: "mem.used_bytes", label: "Memory used", format: fmtBytes },
 ];
 
+const POLL_MS = 5_000;
+const POLL_MAX_MS = 10 * 60_000;
+const RUN_TONE: Record<RunStatus, Tone> = { queued: "info", succeeded: "success", failed: "danger", rolled_back: "warning", rejected: "danger", expired: "neutral" };
+const runLabel = (s: string) => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
+
 const brief = (v: unknown) => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -30,6 +36,37 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dt className="w-full shrink-0 text-slate-500 sm:w-40">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
+  );
+}
+
+function RunRow({ run, title }: { run: RunItem; title: string }) {
+  const [open, setOpen] = useState(false);
+  const detail = useQuery({ queryKey: ["rmm", "run", run.cmd_id], enabled: open, queryFn: () => rmmGet<ActionRun>(`action-runs/${run.cmd_id}`) });
+  const stages = Array.isArray(detail.data?.stages) ? detail.data!.stages! : [];
+  const reason = detail.data?.reason ?? run.reason;
+  return (
+    <li className="py-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button type="button" className="font-medium text-blue-700 hover:underline" aria-expanded={open} onClick={() => setOpen(!open)}>{title}</button>
+        <StatusBadge tone={RUN_TONE[run.status] ?? "neutral"}>{runLabel(run.status)}</StatusBadge>
+        <span className="text-slate-500">{fmt(run.created_at)}</span>
+      </div>
+      {open && (
+        <div className="mt-1 pl-2 text-slate-600">
+          {detail.isLoading ? <Skeleton lines={1} /> : detail.error ? <ErrorState error={detail.error} onRetry={() => detail.refetch()} /> : (
+            <>
+              {reason && <p>Reason: {reason}</p>}
+              {stages.length === 0 ? <p>No stage details yet.</p> : (
+                <ul>
+                  {stages.map((s, i) => <li key={i}>{s.stage}: {s.ok ? "ok" : "failed"}{s.detail ? ` (${s.detail})` : ""}</li>)}
+                </ul>
+              )}
+              {detail.data?.finished_at && <p>Finished {fmt(detail.data.finished_at)}</p>}
+            </>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -82,6 +119,25 @@ export default function RmmDevice() {
     mutationFn: (path: string) => rmmPost<void>(path),
     onSettled: () => { setConfirm(null); qc.invalidateQueries({ queryKey: ["rmm", "device", id] }); },
   });
+  const canAct = can(me, "rmm:act");
+  const [acting, setActing] = useState(false);
+  const pollStart = useRef<number | null>(null);
+  const runs = useInfiniteQuery({
+    queryKey: ["rmm", "runs", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => rmmGet<RmmPage<RunItem>>("action-runs", { device_id: id, cursor: pageParam, limit: "20" }),
+    getNextPageParam: (l) => l.next_cursor ?? undefined,
+    // Poll every 5 s while any run is queued, for at most 10 minutes from the first poll.
+    refetchInterval: (query) => {
+      if (!query.state.data?.pages.some((p) => p.items.some((r) => r.status === "queued"))) { pollStart.current = null; return false; }
+      pollStart.current ??= Date.now();
+      return Date.now() - pollStart.current < POLL_MAX_MS ? POLL_MS : false;
+    },
+  });
+  const catalog = useQuery({ queryKey: ["rmm", "catalog"], enabled: canAct, queryFn: () => rmmGet<CatalogItem[]>("catalog") });
+  const titles = new Map((catalog.data ?? []).map((c) => [c.content_id, c.title]));
+  const runRows = runs.data?.pages.flatMap((p) => p.items) ?? [];
+  const scan = useMutation({ mutationFn: () => rmmPost<{ cmd_id: string }>(`devices/${id}/inventory-scan`) });
   const audit = useInfiniteQuery({
     queryKey: ["rmm", "audit", d?.client_id],
     enabled: !!d,
@@ -137,6 +193,11 @@ export default function RmmDevice() {
         </dl>
         <RmmErrorBanner error={act.error} />
         {act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
+        <RmmErrorBanner error={scan.error} />
+        {scan.error instanceof ApiError && scan.error.status === 429 ? (
+          <p role="alert" className="text-sm text-red-700">A scan was requested recently; try again later</p>
+        ) : !isRmmError(scan.error) && <ErrorMsg error={scan.error} />}
+        {scan.isSuccess && <p role="status" className="mt-2 text-sm text-green-800">Inventory scan requested.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {d.status === "pending_review" && can(me, "rmm:act") && (
             <>
@@ -144,6 +205,8 @@ export default function RmmDevice() {
               <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
             </>
           )}
+          {d.agent && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
+          {canAct && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
           {d.agent && can(me, "rmm:admin") && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
           )}
@@ -157,6 +220,19 @@ export default function RmmDevice() {
           <div className="mt-3">
             <ConfirmInline danger prompt={`Revoke the agent on ${d.hostname}? It will stop reporting until it enrolls again.`} confirmLabel="Revoke agent" onConfirm={() => act.mutate(`agents/${d.agent!.id}/revoke`)} onCancel={() => setConfirm(null)} />
           </div>
+        )}
+      </Card>
+
+      <Card title="Action runs">
+        {runs.isLoading ? <Skeleton /> : runs.error ? <ErrorState error={runs.error} onRetry={() => runs.refetch()} /> : runRows.length === 0 ? (
+          <EmptyState message="No action runs for this device." />
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {runRows.map((r) => <RunRow key={r.cmd_id} run={r} title={titles.get(r.definition_content_id) ?? `Action ${r.definition_content_id.slice(0, 8)}`} />)}
+          </ul>
+        )}
+        {runs.hasNextPage && (
+          <Button type="button" variant="secondary" className="mt-2" disabled={runs.isFetchingNextPage} onClick={() => runs.fetchNextPage()}>Load more runs</Button>
         )}
       </Card>
 
@@ -245,6 +321,14 @@ export default function RmmDevice() {
           </dl>
         )}
       </Card>
+      {acting && d.agent && (
+        <ActionDialog
+          mode="device"
+          agentId={d.agent.id}
+          onClose={() => setActing(false)}
+          onDone={() => { pollStart.current = null; setActing(false); qc.invalidateQueries({ queryKey: ["rmm", "runs", id] }); }}
+        />
+      )}
     </div>
   );
 }

@@ -104,3 +104,70 @@ export interface DevicePsa {
   asset: { id: number; name: string } | null;
   open_tickets: { id: number; subject: string; status: string }[];
 }
+
+// Actions, runs and bulk actions (custom-rmm rmm-recipe ParamSpec, rmm-api actions.rs and bulk.rs).
+export interface CatalogParam {
+  name: string;
+  kind: "string" | "int" | "bool" | "enum";
+  required: boolean;
+  enum_values?: string[];
+  max_len?: number | null;
+  min?: number | null;
+  max?: number | null;
+}
+
+export interface CatalogItem {
+  id: string;
+  content_id: string;
+  version: number | string;
+  title: string;
+  capability: string;
+  reversible: boolean;
+  min_agent_version?: string | null;
+  params: CatalogParam[];
+  uploaded_at: string;
+}
+
+export type RunStatus = "queued" | "succeeded" | "failed" | "rolled_back" | "rejected" | "expired";
+
+export interface RunItem {
+  cmd_id: string;
+  client_id: string;
+  agent_id: string;
+  device_id: string;
+  definition_content_id: string;
+  requested_by: string | null;
+  status: RunStatus;
+  reason: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface RunStage {
+  stage: string;
+  ok: boolean;
+  detail?: string;
+}
+
+export interface ActionRun {
+  cmd_id: string;
+  status: RunStatus;
+  reason: string | null;
+  stages: RunStage[] | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface PreviewResponse {
+  devices: { device_id: string; agent_id: string; hostname: string }[];
+  count: number;
+  cap: number;
+  confirmation_token: string;
+  expires_at: string;
+}
+
+export interface ExecuteResponse {
+  bulk_id: string;
+  count: number;
+  agent_ids: string[];
+}

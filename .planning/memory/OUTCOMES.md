@@ -420,3 +420,4 @@ verification: 22/22 passed
 | O-320 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | engineering-senior-developer | quality-review | success | 5 | review, engineering | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
 | O-321 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-00 | engineering-frontend-developer | quality-review | success | 5 | review, engineering | Phase 29 review PASSED in 2 cycle(s), 6 finding(s) |
 | O-322 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-01 | engineering-backend-architect | implementation | partial | 3 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket-linked action runs, automation time and catalog access: Complete with Warnings |
+| O-323 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-02 | engineering-frontend-developer | implementation | success | 2 | actions-bulk-actions-scans-and-action-runs, engineering | Device actions, action runs, scans and bulk actions: Complete |

@@ -15,10 +15,11 @@ const dev = (id: string, over: object = {}) => ({
   offline_since: null, agent: null, updated_at: "2026-01-02T10:00:00Z", change_seq: 1, ...over,
 });
 
-function setup(handler: (params: URLSearchParams) => unknown, ctxResponse: () => Response = () => new Response(JSON.stringify(CTX))) {
+function setup(handler: (params: URLSearchParams) => unknown, ctxResponse: () => Response = () => new Response(JSON.stringify(CTX)), perms: string[] = ["rmm:view"]) {
   const urls: string[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string) => {
     urls.push(raw);
+    if (raw === "/api/v1/auth/me") return Promise.resolve(new Response(JSON.stringify({ id: 1, permissions: perms })));
     if (raw === "/api/v1/rmm/context") return Promise.resolve(ctxResponse());
     const [, qs = ""] = raw.split("?");
     return Promise.resolve(new Response(JSON.stringify(handler(new URLSearchParams(qs)))));
@@ -82,7 +83,7 @@ describe("RmmDevices", () => {
 
   it("shows the connect link with return_to when consent is required", async () => {
     vi.stubGlobal("fetch", vi.fn((raw: string) =>
-      Promise.resolve(raw === "/api/v1/rmm/context" ? new Response(JSON.stringify(CTX))
+      Promise.resolve(raw === "/api/v1/auth/me" ? new Response(JSON.stringify({ id: 1, permissions: ["rmm:view"] })) : raw === "/api/v1/rmm/context" ? new Response(JSON.stringify(CTX))
         : new Response(JSON.stringify({ detail: { code: "rmm_consent_required", connect_url: "/api/v1/auth/rmm/connect" } }), { status: 409 }))));
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -91,5 +92,46 @@ describe("RmmDevices", () => {
     );
     const a = await screen.findByRole("link", { name: "Connect your account to the RMM" });
     expect(a).toHaveAttribute("href", "/api/v1/auth/rmm/connect?return_to=%2Frmm%2Fdevices");
+  });
+
+  const ACT = ["rmm:view", "rmm:act"];
+
+  it("hides the selection controls without rmm:act", async () => {
+    setup(() => ({ items: [dev("a")], next_cursor: null }));
+    await screen.findByRole("link", { name: "host-a" });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run on selected" })).toBeNull();
+  });
+
+  it("selects rows, selects the page, and opens the bulk dialog with the client and device ids", async () => {
+    setup(() => ({ items: [dev("a"), dev("b")], next_cursor: null }), undefined, ACT);
+    const runBtn = await screen.findByRole("button", { name: "Run on selected" });
+    expect(runBtn).toBeDisabled();
+    fireEvent.click(await screen.findByLabelText("Select host-a"));
+    expect(runBtn).not.toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Select all on this page"));
+    expect(screen.getByLabelText("Select host-b")).toBeChecked();
+    expect(screen.getByText(/^2 selected/)).toBeTruthy();
+    fireEvent.click(runBtn);
+    expect(await screen.findByRole("dialog", { name: "Run action on 2 devices" })).toBeTruthy();
+  });
+
+  it("disables a device of a second client once one is selected", async () => {
+    setup(() => ({ items: [dev("a"), dev("b", { client_id: "c2" })], next_cursor: null }), undefined, ACT);
+    fireEvent.click(await screen.findByLabelText("Select host-a"));
+    expect(screen.getByLabelText("Select host-b")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Select all on this page"));
+    expect(screen.getByLabelText("Select host-b")).not.toBeChecked();
+  });
+
+  it("refuses a 51st selection", async () => {
+    const items = Array.from({ length: 52 }, (_, i) => dev(`d${i}`));
+    setup(() => ({ items, next_cursor: null }), undefined, ACT);
+    fireEvent.click(await screen.findByLabelText("Select all on this page"));
+    expect(screen.getByText(/^50 selected/)).toBeTruthy();
+    expect(screen.getByLabelText("Select host-d50")).toBeDisabled();
+    expect(screen.getByLabelText("Select host-d51")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Select host-d0"));
+    expect(screen.getByLabelText("Select host-d50")).not.toBeDisabled();
   });
 });
