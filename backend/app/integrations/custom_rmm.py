@@ -6,6 +6,7 @@ Tokens and secrets never appear in error text. Client and device sync arrive in 
 import os
 import ssl
 import time
+from urllib.parse import quote
 
 import httpx
 
@@ -23,6 +24,14 @@ def _rmm_verify() -> ssl.SSLContext:
     if path and os.path.isfile(path) and os.path.getsize(path) > 0:
         ctx.load_verify_locations(path)
     return ctx
+
+
+class RmmHttpError(VendorError):
+    """A non-2xx answer from the RMM; the message carries the status only."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class RmmClient:
@@ -75,10 +84,22 @@ class RmmClient:
         return token
 
     def _get(self, path: str, params: dict | None = None, auth: bool = True) -> httpx.Response:
+        return self._request("GET", path, params=params, auth=auth)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        params: dict | None = None,
+        auth: bool = True,
+        body: dict | None = None,
+    ) -> httpx.Response:
         for attempt in (1, 2):
             headers = {"Authorization": f"Bearer {self._auth()}"} if auth else {}
             try:
-                r = self._http.get(f"{self.base}{path}", params=params, headers=headers)
+                r = self._http.request(
+                    method, f"{self.base}{path}", params=params, headers=headers, json=body
+                )
             except httpx.HTTPError as exc:
                 raise VendorError(f"RMM request failed: {type(exc).__name__}") from exc
             if r.status_code == 401 and auth and attempt == 1:
@@ -98,6 +119,44 @@ class RmmClient:
             )
         if not 200 <= r.status_code < 300:
             raise VendorError(f"RMM returned HTTP {r.status_code} for /api/v1/devices")
+
+    def _write(self, method: str, path: str, body: dict | None = None) -> dict:
+        r = self._request(method, path, body=body)
+        if not 200 <= r.status_code < 300:
+            raise RmmHttpError(
+                r.status_code, f"RMM returned HTTP {r.status_code} for {method} {path}"
+            )
+        try:
+            data = r.json()
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def put_client(self, psa_company_id: int, name: str, status: str = "active") -> dict:
+        return self._write(
+            "PUT",
+            f"/api/v1/integration/clients/{psa_company_id}",
+            {"name": name, "status": status},
+        )
+
+    def put_site(self, psa_company_id: int, psa_site_id: int, name: str) -> dict:
+        return self._write(
+            "PUT",
+            f"/api/v1/integration/clients/{psa_company_id}/sites/{psa_site_id}",
+            {"name": name},
+        )
+
+    def offboard_client(self, psa_company_id: int) -> dict:
+        return self._write("POST", f"/api/v1/integration/clients/{psa_company_id}/offboard")
+
+    def put_technician_clients(
+        self, tech_id: str, display_name: str, psa_company_ids: list[int]
+    ) -> dict:
+        return self._write(
+            "PUT",
+            f"/api/v1/integration/technicians/{quote(tech_id, safe='')}/clients",
+            {"display_name": display_name, "psa_company_ids": psa_company_ids},
+        )
 
     def list_clients(self) -> list[RemoteClient]:
         raise VendorError(NOT_SYNCED)

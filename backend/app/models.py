@@ -1664,6 +1664,38 @@ class Integration(TimestampMixin, Base):
     alerts_last_error: Mapped[str | None] = mapped_column(Text)
 
 
+class RmmPushJob(Base):
+    """One pending push to the custom RMM; unique per (integration, kind, key) so it coalesces."""
+
+    __tablename__ = "rmm_push_jobs"
+    __table_args__ = (
+        UniqueConstraint("integration_id", "kind", "key", name="uq_rmm_push_jobs_key"),
+        CheckConstraint(
+            "kind IN ('client','site','offboard','technician')", name="ck_rmm_push_jobs_kind"
+        ),
+        CheckConstraint("status IN ('pending','done','failed')", name="ck_rmm_push_jobs_status"),
+        Index("ix_rmm_push_jobs_due", "status", "next_attempt_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    key: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class IntegrationClientMap(Base):
     __tablename__ = "integration_client_maps"
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

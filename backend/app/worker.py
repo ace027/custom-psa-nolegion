@@ -141,6 +141,22 @@ def integration_jobs() -> None:
         log.exception("integration jobs failed")
 
 
+def rmm_push_jobs() -> None:
+    """Push queued client/site changes to the custom RMM (retries with backoff; never raises)."""
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app import rmm_push
+
+    try:
+        with dbmod.new_session() as db:
+            n = rmm_push.run(db, datetime.now(UTC))
+        if n:
+            log.info("settled %d RMM push job(s)", n)
+    except Exception:
+        log.exception("rmm push jobs failed")
+
+
 def alert_jobs() -> None:
     """Poll RMMs that are polled for alerts (NinjaOne; the custom RMM pushes alerts by webhook) on
     integrations that are due (or were asked to poll now) and turn them into tickets. A vendor
@@ -282,6 +298,7 @@ def main(argv: list[str]) -> int:
             report_jobs()
             notify_jobs()
             integration_jobs()
+            rmm_push_jobs()
             alert_jobs()
             webhook_jobs()
             retention_jobs()
@@ -302,6 +319,7 @@ def main(argv: list[str]) -> int:
         report_jobs()
         notify_jobs()
         integration_jobs()
+        rmm_push_jobs()
         alert_jobs()
         webhook_jobs()
         retention_jobs()

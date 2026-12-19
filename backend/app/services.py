@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import audit
+from app import audit, rmm_push
 from app import repositories as repo
 from app.auth import sessions
 from app.deps import Ctx
@@ -47,6 +47,7 @@ def create_organization(ctx: Ctx, data: dict) -> Organization:
         after=audit.snapshot(org),
         organization_id=org.id,
     )
+    rmm_push.enqueue(ctx.db, "client", org.id)
     return org
 
 
@@ -72,6 +73,8 @@ def update_organization(ctx: Ctx, org_id: int, data: dict) -> Organization:
     )
     if (org.entra_tenant_id or "").lower() != old_tenant:
         _unlink_tenant_contacts(ctx, org)
+    if before.get("name") != org.name or before.get("status") != org.status:
+        rmm_push.enqueue(ctx.db, "client", org.id)
     return org
 
 
@@ -118,6 +121,7 @@ def set_organization_archived(ctx: Ctx, org_id: int, archived: bool) -> Organiza
         after=audit.snapshot(org),
         organization_id=org.id,
     )
+    rmm_push.enqueue(ctx.db, "offboard" if archived else "client", org.id)
     return org
 
 
@@ -131,6 +135,7 @@ def create_site(ctx: Ctx, org_id: int, data: dict) -> Site:
     audit.record(
         ctx.db, ctx.user, "site.create", site, after=audit.snapshot(site), organization_id=org_id
     )
+    rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 
@@ -151,6 +156,7 @@ def update_site(ctx: Ctx, site_id: int, data: dict) -> Site:
         after=audit.snapshot(site),
         organization_id=site.organization_id,
     )
+    rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 
@@ -171,6 +177,8 @@ def set_site_archived(ctx: Ctx, site_id: int, archived: bool) -> Site:
         after=audit.snapshot(site),
         organization_id=site.organization_id,
     )
+    if not archived:
+        rmm_push.enqueue(ctx.db, "site", site.id)
     return site
 
 

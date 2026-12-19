@@ -1,5 +1,6 @@
 """RmmClient against httpx.MockTransport: Entra app token, health check, extra CA."""
 
+import json
 import ssl
 
 import httpx
@@ -136,3 +137,65 @@ def test_extra_ca_loaded_when_present(tmp_path, monkeypatch):
     finally:
         get_settings.cache_clear()
     assert loaded == [(str(path),)]
+
+
+def write_handler(calls, status=200, statuses=None):
+    statuses = list(statuses or [status])
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req)
+        if req.url.host == LOGIN:
+            return httpx.Response(
+                200, json={"access_token": f"tok{len(calls)}", "expires_in": 3600}
+            )
+        code = statuses.pop(0) if len(statuses) > 1 else statuses[0]
+        return httpx.Response(code, json={"id": "abc"}, text="oops s3cret" if code >= 400 else None)
+
+    return handler
+
+
+def api(calls):
+    return [c for c in calls if c.url.host != LOGIN]
+
+
+def test_put_client_body_and_path():
+    calls = []
+    out = client(write_handler(calls)).put_client(7, "Acme")
+    req = api(calls)[0]
+    assert out == {"id": "abc"}
+    assert (req.method, req.url.path) == ("PUT", "/api/v1/integration/clients/7")
+    assert json.loads(req.content) == {"name": "Acme", "status": "active"}
+    assert req.headers["authorization"].startswith("Bearer tok")
+
+
+def test_put_site_offboard_and_technician_shapes():
+    calls = []
+    c = client(write_handler(calls))
+    c.put_site(7, 9, "HQ")
+    c.offboard_client(7)
+    c.put_technician_clients("a b/c", "Tech", [7, 8])
+    site, off, tech = api(calls)
+    assert (site.method, site.url.path) == ("PUT", "/api/v1/integration/clients/7/sites/9")
+    assert json.loads(site.content) == {"name": "HQ"}
+    assert (off.method, off.url.path, off.content) == (
+        "POST",
+        "/api/v1/integration/clients/7/offboard",
+        b"",
+    )
+    assert tech.method == "PUT" and tech.url.raw_path == (
+        b"/api/v1/integration/technicians/a%20b%2Fc/clients"
+    )
+    assert json.loads(tech.content) == {"display_name": "Tech", "psa_company_ids": [7, 8]}
+
+
+def test_write_401_refreshes_once_and_retries():
+    calls = []
+    client(write_handler(calls, statuses=[401, 200])).put_client(1, "A")
+    assert sum(1 for r in calls if r.url.host == LOGIN) == 2
+
+
+def test_write_error_has_status_but_no_secret():
+    with pytest.raises(VendorError) as exc:
+        client(write_handler([], status=422)).put_site(1, 2, "HQ")
+    assert "HTTP 422" in str(exc.value) and "s3cret" not in str(exc.value)
+    assert exc.value.status == 422

@@ -1,0 +1,149 @@
+"""RMM push outbox: services enqueue, the worker delivers with retries."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+
+from app import db as dbmod
+from app import rmm_push, webhooks
+from app.integrations import registry
+from app.integrations.base import VendorError
+from app.integrations.custom_rmm import RmmHttpError
+
+SECRET = "rmm-super-secret"
+RMM = {
+    "kind": "rmm",
+    "name": "Custom RMM",
+    "base_url": "https://rmm.example.com",
+    "credentials": {
+        "tenant_id": "11111111-1111-1111-1111-111111111111",
+        "client_id": "11111111-1111-1111-1111-111111111111",
+        "client_secret": SECRET,
+    },
+    "config": {"app_id_uri": "api://custom-rmm"},
+}
+
+
+class FakeRmm:
+    def __init__(self):
+        self.calls = []
+        self.fail: Exception | None = None
+        self.offboard_error: Exception | None = None
+        self.ids: dict[int, str] = {}
+
+    def put_client(self, psa_company_id, name, status="active"):
+        if self.fail:
+            raise self.fail
+        self.calls.append(("put_client", psa_company_id, name, status))
+        return {"id": self.ids.setdefault(psa_company_id, str(uuid.uuid4()))}
+
+    def put_site(self, psa_company_id, psa_site_id, name):
+        if self.fail:
+            raise self.fail
+        self.calls.append(("put_site", psa_company_id, psa_site_id, name))
+        return {}
+
+    def offboard_client(self, psa_company_id):
+        if self.offboard_error:
+            raise self.offboard_error
+        self.calls.append(("offboard", psa_company_id))
+        return {}
+
+
+@pytest.fixture
+def rmm(monkeypatch, admin):
+    fake = FakeRmm()
+    monkeypatch.setattr(registry, "build_adapter", lambda integration: fake)
+    r = admin.post("/api/v1/integrations", json=RMM)
+    assert r.status_code == 201, r.text
+    fake.integration_id = r.json()["id"]
+    return fake
+
+
+def deliver(now=None):
+    with dbmod.new_session() as db:
+        return rmm_push.deliver_due(db, now or datetime.now(UTC) + timedelta(seconds=1))
+
+
+def jobs(owner):
+    return owner.execute(
+        text("SELECT kind, key, status, attempts, last_error FROM rmm_push_jobs ORDER BY id")
+    ).all()
+
+
+def test_no_rmm_integration_means_no_jobs(admin, owner, make_org):
+    org = make_org("Acme Corp")
+    admin.patch(f"/api/v1/organizations/{org['id']}", json={"name": "Acme Inc"})
+    assert jobs(owner) == []
+
+
+def test_enqueues_coalesce_and_deliver_stores_the_client_id(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    admin.patch(f"/api/v1/organizations/{org['id']}", json={"name": "Acme Inc"})
+    assert jobs(owner) == [("client", str(org["id"]), "pending", 0, None)]
+    assert deliver() == 1
+    assert rmm.calls == [("put_client", org["id"], "Acme Inc", "active")]
+    stored = owner.execute(text("SELECT rmm_client_id FROM organizations")).scalar()
+    assert str(stored) == rmm.ids[org["id"]]
+    assert jobs(owner)[0][2] == "done"
+    assert deliver() == 0
+
+
+def test_site_waits_for_the_client_without_counting_an_attempt(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    site = admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "HQ"}).json()
+    # make the client job unavailable so the site job runs first
+    owner.execute(text("UPDATE rmm_push_jobs SET status='done' WHERE kind='client'"))
+    assert deliver() == 0
+    row = [j for j in jobs(owner) if j[0] == "site"][0]
+    assert row[2:4] == ("pending", 0) and rmm.calls == []
+    owner.execute(text("UPDATE rmm_push_jobs SET status='pending' WHERE kind='client'"))
+    owner.execute(text("UPDATE rmm_push_jobs SET next_attempt_at = now()"))
+    assert deliver() == 2
+    assert rmm.calls[-1] == ("put_site", org["id"], site["id"], "HQ")
+
+
+def test_archive_offboards_and_404_counts_as_done(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    deliver()
+    admin.post(f"/api/v1/organizations/{org['id']}/archive")
+    rmm.offboard_error = RmmHttpError(404, "RMM returned HTTP 404")
+    assert deliver() == 1
+    assert [j[2] for j in jobs(owner) if j[0] == "offboard"] == ["done"]
+    rmm.offboard_error = None
+    admin.post(f"/api/v1/organizations/{org['id']}/unarchive")
+    admin.post(f"/api/v1/organizations/{org['id']}/archive")
+    deliver()
+    assert ("offboard", org["id"]) in rmm.calls
+
+
+def test_failure_backs_off_then_fails_after_max_attempts(admin, owner, rmm, make_org):
+    make_org("Acme Corp")
+    rmm.fail = VendorError("RMM returned HTTP 500 for PUT /x")
+    now = datetime.now(UTC) + timedelta(seconds=1)
+    assert deliver(now) == 0
+    row = jobs(owner)[0]
+    assert row[2:4] == ("pending", 1) and "HTTP 500" in row[4]
+    assert deliver(now) == 0  # backoff has not elapsed
+    assert jobs(owner)[0][3] == 1
+    for _ in range(1, webhooks.MAX_ATTEMPTS):
+        now += timedelta(hours=7)
+        deliver(now)
+    row = jobs(owner)[0]
+    assert row[2] == "failed" and row[3] == webhooks.MAX_ATTEMPTS
+    assert SECRET not in row[4]
+    with dbmod.new_session() as db:
+        st = rmm_push.status(db, rmm.integration_id)
+    assert st["pending"] == 0 and st["failed"] == 1 and "HTTP 500" in st["last_error"]
+
+
+def test_status_counts_pending(admin, rmm, make_org):
+    make_org("Acme Corp")
+    with dbmod.new_session() as db:
+        assert rmm_push.status(db, rmm.integration_id) == {
+            "pending": 1,
+            "failed": 0,
+            "last_error": None,
+        }
