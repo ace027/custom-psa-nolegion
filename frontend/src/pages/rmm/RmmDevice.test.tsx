@@ -2,6 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../rmm/webauthn", () => ({ signGrant: vi.fn(async () => ({ credential_id_b64url: "c", authenticator_data_b64url: "a", client_data_json_b64url: "j", signature_b64url: "s" })) }));
+vi.mock("../../rmm/RmmShell", () => ({
+  default: (p: { wsBase: string; wsUrl: string; sessionId: string }) => <p data-testid="shell">{p.sessionId} {p.wsBase}{p.wsUrl}</p>,
+}));
+
 import RmmDevice from "./RmmDevice";
 
 const DEVICE = {
@@ -15,6 +21,8 @@ const AUDIT = [
   { id: 1, at: "2026-01-02T10:00:00Z", actor: "ann", action: "device.approve", target: "device:d1", detail: null, client_id: "c1" },
   { id: 2, at: "2026-01-02T11:00:00Z", actor: "bob", action: "agent.revoke", target: "agent:ag1", detail: null, client_id: "c1" },
   { id: 3, at: "2026-01-02T12:00:00Z", actor: "cy", action: "device.reject", target: "other", detail: null, client_id: "c1" },
+  { id: 4, at: "2026-01-02T13:00:00Z", actor: "dee", action: "shell.open", target: "agent:ag1", detail: { session_id: "sess1" }, client_id: "c1" },
+  { id: 5, at: "2026-01-02T14:00:00Z", actor: "eve", action: "shell.open", target: "agent:other", detail: { session_id: "sess2" }, client_id: "c1" },
 ];
 
 const run = (cmd_id: string, status: string, over: object = {}) => ({
@@ -38,6 +46,11 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
     if (path === "/rmm/proxy/catalog") return json(CATALOG);
     if (path === "/rmm/proxy/devices/d1/inventory-scan")
       return Promise.resolve(SCAN_STATUS === 202 ? new Response(JSON.stringify({ cmd_id: "cmd-s" }), { status: 202 }) : new Response(JSON.stringify({ detail: "slow down" }), { status: SCAN_STATUS }));
+    if (path === "/rmm/proxy/shell-sessions/sess1/recording") return Promise.resolve(new Response("cast-bytes", { headers: { "content-type": "application/x-asciicast" } }));
+    if (path === "/auth/rmm/status") return json({ connected: true, configured: true, connect_url: "/x", ws_base: "wss://rmm.example" });
+    if (path === "/rmm/proxy/agents/ag1/shell")
+      return json({ grant_id_b64url: "g1", grant_cbor_b64url: "x", challenge_b64url: "ch", rp_id: "psa", allow_credentials: ["c"], open_by: Date.now() / 1000 + 60 }, 201);
+    if (path === "/rmm/proxy/shell-sessions/g1/open") return json({ session_id: "s9", ws_ticket: "t", ws_url: "/api/v1/shell-sessions/s9/ws?ticket=t" });
     if (path === "/rmm/proxy/agents/ag1/actions") return json({ cmd_id: "cmd-new" }, 202);
     if ((init?.method ?? "GET") === "POST")
       return Promise.resolve(actionStatus === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ detail: { code: "rmm_forbidden", rmm: "not allowed" } }), { status: actionStatus }));
@@ -210,6 +223,57 @@ describe("RmmDevice", () => {
     setup(undefined, ["rmm:view", "rmm:act"]);
     fireEvent.click(await screen.findByRole("button", { name: "Scan inventory" }));
     expect(await screen.findByText("A scan was requested recently; try again later")).toBeTruthy();
+  });
+
+  it("opens a shell from the device page and shows the terminal panel", async () => {
+    const calls = setup(undefined, ["rmm:view", "rmm:act"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Open shell" }));
+    const dialog = await screen.findByRole("dialog");
+    const open = within(dialog).getByRole("button", { name: "Open shell" });
+    await waitFor(() => expect(open).not.toBeDisabled());
+    fireEvent.click(open);
+    expect(await screen.findByTestId("shell")).toHaveTextContent("s9 wss://rmm.example/api/v1/shell-sessions/s9/ws?ticket=t");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/agents/ag1/shell", "/rmm/proxy/shell-sessions/g1/open"]);
+  });
+
+  it("lists the agent's shell sessions and downloads a recording through the proxy", async () => {
+    const created: Blob[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { created.push(b); return "blob:x"; }), revokeObjectURL: vi.fn() }));
+    let saved = "";
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved = this.download; });
+    const calls = setup(undefined, ["rmm:view", "rmm:act"]);
+    const card = (await screen.findByRole("heading", { name: "Shell sessions" })).closest("section")!;
+    await within(card).findByText("sess1");
+    expect(within(card).queryByText("sess2")).toBeNull();
+    await waitFor(() => expect(calls.some((c) => c.path === "/rmm/proxy/audit" && c.method === "GET")).toBe(true));
+    fireEvent.click(within(card).getByRole("button", { name: "Download recording sess1" }));
+    await waitFor(() => expect(saved).toBe("sess1.cast"));
+    expect(calls.some((c) => c.path === "/rmm/proxy/shell-sessions/sess1/recording")).toBe(true);
+    expect(await created[0].text()).toBe("cast-bytes");
+    click.mockRestore();
+  });
+
+  it("asks the audit for the shell-open action on the device's client", async () => {
+    const urls: string[] = [];
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    const f = vi.mocked(fetch);
+    await screen.findByRole("heading", { name: "Shell sessions" });
+    await waitFor(() => {
+      for (const c of f.mock.calls) urls.push(String(c[0]));
+      expect(urls.some((u) => u.includes("/rmm/proxy/audit?") && u.includes("action=shell.open") && u.includes("client_id=c1"))).toBe(true);
+    });
+  });
+
+  it("hides Open shell without rmm:act or an agent", async () => {
+    setup(undefined, ["rmm:view"]);
+    await screen.findByText("Version 1.2.3, online");
+    expect(screen.queryByRole("button", { name: "Open shell" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Download recording/ })).toBeNull();
+    cleanup();
+    setup(() => new Response(JSON.stringify({ ...DEVICE, agent: null })), ["rmm:view", "rmm:act"]);
+    await screen.findByText("No agent");
+    expect(screen.queryByRole("button", { name: "Open shell" })).toBeNull();
   });
 
   it("hides Run action and Scan inventory without rmm:act, and Run action without an agent", async () => {

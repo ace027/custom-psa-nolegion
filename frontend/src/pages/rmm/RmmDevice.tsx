@@ -10,8 +10,10 @@ import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import ActionDialog from "../../rmm/ActionDialog";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
+import RmmShell from "../../rmm/RmmShell";
+import ShellDialog, { rmmStatusQuery } from "../../rmm/ShellDialog";
 import Sparkline from "../../rmm/Sparkline";
-import type { ActionRun, CatalogItem, RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage, RunItem, RunStatus } from "../../rmm/types";
+import { SHELL_OPEN_ACTION, type ActionRun, type CatalogItem, type RmmAuditItem, type RmmDeviceDetail, type RmmEvent, type RmmMetrics, type RmmPage, type RunItem, type RunStatus } from "../../rmm/types";
 import { Button, Card, ErrorMsg, fmt, fmtBytes } from "../../ui";
 import { deviceStatus } from "./RmmDevices";
 
@@ -38,6 +40,34 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
+
+/** Fetches a shell recording through the PSA proxy and saves it as <session_id>.cast. */
+async function downloadRecording(sessionId: string) {
+  const res = await fetch(`/api/v1/rmm/proxy/shell-sessions/${encodeURIComponent(sessionId)}/recording`, { credentials: "same-origin", headers: { "X-Requested-With": "psa" } });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, message);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${sessionId}.cast`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+const sessionOf = (a: RmmAuditItem) => {
+  const sid = (a.detail as { session_id?: unknown } | null)?.session_id;
+  return typeof sid === "string" ? sid : null;
+};
 
 function RunRow({ run, title }: { run: RunItem; title: string }) {
   const [open, setOpen] = useState(false);
@@ -138,6 +168,15 @@ export default function RmmDevice() {
   const titles = new Map((catalog.data ?? []).map((c) => [c.content_id, c.title]));
   const runRows = runs.data?.pages.flatMap((p) => p.items) ?? [];
   const scan = useMutation({ mutationFn: () => rmmPost<{ cmd_id: string }>(`devices/${id}/inventory-scan`) });
+  const [shellDialog, setShellDialog] = useState(false);
+  const [session, setSession] = useState<{ session_id: string; ws_url: string } | null>(null);
+  const rmmStatus = useQuery({ ...rmmStatusQuery, enabled: !!session });
+  const shells = useQuery({
+    queryKey: ["rmm", "shell-sessions", d?.client_id],
+    enabled: !!d?.agent,
+    queryFn: () => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, action: SHELL_OPEN_ACTION, limit: "100" }),
+  });
+  const recording = useMutation({ mutationFn: downloadRecording });
   const audit = useInfiniteQuery({
     queryKey: ["rmm", "audit", d?.client_id],
     enabled: !!d,
@@ -173,6 +212,7 @@ export default function RmmDevice() {
   const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
   const st = deviceStatus(d);
   const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && ([d.id, `device:${d.id}`, d.agent?.id, d.agent && `agent:${d.agent.id}`].includes(a.target)));
+  const shellRows = d.agent ? (shells.data?.items ?? []).filter((a) => a.action === SHELL_OPEN_ACTION && a.target === `agent:${d.agent!.id}` && sessionOf(a)) : [];
   const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -206,6 +246,7 @@ export default function RmmDevice() {
             </>
           )}
           {d.agent && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
+          {d.agent && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
           {canAct && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
           {d.agent && can(me, "rmm:admin") && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
@@ -222,6 +263,43 @@ export default function RmmDevice() {
           </div>
         )}
       </Card>
+
+      {session && rmmStatus.data?.ws_base && (
+        <RmmShell
+          wsBase={rmmStatus.data.ws_base}
+          wsUrl={session.ws_url}
+          sessionId={session.session_id}
+          onClose={() => { setSession(null); qc.invalidateQueries({ queryKey: ["rmm", "shell-sessions", d.client_id] }); }}
+        />
+      )}
+
+      {d.agent && (
+        <Card title="Shell sessions">
+          <RmmErrorBanner error={recording.error} />
+          {recording.error && !isRmmError(recording.error) && <ErrorMsg error={recording.error} />}
+          {shells.isLoading ? <Skeleton /> : shells.error ? <ErrorState error={shells.error} onRetry={() => shells.refetch()} /> : shellRows.length === 0 ? (
+            <EmptyState message="No shell sessions on this device." />
+          ) : (
+            <ul className="divide-y divide-slate-100 text-sm">
+              {shellRows.map((a) => {
+                const sid = sessionOf(a)!;
+                return (
+                  <li key={a.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                    <span className="text-slate-500">{fmt(a.at)}</span>
+                    <span>by {a.actor}</span>
+                    <span className="break-all font-mono text-xs text-slate-600">{sid}</span>
+                    {canAct && (
+                      <Button type="button" variant="secondary" className="sm:ml-auto" aria-label={`Download recording ${sid}`} disabled={recording.isPending} onClick={() => recording.mutate(sid)}>
+                        Download recording
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <Card title="Action runs">
         {runs.isLoading ? <Skeleton /> : runs.error ? <ErrorState error={runs.error} onRetry={() => runs.refetch()} /> : runRows.length === 0 ? (
@@ -321,6 +399,14 @@ export default function RmmDevice() {
           </dl>
         )}
       </Card>
+      {shellDialog && d.agent && (
+        <ShellDialog
+          agentId={d.agent.id}
+          osFamily={d.os_family}
+          onClose={() => setShellDialog(false)}
+          onOpened={(s) => { setShellDialog(false); setSession(s); }}
+        />
+      )}
       {acting && d.agent && (
         <ActionDialog
           mode="device"

@@ -171,3 +171,34 @@ export interface ExecuteResponse {
   count: number;
   agent_ids: string[];
 }
+
+// Remote shell (custom-rmm rmm-api shell.rs) and GET /auth/rmm/status.
+export interface RmmStatus {
+  connected: boolean;
+  configured: boolean;
+  connect_url: string;
+  /** 'wss://host[:port]' of the RMM API; null when no RMM is configured. */
+  ws_base: string | null;
+}
+
+export type ShellKind = "sh" | "cmd" | "powershell";
+
+export interface ShellGrantResponse {
+  grant_id_b64url: string;
+  grant_cbor_b64url: string;
+  challenge_b64url: string;
+  rp_id: string;
+  allow_credentials: string[];
+  /** Unix seconds. */
+  open_by: number;
+}
+
+export interface ShellOpenResponse {
+  session_id: string;
+  ws_ticket: string;
+  /** Relay path with the ticket; connect to ws_base + ws_url. */
+  ws_url: string;
+}
+
+/** The RMM audit action written when a shell session is opened (shell.rs). */
+export const SHELL_OPEN_ACTION = "shell.open";
