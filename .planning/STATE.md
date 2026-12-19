@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 26 of 32 (executing)
-- **Status**: Phase 26 executing — Plan 26-03 complete
+- **Phase**: 26 of 32 (executed, pending review)
+- **Status**: Phase 26 complete — all plans executed successfully
 - **Last Activity**: Plan 26-03 execution (2026-12-19)
 
 ## Progress
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:build` to execute Phase 26: Client, site, technician-scope and device sync
+Run `/triad:review` to verify Phase 26: Client, site, technician-scope and device sync
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
