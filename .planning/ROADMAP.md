@@ -455,7 +455,7 @@
 | 25 | 3 | 3 | Complete |
 | 26 | 3 | 3 | Complete |
 | 27 | 2 | 2 | Complete |
-| 28 | 3 | 0 | Not started |
+| 28 | 3 | 0 | Planned |
 | 29 | 3 | 0 | Not started |
 | 30 | 3 | 0 | Not started |
 | 31 | 3 | 0 | Not started |

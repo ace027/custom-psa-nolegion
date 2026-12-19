@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 27 of 32 (complete)
-- **Status**: Phase 27 complete — review passed (3 cycle(s))
-- **Last Activity**: Phase 27 review (2026-12-19)
+- **Phase**: 28 of 32 (planned)
+- **Status**: Phase 28 planned -- 3 plans across 3 waves
+- **Last Activity**: Phase 28 planning (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 28` to plan Phase 28: Technician sign-in to the RMM and backend proxy
+Run `/triad:build` to execute Phase 28: Technician sign-in to the RMM and backend proxy
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -50,6 +50,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 25 issue: #25
 - Phase 26 issue: #26
 - Phase 27 issue: #27
+- Phase 28 issue: #28
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
