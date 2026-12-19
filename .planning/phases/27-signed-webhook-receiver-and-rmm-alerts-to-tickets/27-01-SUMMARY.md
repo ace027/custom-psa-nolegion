@@ -62,9 +62,9 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope-file | Add ("POST", "/api/v1/rmm/webhooks/{integration_id}") to PUBLIC in backend/tests/test_zz_api_contract.py so the full suite passes. The plan makes this route deliberately unauthenticated. | pending | INVALID: type "out-of-scope-file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | info | quality-gate | Run ruff format on backend/tests/test_rmm_push.py (whitespace only), or accept that `ruff format --check` stays red. | pending | INVALID: type "quality-gate" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 3 | blocker | api | Resolve: $ cd backend && .venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests (exit 1) | pending |  |
+| 1 | warning | out-of-scope-file | Add ("POST", "/api/v1/rmm/webhooks/{integration_id}") to PUBLIC in backend/tests/test_zz_api_contract.py so the full suite passes. The plan makes this route deliberately unauthenticated. | approved | Auto run default: approved. Add the receiver route to PUBLIC in test_zz_api_contract.py; the file was added to the plan's files_modified. |
+| 2 | info | quality-gate | Run ruff format on backend/tests/test_rmm_push.py (whitespace only), or accept that `ruff format --check` stays red. | approved | Auto run default: approved. Whitespace-only ruff format of test_rmm_push.py; the file was added to the plan's files_modified. |
+| 3 | blocker | api | Resolve: $ cd backend && .venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests (exit 1) | approved | Auto run default: approved. The ruff gate is fixed by #2; resume the build. |
 
 - #1 context: test_every_non_public_route_declares_a_permission fails without it. The file is not in files_modified. It is a one-line change.
 - #2 context: The file was already unformatted before this plan (line 170 is a long admin.patch call). It is outside files_modified, so I reverted my automatic reformat of it.
