@@ -129,6 +129,7 @@ describe("ActionDialog", () => {
     expect(screen.getByText("host-2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Run on 2 devices" }));
     expect(await screen.findByText(/Bulk id b1/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
     expect(onDone).toHaveBeenCalled();
     expect(posts(calls).map((c) => [c.path, c.body])).toEqual([
       ["/rmm/proxy/bulk-actions/preview", { client_id: "c1", device_ids: ["d1", "d2"], definition_content_id: "cid-clean", params: {} }],

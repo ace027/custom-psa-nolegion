@@ -75,6 +75,11 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
     if (catalog.isSuccess) ref.current?.querySelector<HTMLElement>("select, input")?.focus();
   }, [catalog.isSuccess]);
 
+  // The form (and its focused button) unmounts on success; keep focus in the dialog so Escape and Tab still work.
+  useEffect(() => {
+    if (result) ref.current?.focus();
+  }, [result]);
+
   const body = () => ({ definition_content_id: item!.content_id, params: buildParams(item!, values) });
   const bulkBody = () => ({ client_id: (target as { clientId: string }).clientId, device_ids: (target as { deviceIds: string[] }).deviceIds, ...body() });
 
