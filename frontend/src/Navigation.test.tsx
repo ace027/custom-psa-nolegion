@@ -26,6 +26,7 @@ const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Clie
 const FINANCE_INVOICES = ["Monthly runs", "Invoices", "Receivables", "Client emails", "Payments", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Billing reports"];
 const PROCUREMENT = ["Procurement"];
 const RMM_PAGES = ["Devices", "Enrollment", "Hardware keys"];
+// rmm:admin adds Webhooks and Action catalog; the admin list comes from NAV_ITEMS, so tech and manager (rmm:act only) must not list them.
 const REPORTS = ["SLA report", "Utilisation report", "Aging report", "Profitability report", "Report schedules", "Warranty"];
 const EXPECTED: Record<string, string[]> = {
   read_only: COMMON,
@@ -136,7 +137,7 @@ describe("routes", () => {
 
   it.each([
     ...["tech", "read_only"].flatMap((role) =>
-      ["/admin/users", "/users", "/procurement", "/reports/sla", "/admin/settings/mail", "/audit", "/api-keys"].map((p) => [role, p, "/dashboard"]),
+      ["/admin/users", "/users", "/procurement", "/reports/sla", "/admin/settings/mail", "/audit", "/api-keys", "/rmm/admin/webhooks", "/rmm/admin/catalog"].map((p) => [role, p, "/dashboard"]),
     ),
     ...["tech", "read_only"].flatMap((role) => ["/billing/invoices", "/billing/payments", "/billing"].map((p) => [role, p, "/billing/agreements"])),
     ["manager", "/admin/users", "/admin/settings"],
