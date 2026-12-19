@@ -97,12 +97,90 @@ def test_bad_secret_does_not_echo_the_response_body():
     assert "HTTP 400" in str(exc.value) and "s3cret" not in str(exc.value)
 
 
-def test_sync_is_not_available_yet():
-    c = client(rmm([]))
-    with pytest.raises(VendorError, match="not available yet"):
-        c.list_clients()
-    with pytest.raises(VendorError, match="not available yet"):
-        c.list_assets("1")
+def device_handler(calls, pages, statuses=None):
+    """Serves device pages in order; the last page repeats (for the cursor loop guard)."""
+    pages, statuses = list(pages), list(statuses or [200])
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req)
+        if req.url.host == LOGIN:
+            return httpx.Response(
+                200, json={"access_token": f"tok{len(calls)}", "expires_in": 3600}
+            )
+        code = statuses.pop(0) if len(statuses) > 1 else statuses[0]
+        return httpx.Response(code, json=pages.pop(0) if len(pages) > 1 else pages[0])
+
+    return handler
+
+
+def test_list_clients_makes_no_http_call():
+    calls = []
+    c = RmmClient(
+        "https://rmm.example:8443",
+        "t",
+        "c",
+        "s3cret",
+        "api://x",
+        transport=httpx.MockTransport(device_handler(calls, [{}])),
+        organizations=[("uuid-1", "Acme")],
+    )
+    assert [(x.external_id, x.name) for x in c.list_clients()] == [("uuid-1", "Acme")]
+    assert calls == []
+    assert client(device_handler(calls, [{}])).list_clients() == []
+
+
+def test_list_assets_paginates_and_maps_devices():
+    calls = []
+    page1 = {
+        "items": [
+            {
+                "id": "d1",
+                "hostname": "PC-1",
+                "os_family": "windows",
+                "os_version": "11",
+                "status": "online",
+                "site_id": "s1",
+                "agent": {"last_seen": "2026-01-02T03:04:05Z"},
+                "updated_at": "2025-01-01T00:00:00Z",
+            },
+            {"id": "d2", "hostname": "PC-2", "agent": None, "updated_at": "2025-01-01T00:00:00Z"},
+            {"id": "d3"},  # malformed: no hostname
+            {"hostname": "PC-4"},  # malformed: no id
+        ],
+        "next_cursor": "abc",
+    }
+    page2 = {"items": [{"id": "d5", "hostname": "PC-5"}], "next_cursor": None}
+    got = client(device_handler(calls, [page1, page2])).list_assets("guid-1")
+    assert [a.external_id for a in got] == ["d1", "d2", "d5"]
+    d1, d2, d5 = got
+    assert (d1.name, d1.kind, d1.serial, d1.manufacturer) == ("PC-1", "computer", None, None)
+    assert d1.last_seen.year == 2026 and d2.last_seen.year == 2025 and d5.last_seen is None
+    assert d1.extra == {
+        "os_family": "windows",
+        "os_version": "11",
+        "status": "online",
+        "site_id": "s1",
+    }
+    reqs = api(calls)
+    assert reqs[0].url.params["client_id"] == "guid-1" and reqs[0].url.params["limit"] == "200"
+    assert "cursor" not in reqs[0].url.params and reqs[1].url.params["cursor"] == "abc"
+
+
+def test_list_assets_refreshes_a_401_token():
+    calls = []
+    page = {"items": [{"id": "d1", "hostname": "PC-1"}], "next_cursor": None}
+    got = client(device_handler(calls, [page], statuses=[401, 200])).list_assets("g")
+    assert len(got) == 1 and sum(1 for r in calls if r.url.host == LOGIN) == 2
+
+
+def test_list_assets_http_error_and_cursor_loop_guard():
+    with pytest.raises(VendorError, match="HTTP 500"):
+        client(device_handler([], [{}], statuses=[500])).list_assets("g")
+    loop = {"items": [], "next_cursor": "same"}
+    calls = []
+    with pytest.raises(VendorError, match="too many device pages"):
+        client(device_handler(calls, [loop])).list_assets("g")
+    assert len(api(calls)) == custom_rmm.MAX_DEVICE_PAGES
 
 
 @pytest.mark.parametrize("content", [None, ""])

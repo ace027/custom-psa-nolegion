@@ -1,11 +1,12 @@
 """The custom RMM (read-only). Signs in with an Entra app-only token (client credentials).
 
-Tokens and secrets never appear in error text. Client and device sync arrive in a later phase.
+Tokens and secrets never appear in error text.
 """
 
 import os
 import ssl
 import time
+from datetime import datetime
 from urllib.parse import quote
 
 import httpx
@@ -14,7 +15,8 @@ from app.config import get_settings
 from app.integrations.base import RemoteAsset, RemoteClient, VendorError
 
 LOGIN_URL = "https://login.microsoftonline.com"
-NOT_SYNCED = "Client and device sync for the custom RMM is not available yet"
+PAGE_SIZE = 200
+MAX_DEVICE_PAGES = 100
 
 
 def _rmm_verify() -> ssl.SSLContext:
@@ -43,7 +45,9 @@ class RmmClient:
         client_secret: str,
         app_id_uri: str,
         transport: httpx.BaseTransport | None = None,
+        organizations: list[tuple[str, str]] | None = None,
     ) -> None:
+        self._organizations = organizations or []
         self.base = base_url.rstrip("/")
         self._tenant = tenant_id
         self._id = client_id
@@ -159,7 +163,54 @@ class RmmClient:
         )
 
     def list_clients(self) -> list[RemoteClient]:
-        raise VendorError(NOT_SYNCED)
+        """The PSA's linked organizations as (rmm_client_id, name); no RMM call is made."""
+        return [RemoteClient(external_id=str(i), name=n) for i, n in self._organizations]
 
     def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
-        raise VendorError(NOT_SYNCED)
+        out: list[RemoteAsset] = []
+        cursor: str | None = None
+        for _ in range(MAX_DEVICE_PAGES):
+            params = {"client_id": client_external_id, "limit": PAGE_SIZE}
+            if cursor:
+                params["cursor"] = cursor
+            r = self._get("/api/v1/devices", params)
+            if r.status_code != 200:
+                raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for devices")
+            try:
+                body = r.json()
+            except ValueError as exc:
+                raise VendorError("RMM returned an unreadable device list") from exc
+            if not isinstance(body, dict):
+                raise VendorError("RMM returned an unreadable device list")
+            for item in body.get("items") or []:
+                ra = _device(item)
+                if ra is not None:
+                    out.append(ra)
+            cursor = body.get("next_cursor")
+            if not cursor:
+                return out
+        raise VendorError("too many device pages")
+
+
+def _when(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _device(item) -> RemoteAsset | None:
+    """One RMM device as a RemoteAsset; None when it lacks an id or hostname."""
+    if not isinstance(item, dict) or not item.get("id") or not item.get("hostname"):
+        return None
+    agent = item.get("agent")
+    seen = (
+        _when(agent.get("last_seen")) if isinstance(agent, dict) else _when(item.get("updated_at"))
+    )
+    return RemoteAsset(
+        external_id=str(item["id"]),
+        name=str(item["hostname"]),
+        kind="computer",
+        last_seen=seen,
+        extra={k: item.get(k) for k in ("os_family", "os_version", "status", "site_id")},
+    )
