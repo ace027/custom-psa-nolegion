@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 30 of 32 (executed, pending review)
-- **Status**: Phase 30 complete — all plans executed successfully
+- **Phase**: 30 of 32 (executing)
+- **Status**: Phase 30 executing — Plan 30-03 failed
 - **Last Activity**: Plan 30-03 execution (2026-12-19)
 
 ## Progress
 ```
-[###################.] 96% — 125/130 plans complete
+[###################.] 95% — 124/130 plans complete
 ```
 
 ## Recent Decisions
@@ -197,3 +197,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
 - Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
 - Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
+- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
