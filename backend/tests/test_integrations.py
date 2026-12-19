@@ -231,7 +231,9 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
     uid = owner.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
     tok = crypto.encrypt_credentials({"refresh_token": "rt-1", "access_token": "at-1"})
     owner.execute(
-        text("INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) VALUES (:u, :i, :t)"),
+        text(
+            "INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) VALUES (:u, :i, :t)"
+        ),
         {"u": uid, "i": i["id"], "t": tok},
     )
     old = get_settings().credentials_key
