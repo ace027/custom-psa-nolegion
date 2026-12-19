@@ -51,7 +51,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope-file | Regenerate docs/api/openapi.json (cd backend && .venv/bin/python -m app.openapi_export) to include /api/v1/auth/rmm/connect, /rmm/callback and /rmm/status. | pending | INVALID: type "out-of-scope-file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
+| 1 | warning | out-of-scope-file | Regenerate docs/api/openapi.json (cd backend && .venv/bin/python -m app.openapi_export) to include /api/v1/auth/rmm/connect, /rmm/callback and /rmm/status. | approved | Handled by plan 28-03, which regenerated docs/api/openapi.json in wave 3, including the consent routes. |
 
 - #1 context: Adding the three routes the plan requires makes tests/test_api_v1_and_openapi.py::test_committed_spec_is_fresh fail. That file is forbidden for this plan, so Triad or the orchestrator needs to regenerate and commit it.
 
