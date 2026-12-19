@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 29 of 32 (planned)
-- **Status**: Phase 29 planned -- 3 plans across 3 waves
-- **Last Activity**: Phase 29 planning (2026-12-19)
+- **Phase**: 29 of 32 (executing)
+- **Status**: Phase 29 executing — Plan 29-01 complete
+- **Last Activity**: Plan 29-01 execution (2026-12-19)
 
 ## Progress
 ```
-[##################..] 91% — 119/130 plans complete
+[##################..] 92% — 120/130 plans complete
 ```
 
 ## Recent Decisions
@@ -184,3 +184,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — Complete
 - Plan 28-02 (Wave 2): Connect-to-RMM consent flow — Complete with Warnings
 - Plan 28-03 (Wave 3): Permission-gated RMM proxy — Complete
+
+## Phase 29 Results
+(build started 2026-12-19)
+- Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
