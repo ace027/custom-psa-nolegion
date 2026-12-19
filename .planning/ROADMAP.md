@@ -23,7 +23,7 @@
 - [x] Phase 19: Azure deployment and onboarding wizard
 - [x] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
 - [x] Phase 26: Client, site, technician-scope and device sync (3 plans)
-- [ ] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
+- [x] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
 - [ ] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
 - [ ] Phase 29: RMM tab: devices and enrollment (3 plans)
 - [ ] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
@@ -454,7 +454,7 @@
 | 24 | 7 | 7 | Complete (Archived) |
 | 25 | 3 | 3 | Complete |
 | 26 | 3 | 3 | Complete |
-| 27 | 2 | 2 | Executed |
+| 27 | 2 | 2 | Complete |
 | 28 | 3 | 0 | Not started |
 | 29 | 3 | 0 | Not started |
 | 30 | 3 | 0 | Not started |
