@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 30 of 32 (planned)
-- **Status**: Phase 30 planned -- 3 plans across 2 waves
-- **Last Activity**: Phase 30 planning (2026-12-19)
+- **Phase**: 30 of 32 (executing)
+- **Status**: Phase 30 executing — Plan 30-02 complete
+- **Last Activity**: Plan 30-02 execution (2026-12-19)
 
 ## Progress
 ```
-[##################..] 93% — 122/130 plans complete
+[###################.] 95% — 124/130 plans complete
 ```
 
 ## Recent Decisions
@@ -191,3 +191,8 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
 - Plan 29-02 (Wave 2): RMM nav, device list and device page — Complete
 - Plan 29-03 (Wave 3): Enrollment page and device approve, reject and revoke — Complete
+
+## Phase 30 Results
+(build started 2026-12-19)
+- Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
+- Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
