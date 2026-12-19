@@ -454,7 +454,7 @@
 | 24 | 7 | 7 | Complete (Archived) |
 | 25 | 3 | 3 | Complete |
 | 26 | 3 | 3 | Complete |
-| 27 | 2 | 1 | In Progress |
+| 27 | 2 | 1 | Partial |
 | 28 | 3 | 0 | Not started |
 | 29 | 3 | 0 | Not started |
 | 30 | 3 | 0 | Not started |

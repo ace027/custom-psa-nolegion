@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 27 of 32 (executing)
-- **Status**: Phase 27 executing — Plan 27-01 complete
-- **Last Activity**: Plan 27-01 execution (2026-12-19)
+- **Status**: Phase 27 executing — Plan 27-02 failed
+- **Last Activity**: Plan 27-02 execution (2026-12-19)
 
 ## Progress
 ```
@@ -172,3 +172,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 (build started 2026-12-19)
 - Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
 - Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
+- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — PARTIAL: Webhook event handling, the get_device fetch, the worker re-check, alert settings for rmm and the Custom RMM UI are done. One existing test in a file I may not edit now fails, and the Poll now button 
