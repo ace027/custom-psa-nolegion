@@ -42124,7 +42124,7 @@
             "description": "Body over 1 MiB"
           },
           "415": {
-            "description": "Body is not application/json"
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
           },
           "422": {
             "content": {
@@ -42180,7 +42180,7 @@
             "description": "Body over 1 MiB"
           },
           "415": {
-            "description": "Body is not application/json"
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
           },
           "422": {
             "content": {
@@ -42236,7 +42236,7 @@
             "description": "Body over 1 MiB"
           },
           "415": {
-            "description": "Body is not application/json"
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
           },
           "422": {
             "content": {
@@ -42292,7 +42292,7 @@
             "description": "Body over 1 MiB"
           },
           "415": {
-            "description": "Body is not application/json"
+            "description": "Body is not application/json (application/octet-stream for PUT catalog)"
           },
           "422": {
             "content": {
