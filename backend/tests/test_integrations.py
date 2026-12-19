@@ -272,7 +272,7 @@ def test_rmm_integration_stores_only_its_three_encrypted_fields(admin, owner):
         {"config": {}},
         {"config": {"app_id_uri": "http://rmm"}},
         {"config": {"app_id_uri": "api://x", "other": 1}},
-        {"config": {"app_id_uri": "api://x", "alerts_enabled": True}},
+        {"config": {"app_id_uri": "api://x", "alert_bogus": True}},
         {"credentials": {**RMM["credentials"], "tenant_id": "not-a-guid"}},
         {"base_url": "https://rmm.msp.example:70000"},
     ],
