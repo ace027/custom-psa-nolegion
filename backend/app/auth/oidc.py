@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import repositories as repo
-from app import rmm_push
+from app import rmm_push, rmm_tokens
 from app.config import get_settings
 from app.models import Contact, Organization, User
 
@@ -102,6 +102,7 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
             raise LoginDenied("oid_mismatch")
         if user.is_active:
             user.entra_oid = oid
+            rmm_tokens.clear(db, user.id)  # a token from another Entra identity must not survive
             rmm_push.enqueue(db, "technician", user.id)
     if not user.is_active:
         raise LoginDenied("inactive")

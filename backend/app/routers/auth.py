@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 
-from app import audit, services
+from app import audit, rmm_tokens, services
 from app import db as dbmod
 from app import permissions as P
 from app import repositories as repo
@@ -148,6 +148,7 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
 
 @auth_router.post("/logout", status_code=204, summary="End the current session")
 def logout(request: Request, response: Response, ctx: Ctx = authenticated()):
+    rmm_tokens.clear(ctx.db, ctx.user.id)  # signing out also drops the delegated RMM token
     token = request.cookies.get(get_settings().session_cookie_name)
     if token:
         sessions.delete_session(ctx.db, token)

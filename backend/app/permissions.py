@@ -42,9 +42,24 @@ CRM_READ = "crm:read"  # leads, opportunities, pipeline, forecast, renewals (eve
 CRM_WRITE = "crm:write"  # create / edit / convert leads and opportunities (admin, tech)
 PROCUREMENT_READ = "procurement:read"  # vendors, purchase orders, inventory, markup rules
 PROCUREMENT_WRITE = "procurement:write"  # edit those, receive stock, deliver to clients
+RMM_VIEW = "rmm:view"  # read RMM devices, runs and audit through the proxy (own delegated token)
+RMM_ACT = "rmm:act"  # run actions, approve devices, enrollment tokens in the RMM
+RMM_ADMIN = "rmm:admin"  # RMM webhooks, catalog, agent revocation and rollout (admins)
 
-# API keys can never carry these, whatever the owner's role
-KEY_FORBIDDEN = frozenset({USER_MANAGE, APIKEY_MANAGE, PORTAL_MANAGE, CONFIG_MANAGE, AUDIT_READ})
+# API keys can never carry these, whatever the owner's role (the RMM proxy always acts with a
+# person's own delegated token)
+KEY_FORBIDDEN = frozenset(
+    {
+        USER_MANAGE,
+        APIKEY_MANAGE,
+        PORTAL_MANAGE,
+        CONFIG_MANAGE,
+        AUDIT_READ,
+        RMM_VIEW,
+        RMM_ACT,
+        RMM_ADMIN,
+    }
+)
 
 ROLES = ("admin", "manager", "tech", "billing", "read_only")
 
@@ -97,6 +112,9 @@ MATRIX: dict[str, frozenset[str]] = {
             PROJECT_CANCEL,
             CRM_WRITE,
             PROCUREMENT_WRITE,
+            RMM_VIEW,
+            RMM_ACT,
+            RMM_ADMIN,
         }
         | {BILLING_WRITE, BILLING_FINALIZE, CHARGE_WRITE, PAYMENT_WRITE, REPORT_READ}
     ),
@@ -111,9 +129,11 @@ MATRIX: dict[str, frozenset[str]] = {
             AUDIT_READ,
             INVOICE_READ,
             SERVICE_CONFIGURE,
+            RMM_VIEW,
+            RMM_ACT,
         }
     ),
-    "tech": frozenset(_TECH),
+    "tech": frozenset(_TECH | {RMM_VIEW, RMM_ACT}),
     "billing": frozenset(
         _READ
         | {

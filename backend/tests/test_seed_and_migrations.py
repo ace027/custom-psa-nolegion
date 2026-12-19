@@ -90,7 +90,7 @@ def test_migration_0032_reporting_tables_and_constraints(owner_engine, make_user
     from sqlalchemy.exc import IntegrityError
 
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0047"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0048"
     uid = make_user("admin")["id"]
 
     def schedule(**kw):

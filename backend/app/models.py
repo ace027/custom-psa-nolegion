@@ -1715,6 +1715,22 @@ class RmmWebhookEvent(Base):
     )
 
 
+class UserRmmToken(Base):
+    """A technician's delegated RMM token; token_enc is ciphertext (see app/rmm_tokens.py)."""
+
+    __tablename__ = "user_rmm_tokens"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    token_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class IntegrationClientMap(Base):
     __tablename__ = "integration_client_maps"
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import audit, rmm_push
+from app import audit, rmm_push, rmm_tokens
 from app import repositories as repo
 from app.auth import sessions
 from app.deps import Ctx
@@ -326,6 +326,8 @@ def update_user(ctx: Ctx, user_id: int, data: dict) -> User:
             user,
             detail={"from": before["role"], "to": data["role"]},
         )
+    if data.get("is_active") is False or data.get("role") in ("billing", "read_only"):
+        rmm_tokens.clear(ctx.db, user.id)  # no RMM access any more: drop the delegated token
     if data.get("is_active") is False:
         # deactivation takes effect immediately: kill their sessions
         revoked = sessions.revoke_user_sessions(ctx.db, user.id)
