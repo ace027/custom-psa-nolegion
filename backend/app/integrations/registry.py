@@ -15,7 +15,7 @@ CREDENTIAL_FIELDS = {
 RMM_KINDS = ("ninjaone", "rmm")
 # shortcut: the custom rmm adapter has no client/device sync until Phase 26; add "rmm" then
 SYNC_KINDS = ("ninjaone", "hudu")
-ALERT_POLL_KINDS =("ninjaone",)
+ALERT_POLL_KINDS = ("ninjaone",)
 
 
 def build_adapter(integration: Integration) -> Adapter:
