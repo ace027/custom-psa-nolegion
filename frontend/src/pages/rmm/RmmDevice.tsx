@@ -19,7 +19,7 @@ import { deviceStatus } from "./RmmDevices";
 const pct = (n: number) => `${n.toFixed(1)}%`;
 const METRICS: { name: string; label: string; format: (n: number) => string }[] = [
   { name: "cpu.usage_pct", label: "CPU usage", format: pct },
-  { name: "mem.used_bytes", label: "Memory used", format: (n) => fmtBytes(n) },
+  { name: "mem.used_bytes", label: "Memory used", format: fmtBytes },
 ];
 
 const brief = (v: unknown) => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));

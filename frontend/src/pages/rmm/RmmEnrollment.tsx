@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
 import DataTable, { Column } from "../../components/DataTable";
 import FilterBar from "../../components/FilterBar";
@@ -7,7 +8,6 @@ import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import useUrlState from "../../components/useUrlState";
-import { can, useMe } from "../../auth";
 import { getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import type { RmmContextClient, RmmPage } from "../../rmm/types";
@@ -16,7 +16,7 @@ import { Button, ErrorMsg, Field, fmt, inputCls } from "../../ui";
 const LIMIT = 100;
 const STATES = ["active", "expired", "revoked", "used_up"];
 const STATE_TONE: Record<string, Tone> = { active: "success", expired: "neutral", revoked: "danger", used_up: "neutral" };
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 
 interface EnrollmentToken {
   id: string;
