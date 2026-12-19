@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 27 of 32 (planned)
-- **Status**: Phase 27 planned -- 2 plans across 2 waves
-- **Last Activity**: Phase 27 planning (2026-12-19)
+- **Phase**: 27 of 32 (executing)
+- **Status**: Phase 27 executing — Plan 27-01 failed
+- **Last Activity**: Plan 27-01 execution (2026-12-19)
 
 ## Progress
 ```
@@ -167,3 +167,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
 - Plan 26-02 (Wave 2): Technician scoping push, reconcile and failure display — Complete
 - Plan 26-03 (Wave 2): RMM devices into PSA assets — Complete
+
+## Phase 27 Results
+(build started 2026-12-19)
+- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
