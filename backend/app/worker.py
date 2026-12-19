@@ -166,6 +166,7 @@ def alert_jobs() -> None:
     from app import db as dbmod
     from app.deps import Ctx
     from app.rmm_alerts import due, poll
+    from app.rmm_webhooks import recheck_due
     from app.scope import Scope
 
     try:
@@ -183,6 +184,18 @@ def alert_jobs() -> None:
                     log.exception("alert poll for %s failed", name)
     except Exception:
         log.exception("alert jobs failed")
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            try:
+                recheck_due(ctx, datetime.now(UTC))
+                db.commit()
+            except Exception:
+                db.rollback()
+                log.exception("rmm alert re-check failed")
+    except Exception:
+        log.exception("rmm alert re-check failed")
 
 
 def webhook_jobs() -> None:

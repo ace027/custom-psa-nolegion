@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ClientMap, Integration, Organization, Page, SyncRun, api } from "../api";
+import { ClientMap, Integration, Organization, Page, SyncRun, api, setRmmWebhookSecret } from "../api";
 import ErrorBoundary from "../components/ErrorBoundary";
 import PageHeader from "../components/PageHeader";
 import Panel from "../components/Panel";
@@ -14,8 +14,8 @@ const CRED_FIELDS = {
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
-// Kinds whose alerts the backend polls (registry.ALERT_POLL_KINDS); keep in step.
-const ALERT_KINDS: readonly string[] = ["ninjaone"];
+// Kinds with alert settings (registry.ALERT_KINDS); keep in step.
+const ALERT_KINDS: readonly string[] = ["ninjaone", "rmm"];
 const HUDU_CONFIG =JSON.stringify(
   { layouts: { Switches: "network", Firewalls: "network" }, warranty_end_field: "Warranty Expiration" },
   null,
@@ -68,8 +68,41 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
           {i ? <IntegrationCard integration={i} /> : <ConnectForm kind={kind} onDone={() => setOpen(false)} />}
         </Panel>
       )}
+      {open && i && kind === "rmm" && <RmmWebhookCard integration={i} onSaved={onSaved ?? (() => {})} />}
       {open && i && ALERT_KINDS.includes(kind) && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
     </div>
+  );
+}
+
+function RmmWebhookCard({ integration: i, onSaved }: { integration: Integration; onSaved: () => void }) {
+  const [secret, setSecret] = useState("");
+  const url = `${window.location.origin}${i.webhook_path ?? ""}`;
+  const save = useMutation({
+    mutationFn: () => setRmmWebhookSecret(i.id, secret),
+    onSuccess: () => { setSecret(""); onSaved(); },
+  });
+  return (
+    <Card title="Webhook">
+      <div className="space-y-3 text-sm">
+        <div>
+          <p className="text-slate-600">Receiver URL</p>
+          <div className="flex items-center gap-2">
+            <code className="break-all rounded bg-slate-100 px-2 py-1">{url}</code>
+            <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(url)}>Copy</Button>
+          </div>
+        </div>
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+          <div className="flex-1">
+            <Field label="Webhook secret">
+              <input className={inputCls} type="password" autoComplete="off" required placeholder="whsec_..." value={secret} onChange={(e) => setSecret(e.target.value)} />
+            </Field>
+          </div>
+          <Button type="submit" disabled={save.isPending}>Save</Button>
+        </form>
+        <p className="text-slate-600">Secret: {i.webhook_secret_set ? "Set" : "Not set"}</p>
+        <ErrorMsg error={save.error} />
+      </div>
+    </Card>
   );
 }
 

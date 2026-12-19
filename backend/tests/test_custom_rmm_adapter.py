@@ -277,3 +277,24 @@ def test_write_error_has_status_but_no_secret():
         client(write_handler([], status=422)).put_site(1, 2, "HQ")
     assert "HTTP 422" in str(exc.value) and "s3cret" not in str(exc.value)
     assert exc.value.status == 422
+
+
+def test_get_device_returns_the_device_or_none_on_404():
+    answers = {
+        "ok": (200, {"id": "d1", "offline_since": None}),
+        "gone": (404, {}),
+        "bad": (500, {}),
+    }
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == LOGIN:
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        status, payload = answers[req.url.path.rsplit("/", 1)[1]]
+        return httpx.Response(status, json=payload)
+
+    c = client(handler)
+    assert c.get_device("ok") == {"id": "d1", "offline_since": None}
+    assert c.get_device("gone") is None
+    with pytest.raises(custom_rmm.RmmHttpError) as exc:
+        c.get_device("bad")
+    assert exc.value.status == 500

@@ -2,6 +2,7 @@
 its clients to PSA clients. Credentials are never returned or logged."""
 
 import re
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
@@ -9,7 +10,7 @@ from sqlalchemy import update as sa_update
 from sqlalchemy.orm import object_session, selectinload
 
 from app import asset_sync as sync
-from app import audit, crypto, rmm_push
+from app import audit, crypto, rmm_push, rmm_webhooks
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.integrations import registry
@@ -31,6 +32,15 @@ ALERT_KEYS = ("alerts_enabled", "alert_min_severity", "alert_clear_rule", "alert
 # The worker sends the stored client secret to base_url, so NinjaOne may only point at NinjaOne's
 # own regional hosts (app., eu., oc., ca., us2. ...). Hudu is self-hosted and keeps any host.
 NINJAONE_DOMAINS = ("ninjarmm.com", "ninjaone.com")
+# Kept by the server in an rmm integration's config: a client can neither drop nor set them.
+RMM_INTERNAL_CONFIG = (
+    "rmm_reconciled_at",
+    "webhook_secret_previous_until",
+    "rmm_alerts_checked_at",
+)
+# Set only through set_rmm_webhook_secret; replacing the app credentials keeps them.
+WEBHOOK_SECRET_KEYS = ("webhook_secret", "webhook_secret_previous")
+WEBHOOK_OVERLAP = timedelta(hours=24)
 
 
 def _get(ctx: Ctx, integration_id: int) -> Integration:
@@ -60,12 +70,22 @@ def view(i: Integration) -> dict:
     }
     if i.kind == "rmm":
         out["rmm_push"] = rmm_push.status(object_session(i), i.id)
+        out["webhook_secret_set"] = bool(_creds(i).get("webhook_secret"))
+        out["webhook_path"] = f"/api/v1/rmm/webhooks/{i.id}"
     return out
+
+
+def _creds(i: Integration) -> dict:
+    """Decrypted credentials, or {} when none are stored or the key cannot decrypt them."""
+    try:
+        return crypto.decrypt_credentials(i.credentials) if i.credentials else {}
+    except crypto.CredentialsKeyError:
+        return {}
 
 
 def _validate_alert_config(kind: str, config: dict) -> None:
     keys = [k for k in config if k.startswith("alert")]
-    if kind not in registry.ALERT_POLL_KINDS:
+    if kind not in registry.ALERT_KINDS:
         if keys:
             raise Conflict("Alert polling is not available for this integration")
         return
@@ -117,7 +137,7 @@ def _validate_rmm_config(config: dict) -> None:
     uri = config.get("app_id_uri")
     if not isinstance(uri, str) or not uri.startswith(("api://", "https://")) or len(uri) > 200:
         raise Conflict("app_id_uri must start with api:// or https:// (200 characters at most)")
-    extra = [k for k in config if k not in ("app_id_uri", "rmm_reconciled_at")]
+    extra = [k for k in config if k not in ("app_id_uri", *ALERT_KEYS, *RMM_INTERNAL_CONFIG)]
     if extra:
         raise Conflict(f"Unknown RMM setting: {', '.join(sorted(extra))}")
 
@@ -144,6 +164,8 @@ def _validate(kind: str, config: dict, creds: dict | None, required: bool) -> No
 
 def _store(i: Integration, creds: dict) -> None:
     keep = {f: creds[f].strip() for f in registry.CREDENTIAL_FIELDS[i.kind]}
+    old = _creds(i)
+    keep.update({k: old[k] for k in WEBHOOK_SECRET_KEYS if k in old})
     try:
         i.credentials = crypto.encrypt_credentials(keep)
     except crypto.CredentialsKeyError as exc:
@@ -176,10 +198,10 @@ def update(ctx: Ctx, integration_id: int, data: dict) -> dict:
     creds = data.pop("credentials", None)
     if "config" in data:
         _validate(i.kind, data["config"], None, required=False)
-        stamp = (i.config or {}).get("rmm_reconciled_at")
-        if i.kind == "rmm" and stamp:
-            # Internal reconcile marker: a client replacing config must not drop it.
-            data["config"] = {**data["config"], "rmm_reconciled_at": stamp}
+        if i.kind == "rmm":
+            kept = {k: v for k, v in (i.config or {}).items() if k in RMM_INTERNAL_CONFIG}
+            given = {k: v for k, v in data["config"].items() if k not in RMM_INTERNAL_CONFIG}
+            data["config"] = {**given, **kept}
     if "base_url" in data:
         data["base_url"] = _clean_url(i.kind, data["base_url"])
         if creds is None and urlsplit(data["base_url"]).hostname != urlsplit(i.base_url).hostname:
@@ -253,6 +275,33 @@ def retry_rmm_push(ctx: Ctx, integration_id: int) -> int:
     ).rowcount
     audit.record(ctx.db, ctx.user, "integration.rmm_push_retry", i, detail={"count": n})
     return n
+
+
+def set_rmm_webhook_secret(ctx: Ctx, integration_id: int, secret: str) -> None:
+    """Set or rotate the webhook signing secret. The old one stays valid for WEBHOOK_OVERLAP so
+    the RMM can switch over; the value is stored encrypted and never returned or audited.
+    A badly formatted secret raises ValueError."""
+    i = _get(ctx, integration_id)
+    if i.kind != "rmm":
+        raise Conflict("A webhook secret is only used by the custom RMM")
+    secret = secret.strip()
+    rmm_webhooks.decode_secret(secret)
+    try:
+        creds = crypto.decrypt_credentials(i.credentials) if i.credentials else {}
+        current = creds.pop("webhook_secret", None)
+        creds.pop("webhook_secret_previous", None)
+        config = {k: v for k, v in (i.config or {}).items() if k != "webhook_secret_previous_until"}
+        if current:
+            creds["webhook_secret_previous"] = current
+            config["webhook_secret_previous_until"] = (sync.now() + WEBHOOK_OVERLAP).isoformat()
+        creds["webhook_secret"] = secret
+        i.credentials = crypto.encrypt_credentials(creds)
+    except crypto.CredentialsKeyError as exc:
+        raise Conflict(str(exc)) from exc
+    i.config = config  # a new dict, so the JSONB change is saved
+    audit.record(
+        ctx.db, ctx.user, "integration.rmm_webhook_secret_set", i, detail={"rotated": bool(current)}
+    )
 
 
 def list_alerts(ctx: Ctx, integration_id: int, state: str = "open", limit: int = 200) -> list[dict]:

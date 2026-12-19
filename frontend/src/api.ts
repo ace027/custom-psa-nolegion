@@ -914,6 +914,8 @@ export interface Integration {
   alerts_requested?: boolean;
   alerts_last_error?: string | null;
   rmm_push?: { pending: number; failed: number; last_error: string | null };
+  webhook_secret_set?: boolean; // kind rmm only; the secret itself is never returned
+  webhook_path?: string; // kind rmm only
 }
 export interface RmmAlert {
   id: number;
@@ -935,6 +937,8 @@ export interface RmmAlert {
 export type RmmAlertState = "open" | "cleared" | "all";
 export const listRmmAlerts = (id: number, state: RmmAlertState) =>
   api<RmmAlert[]>(`/integrations/${id}/alerts?state=${state}`);
+export const setRmmWebhookSecret = (id: number, secret: string) =>
+  api(`/integrations/${id}/rmm-webhook-secret`, { method: "POST", json: { secret } });
 export const requestAlertPoll = (id: number) => api<Integration>(`/integrations/${id}/alerts/poll`, { method: "POST" });
 export interface SyncRun {
   id: number;

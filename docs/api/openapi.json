@@ -4925,6 +4925,28 @@
           "sync_requested": {
             "title": "Sync Requested",
             "type": "boolean"
+          },
+          "webhook_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Path"
+          },
+          "webhook_secret_set": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret Set"
           }
         },
         "required": [
@@ -21208,7 +21230,7 @@
       "WebhookCreated": {
         "properties": {
           "endpoint": {
-            "$ref": "#/components/schemas/WebhookOut"
+            "$ref": "#/components/schemas/app__schemas__WebhookOut"
           },
           "secret": {
             "title": "Secret",
@@ -21315,93 +21337,6 @@
         "title": "WebhookDeliveryOut",
         "type": "object"
       },
-      "WebhookOut": {
-        "properties": {
-          "consecutive_failures": {
-            "title": "Consecutive Failures",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "events": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Events",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "generic",
-              "teams"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "last_failure_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Failure At"
-          },
-          "last_success_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Success At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "url_host": {
-            "title": "Url Host",
-            "type": "string"
-          },
-          "url_preview": {
-            "title": "Url Preview",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "url_host",
-          "url_preview",
-          "events",
-          "enabled",
-          "consecutive_failures",
-          "last_success_at",
-          "last_failure_at",
-          "created_at"
-        ],
-        "title": "WebhookOut",
-        "type": "object"
-      },
       "WebhookPatch": {
         "properties": {
           "enabled": {
@@ -21457,6 +21392,20 @@
           }
         },
         "title": "WebhookPatch",
+        "type": "object"
+      },
+      "WebhookSecretIn": {
+        "properties": {
+          "secret": {
+            "maxLength": 200,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "title": "WebhookSecretIn",
         "type": "object"
       },
       "WebhookTestOut": {
@@ -21974,6 +21923,24 @@
         "title": "ScheduleOut",
         "type": "object"
       },
+      "app__routers__rmm_webhooks__WebhookOut": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "duplicate",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
       "app__scheduling_schemas__ScheduleOut": {
         "properties": {
           "timezone": {
@@ -22044,6 +22011,93 @@
           "body"
         ],
         "title": "NoteIn",
+        "type": "object"
+      },
+      "app__schemas__WebhookOut": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "generic",
+              "teams"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url_host": {
+            "title": "Url Host",
+            "type": "string"
+          },
+          "url_preview": {
+            "title": "Url Preview",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "url_host",
+          "url_preview",
+          "events",
+          "enabled",
+          "consecutive_failures",
+          "last_success_at",
+          "last_failure_at",
+          "created_at"
+        ],
+        "title": "WebhookOut",
         "type": "object"
       }
     }
@@ -29690,6 +29744,71 @@
           }
         },
         "summary": "Requeue failed pushes to the custom RMM",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v1/integrations/{integration_id}/rmm-webhook-secret": {
+      "post": {
+        "operationId": "set_rmm_webhook_secret_api_v1_integrations__integration_id__rmm_webhook_secret_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSecretIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Set or rotate the custom RMM's webhook secret (the old one works 24 more hours)",
         "tags": [
           "integrations"
         ]
@@ -41495,6 +41614,88 @@
         ]
       }
     },
+    "/api/v1/rmm/webhooks/{integration_id}": {
+      "post": {
+        "operationId": "receive_api_v1_rmm_webhooks__integration_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "title": "Integration Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__routers__rmm_webhooks__WebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Receive a signed event from the custom RMM (public; Standard Webhooks signature)",
+        "tags": [
+          "rmm webhooks"
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Everything goes through the caller's scope (and RLS behind it). Client, contact and device\nresults need the same permission as browsing them.",
@@ -46428,7 +46629,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/WebhookOut"
+                    "$ref": "#/components/schemas/app__schemas__WebhookOut"
                   },
                   "title": "Response List Webhooks Api V1 Webhooks Get",
                   "type": "array"
@@ -46594,7 +46795,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebhookOut"
+                  "$ref": "#/components/schemas/app__schemas__WebhookOut"
                 }
               }
             },

@@ -1696,6 +1696,25 @@ class RmmPushJob(Base):
     )
 
 
+class RmmWebhookEvent(Base):
+    """One verified webhook event from the custom RMM; the unique key makes a replay a no-op."""
+
+    __tablename__ = "rmm_webhook_events"
+    __table_args__ = (
+        UniqueConstraint("integration_id", "event_id", name="uq_rmm_webhook_events_event"),
+        Index("ix_rmm_webhook_events_received_at", "received_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False
+    )
+    event_id: Mapped[str] = mapped_column(Text, nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class IntegrationClientMap(Base):
     __tablename__ = "integration_client_maps"
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

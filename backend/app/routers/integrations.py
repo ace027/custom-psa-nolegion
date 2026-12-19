@@ -2,8 +2,8 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app import integration_services as svc
 from app import permissions as P
@@ -31,6 +31,12 @@ class RmmPushOut(BaseModel):
 
 class IntegrationView(IntegrationOut):
     rmm_push: RmmPushOut | None = None  # kind rmm only
+    webhook_secret_set: bool | None = None  # kind rmm only; the secret itself is never returned
+    webhook_path: str | None = None  # kind rmm only
+
+
+class WebhookSecretIn(BaseModel):
+    secret: str = Field(max_length=200)
 
 
 class RetryOut(BaseModel):
@@ -161,3 +167,18 @@ def poll_alerts(integration_id: int, ctx: Ctx = require(M)):
 )
 def retry_rmm_push(integration_id: int, ctx: Ctx = require(M)):
     return {"requeued": svc.retry_rmm_push(ctx, integration_id)}
+
+
+@router.post(
+    "/{integration_id}/rmm-webhook-secret",
+    status_code=204,
+    responses={**ERR, 422: {"model": ErrorOut}},
+    summary="Set or rotate the custom RMM's webhook secret (the old one works 24 more hours)",
+)
+def set_rmm_webhook_secret(integration_id: int, body: WebhookSecretIn, ctx: Ctx = require(M)):
+    try:
+        svc.set_rmm_webhook_secret(ctx, integration_id, body.secret)
+    except ValueError:
+        raise HTTPException(
+            422, "The secret must be whsec_ followed by base64 of 24 to 64 bytes"
+        ) from None

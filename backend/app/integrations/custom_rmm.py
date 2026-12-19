@@ -162,6 +162,22 @@ class RmmClient:
             {"display_name": display_name, "psa_company_ids": psa_company_ids},
         )
 
+    def get_device(self, device_id: str) -> dict | None:
+        """One device, or None when the RMM no longer knows it."""
+        path = f"/api/v1/devices/{quote(device_id, safe='')}"
+        r = self._get(path)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for {path}")
+        try:
+            body = r.json()
+        except ValueError as exc:
+            raise VendorError("RMM returned an unreadable device") from exc
+        if not isinstance(body, dict):
+            raise VendorError("RMM returned an unreadable device")
+        return body
+
     def list_clients(self) -> list[RemoteClient]:
         """The PSA's linked organizations as (rmm_client_id, name); no RMM call is made."""
         return [RemoteClient(external_id=str(i), name=n) for i, n in self._organizations]

@@ -97,11 +97,21 @@ describe("integrations", () => {
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations/1/rmm-push/retry"))).toBe(true));
   });
 
-  it("shows no alerts card for a connected Custom RMM", async () => {
-    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([integ({ kind: "rmm", name: "Custom RMM" })]) });
+  it("a connected Custom RMM saves its webhook secret and shows the alert settings", async () => {
+    go("/integrations", "admin", ADMIN, {
+      "/api/v1/integrations": json([integ({ kind: "rmm", name: "Custom RMM", webhook_secret_set: false, webhook_path: "/api/v1/rmm/webhooks/1" })]),
+      "/api/v1/integrations/1/alerts?state=open": json([]),
+      "POST /api/v1/integrations/1/rmm-webhook-secret": () => new Response(null, { status: 204 }),
+    });
     fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
-    expect(await screen.findByRole("button", { name: "Test connection" })).toBeInTheDocument();
-    expect(screen.queryByText(/alert/i, { selector: "h2,h3" })).toBeNull();
+    expect(await screen.findByText(`${window.location.origin}/api/v1/rmm/webhooks/1`)).toBeInTheDocument();
+    expect(screen.getByText("Secret: Not set")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Alerts to tickets" })).toBeInTheDocument();
+    const input = screen.getByLabelText("Webhook secret") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "whsec_abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations/1/rmm-webhook-secret") && c.includes('"secret":"whsec_abc"'))).toBe(true));
+    await waitFor(() => expect(input.value).toBe(""));
   });
 
   it("lists clients that still need mapping and maps one", async () => {

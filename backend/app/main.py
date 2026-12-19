@@ -35,6 +35,7 @@ from app.routers import (
     projects,
     quotes,
     reports,
+    rmm_webhooks,
     scheduling,
     search,
     ticket_config,
@@ -48,6 +49,8 @@ from app.routers import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+# Server-to-server receivers authenticated by a body signature; no browser cookie is involved.
+SIGNED_WEBHOOK_PREFIX = "/api/v1/rmm/webhooks/"
 
 
 def create_app() -> FastAPI:
@@ -73,6 +76,7 @@ def create_app() -> FastAPI:
         if (
             request.method in UNSAFE
             and not bearer_key
+            and not request.url.path.startswith(SIGNED_WEBHOOK_PREFIX)
             and request.headers.get("x-requested-with") != "psa"
         ):
             return JSONResponse({"detail": "Missing X-Requested-With header"}, status_code=403)
@@ -134,6 +138,7 @@ def create_app() -> FastAPI:
         portal.router,
         api_keys.router,
         webhooks.router,
+        rmm_webhooks.router,
         automation.router,
         projects.router,
         crm.router,

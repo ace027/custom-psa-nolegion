@@ -15,6 +15,7 @@ CREDENTIAL_FIELDS = {
 RMM_KINDS = ("ninjaone", "rmm")
 SYNC_KINDS = ("ninjaone", "hudu", "rmm")
 ALERT_POLL_KINDS = ("ninjaone",)
+ALERT_KINDS = ("ninjaone", "rmm")  # kinds with alert settings; rmm alerts arrive by webhook
 
 
 def build_adapter(integration: Integration) -> Adapter:
