@@ -28,7 +28,7 @@
 - [x] Phase 29: RMM tab: devices and enrollment (3 plans)
 - [x] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
 - [x] Phase 31: Remote shell and hardware-key registration (3 plans)
-- [ ] Phase 32: RMM admin pages (2 plans)
+- [x] Phase 32: RMM admin pages (2 plans)
 
 ## Phase Details
 
@@ -459,4 +459,4 @@
 | 29 | 3 | 3 | Complete |
 | 30 | 3 | 3 | Complete |
 | 31 | 3 | 3 | Complete |
-| 32 | 2 | 2 | Executed |
+| 32 | 2 | 2 | Complete |

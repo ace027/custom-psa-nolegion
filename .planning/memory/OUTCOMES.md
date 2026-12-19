@@ -438,3 +438,5 @@ verification: 22/22 passed
 | O-338 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 31 | 31-00 | engineering-frontend-developer | quality-review | success | 3 | review, engineering | Phase 31 review PASSED in 1 cycle(s), 0 finding(s) |
 | O-339 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-01 | engineering-backend-architect | implementation | success | 2 | rmm-admin-pages, engineering | Binary catalog upload through the proxy, and admin API helpers: Complete |
 | O-340 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-02 | engineering-frontend-developer | implementation | success | 2 | rmm-admin-pages, engineering | Webhook and catalog admin pages: Complete |
+| O-341 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-00 | testing-qa-verification-specialist | quality-review | success | 2 | review, testing | Phase 32 review PASSED in 1 cycle(s), 0 finding(s) |
+| O-342 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 32 | 32-00 | marketing-content-social-strategist | quality-review | success | 4 | review, marketing | Phase 32 review PASSED in 1 cycle(s), 0 finding(s) |
