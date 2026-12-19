@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 28 of 32 (executing)
-- **Status**: Phase 28 executing — Plan 28-01 failed
+- **Phase**: 28 of 32 (partial — 1 plan(s) failed)
+- **Status**: Phase 28 partial — 28-01 failed, stopped after wave 1, review needed
 - **Last Activity**: Plan 28-01 execution (2026-12-19)
 
 ## Progress
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:build` to execute Phase 28: Technician sign-in to the RMM and backend proxy
+Fix the failed plans and run `/triad:build` again (completed plans are kept), or run `/triad:review`
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
