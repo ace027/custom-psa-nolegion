@@ -111,6 +111,7 @@ def test_standard_webhooks_reference_vector():
         ({**REF_HEADERS, "webhook-timestamp": "abc"}, REF_BODY, at(0)),
         ({**REF_HEADERS, "webhook-timestamp": "-1614265330"}, REF_BODY, at(0)),
         ({**REF_HEADERS, "webhook-timestamp": " 1614265330"}, REF_BODY, at(0)),
+        ({**REF_HEADERS, "webhook-timestamp": "9" * 5000}, REF_BODY, at(0)),  # int() would raise
         ({k: v for k, v in REF_HEADERS.items() if k != "webhook-id"}, REF_BODY, at(0)),
         ({k: v for k, v in REF_HEADERS.items() if k != "webhook-timestamp"}, REF_BODY, at(0)),
         ({k: v for k, v in REF_HEADERS.items() if k != "webhook-signature"}, REF_BODY, at(0)),
