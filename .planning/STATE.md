@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 28 of 32 (executed, pending review)
-- **Status**: Phase 28 review escalated — 3 unresolved finding(s) (0 blocker/critical) after 3 cycles
+- **Phase**: 28 of 32 (complete)
+- **Status**: Phase 28 complete — review passed after owner acceptance (3 cycle(s))
 - **Last Activity**: Phase 28 review (2026-12-19)
 
 ## Progress
@@ -11,6 +11,7 @@
 ```
 
 ## Recent Decisions
+- Technician RMM tokens: one-time consent plus refresh-token redemption instead of a jwt-bearer on-behalf-of exchange (owner, 2026-12-19)
 - RMM integration follows approach B (design 2026-12-18): backend proxy, on-behalf-of tokens, Milestones 6-7
 - Keep NinjaOne; generalize integrations per kind
 - RMM events by signed webhook; PSA pushes technician scoping; technician refresh tokens stored encrypted
@@ -29,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Fix the unresolved findings in 28-REVIEW.md, accept the phase as is, or re-plan; then run `/triad:review --phase 28`
+/triad:plan 29 — phase 28 is complete
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
