@@ -453,7 +453,7 @@
 | 23 | 11 | 11 | Complete (Archived) |
 | 24 | 7 | 7 | Complete (Archived) |
 | 25 | 3 | 3 | Complete |
-| 26 | 3 | 3 | Complete |
+| 26 | 3 | 3 | Shipped |
 | 27 | 2 | 2 | Complete |
 | 28 | 3 | 3 | Complete |
 | 29 | 3 | 3 | Complete |
