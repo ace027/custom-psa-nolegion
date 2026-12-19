@@ -18,12 +18,14 @@ class Rmm:
     def __init__(self):
         self.calls, self.answers, self.tokens = [], [], []
         self.refreshes = []
+        self.content_types = []
 
     def answer(self, *responses):
         self.answers = list(responses)
 
-    def request(self, _client, token, method, path, params, body):
+    def request(self, _client, token, method, path, params, body, content_type="application/json"):
         self.calls.append((token, method, path, params, body))
+        self.content_types.append(content_type)
         r = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(r, Exception):
             raise r
@@ -56,7 +58,7 @@ def rmm(monkeypatch, owner):
     )
     fake = Rmm()
     fake.answer(resp())
-    monkeypatch.setattr(RmmClient, "request_as_user", lambda *a: fake.request(*a))
+    monkeypatch.setattr(RmmClient, "request_as_user", lambda *a, **kw: fake.request(*a, **kw))
     monkeypatch.setattr(rmm_tokens, "access_token", fake.access_token)
     return fake
 
@@ -103,6 +105,41 @@ def test_tech_reads_the_catalog_but_cannot_replace_it(login, rmm):
     assert tech.get(f"{BASE}/catalog").status_code == 200
     assert tech.put(f"{BASE}/catalog", json=[]).status_code == 403
     assert [c[1:3] for c in rmm.calls] == [("GET", "/api/v1/catalog")]
+
+
+def test_admin_uploads_the_signed_catalog_as_octet_stream(login, rmm):
+    rmm.answer(resp(201, b'{"content_id": "c", "new": true}'))
+    r = login("admin").put(
+        f"{BASE}/catalog",
+        content=b"\x00\x01sig",
+        headers={"content-type": "application/octet-stream; charset=x"},
+    )
+    assert r.status_code == 201 and r.json() == {"content_id": "c", "new": True}
+    assert rmm.calls[0][1:3] == ("PUT", "/api/v1/catalog")
+    assert rmm.calls[0][4] == b"\x00\x01sig"
+    assert rmm.content_types == ["application/octet-stream"]
+
+
+def test_catalog_upload_refuses_json(login, rmm):
+    r = login("admin").put(f"{BASE}/catalog", json=[])
+    assert r.status_code == 415 and "octet-stream" in r.json()["detail"]
+    assert rmm.calls == []
+
+
+def test_other_routes_refuse_octet_stream(login, rmm):
+    r = login("admin").post(
+        f"{BASE}/webhooks", content=b"abc", headers={"content-type": "application/octet-stream"}
+    )
+    assert r.status_code == 415 and "application/json only" in r.json()["detail"]
+    assert rmm.calls == []
+
+
+def test_non_admin_cannot_put_catalog_binary(login, rmm):
+    r = login("tech").put(
+        f"{BASE}/catalog", content=b"sig", headers={"content-type": "application/octet-stream"}
+    )
+    assert r.status_code == 403
+    assert rmm.calls == []
 
 
 def test_admin_reaches_admin_routes(login, rmm, owner):

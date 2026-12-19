@@ -230,9 +230,12 @@ def rmm_error(exc: Exception) -> HTTPException:
     return _err(502, "rmm_unavailable")  # any other VendorError: 5xx, network, Entra down
 
 
-async def _read_body(request: Request, method: str) -> bytes | None:
+async def _read_body(request: Request, method: str, path: str) -> tuple[bytes | None, str]:
+    """The body and its content type; only PUT catalog (a signed envelope) is binary."""
+    binary = method == "PUT" and path == "catalog"
+    allowed = "application/octet-stream" if binary else "application/json"
     if method not in ("POST", "PUT"):
-        return None
+        return None, allowed
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_BODY:
         raise HTTPException(413, "Body too large")
@@ -242,15 +245,26 @@ async def _read_body(request: Request, method: str) -> bytes | None:
         if len(body) > MAX_BODY:
             raise HTTPException(413, "Body too large")
     if not body:  # body-less actions (approve, reject, revoke): no content-type to check
-        return None
+        return None, allowed
     ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    if ctype != "application/json":
-        raise HTTPException(415, "The RMM proxy accepts application/json only")
-    return bytes(body)
+    if ctype != allowed:
+        raise HTTPException(
+            415,
+            "Upload the signed catalog file as application/octet-stream"
+            if binary
+            else "The RMM proxy accepts application/json only",
+        )
+    return bytes(body), allowed
 
 
 def _forward(
-    ctx: Ctx, request: Request, method: str, path: str, permission: str, body: bytes | None
+    ctx: Ctx,
+    request: Request,
+    method: str,
+    path: str,
+    permission: str,
+    body: bytes | None,
+    content_type: str,
 ) -> Response:
     db = ctx.db
     integration = _enabled_rmm(db)
@@ -275,9 +289,13 @@ def _forward(
             db.commit()
 
     try:
-        r = client.request_as_user(token(False), method, rmm_path, params, body)
+        r = client.request_as_user(
+            token(False), method, rmm_path, params, body, content_type=content_type
+        )
         if r.status_code == 401:  # expired or revoked: one forced refresh, one retry
-            r = client.request_as_user(token(True), method, rmm_path, params, body)
+            r = client.request_as_user(
+                token(True), method, rmm_path, params, body, content_type=content_type
+            )
     except (httpx.HTTPError, RmmResponseTooLarge) as exc:
         # no query string or token in the log line
         logger.warning(
@@ -335,8 +353,10 @@ async def _proxy(request: Request, path: str, ctx: Ctx) -> Response:
             detail={"permission": permission, "path": request.url.path, "method": method},
         )
         raise HTTPException(403, "Not permitted")
-    body = await _read_body(request, method)
-    return await run_in_threadpool(_forward, ctx, request, method, path, permission, body)
+    body, content_type = await _read_body(request, method, path)
+    return await run_in_threadpool(
+        _forward, ctx, request, method, path, permission, body, content_type
+    )
 
 
 _RESPONSES = {
@@ -344,7 +364,7 @@ _RESPONSES = {
     404: {"description": "Not an allowlisted RMM route"},
     409: {"description": "rmm_not_configured or rmm_consent_required"},
     413: {"description": "Body over 1 MiB"},
-    415: {"description": "Body is not application/json"},
+    415: {"description": "Body is not application/json (application/octet-stream for PUT catalog)"},
     502: {"description": "rmm_unavailable (also an RMM answer over 50 MiB)"},
 }
 

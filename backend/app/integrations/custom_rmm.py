@@ -124,13 +124,15 @@ class RmmClient:
         path: str,
         params: list[tuple[str, str]],
         body: bytes | None,
+        *,
+        content_type: str = "application/json",
     ) -> httpx.Response:
         """One call to the RMM with a technician's delegated token (never the app token).
         Same base URL and CA as the app calls; 15 s timeout; never retries (httpx errors
         propagate). The answer is streamed and capped at MAX_RESPONSE (RmmResponseTooLarge)."""
         headers = {"Authorization": f"Bearer {token}"}
         if body:
-            headers["Content-Type"] = "application/json"
+            headers["Content-Type"] = content_type
         with self._http.stream(
             method, f"{self.base}{path}", params=params, content=body, headers=headers, timeout=15
         ) as r:

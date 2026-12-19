@@ -202,3 +202,63 @@ export interface ShellOpenResponse {
 
 /** The RMM audit action written when a shell session is opened (shell.rs). */
 export const SHELL_OPEN_ACTION = "shell.open";
+
+// Webhooks, dead letters and the signed catalog upload (custom-rmm rmm-api webhooks.rs, catalog).
+export const RMM_WEBHOOK_EVENTS = [
+  "device.created",
+  "device.updated",
+  "device.offline",
+  "action_run.queued",
+  "action_run.finished",
+  "enrollment_token.used",
+  "client.offboarded",
+  "ticket.requested",
+] as const;
+
+export interface RmmWebhook {
+  id: string;
+  url: string;
+  event_types: string[];
+  client_ids: string[] | null;
+  status: string;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  has_prev_secret: boolean;
+  prev_expires_at: string | null;
+}
+
+/** Create answer; the secret is shown once. Rotate answers with just { secret }. */
+export interface RmmWebhookCreated {
+  id: string;
+  url: string;
+  event_types: string[];
+  client_ids: string[] | null;
+  secret: string;
+}
+
+export interface RmmDeadLetter {
+  delivery_id: string;
+  event_id: string;
+  event_type: string;
+  resource_type: string;
+  resource_id: string;
+  attempts: number;
+  last_status: number | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface RmmDeadLetterPage {
+  items: RmmDeadLetter[];
+  next_before: string | null;
+}
+
+/** PUT catalog answer: 201 when new, 200 when already stored. */
+export interface RmmCatalogEntry {
+  content_id: string;
+  id: string;
+  version: number | string;
+  capability: string;
+  new: boolean;
+}
