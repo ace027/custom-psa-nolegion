@@ -1462,6 +1462,29 @@ class TicketLink(Base):
     )
 
 
+class TicketRmmRun(Base):
+    """An RMM action run started from a ticket (Phase 30). Client-scoped (RLS); the migration owns
+    the composite ticket FK, the status check and the indexes."""
+
+    __tablename__ = "ticket_rmm_runs"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    ticket_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    cmd_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    device_id: Mapped[str] = mapped_column(Text, nullable=False)
+    agent_id: Mapped[str] = mapped_column(Text, nullable=False)
+    definition_content_id: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default="queued")
+    reason: Mapped[str | None] = mapped_column(Text)
+    started_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_entry_id: Mapped[int | None] = mapped_column(ForeignKey("time_entries.id"))
+
+
 class CsatSurvey(Base):
     """A satisfaction survey sent when a ticket is first resolved. Only the token's hash is
     stored; it answers once and expires."""

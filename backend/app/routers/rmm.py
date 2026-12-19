@@ -12,20 +12,24 @@ from datetime import UTC, datetime
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from app import audit, rmm_tokens
+from app import audit, rmm_runs, rmm_tokens
 from app import permissions as P
+from app import repositories as repo
 from app.deps import Ctx, require
+from app.errors import NotFound
 from app.integrations import registry
 from app.integrations.base import VendorError
-from app.models import Asset, AssetSource, Integration, Organization, Site, Ticket
+from app.integrations.custom_rmm import RmmHttpError
+from app.models import Asset, AssetSource, Integration, Organization, Site, Ticket, TicketRmmRun
 from app.permissions import has_permission
 from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
 
-router = APIRouter(prefix="/rmm", tags=["rmm"])
+# no prefix: the ticket run endpoints live under /tickets (Phase 30)
+router = APIRouter(tags=["rmm"])
 
 MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -72,7 +76,7 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
     _route("GET", "webhooks/{id}/dead-letters", P.RMM_ADMIN),
     _route("POST", "webhooks/{id}/rotate", P.RMM_ADMIN),
     _route("POST", "webhooks/deliveries/{id}/replay", P.RMM_ADMIN),
-    _route("GET", "catalog", P.RMM_ADMIN),
+    _route("GET", "catalog", P.RMM_ACT),  # technicians pick actions from it (Phase 30)
     _route("PUT", "catalog", P.RMM_ADMIN),
     _route("GET", "admin/agents", P.RMM_ADMIN),
     _route("GET", "admin/rollout", P.RMM_ADMIN),
@@ -113,7 +117,7 @@ class DevicePsaOut(BaseModel):
     open_tickets: list[OpenTicketOut]
 
 
-@router.get("/context", response_model=ContextOut, summary="RMM-linked clients and their sites")
+@router.get("/rmm/context", response_model=ContextOut, summary="RMM-linked clients and their sites")
 def context(ctx: Ctx = require(P.RMM_VIEW)):
     db = ctx.db
     orgs = db.scalars(
@@ -144,7 +148,7 @@ def context(ctx: Ctx = require(P.RMM_VIEW)):
 
 
 @router.get(
-    "/devices/{device_id}/psa",
+    "/rmm/devices/{device_id}/psa",
     response_model=DevicePsaOut,
     responses={404: {"description": "device_id is not a UUID"}},
     summary="PSA organization, asset and open tickets for an RMM device",
@@ -201,6 +205,25 @@ def _consent_required() -> HTTPException:
     return _err(409, "rmm_consent_required", connect_url=RMM_CONNECT_URL)
 
 
+def _forbidden(data) -> HTTPException:
+    return _err(
+        403, "rmm_forbidden", detail="The RMM refused this action for your RMM role", rmm=data
+    )
+
+
+def rmm_error(exc: Exception) -> HTTPException:
+    """The proxy's error codes for an RMM failure; shared by the proxy and the ticket runs."""
+    if isinstance(exc, rmm_runs.RmmNotConfigured):
+        return _err(409, "rmm_not_configured")
+    if isinstance(exc, rmm_tokens.RmmConsentRequired) or (
+        isinstance(exc, RmmHttpError) and exc.status == 401
+    ):
+        return _consent_required()
+    if isinstance(exc, RmmHttpError) and exc.status == 403:
+        return _forbidden(None)
+    return _err(502, "rmm_unavailable")  # any other VendorError: 5xx, network, Entra down
+
+
 async def _read_body(request: Request, method: str) -> bytes | None:
     if method not in ("POST", "PUT"):
         return None
@@ -224,11 +247,11 @@ def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str
     db = ctx.db
     integration = _enabled_rmm(db)
     if integration is None:
-        raise _err(409, "rmm_not_configured")
+        raise rmm_error(rmm_runs.RmmNotConfigured())
     try:
         client = registry.build_adapter(integration)
-    except VendorError:
-        raise _err(502, "rmm_unavailable") from None
+    except VendorError as exc:
+        raise rmm_error(exc) from None
     params = list(request.query_params.multi_items())
     rmm_path = f"/api/v1/{path}"
 
@@ -237,10 +260,8 @@ def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str
             return rmm_tokens.access_token(
                 db, ctx.user, integration, datetime.now(UTC), force_refresh=force
             )
-        except rmm_tokens.RmmConsentRequired:
-            raise _consent_required() from None
-        except VendorError:
-            raise _err(502, "rmm_unavailable") from None
+        except (rmm_tokens.RmmConsentRequired, VendorError) as exc:
+            raise rmm_error(exc) from None
         finally:
             # commit even on RmmConsentRequired (keeps the deleted stale row) and after a rotation
             db.commit()
@@ -272,12 +293,7 @@ def _map(r: httpx.Response) -> Response:
             data = json.loads(r.content) if r.content else None
         except ValueError:
             data = r.text[:500]
-        raise _err(
-            403,
-            "rmm_forbidden",
-            detail="The RMM refused this action for your RMM role",
-            rmm=data,
-        )
+        raise _forbidden(data)
     if not r.content:
         return Response(status_code=r.status_code)
     try:
@@ -311,25 +327,112 @@ _RESPONSES = {
 }
 
 
-@router.get("/proxy/{path:path}", summary="Proxy a read to the RMM as you", responses=_RESPONSES)
+@router.get(
+    "/rmm/proxy/{path:path}", summary="Proxy a read to the RMM as you", responses=_RESPONSES
+)
 async def proxy_get(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
 @router.post(
-    "/proxy/{path:path}", summary="Proxy an action to the RMM as you", responses=_RESPONSES
+    "/rmm/proxy/{path:path}", summary="Proxy an action to the RMM as you", responses=_RESPONSES
 )
 async def proxy_post(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
-@router.put("/proxy/{path:path}", summary="Proxy an update to the RMM as you", responses=_RESPONSES)
+@router.put(
+    "/rmm/proxy/{path:path}", summary="Proxy an update to the RMM as you", responses=_RESPONSES
+)
 async def proxy_put(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
 @router.delete(
-    "/proxy/{path:path}", summary="Proxy a delete to the RMM as you", responses=_RESPONSES
+    "/rmm/proxy/{path:path}", summary="Proxy a delete to the RMM as you", responses=_RESPONSES
 )
 async def proxy_delete(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
+
+
+# ---- RMM action runs started from a ticket (Phase 30) ----------------------------------------
+class TicketRmmRunIn(BaseModel):
+    definition_content_id: str = Field(min_length=1, max_length=200)
+    params: dict = Field(default_factory=dict)
+
+
+class TicketRmmRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ticket_id: int
+    cmd_id: str
+    device_id: str
+    agent_id: str
+    definition_content_id: str
+    title: str
+    status: str
+    reason: str | None
+    started_by: int
+    created_at: datetime
+    finished_at: datetime | None
+    time_entry_id: int | None
+
+
+_RUN_RESPONSES = {
+    403: {"description": "Not permitted, or the RMM refused (code rmm_forbidden)"},
+    404: {"description": "Ticket not found"},
+    409: {
+        "description": "No RMM device or agent on the ticket, rmm_not_configured or "
+        "rmm_consent_required"
+    },
+    413: {"description": "params over 1 MiB"},
+    422: {"description": "Unknown catalog item"},
+    502: {"description": "rmm_unavailable"},
+}
+
+
+def _also_require(ctx: Ctx, permission: str) -> None:
+    """The second permission of a two-permission route, refused and logged like require()."""
+    if not has_permission(ctx.user.role, permission):
+        audit.record_auth_event(
+            "auth.denied", user_id=ctx.user.id, detail={"permission": permission}
+        )
+        raise HTTPException(403, "Not permitted")
+
+
+@router.post(
+    "/tickets/{ticket_id}/rmm-runs",
+    status_code=201,
+    response_model=TicketRmmRunOut,
+    responses=_RUN_RESPONSES,
+    summary="Run an RMM catalog action on the ticket's device as you",
+)
+def start_ticket_run(ticket_id: int, body: TicketRmmRunIn, ctx: Ctx = require(P.RMM_ACT)):
+    _also_require(ctx, P.TICKET_WRITE)
+    if len(json.dumps(body.params)) > MAX_BODY:
+        raise HTTPException(413, "Body too large")
+    try:
+        return rmm_runs.start(
+            ctx, ticket_id, body.definition_content_id, body.params, datetime.now(UTC)
+        )
+    except (rmm_runs.RmmNotConfigured, rmm_tokens.RmmConsentRequired, VendorError) as exc:
+        raise rmm_error(exc) from None
+
+
+@router.get(
+    "/tickets/{ticket_id}/rmm-runs",
+    response_model=list[TicketRmmRunOut],
+    responses={404: {"description": "Ticket not found"}},
+    summary="RMM action runs started from a ticket, newest first",
+)
+def list_ticket_runs(ticket_id: int, ctx: Ctx = require(P.RMM_VIEW)):
+    _also_require(ctx, P.TICKET_READ)
+    if repo.get_ticket(ctx.db, ctx.scope, ticket_id) is None:
+        raise NotFound("Ticket not found")
+    rmm_runs.refresh_ticket(ctx.db, ticket_id, datetime.now(UTC))
+    return ctx.db.scalars(
+        select(TicketRmmRun)
+        .where(TicketRmmRun.ticket_id == ticket_id)
+        .order_by(TicketRmmRun.created_at.desc(), TicketRmmRun.id.desc())
+    ).all()

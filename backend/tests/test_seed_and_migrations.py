@@ -90,7 +90,7 @@ def test_migration_0032_reporting_tables_and_constraints(owner_engine, make_user
     from sqlalchemy.exc import IntegrityError
 
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0049"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0050"
     uid = make_user("admin")["id"]
 
     def schedule(**kw):
@@ -373,3 +373,33 @@ def test_migration_0044_support_contact_columns(owner_engine):
     assert cols() == set()
     command.upgrade(cfg, "head")
     assert cols() == {"support_email", "support_phone"}
+
+
+def test_migration_0050_ticket_rmm_runs_rls_grants_and_round_trip(owner_engine):
+    def state():
+        with owner_engine.connect() as c:
+            rls = c.execute(
+                text(
+                    "SELECT relrowsecurity, relforcerowsecurity FROM pg_class"
+                    " WHERE relname = 'ticket_rmm_runs'"
+                )
+            ).one_or_none()
+            if rls is None:
+                return None
+            grants = {
+                r[0]
+                for r in c.execute(
+                    text(
+                        "SELECT privilege_type FROM information_schema.role_table_grants"
+                        " WHERE table_name = 'ticket_rmm_runs' AND grantee = 'psa_app'"
+                    )
+                )
+            }
+            return tuple(rls), grants
+
+    cfg = Config("alembic.ini")
+    assert state() == ((True, True), {"SELECT", "INSERT", "UPDATE"})  # never deleted
+    command.downgrade(cfg, "0049")
+    assert state() is None
+    command.upgrade(cfg, "head")
+    assert state() == ((True, True), {"SELECT", "INSERT", "UPDATE"})

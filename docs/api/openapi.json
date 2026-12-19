@@ -19309,6 +19309,122 @@
         "title": "TicketPatch",
         "type": "object"
       },
+      "TicketRmmRunIn": {
+        "properties": {
+          "definition_content_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Definition Content Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "definition_content_id"
+        ],
+        "title": "TicketRmmRunIn",
+        "type": "object"
+      },
+      "TicketRmmRunOut": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cmd_id": {
+            "title": "Cmd Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "definition_content_id": {
+            "title": "Definition Content Id",
+            "type": "string"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "started_by": {
+            "title": "Started By",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "integer"
+          },
+          "time_entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Entry Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_id",
+          "cmd_id",
+          "device_id",
+          "agent_id",
+          "definition_content_id",
+          "title",
+          "status",
+          "reason",
+          "started_by",
+          "created_at",
+          "finished_at",
+          "time_entry_id"
+        ],
+        "title": "TicketRmmRunOut",
+        "type": "object"
+      },
       "TicketStatusIn": {
         "properties": {
           "behavior": {
@@ -45033,6 +45149,113 @@
         "summary": "Add a note; customer-visible notes can be emailed",
         "tags": [
           "tickets"
+        ]
+      }
+    },
+    "/api/v1/tickets/{ticket_id}/rmm-runs": {
+      "get": {
+        "operationId": "list_ticket_runs_api_v1_tickets__ticket_id__rmm_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TicketRmmRunOut"
+                  },
+                  "title": "Response List Ticket Runs Api V1 Tickets  Ticket Id  Rmm Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Ticket not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "RMM action runs started from a ticket, newest first",
+        "tags": [
+          "rmm"
+        ]
+      },
+      "post": {
+        "operationId": "start_ticket_run_api_v1_tickets__ticket_id__rmm_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRmmRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketRmmRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not permitted, or the RMM refused (code rmm_forbidden)"
+          },
+          "404": {
+            "description": "Ticket not found"
+          },
+          "409": {
+            "description": "No RMM device or agent on the ticket, rmm_not_configured or rmm_consent_required"
+          },
+          "413": {
+            "description": "params over 1 MiB"
+          },
+          "422": {
+            "description": "Unknown catalog item"
+          },
+          "502": {
+            "description": "rmm_unavailable"
+          }
+        },
+        "summary": "Run an RMM catalog action on the ticket's device as you",
+        "tags": [
+          "rmm"
         ]
       }
     },

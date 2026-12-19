@@ -21,13 +21,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import crypto, rmm_alerts
+from app import crypto, rmm_alerts, rmm_runs
 from app import db as dbmod
 from app.asset_sync import safe_error
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import RemoteAlert, VendorError
-from app.models import Integration, RmmAlert, RmmWebhookEvent
+from app.models import Integration, RmmAlert, RmmWebhookEvent, TicketRmmRun
 from app.scope import Scope
 
 log = logging.getLogger("psa.rmm_webhooks")
@@ -35,6 +35,7 @@ log = logging.getLogger("psa.rmm_webhooks")
 TOLERANCE_SECONDS = 300
 SECRET_PREFIX = "whsec_"
 DEVICE_PATH = re.compile(r"^/api/v1/devices/([0-9a-f-]{36})$")
+RUN_PATH = re.compile(r"^/api/v1/action-runs/([0-9a-f-]{36})$")
 EVENT_RETENTION = timedelta(days=7)
 MAX_ID = 2**63 - 1  # BIGINT: a larger path id must look unknown, not fail in the database
 
@@ -115,13 +116,29 @@ def _offline_since(device: dict | None) -> datetime | None:
     return since if since.tzinfo else since.replace(tzinfo=UTC)
 
 
-def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime) -> str:
-    """Act on a verified, first-seen event: 'opened', 'repeated' or 'ignored'. A VendorError from
-    the RMM propagates so the receiver answers 503 and the RMM retries."""
-    if event.get("type") != "ticket.requested":
+def _run_finished(ctx: Ctx, integration: Integration, url, now: datetime) -> str:
+    """action_run.finished: finalize the ticket-linked run, if any, from the app-token read."""
+    m = RUN_PATH.match(urlparse(url).path) if isinstance(url, str) else None
+    if m is None:
         return "ignored"
+    row = ctx.db.scalars(
+        select(TicketRmmRun).where(TicketRmmRun.cmd_id == m.group(1)).with_for_update()
+    ).one_or_none()
+    if row is None:
+        return "ignored"
+    run = registry.build_adapter(integration).get_action_run(row.cmd_id)
+    return "finished" if run is not None and rmm_runs.finalize(ctx.db, row, run, now) else "ignored"
+
+
+def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime) -> str:
+    """Act on a verified, first-seen event: 'opened', 'repeated', 'finished' or 'ignored'. A
+    VendorError from the RMM propagates so the receiver answers 503 and the RMM retries."""
     data = event.get("data")
     url = data.get("url") if isinstance(data, dict) else None
+    if event.get("type") == "action_run.finished":
+        return _run_finished(ctx, integration, url, now)
+    if event.get("type") != "ticket.requested":
+        return "ignored"
     m = DEVICE_PATH.match(urlparse(url).path) if isinstance(url, str) else None
     s = rmm_alerts.settings(integration)
     if m is None or s["alerts_enabled"] is not True:

@@ -196,6 +196,22 @@ class RmmClient:
             raise VendorError("RMM returned an unreadable device")
         return body
 
+    def get_action_run(self, cmd_id: str) -> dict | None:
+        """One action run read with the app token, or None when the RMM does not know it."""
+        path = f"/api/v1/action-runs/{quote(cmd_id, safe='')}"
+        r = self._get(path)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for {path}")
+        try:
+            body = r.json()
+        except ValueError as exc:
+            raise VendorError("RMM returned an unreadable action run") from exc
+        if not isinstance(body, dict):
+            raise VendorError("RMM returned an unreadable action run")
+        return body
+
     def list_clients(self) -> list[RemoteClient]:
         """The PSA's linked organizations as (rmm_client_id, name); no RMM call is made."""
         return [RemoteClient(external_id=str(i), name=n) for i, n in self._organizations]

@@ -1,4 +1,5 @@
-"""Signed ticket.requested events open [RMM] tickets; the worker re-check clears them."""
+"""Signed ticket.requested events open [RMM] tickets; the worker re-check clears them.
+Signed action_run.finished events finalize ticket-linked runs (Phase 30)."""
 
 import time
 from datetime import UTC, datetime, timedelta
@@ -28,11 +29,17 @@ class FakeDevices:
     def __init__(self):
         self.device: dict | None = {"id": DEV, "offline_since": OFFLINE}
         self.error: Exception | None = None
+        self.run: dict | None = None
 
     def get_device(self, device_id):
         if self.error:
             raise self.error
         return self.device
+
+    def get_action_run(self, cmd_id):
+        if self.error:
+            raise self.error
+        return self.run
 
 
 def body(msg_id="evt_1", type_="ticket.requested", url=f"/api/v1/devices/{DEV}"):
@@ -192,3 +199,58 @@ def test_alert_settings_save_for_rmm(admin, env):
     )
     assert bad.status_code == 409 or bad.status_code == 422
     assert rmm_webhooks.DEVICE_PATH.match(f"/api/v1/devices/{DEV}")
+
+
+CMD = "cccccccc-0000-0000-0000-0000000000c1"
+
+
+def linked_run(owner, make_user):
+    uid = make_user("tech")["id"]
+    org = owner.execute(text("SELECT id FROM organizations")).scalar_one()
+    t = owner.execute(
+        text(
+            "INSERT INTO tickets (organization_id, queue_id, priority_id, subject) "
+            "VALUES (:o, 1, 1, 'Spooler') RETURNING id"
+        ),
+        {"o": org},
+    ).scalar_one()
+    owner.execute(
+        text(
+            "INSERT INTO ticket_rmm_runs (organization_id, ticket_id, cmd_id, device_id, agent_id,"
+            " definition_content_id, title, started_by, created_at) VALUES (:o, :t, :c, :d, 'a1',"
+            " 'restart-spooler', 'Restart spooler', :u, now() - interval '90 seconds')"
+        ),
+        {"o": org, "t": t, "c": CMD, "d": DEV, "u": uid},
+    )
+    return uid
+
+
+def run_state(owner):
+    return owner.execute(
+        text("SELECT status, time_entry_id IS NOT NULL FROM ticket_rmm_runs")
+    ).one()
+
+
+def test_action_run_finished_finalizes_the_linked_run(hook, env, owner, make_user):
+    uid = linked_run(owner, make_user)
+    env.run = {"cmd_id": CMD, "status": "succeeded", "finished_at": None}
+    url = f"/api/v1/action-runs/{CMD}"
+    r = deliver(hook, env.iid, type_="action_run.finished", url=url)
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+    assert run_state(owner) == ("succeeded", True)
+    entry = owner.execute(
+        text("SELECT user_id, entry_type, billable, minutes_actual FROM time_entries")
+    ).one()
+    assert tuple(entry) == (uid, "automation", False, 2)
+    again = deliver(hook, env.iid, "evt_2", type_="action_run.finished", url=url)
+    assert again.json() == {"status": "ignored"}  # already final: nothing changes
+    assert owner.execute(text("SELECT count(*) FROM time_entries")).scalar() == 1
+
+
+def test_action_run_finished_for_an_unknown_cmd_id_is_ignored(hook, env, owner, make_user):
+    linked_run(owner, make_user)
+    env.run = {"status": "succeeded"}
+    other = "dddddddd-0000-0000-0000-0000000000c2"
+    r = deliver(hook, env.iid, type_="action_run.finished", url=f"/api/v1/action-runs/{other}")
+    assert r.json() == {"status": "ignored"}
+    assert run_state(owner) == ("queued", False)

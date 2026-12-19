@@ -95,6 +95,13 @@ def test_tech_cannot_use_admin_routes(login, rmm):
     assert rmm.calls == []
 
 
+def test_tech_reads_the_catalog_but_cannot_replace_it(login, rmm):
+    tech = login("tech")
+    assert tech.get(f"{BASE}/catalog").status_code == 200
+    assert tech.put(f"{BASE}/catalog", json=[]).status_code == 403
+    assert [c[1:3] for c in rmm.calls] == [("GET", "/api/v1/catalog")]
+
+
 def test_admin_reaches_admin_routes(login, rmm, owner):
     assert login("admin").get(f"{BASE}/admin/rollout").status_code == 200
     assert len(_audit(owner)) == 1
