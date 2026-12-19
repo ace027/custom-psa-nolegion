@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 28 of 32 (complete)
-- **Status**: Phase 28 complete — review passed after owner acceptance (3 cycle(s))
-- **Last Activity**: Phase 28 review (2026-12-19)
+- **Phase**: 29 of 32 (planned)
+- **Status**: Phase 29 planned -- 3 plans across 3 waves
+- **Last Activity**: Phase 29 planning (2026-12-19)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-/triad:plan 29 — phase 28 is complete
+Run `/triad:build` to execute Phase 29: RMM tab: devices and enrollment
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -52,6 +52,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 26 issue: #26
 - Phase 27 issue: #27
 - Phase 28 issue: #28
+- Phase 29 issue: #29
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/
