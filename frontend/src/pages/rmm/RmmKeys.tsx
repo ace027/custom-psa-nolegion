@@ -7,7 +7,7 @@ import { registerKey } from "../../rmm/webauthn";
 import { Button } from "../../ui";
 
 function describe(e: unknown): string {
-  if (e instanceof DOMException && e.name === "NotAllowedError") return "Cancelled";
+  if (e instanceof DOMException && e.name === "NotAllowedError") return "Key registration was cancelled. No key was added.";
   if ((e instanceof DOMException && e.name === "InvalidStateError") || (e instanceof ApiError && e.status === 409 && !isRmmError(e))) return "This key is already registered";
   return "";
 }
@@ -15,7 +15,8 @@ function describe(e: unknown): string {
 export default function RmmKeys() {
   const { data: me } = useMe();
   const reg = useMutation({ mutationFn: registerKey });
-  if (!can(me, "rmm:act")) return null;
+  if (!me) return null;
+  if (!can(me, "rmm:act")) return <p className="text-sm text-slate-700">You do not have permission to register keys.</p>;
   const supported = typeof window !== "undefined" && !!window.PublicKeyCredential;
   const note = reg.error ? describe(reg.error) : "";
   return (

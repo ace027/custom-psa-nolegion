@@ -93,6 +93,19 @@ describe("ShellDialog", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it("does not open a shell that resolves after Cancel", async () => {
+    let release!: (s: typeof SIGNED) => void;
+    sign.mockReturnValue(new Promise((r) => { release = r; }));
+    const { calls, onOpened } = setup();
+    await submit();
+    await waitFor(() => expect(sign).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    release(SIGNED);
+    await waitFor(() => expect(posts(calls).map((c) => c.path)).toContain("/rmm/proxy/shell-sessions/g1/open"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onOpened).not.toHaveBeenCalled();
+  });
+
   it("shows the expired message on a 410 and when open_by has passed", async () => {
     sign.mockResolvedValue(SIGNED);
     setup({ openStatus: 410 });

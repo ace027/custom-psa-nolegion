@@ -48,7 +48,14 @@ class FakeSocket {
   send(d: unknown) { this.sent.push(d); }
 }
 
-beforeEach(() => { vi.stubGlobal("WebSocket", FakeSocket); term.fit.mockClear(); });
+class RO {
+  static cb: (() => void) | null = null;
+  constructor(cb: () => void) { RO.cb = cb; }
+  observe() {}
+  disconnect() {}
+}
+
+beforeEach(() => { vi.stubGlobal("WebSocket", FakeSocket); vi.stubGlobal("ResizeObserver", RO); term.fit.mockClear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const mount = (onClose = vi.fn()) => {
@@ -77,10 +84,15 @@ describe("RmmShell", () => {
     expect(ws.sent[1]).toEqual(new TextEncoder().encode("ls\r"));
   });
 
-  it("fits on window resize and sends a resize frame", () => {
+  it("names the terminal for assistive technology", () => {
+    mount();
+    expect(screen.getByRole("group", { name: "Terminal" })).toBeTruthy();
+  });
+
+  it("fits when the host resizes and sends a resize frame", () => {
     const ws = mount();
     term.fit.mockClear();
-    act(() => { window.dispatchEvent(new Event("resize")); });
+    act(() => { RO.cb!(); });
     expect(term.fit).toHaveBeenCalled();
     act(() => term.instance!.resize!({ cols: 120, rows: 40 }));
     expect(ws.sent.at(-1)).toBe(JSON.stringify({ type: "resize", cols: 120, rows: 40 }));

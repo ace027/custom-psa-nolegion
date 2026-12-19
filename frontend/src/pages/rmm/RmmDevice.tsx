@@ -171,10 +171,13 @@ export default function RmmDevice() {
   const [shellDialog, setShellDialog] = useState(false);
   const [session, setSession] = useState<{ session_id: string; ws_url: string } | null>(null);
   const rmmStatus = useQuery({ ...rmmStatusQuery, enabled: !!session });
-  const shells = useQuery({
+  // The audit has no agent filter, so this pages through the client's shell.open rows and keeps this device's.
+  const shells = useInfiniteQuery({
     queryKey: ["rmm", "shell-sessions", d?.client_id],
     enabled: !!d?.agent,
-    queryFn: () => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, action: SHELL_OPEN_ACTION, limit: "100" }),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, action: SHELL_OPEN_ACTION, cursor: pageParam, limit: "100" }),
+    getNextPageParam: (l) => l.next_cursor ?? undefined,
   });
   const recording = useMutation({ mutationFn: downloadRecording });
   const audit = useInfiniteQuery({
@@ -212,7 +215,7 @@ export default function RmmDevice() {
   const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
   const st = deviceStatus(d);
   const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && ([d.id, `device:${d.id}`, d.agent?.id, d.agent && `agent:${d.agent.id}`].includes(a.target)));
-  const shellRows = d.agent ? (shells.data?.items ?? []).filter((a) => a.action === SHELL_OPEN_ACTION && a.target === `agent:${d.agent!.id}` && sessionOf(a)) : [];
+  const shellRows = d.agent ? (shells.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.action === SHELL_OPEN_ACTION && a.target === `agent:${d.agent!.id}` && sessionOf(a)) : [];
   const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -278,7 +281,7 @@ export default function RmmDevice() {
           <RmmErrorBanner error={recording.error} />
           {recording.error && !isRmmError(recording.error) && <ErrorMsg error={recording.error} />}
           {shells.isLoading ? <Skeleton /> : shells.error ? <ErrorState error={shells.error} onRetry={() => shells.refetch()} /> : shellRows.length === 0 ? (
-            <EmptyState message="No shell sessions on this device." />
+            <EmptyState message={shells.hasNextPage ? "No shell sessions on this device in the loaded pages. Load more to keep looking." : "No shell sessions on this device."} />
           ) : (
             <ul className="divide-y divide-slate-100 text-sm">
               {shellRows.map((a) => {
@@ -297,6 +300,9 @@ export default function RmmDevice() {
                 );
               })}
             </ul>
+          )}
+          {shells.hasNextPage && (
+            <Button type="button" variant="secondary" className="mt-2" disabled={shells.isFetchingNextPage} onClick={() => shells.fetchNextPage()}>Load more sessions</Button>
           )}
         </Card>
       )}

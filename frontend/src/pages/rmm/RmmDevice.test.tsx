@@ -33,6 +33,7 @@ const CATALOG = [{ id: "i1", content_id: "cid-1", version: 1, title: "Clear temp
 let RUNS: unknown[] = [];
 let NEXT: string | null = null;
 let SCAN_STATUS = 202;
+let AUDIT_PAGED = false;
 
 function setup(deviceResponse: () => Response = () => new Response(JSON.stringify(DEVICE)), perms: string[] = ["rmm:view"], actionStatus = 204) {
   const calls: { path: string; method: string; body: string | null }[] = [];
@@ -63,7 +64,11 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
       const points = metric === "cpu.usage_pct" ? [{ t: "a", min: 1, avg: 5, max: 9, count: 3 }, { t: "b", min: 2, avg: 15, max: 30, count: 3 }] : [];
       return json({ metric, from: "", to: "", bucket_secs: 300, points });
     }
-    if (path === "/rmm/proxy/audit") return json({ items: AUDIT, next_cursor: null });
+    if (path === "/rmm/proxy/audit") {
+      if (AUDIT_PAGED && new URLSearchParams(raw.split("?")[1]).get("cursor") === "p2")
+        return json({ items: [{ id: 6, at: "2026-01-01T09:00:00Z", actor: "fay", action: "shell.open", target: "agent:ag1", detail: { session_id: "sess3" }, client_id: "c1" }], next_cursor: null });
+      return json({ items: AUDIT, next_cursor: AUDIT_PAGED ? "p2" : null });
+    }
     return Promise.resolve(new Response("{}", { status: 404 }));
   }));
   render(
@@ -78,7 +83,7 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
 const PENDING = () => new Response(JSON.stringify({ ...DEVICE, status: "pending_review", agent: null }));
 const posts = <T extends { method: string }>(calls: T[]) => calls.filter((c) => c.method === "POST");
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); RUNS = []; NEXT = null; SCAN_STATUS = 202; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); RUNS = []; NEXT = null; SCAN_STATUS = 202; AUDIT_PAGED = false; });
 
 describe("RmmDevice", () => {
   it("renders summary, inventory, a sparkline, events, filtered audit rows and the PSA links", async () => {
@@ -252,6 +257,16 @@ describe("RmmDevice", () => {
     expect(calls.some((c) => c.path === "/rmm/proxy/shell-sessions/sess1/recording")).toBe(true);
     expect(await created[0].text()).toBe("cast-bytes");
     click.mockRestore();
+  });
+
+  it("loads further shell-session pages on request", async () => {
+    AUDIT_PAGED = true;
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    const card = (await screen.findByRole("heading", { name: "Shell sessions" })).closest("section")!;
+    await within(card).findByText("sess1");
+    expect(within(card).queryByText("sess3")).toBeNull();
+    fireEvent.click(await within(card).findByRole("button", { name: "Load more sessions" }));
+    expect(await within(card).findByText("sess3")).toBeTruthy();
   });
 
   it("asks the audit for the shell-open action on the device's client", async () => {

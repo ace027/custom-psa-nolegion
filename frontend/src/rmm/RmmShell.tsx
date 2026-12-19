@@ -1,7 +1,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui";
 
 type Status = { state: "connecting" } | { state: "connected" } | { state: "disconnected"; reason: string };
@@ -14,6 +14,7 @@ type Status = { state: "connecting" } | { state: "connected" } | { state: "disco
 export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase: string; wsUrl: string; sessionId: string; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const sock = useRef<WebSocket | null>(null);
+  const hintId = useId();
   const [status, setStatus] = useState<Status>({ state: "connecting" });
 
   useEffect(() => {
@@ -21,7 +22,6 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current!);
-    fit.fit();
 
     const ws = new WebSocket(wsBase + wsUrl);
     ws.binaryType = "arraybuffer";
@@ -54,11 +54,12 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
     const input = term.onData((d) => { if (ws.readyState === WebSocket.OPEN) ws.send(enc.encode(d)); });
     const binary = term.onBinary((d) => { if (ws.readyState === WebSocket.OPEN) ws.send(Uint8Array.from(d, (c) => c.charCodeAt(0))); });
     const resized = term.onResize(({ cols, rows }) => sendResize(cols, rows));
-    const onWin = () => fit.fit();
-    window.addEventListener("resize", onWin);
+    // Observing the host fits once after layout and again on any container size change (rotation, sidebar toggle).
+    const ro = new ResizeObserver(() => fit.fit());
+    ro.observe(host.current!);
 
     return () => {
-      window.removeEventListener("resize", onWin);
+      ro.disconnect();
       input.dispose();
       binary.dispose();
       resized.dispose();
@@ -85,7 +86,8 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
         </div>
         <Button type="button" variant="secondary" onClick={close}>Close</Button>
       </div>
-      <div ref={host} className="h-[28rem] w-full overflow-hidden rounded-lg bg-black p-1" />
+      <p id={hintId} className="sr-only">Remote terminal. Tab is sent to the shell, so to leave it click elsewhere or use the Close button.</p>
+      <div ref={host} role="group" aria-label="Terminal" aria-describedby={hintId} className="h-[28rem] w-full overflow-hidden rounded-lg bg-black p-1" />
     </section>
   );
 }

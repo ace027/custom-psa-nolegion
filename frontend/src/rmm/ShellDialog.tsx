@@ -64,27 +64,32 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
   const [hours, setHours] = useState(1);
   const status = useQuery(rmmStatusQuery);
   const noWs = status.isSuccess && !status.data.ws_base;
+  // Set once the user dismisses the dialog: a key prompt that resolves later must not open a shell.
+  const dismissed = useRef(false);
+  const close = () => {
+    dismissed.current = true;
+    onClose();
+  };
   const open = useMutation({
     mutationFn: () => openShell(agentId, shell, hours),
-    onSuccess: (s) => onOpened({ session_id: s.session_id, ws_url: s.ws_url }),
+    onSuccess: (s) => { if (!dismissed.current) onOpened({ session_id: s.session_id, ws_url: s.ws_url }); },
   });
 
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>("select")?.focus();
-    return () => back?.focus?.();
-  }, []);
+    return () => back?.focus?.();  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      onClose();
+      close();
       return;
     }
     if (e.key !== "Tab" || !ref.current) return;
     const els = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
     const [first, last] = [els[0], els[els.length - 1]];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -98,7 +103,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
   const note = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900";
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 sm:grid sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 bg-slate-900/40 sm:grid sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={ref}
         role="dialog"
@@ -142,7 +147,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
           {err && !kind && !isRmmError(err) && <ErrorMsg error={err} />}
           {open.isPending && <p role="status" className="text-sm text-slate-700">Touch your hardware key when it asks…</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
             <Button type="submit" disabled={!status.data?.ws_base || open.isPending}>Open shell</Button>
           </div>
         </form>

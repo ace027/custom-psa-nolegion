@@ -33,12 +33,12 @@ describe("RmmKeys", () => {
     expect(await screen.findByText("Key registered.")).toBeTruthy();
   });
 
-  it("says Cancelled when the prompt is dismissed", async () => {
+  it("says nothing was added when the prompt is dismissed", async () => {
     window.PublicKeyCredential = class {} as never;
     registerKey.mockRejectedValue(new DOMException("x", "NotAllowedError"));
     setup(["rmm:act"]);
     await click();
-    expect(await screen.findByText("Cancelled")).toBeTruthy();
+    expect(await screen.findByText("Key registration was cancelled. No key was added.")).toBeTruthy();
   });
 
   it("says already registered on InvalidStateError and on 409", async () => {
@@ -72,7 +72,7 @@ describe("RmmKeys", () => {
   it("is hidden without rmm:act", async () => {
     window.PublicKeyCredential = class {} as never;
     setup(["rmm:view"]);
-    await new Promise((r) => setTimeout(r, 50));
+    expect(await screen.findByText("You do not have permission to register keys.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Register a key" })).toBeNull();
   });
 });

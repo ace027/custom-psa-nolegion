@@ -6,6 +6,7 @@ Also two PSA-side reads for the RMM pages (Phase 29): the linked clients and sit
 enrollment) and the PSA records behind one RMM device."""
 
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, datetime
@@ -30,6 +31,7 @@ from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
 
 # no prefix: the ticket run endpoints live under /tickets (Phase 30)
 router = APIRouter(tags=["rmm"])
+logger = logging.getLogger(__name__)
 
 MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -276,7 +278,11 @@ def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str
         r = client.request_as_user(token(False), method, rmm_path, params, body)
         if r.status_code == 401:  # expired or revoked: one forced refresh, one retry
             r = client.request_as_user(token(True), method, rmm_path, params, body)
-    except (httpx.HTTPError, RmmResponseTooLarge):
+    except (httpx.HTTPError, RmmResponseTooLarge) as exc:
+        # no query string or token in the log line
+        logger.warning(
+            "rmm proxy failed method=%s path=%s err=%s", method, rmm_path, type(exc).__name__
+        )
         r = None
     if permission != P.RMM_VIEW:
         status = r.status_code if r is not None else None

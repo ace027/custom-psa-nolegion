@@ -218,6 +218,15 @@ def test_rmm_5xx_and_network_errors_are_502(login, rmm, answer):
     assert r.status_code == 502 and r.json()["detail"]["code"] == "rmm_unavailable"
 
 
+def test_network_error_is_logged_without_the_query(login, rmm, caplog):
+    rmm.answer(httpx.ConnectError("boom"))
+    with caplog.at_level("WARNING", logger="app.routers.rmm"):
+        login("tech").get(f"{BASE}/devices", params=[("q", "secretq")])
+    [rec] = [r for r in caplog.records if r.name == "app.routers.rmm"]
+    msg = rec.getMessage()
+    assert "path=/api/v1/devices" in msg and "err=ConnectError" in msg and "secretq" not in msg
+
+
 @pytest.mark.parametrize("status", [404, 409, 422])
 def test_other_4xx_pass_through(login, rmm, status):
     rmm.answer(resp(status, b'{"error": "x"}'))
@@ -312,6 +321,14 @@ def test_shell_and_key_routes_are_rmm_act_and_audited(login, rmm, owner, method,
 def test_only_the_exact_technicians_me_paths_are_proxied(login, rmm, path):
     assert login("tech").post(f"{BASE}/{path}", json={}).status_code == 404
     assert rmm.calls == []
+
+
+def test_shell_open_audit_detail_has_no_ticket(login, rmm, owner):
+    rmm.answer(resp(200, b'{"session_id": "s1", "ws_ticket": "t-secret"}'))
+    login("tech").post(f"{BASE}/shell-sessions/g1/open", json={"signature_b64url": "c2ln"})
+    [row] = _audit(owner)
+    assert set(json.loads(row)) == {"method", "path", "status"}
+    assert "t-secret" not in row
 
 
 def test_shell_grant_and_open_bodies_and_answers_pass_unchanged(login, rmm):
