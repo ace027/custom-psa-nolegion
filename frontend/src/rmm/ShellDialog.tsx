@@ -21,7 +21,7 @@ class ShellStepError extends Error {
   }
 }
 
-const expired = (grant: ShellGrantResponse) => Date.now() / 1000 >= grant.open_by;
+const expired = (grant: ShellGrantResponse): boolean => Date.now() / 1000 >= grant.open_by;
 
 /** Grant -> sign with the hardware key -> open. Each RMM refusal is mapped to the step it belongs to. */
 async function openShell(agentId: string, shell: ShellKind, hours: number): Promise<ShellOpenResponse> {

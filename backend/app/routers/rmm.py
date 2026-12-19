@@ -38,9 +38,7 @@ SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 def _route(method: str, spec: str, permission: str) -> tuple[str, re.Pattern, str]:
-    pattern = "/".join(
-        r"[A-Za-z0-9_-]{1,64}" if p == "{id}" else re.escape(p) for p in spec.split("/")
-    )
+    pattern = "/".join(SEGMENT.pattern if p == "{id}" else re.escape(p) for p in spec.split("/"))
     return method, re.compile(pattern), permission
 
 
@@ -213,7 +211,7 @@ def _consent_required() -> HTTPException:
     return _err(409, "rmm_consent_required", connect_url=RMM_CONNECT_URL)
 
 
-def _forbidden(data) -> HTTPException:
+def _forbidden(data: object) -> HTTPException:
     return _err(
         403, "rmm_forbidden", detail="The RMM refused this action for your RMM role", rmm=data
     )
@@ -251,7 +249,9 @@ async def _read_body(request: Request, method: str) -> bytes | None:
     return bytes(body)
 
 
-def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str, body):
+def _forward(
+    ctx: Ctx, request: Request, method: str, path: str, permission: str, body: bytes | None
+) -> Response:
     db = ctx.db
     integration = _enabled_rmm(db)
     if integration is None:

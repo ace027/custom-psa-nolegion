@@ -28,9 +28,9 @@ const METRICS: { name: string; label: string; format: (n: number) => string }[] 
 const POLL_MS = 5_000;
 const POLL_MAX_MS = 10 * 60_000;
 const RUN_TONE: Record<RunStatus, Tone> = { queued: "info", succeeded: "success", failed: "danger", rolled_back: "warning", rejected: "danger", expired: "neutral" };
-const runLabel = (s: string) => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
+const runLabel = (s: string): string => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
 
-const brief = (v: unknown) => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
+const brief = (v: unknown): string => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -42,7 +42,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Fetches a shell recording through the PSA proxy and saves it as <session_id>.cast. */
-async function downloadRecording(sessionId: string) {
+async function downloadRecording(sessionId: string): Promise<void> {
   const res = await fetch(`/api/v1/rmm/proxy/shell-sessions/${encodeURIComponent(sessionId)}/recording`, { credentials: "same-origin", headers: { "X-Requested-With": "psa" } });
   if (!res.ok) {
     let message = res.statusText;
@@ -55,16 +55,16 @@ async function downloadRecording(sessionId: string) {
     throw new ApiError(res.status, message);
   }
   const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${sessionId}.cast`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${sessionId}.cast`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
   URL.revokeObjectURL(url);
 }
 
-const sessionOf = (a: RmmAuditItem) => {
+const sessionOf = (a: RmmAuditItem): string | null => {
   const sid = (a.detail as { session_id?: unknown } | null)?.session_id;
   return typeof sid === "string" ? sid : null;
 };

@@ -255,14 +255,14 @@ class RmmClient:
         raise VendorError("too many device pages")
 
 
-def _when(value) -> datetime | None:
+def _when(value: object) -> datetime | None:
     try:
         return datetime.fromisoformat(value) if isinstance(value, str) else None
     except ValueError:
         return None
 
 
-def _device(item) -> RemoteAsset | None:
+def _device(item: object) -> RemoteAsset | None:
     """One RMM device as a RemoteAsset; None when it lacks an id or hostname."""
     if not isinstance(item, dict) or not item.get("id") or not item.get("hostname"):
         return None
