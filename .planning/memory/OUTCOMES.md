@@ -424,3 +424,7 @@ verification: 22/22 passed
 | O-324 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | partial | 3 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Complete with Warnings |
 | O-325 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | failed | 5 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Partial |
 | O-326 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-03 | engineering-frontend-developer | implementation | failed | 5 | actions-bulk-actions-scans-and-action-runs, engineering | Ticket RMM runs card and asset link: Partial |
+| O-327 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | testing-qa-verification-specialist | quality-review | partial | 4 | review, testing | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-328 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ui-designer | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-329 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | engineering-senior-developer | quality-review | partial | 5 | review, engineering | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
+| O-330 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 30 | 30-00 | design-ux-researcher | quality-review | partial | 5 | review, design | Phase 30 review ESCALATED in 3 cycle(s), 12 finding(s) |
