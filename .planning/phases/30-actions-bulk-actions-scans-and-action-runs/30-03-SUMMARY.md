@@ -55,7 +55,7 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope-file | Should ActionDialog (frontend/src/rmm/ActionDialog.tsx) treat a ticket-mode 409 as an error to show, not as an expired preview? One option is to limit `isExpired` to bulk mode. | pending | INVALID: type "out-of-scope-file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
+| 1 | warning | out-of-scope-file | Should ActionDialog (frontend/src/rmm/ActionDialog.tsx) treat a ticket-mode 409 as an error to show, not as an expired preview? One option is to limit `isExpired` to bulk mode. | approved | Approved: limit isExpired to bulk mode so a ticket-mode 409 (e.g. no RMM device) shows its message. Add a test. ActionDialog.tsx and its test were added to files_modified. |
 
 - #1 context: The plan wants the 409 message "This ticket has no RMM device" shown. The POST returns that 409, and the dialog replaces it with the bulk-preview wording. The card cannot reach the dialog's mutation error. That file is on my forbidden list.
 

@@ -59,8 +59,8 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | info | schema | ticket_rmm_runs gives psa_app SELECT, INSERT, UPDATE instead of copying ticket_links' SELECT, INSERT, DELETE, because finalize has to update the row. | pending |  |
-| 2 | info | data-modeling | Automation time uses the lowest-id work type that is not archived, and no time is logged when the technician's timesheet week is locked. | pending | INVALID: type "data-modeling" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
+| 1 | info | schema | ticket_rmm_runs gives psa_app SELECT, INSERT, UPDATE instead of copying ticket_links' SELECT, INSERT, DELETE, because finalize has to update the row. | approved | Approved after main-model review: SELECT, INSERT, UPDATE (no DELETE) on ticket_rmm_runs, with the same RLS policy as ticket_links. finalize updates rows. |
+| 2 | info | data-modeling | Automation time uses the lowest-id work type that is not archived, and no time is logged when the technician's timesheet week is locked. | approved | Auto run default: approved. Use the lowest-id non-archived work type, and log no automation time in a locked timesheet week. |
 
 - #1 context: The plan said "same grants as ticket_links", but those include no UPDATE. The migration test checks the grants.
 - #2 context: The plan did not say which work type to use. Automation time is never billable, so this does not change any billing amount. If the owner wants a dedicated "Automation" work type, that needs a migration or a setting later.
