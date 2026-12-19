@@ -299,6 +299,7 @@ def create_user(ctx: Ctx, data: dict) -> User:
     ctx.db.add(user)
     _flush(ctx, "A user with that email already exists")
     audit.record(ctx.db, ctx.user, "user.create", user, after=audit.snapshot(user))
+    rmm_push.enqueue(ctx.db, "technician", user.id)
     return user
 
 
@@ -315,6 +316,8 @@ def update_user(ctx: Ctx, user_id: int, data: dict) -> User:
     ctx.db.flush()
     ctx.db.refresh(user)
     audit.record(ctx.db, ctx.user, "user.update", user, before=before, after=audit.snapshot(user))
+    if any(k in data and data[k] != before[k] for k in ("role", "is_active", "display_name")):
+        rmm_push.enqueue(ctx.db, "technician", user.id)
     if "role" in data and data["role"] != before["role"]:
         audit.record(
             ctx.db,

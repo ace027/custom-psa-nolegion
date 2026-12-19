@@ -5,16 +5,24 @@ import re
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import update as sa_update
+from sqlalchemy.orm import object_session, selectinload
 
 from app import asset_sync as sync
-from app import audit, crypto
+from app import audit, crypto, rmm_push
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.integrations import registry
 from app.integrations.base import SEVERITIES, VendorError
 from app.integrations.hudu import validate_config as validate_hudu
-from app.models import Integration, IntegrationClientMap, Organization, RmmAlert, SyncRun
+from app.models import (
+    Integration,
+    IntegrationClientMap,
+    Organization,
+    RmmAlert,
+    RmmPushJob,
+    SyncRun,
+)
 from app.rmm_alerts import CLEAR_RULES
 from app.rmm_alerts import settings as alert_settings
 
@@ -33,7 +41,7 @@ def _get(ctx: Ctx, integration_id: int) -> Integration:
 
 
 def view(i: Integration) -> dict:
-    return {
+    out = {
         "id": i.id,
         "kind": i.kind,
         "name": i.name,
@@ -50,6 +58,9 @@ def view(i: Integration) -> dict:
         "alerts_requested": i.alerts_requested_at is not None,
         "alerts_last_error": i.alerts_last_error,
     }
+    if i.kind == "rmm":
+        out["rmm_push"] = rmm_push.status(object_session(i), i.id)
+    return out
 
 
 def _validate_alert_config(kind: str, config: dict) -> None:
@@ -225,6 +236,19 @@ def request_alert_poll(ctx: Ctx, integration_id: int) -> dict:
     i.alerts_requested_at = sync.now()
     audit.record(ctx.db, ctx.user, "integration.alerts_poll_requested", i)
     return view(i)
+
+
+def retry_rmm_push(ctx: Ctx, integration_id: int) -> int:
+    i = _get(ctx, integration_id)
+    if i.kind != "rmm":
+        raise Conflict("Pushing is only available for the custom RMM")
+    n = ctx.db.execute(
+        sa_update(RmmPushJob)
+        .where(RmmPushJob.integration_id == i.id, RmmPushJob.status == "failed")
+        .values(status="pending", attempts=0, next_attempt_at=sync.now(), updated_at=sync.now())
+    ).rowcount
+    audit.record(ctx.db, ctx.user, "integration.rmm_push_retry", i, detail={"count": n})
+    return n
 
 
 def list_alerts(ctx: Ctx, integration_id: int, state: str = "open", limit: int = 200) -> list[dict]:

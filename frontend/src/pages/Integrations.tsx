@@ -60,6 +60,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
       >
         <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM (device sync coming soon)."
           : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        {i?.rmm_push && <RmmPushStatus integration={i} push={i.rmm_push} onDone={onSaved} />}
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
       </Card>
       {open && (
@@ -68,6 +69,22 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
         </Panel>
       )}
       {open && i && ALERT_KINDS.includes(kind) && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+    </div>
+  );
+}
+
+function RmmPushStatus({ integration: i, push, onDone }: { integration: Integration; push: NonNullable<Integration["rmm_push"]>; onDone?: () => void }) {
+  const retry = useMutation({ mutationFn: () => api(`/integrations/${i.id}/rmm-push/retry`, { method: "POST" }), onSuccess: () => onDone?.() });
+  return (
+    <div className="mt-2 text-sm text-slate-600">
+      <p>Sync to RMM: {push.pending} pending, {push.failed} failed</p>
+      {push.failed > 0 && (
+        <div className="mt-1 flex items-center gap-2">
+          {push.last_error && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-red-700">{push.last_error}</p>}
+          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry failed</Button>
+        </div>
+      )}
+      <ErrorMsg error={retry.error} />
     </div>
   );
 }

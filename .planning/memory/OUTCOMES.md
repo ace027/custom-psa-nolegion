@@ -393,3 +393,4 @@ verification: 22/22 passed
 | O-293 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | engineering-backend-architect | quality-review | success | 4 | review, engineering | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
 | O-294 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 25 | 25-00 | design-ui-designer | quality-review | success | 4 | review, design | Phase 25 review PASSED in 3 cycle(s), 6 finding(s) |
 | O-295 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-01 | engineering-backend-architect | implementation | success | 2 | client-site-technician-scope-and-device-sync, engineering | RMM push outbox with client and site push: Complete |
+| O-296 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 26 | 26-02 | engineering-backend-architect | implementation | success | 2 | client-site-technician-scope-and-device-sync, engineering | Technician scoping push, reconcile and failure display: Complete |

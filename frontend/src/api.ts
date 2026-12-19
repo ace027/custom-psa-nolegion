@@ -913,6 +913,7 @@ export interface Integration {
   alerts_polled_at?: string | null;
   alerts_requested?: boolean;
   alerts_last_error?: string | null;
+  rmm_push?: { pending: number; failed: number; last_error: string | null };
 }
 export interface RmmAlert {
   id: number;

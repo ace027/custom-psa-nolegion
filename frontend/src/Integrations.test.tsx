@@ -85,6 +85,18 @@ describe("integrations", () => {
     })))).toBe(true));
   });
 
+  it("shows RMM push counts and the last error, and retries failed pushes", async () => {
+    const push = { pending: 2, failed: 1, last_error: "RMM returned HTTP 422" };
+    go("/integrations", "admin", ADMIN, {
+      "/api/v1/integrations": json([integ({ kind: "rmm", name: "Custom RMM", rmm_push: push })]),
+      "POST /api/v1/integrations/1/rmm-push/retry": json({ requeued: 1 }),
+    });
+    expect(await screen.findByText("Sync to RMM: 2 pending, 1 failed")).toBeInTheDocument();
+    expect(screen.getByText("RMM returned HTTP 422")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry failed" }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations/1/rmm-push/retry"))).toBe(true));
+  });
+
   it("shows no alerts card for a connected Custom RMM", async () => {
     go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([integ({ kind: "rmm", name: "Custom RMM" })]) });
     fireEvent.click(await screen.findByRole("button", { name: "Manage" }));

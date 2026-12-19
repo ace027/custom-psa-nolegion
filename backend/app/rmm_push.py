@@ -17,11 +17,13 @@ from app import db as dbmod
 from app.integrations import registry
 from app.integrations.base import VendorError
 from app.integrations.custom_rmm import RmmHttpError
-from app.models import Integration, Organization, RmmPushJob, Site
+from app.models import Integration, Organization, RmmPushJob, Site, User
 from app.webhooks import BACKOFF, MAX_ATTEMPTS
 
 log = logging.getLogger("psa.rmm_push")
 BATCH = 100
+TECH_ROLES = ("admin", "manager", "tech")
+RECONCILE_EVERY = timedelta(hours=24)
 WAIT_SECONDS = 60  # a site waits this long for its client to be linked
 
 
@@ -35,24 +37,47 @@ def enqueue(db: Session, kind: str, key: str | int) -> None:
         )
     ).all()
     for integration_id in ids:
-        stmt = insert(RmmPushJob).values(integration_id=integration_id, kind=kind, key=str(key))
-        db.execute(
-            stmt.on_conflict_do_update(
-                constraint="uq_rmm_push_jobs_key",
-                set_={
-                    "status": "pending",
-                    "attempts": 0,
-                    "next_attempt_at": func.now(),
-                    "last_error": None,
-                    "updated_at": func.now(),
-                },
-            )
+        _upsert(db, integration_id, kind, key)
+
+
+def _upsert(db: Session, integration_id: int, kind: str, key: str | int) -> None:
+    stmt = insert(RmmPushJob).values(integration_id=integration_id, kind=kind, key=str(key))
+    db.execute(
+        stmt.on_conflict_do_update(
+            constraint="uq_rmm_push_jobs_key",
+            set_={
+                "status": "pending",
+                "attempts": 0,
+                "next_attempt_at": func.now(),
+                "last_error": None,
+                "updated_at": func.now(),
+            },
         )
+    )
+
+
+def enqueue_all_technicians(db: Session) -> None:
+    for uid in db.scalars(select(User.id).where(User.entra_oid.is_not(None))).all():
+        enqueue(db, "technician", uid)
 
 
 def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
     """Do one push from current state. False means 'not yet': leave pending without an attempt."""
-    if job.kind == "technician":  # plan 26-02 fills this in
+    if job.kind == "technician":
+        user = db.get(User, int(job.key))
+        if user is None or user.entra_oid is None:
+            return True
+        ids: list[int] = []
+        if user.is_active and user.role in TECH_ROLES:  # fail closed: anyone else gets []
+            ids = sorted(
+                db.scalars(
+                    select(Organization.id).where(
+                        Organization.archived_at.is_(None),
+                        Organization.rmm_client_id.is_not(None),
+                    )
+                ).all()
+            )
+        adapter.put_technician_clients(user.entra_oid, user.display_name, ids)
         return True
     if job.kind == "site":
         site = db.get(Site, int(job.key))
@@ -80,6 +105,7 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
         except RmmHttpError as exc:
             if exc.status != 404:
                 raise
+        enqueue_all_technicians(db)
         return True
     if org.archived_at is not None:  # archived since; the 'offboard' job handles it
         return True
@@ -87,6 +113,7 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
     rmm_id = str(uuid.UUID(str(resp["id"])))
     if org.rmm_client_id != rmm_id:
         org.rmm_client_id = rmm_id
+        enqueue_all_technicians(db)
     return True
 
 
@@ -170,5 +197,40 @@ def status(db: Session, integration_id: int) -> dict:
     }
 
 
+def reconcile_due(db: Session, now: datetime) -> None:
+    """Once per 24 h per enabled rmm integration, re-enqueue every client, site and technician."""
+    dbmod.set_org_scope(db, "all")
+    for i in db.scalars(
+        select(Integration).where(
+            Integration.kind == "rmm",
+            Integration.enabled.is_(True),
+            Integration.credentials.is_not(None),
+        )
+    ).all():
+        last = (i.config or {}).get("rmm_reconciled_at")
+        if last and datetime.fromisoformat(last) > now - RECONCILE_EVERY:
+            continue
+        orgs = db.scalars(select(Organization.id).where(Organization.archived_at.is_(None))).all()
+        for oid in orgs:
+            _upsert(db, i.id, "client", oid)
+        sites = db.scalars(
+            select(Site.id)
+            .join(Organization, Organization.id == Site.organization_id)
+            .where(
+                Site.archived_at.is_(None),
+                Organization.archived_at.is_(None),
+                Organization.rmm_client_id.is_not(None),
+            )
+        ).all()
+        for sid in sites:
+            _upsert(db, i.id, "site", sid)
+        for uid in db.scalars(select(User.id).where(User.entra_oid.is_not(None))).all():
+            _upsert(db, i.id, "technician", uid)
+        i.config = {**i.config, "rmm_reconciled_at": now.isoformat()}
+        db.commit()
+        dbmod.set_org_scope(db, "all")
+
+
 def run(db: Session, now: datetime) -> int:
+    reconcile_due(db, now)
     return deliver_due(db, now)
