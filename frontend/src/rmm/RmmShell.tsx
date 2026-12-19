@@ -23,7 +23,20 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
     term.loadAddon(fit);
     term.open(host.current!);
 
-    const ws = new WebSocket(wsBase + wsUrl);
+    // The single-use ticket must only go to the RMM origin: wsUrl has to be a plain absolute path.
+    let target: string | null = null;
+    try {
+      const built = new URL(wsUrl, wsBase);
+      if (/^\/(?!\/)/.test(wsUrl) && built.origin === new URL(wsBase).origin) target = built.href;
+    } catch {
+      /* unparseable: refused below */
+    }
+    if (target === null) {
+      setStatus({ state: "disconnected", reason: "Invalid shell address" });
+      return () => term.dispose();
+    }
+
+    const ws = new WebSocket(target);
     ws.binaryType = "arraybuffer";
     sock.current = ws;
     let reason = "";

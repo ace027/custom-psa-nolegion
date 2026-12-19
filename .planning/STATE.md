@@ -64,6 +64,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-sch
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/03-dispatch-board/
 
 ## Quick Tasks
+- 2026-12-19: Shell socket URL must stay on the RMM origin (SEC LOW, Phase 31 security review)
 - 2026-10-10: date tests use the business timezone (fixes PR #4 CI failing between 00:00 and 05:00 UTC), f69cd2f
 - 2026-10-20: phase 6 low and info security items: NinjaOne host allowlist, credentials re-entered on host change, inactive or archived clients skipped
 - 2026-10-24: Node.js October 2026 security releases: frontend build requires patched Node 22.23.4 (Dockerfile, CI via .nvmrc, engines), c24004a; npm audit fix for dev-only vite, vitest, undici and source-map-js advisories

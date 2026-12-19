@@ -75,6 +75,18 @@ describe("RmmShell", () => {
     expect(ws.sent).toEqual([JSON.stringify({ type: "resize", cols: 80, rows: 24 })]);
   });
 
+  it.each(["@evil.com/x", "//evil.com/x", ".evil.com/x"])("refuses %s: no socket, Invalid shell address", (wsUrl) => {
+    FakeSocket.last = undefined as unknown as FakeSocket;
+    render(<RmmShell wsBase="wss://rmm.example.test:8443" wsUrl={wsUrl} sessionId="abc" onClose={vi.fn()} />);
+    expect(FakeSocket.last).toBeUndefined();
+    expect(screen.getByRole("status")).toHaveTextContent("Invalid shell address");
+  });
+
+  it("opens a plain absolute path on the wsBase origin", () => {
+    render(<RmmShell wsBase="wss://rmm.example.test:8443" wsUrl="/ws/shell?ticket=t" sessionId="abc" onClose={vi.fn()} />);
+    expect(FakeSocket.args).toEqual(["wss://rmm.example.test:8443/ws/shell?ticket=t"]);
+  });
+
   it("writes binary output to the terminal and sends typed input as binary", () => {
     const ws = mount();
     const bytes = new Uint8Array([104, 105]);
