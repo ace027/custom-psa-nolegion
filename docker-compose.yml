@@ -44,6 +44,7 @@ services:
       DEV_LOGIN_ENABLED: "false"
       ATTACHMENTS_DIR: /data/attachments
     volumes:
+      - "${RMM_CA_FILE:-/dev/null}:/run/rmm-ca.pem:ro"
       - attachments:/data/attachments:ro   # the API only serves downloads; the worker writes
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -73,6 +74,7 @@ services:
       CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
       ATTACHMENTS_DIR: /data/attachments
     volumes:
+      - "${RMM_CA_FILE:-/dev/null}:/run/rmm-ca.pem:ro"
       - attachments:/data/attachments
     depends_on:
       migrate: { condition: service_completed_successfully }

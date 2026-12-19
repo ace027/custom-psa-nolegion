@@ -77,11 +77,12 @@ def _now() -> datetime:
 
 
 def due(ctx: Ctx, now: datetime) -> list[Integration]:
-    """Enabled NinjaOne integrations with alerts on that were asked to poll or are past due."""
+    """Enabled integrations that poll for alerts (NinjaOne) with alerts on that were asked to poll
+    or are past due."""
     out = []
     for i in ctx.db.scalars(
         select(Integration)
-        .where(Integration.kind == "ninjaone", Integration.enabled.is_(True))
+        .where(Integration.kind.in_(registry.ALERT_POLL_KINDS), Integration.enabled.is_(True))
         .order_by(Integration.id)
     ):
         s = settings(i)

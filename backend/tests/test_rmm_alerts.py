@@ -12,7 +12,8 @@ from app.deps import Ctx
 from app.integrations.base import VendorError
 from app.models import Integration
 from app.scope import Scope
-from tests.test_asset_sync import setup_ninja
+from tests.test_asset_sync import RMM, setup_ninja
+from tests.test_integrations import connect
 from tests.vendorfakes import alert, dev, run_sync, vendors  # noqa: F401
 
 
@@ -309,6 +310,23 @@ def test_due_respects_enabled_minutes_and_requests(env, admin):
     assert due_ids() == [env.iid]  # asked to poll now
     admin.patch(f"/api/v1/integrations/{env.iid}", json={"config": {"alerts_enabled": False}})
     assert due_ids() == []
+
+
+def test_due_never_polls_the_custom_rmm(env, admin, owner):
+    rmm = connect(admin, RMM)
+    owner.execute(
+        text(
+            "UPDATE integrations SET config = config || '{\"alerts_enabled\": true}'::jsonb, "
+            "alerts_requested_at = now() WHERE id = :i"
+        ),
+        {"i": rmm["id"]},
+    )
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        row = db.get(Integration, rmm["id"])
+        assert row.enabled and row.credentials and row.config["alerts_enabled"] is True
+        due = rmm_alerts.due(Ctx(db=db, user=None, scope=Scope.all()), datetime.now(UTC))
+        assert [i.id for i in due] == [env.iid]  # NinjaOne still polled; the custom RMM never
 
 
 def missed(owner):

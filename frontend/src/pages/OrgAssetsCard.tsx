@@ -40,7 +40,7 @@ export default function OrgAssetsCard({ org }: { org: Organization }) {
     <>
       {a.warranty_end ? fmtDate(`${a.warranty_end}T12:00:00`) : "—"} <WarrantyBadge state={a.warranty_status} label={WARRANTY_LABEL[a.warranty_status]} />
       {a.warranty_overridden && <span className="ml-1 text-xs text-purple-700" title="A tech corrected this date">corrected</span>}
-      {a.conflict && <span className="ml-1 text-xs text-amber-700" title="NinjaOne and Hudu disagree on the date">sources disagree</span>}
+      {a.conflict && <span className="ml-1 text-xs text-amber-700" title="The sources disagree on the date">sources disagree</span>}
     </>
   );
   const actions = (a: Asset) => (

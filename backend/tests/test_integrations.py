@@ -241,3 +241,51 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+RMM = {
+    "kind": "rmm",
+    "name": "Custom RMM",
+    "base_url": "https://rmm.msp.example:8443",
+    "credentials": {
+        "tenant_id": "11111111-2222-3333-4444-555555555555",
+        "client_id": "66666666-7777-8888-9999-000000000000",
+        "client_secret": "rmm-secret-value",
+        "extra": "dropped",
+    },
+    "config": {"app_id_uri": "api://custom-rmm"},
+}
+
+
+def test_rmm_integration_stores_only_its_three_encrypted_fields(admin, owner):
+    i = connect(admin, RMM)
+    assert i["base_url"] == "https://rmm.msp.example:8443"
+    assert "rmm-secret-value" not in admin.get("/api/v1/integrations").text
+    stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
+    assert "rmm-secret-value" not in stored
+    assert set(crypto.decrypt_credentials(stored)) == {"tenant_id", "client_id", "client_secret"}
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"config": {}},
+        {"config": {"app_id_uri": "http://rmm"}},
+        {"config": {"app_id_uri": "api://x", "other": 1}},
+        {"config": {"app_id_uri": "api://x", "alerts_enabled": True}},
+        {"credentials": {**RMM["credentials"], "tenant_id": "not-a-guid"}},
+        {"base_url": "https://rmm.msp.example:70000"},
+    ],
+)
+def test_rmm_validation_rejects_bad_input(admin, patch):
+    assert admin.post("/api/v1/integrations", json={**RMM, **patch}).status_code == 409
+
+
+def test_rmm_test_connection_uses_the_adapter(admin, vendors):  # noqa: F811
+    i = connect(admin, RMM)
+    assert admin.post(f"/api/v1/integrations/{i['id']}/test").json() == {"ok": True, "error": None}
+
+
+def test_ninjaone_still_rejects_other_ports(admin):
+    body = {**NINJA, "base_url": "https://app.ninjarmm.com:8443"}
+    assert admin.post("/api/v1/integrations", json=body).status_code == 409

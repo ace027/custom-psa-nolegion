@@ -3915,11 +3915,17 @@
             "type": "boolean"
           },
           "ninjaone_devices": {
+            "description": "Deprecated: same value as rmm_devices",
             "title": "Ninjaone Devices",
+            "type": "integer"
+          },
+          "rmm_devices": {
+            "title": "Rmm Devices",
             "type": "integer"
           }
         },
         "required": [
+          "rmm_devices",
           "ninjaone_devices",
           "agreement_quantity",
           "differs"
@@ -4717,7 +4723,8 @@
           "kind": {
             "enum": [
               "ninjaone",
-              "hudu"
+              "hudu",
+              "rmm"
             ],
             "title": "Kind",
             "type": "string"
@@ -22314,7 +22321,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "NinjaOne device count for a per-device agreement (a suggestion; nothing changes)",
+        "summary": "RMM device count for a per-device agreement (a suggestion; nothing changes)",
         "tags": [
           "billing"
         ]

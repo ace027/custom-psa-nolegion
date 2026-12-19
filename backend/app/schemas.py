@@ -1143,7 +1143,8 @@ class QuantityLogOut(ORM):
 
 
 class DeviceCountOut(BaseModel):
-    ninjaone_devices: int
+    rmm_devices: int
+    ninjaone_devices: int = Field(description="Deprecated: same value as rmm_devices")
     agreement_quantity: int
     differs: bool
 

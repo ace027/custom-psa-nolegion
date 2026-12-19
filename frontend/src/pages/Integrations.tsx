@@ -8,8 +8,9 @@ import StatusBadge from "../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import RmmAlertsCard from "./RmmAlertsCard";
 
-const SYSTEMS = [["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
+const SYSTEMS = [["rmm", "Custom RMM"], ["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
 const CRED_FIELDS = {
+  rmm: [["tenant_id", "Tenant ID"], ["client_id", "Client ID"], ["client_secret", "Client secret"]],
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
@@ -43,7 +44,7 @@ function IntegrationsPage() {
   );
 }
 
-function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone" | "hudu"; label: string; integration?: Integration; onSaved?: () => void }) {
+function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integration["kind"]; label: string; integration?: Integration; onSaved?: () => void }) {
   const [open, setOpen] = useState(false);
   const badge = !i ? <StatusBadge tone="neutral">Not connected</StatusBadge>
     : !i.enabled ? <StatusBadge tone="neutral">Turned off</StatusBadge>
@@ -55,7 +56,8 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: "ninjaone"
         title={i && i.name !== label ? `${label}: ${i.name}` : label}
         actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
       >
-        <p className="text-sm text-slate-600">{kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        <p className="text-sm text-slate-600">{kind === "rmm" ? "Devices, alerts and remote actions from your own RMM."
+          : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
       </Card>
       {open && (
@@ -213,17 +215,18 @@ function Detail({ integration: i }: { integration: Integration }) {
   );
 }
 
-function ConnectForm({ kind, onDone }: { kind: "ninjaone" | "hudu"; onDone: () => void }) {
+function ConnectForm({ kind, onDone }: { kind: Integration["kind"]; onDone: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [url, setUrl] = useState(kind === "ninjaone" ? "https://app.ninjarmm.com" : "https://");
+  const [appIdUri, setAppIdUri] = useState("");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [config, setConfig] = useState(HUDU_CONFIG);
   const connect = useMutation({
     mutationFn: () =>
       api("/integrations", {
         method: "POST",
-        json: { kind, name, base_url: url, credentials: creds, config: kind === "hudu" ? JSON.parse(config) : {} },
+        json: { kind, name, base_url: url, credentials: creds, config: kind === "hudu" ? JSON.parse(config) : kind === "rmm" ? { app_id_uri: appIdUri } : {} },
       }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["integrations"] }); onDone(); },
   });
@@ -234,6 +237,14 @@ function ConnectForm({ kind, onDone }: { kind: "ninjaone" | "hudu"; onDone: () =
       {CRED_FIELDS[kind].map(([key, label]) => SECRET.has(key)
         ? <SecretField key={key} label={label} value={creds[key] ?? ""} onChange={(v) => setCreds({ ...creds, [key]: v })} />
         : <Field key={key} label={label}><input className={inputCls} autoComplete="off" required value={creds[key] ?? ""} onChange={(e) => setCreds({ ...creds, [key]: e.target.value })} /></Field>)}
+      {kind === "rmm" && (
+        <div className="col-span-full">
+          <Field label="Application ID URI">
+            <input className={inputCls} required placeholder="api://..." autoComplete="off" value={appIdUri} onChange={(e) => setAppIdUri(e.target.value)} />
+          </Field>
+          <p className="mt-1 text-xs text-slate-500">The RMM app registration's Application ID URI. The PSA's Entra app needs the RMM.Integration app role.</p>
+        </div>
+      )}
       {kind === "hudu" && (
         <div className="col-span-full">
           <Field label="Which Hudu asset layouts to import, and the warranty field (JSON)">

@@ -1,6 +1,7 @@
 """Settings > Integrations: connect a vendor, store its credentials (write-only), test it, and map
 its clients to PSA clients. Credentials are never returned or logged."""
 
+import re
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
@@ -17,6 +18,7 @@ from app.models import Integration, IntegrationClientMap, Organization, RmmAlert
 from app.rmm_alerts import CLEAR_RULES
 from app.rmm_alerts import settings as alert_settings
 
+GUID = re.compile(r"[0-9a-fA-F-]{36}")
 ALERT_KEYS = ("alerts_enabled", "alert_min_severity", "alert_clear_rule", "alert_poll_minutes")
 # The worker sends the stored client secret to base_url, so NinjaOne may only point at NinjaOne's
 # own regional hosts (app., eu., oc., ca., us2. ...). Hudu is self-hosted and keeps any host.
@@ -52,9 +54,9 @@ def view(i: Integration) -> dict:
 
 def _validate_alert_config(kind: str, config: dict) -> None:
     keys = [k for k in config if k.startswith("alert")]
-    if kind != "ninjaone":
+    if kind not in registry.ALERT_POLL_KINDS:
         if keys:
-            raise Conflict("Alerts are only available for NinjaOne")
+            raise Conflict("Alert polling is not available for this integration")
         return
     unknown = [k for k in keys if k not in ALERT_KEYS]
     if unknown:
@@ -72,7 +74,9 @@ def _validate_alert_config(kind: str, config: dict) -> None:
 
 
 def _clean_url(kind: str, raw: str) -> str:
-    """A bare https origin (no credentials, port, query or fragment); NinjaOne hosts allowlisted."""
+    """A bare https origin (no credentials, query or fragment); NinjaOne hosts allowlisted.
+
+    Any port is accepted only for kind rmm."""
     url = raw.strip().rstrip("/")
     try:
         parts = urlsplit(url)
@@ -85,7 +89,7 @@ def _clean_url(kind: str, raw: str) -> str:
         or not host
         or parts.username is not None
         or parts.password is not None
-        or port not in (None, 443)
+        or (port not in (None, 443) and (kind != "rmm" or port == 0))
         or parts.query
         or parts.fragment
     ):
@@ -97,6 +101,15 @@ def _clean_url(kind: str, raw: str) -> str:
     return url
 
 
+def _validate_rmm_config(config: dict) -> None:
+    uri = config.get("app_id_uri")
+    if not isinstance(uri, str) or not uri.startswith(("api://", "https://")) or len(uri) > 200:
+        raise Conflict("app_id_uri must start with api:// or https:// (200 characters at most)")
+    extra = [k for k in config if k != "app_id_uri" and not k.startswith("alert")]
+    if extra:
+        raise Conflict(f"Unknown RMM setting: {', '.join(sorted(extra))}")
+
+
 def _validate(kind: str, config: dict, creds: dict | None, required: bool) -> None:
     _validate_alert_config(kind, config)
     if kind == "hudu":
@@ -104,11 +117,17 @@ def _validate(kind: str, config: dict, creds: dict | None, required: bool) -> No
             validate_hudu(config)
         except ValueError as exc:
             raise Conflict(str(exc)) from exc
+    if kind == "rmm":
+        _validate_rmm_config(config)
     if creds is not None or required:
         need = registry.CREDENTIAL_FIELDS[kind]
         missing = [f for f in need if not (creds or {}).get(f, "").strip()]
         if missing:
             raise Conflict(f"Credentials need: {', '.join(need)}")
+        if kind == "rmm":
+            for f in ("tenant_id", "client_id"):
+                if not GUID.fullmatch(creds[f].strip()):
+                    raise Conflict(f"{f} must be a GUID")
 
 
 def _store(i: Integration, creds: dict) -> None:
@@ -197,8 +216,8 @@ def request_sync(ctx: Ctx, integration_id: int) -> dict:
 
 def request_alert_poll(ctx: Ctx, integration_id: int) -> dict:
     i = _get(ctx, integration_id)
-    if i.kind != "ninjaone":
-        raise Conflict("Alerts are only available for NinjaOne")
+    if i.kind not in registry.ALERT_POLL_KINDS:
+        raise Conflict("Alert polling is not available for this integration")
     if not alert_settings(i)["alerts_enabled"]:
         raise Conflict("Alerts are turned off for this integration")
     i.alerts_requested_at = sync.now()

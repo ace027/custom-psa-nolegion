@@ -1,0 +1,106 @@
+"""The custom RMM (read-only). Signs in with an Entra app-only token (client credentials).
+
+Tokens and secrets never appear in error text. Client and device sync arrive in a later phase.
+"""
+
+import os
+import ssl
+import time
+
+import httpx
+
+from app.config import get_settings
+from app.integrations.base import RemoteAsset, RemoteClient, VendorError
+
+LOGIN_URL = "https://login.microsoftonline.com"
+NOT_SYNCED = "Client and device sync for the custom RMM is not available yet"
+
+
+def _rmm_verify() -> ssl.SSLContext:
+    """System CAs plus the optional extra CA, only when that path is a non-empty file."""
+    ctx = ssl.create_default_context()
+    path = get_settings().rmm_ca_file
+    if path and os.path.isfile(path) and os.path.getsize(path) > 0:
+        ctx.load_verify_locations(path)
+    return ctx
+
+
+class RmmClient:
+    def __init__(
+        self,
+        base_url: str,
+        tenant_id: str,
+        client_id: str,
+        client_secret: str,
+        app_id_uri: str,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.base = base_url.rstrip("/")
+        self._tenant = tenant_id
+        self._id = client_id
+        self._secret = client_secret
+        self._scope = app_id_uri.rstrip("/") + "/.default"
+        # Entra always verifies with the default trust store; only the RMM gets the extra CA.
+        self._login = httpx.Client(timeout=30, transport=transport)
+        self._http = httpx.Client(
+            timeout=30, transport=transport, verify=_rmm_verify() if transport is None else True
+        )
+        self._token: str | None = None
+        self._expires = 0.0
+
+    def _auth(self) -> str:
+        if self._token and time.monotonic() < self._expires:
+            return self._token
+        try:
+            r = self._login.post(
+                f"{LOGIN_URL}/{self._tenant}/oauth2/v2.0/token",
+                data={
+                    "grant_type": "client_credentials",
+                    "client_id": self._id,
+                    "client_secret": self._secret,
+                    "scope": self._scope,
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise VendorError(f"Entra sign-in failed: {type(exc).__name__}") from exc
+        if r.status_code != 200:
+            raise VendorError(f"Entra sign-in failed (HTTP {r.status_code})")
+        try:
+            body = r.json()
+            token, ttl = body["access_token"], int(body.get("expires_in", 3600))
+        except (ValueError, KeyError, TypeError) as exc:
+            raise VendorError("Entra sign-in returned no token") from exc
+        self._token = token
+        self._expires = time.monotonic() + max(ttl - 60, 0)
+        return token
+
+    def _get(self, path: str, params: dict | None = None, auth: bool = True) -> httpx.Response:
+        for attempt in (1, 2):
+            headers = {"Authorization": f"Bearer {self._auth()}"} if auth else {}
+            try:
+                r = self._http.get(f"{self.base}{path}", params=params, headers=headers)
+            except httpx.HTTPError as exc:
+                raise VendorError(f"RMM request failed: {type(exc).__name__}") from exc
+            if r.status_code == 401 and auth and attempt == 1:
+                self._token = None  # expired or revoked: one refresh, then retry
+                continue
+            return r
+        raise AssertionError("unreachable")
+
+    def test_connection(self) -> None:
+        r = self._get("/healthz", auth=False)
+        if r.status_code != 200:
+            raise VendorError(f"RMM health check failed: HTTP {r.status_code}")
+        r = self._get("/api/v1/devices", {"limit": 1})
+        if r.status_code in (401, 403):
+            raise VendorError(
+                "The RMM rejected the app token; check the app has the RMM.Integration role"
+            )
+        if not 200 <= r.status_code < 300:
+            raise VendorError(f"RMM returned HTTP {r.status_code} for /api/v1/devices")
+
+    def list_clients(self) -> list[RemoteClient]:
+        raise VendorError(NOT_SYNCED)
+
+    def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
+        raise VendorError(NOT_SYNCED)

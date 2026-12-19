@@ -38,7 +38,7 @@ describe("integrations", () => {
       "POST /api/v1/integrations/1/test": json({ ok: false, error: "NinjaOne sign-in failed (HTTP 401)" }),
     });
     expect(await screen.findByText("Error")).toBeInTheDocument();
-    expect(screen.getByText("Not connected")).toBeInTheDocument(); // Hudu
+    expect(screen.getAllByText("Not connected")).toHaveLength(2); // Custom RMM and Hudu
     expect(screen.queryByText(/vendor/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(screen.getByText(/set /)).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe("integrations", () => {
   it("secret input is masked until Show, and sent only when connecting", async () => {
     go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]), "POST /api/v1/integrations": json(integ(), 201) });
     const buttons = await screen.findAllByRole("button", { name: "Connect" });
-    fireEvent.click(buttons[0]); // NinjaOne
+    fireEvent.click(buttons[1]); // NinjaOne (Custom RMM is first)
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ninja" } });
     const secret = screen.getByLabelText("Client secret") as HTMLInputElement;
     expect(secret.type).toBe("password");
@@ -66,6 +66,30 @@ describe("integrations", () => {
     const panel = screen.getByRole("region", { name: "Connect NinjaOne" });
     fireEvent.click(within(panel).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations ") && c.includes('"client_secret":"shh"'))).toBe(true));
+  });
+
+  it("connects a Custom RMM with its Application ID URI and shows no alerts card", async () => {
+    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]), "POST /api/v1/integrations": json(integ({ kind: "rmm" }), 201) });
+    expect(await screen.findByText("Custom RMM")).toBeInTheDocument();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Our RMM" } });
+    fireEvent.change(screen.getByLabelText("Address (https)"), { target: { value: "https://rmm.example.com:8443" } });
+    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "tid" } });
+    fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "cid" } });
+    fireEvent.change(screen.getByLabelText("Client secret"), { target: { value: "shh" } });
+    fireEvent.change(screen.getByLabelText("Application ID URI"), { target: { value: "api://rmm" } });
+    fireEvent.click(within(screen.getByRole("region", { name: "Connect Custom RMM" })).getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations ") && c.includes(JSON.stringify({
+      kind: "rmm", name: "Our RMM", base_url: "https://rmm.example.com:8443",
+      credentials: { tenant_id: "tid", client_id: "cid", client_secret: "shh" }, config: { app_id_uri: "api://rmm" },
+    })))).toBe(true));
+  });
+
+  it("shows no alerts card for a connected Custom RMM", async () => {
+    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([integ({ kind: "rmm", name: "Custom RMM" })]) });
+    fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
+    expect(await screen.findByRole("button", { name: "Test connection" })).toBeInTheDocument();
+    expect(screen.queryByText(/alert/i, { selector: "h2,h3" })).toBeNull();
   });
 
   it("lists clients that still need mapping and maps one", async () => {

@@ -137,9 +137,14 @@ def test_device_count_is_a_suggestion_and_changes_nothing(biller, org, owner):
     _asset(owner, org, "PC-2")
     _asset(owner, org, "PC-3")
     _asset(owner, org, "PC-OLD", retired=True)  # retired: not counted
-    _asset(owner, org, "HUDU-ONLY", source="hudu")  # not reported by NinjaOne: not counted
+    _asset(owner, org, "HUDU-ONLY", source="hudu")  # not reported by an RMM: not counted
     r = biller.get(f"/api/v1/agreements/{a['id']}/device-count")
-    assert r.json() == {"ninjaone_devices": 3, "agreement_quantity": 2, "differs": True}
+    assert r.json() == {
+        "rmm_devices": 3,
+        "ninjaone_devices": 3,
+        "agreement_quantity": 2,
+        "differs": True,
+    }
     assert biller.get(f"/api/v1/agreements/{a['id']}").json()["quantity"] == 2
     assert biller.get(f"/api/v1/agreements/{a['id']}/quantity-log").json()[0]["new_quantity"] == 2
     # the one-click update is the ordinary PATCH, which logs the change with a reason

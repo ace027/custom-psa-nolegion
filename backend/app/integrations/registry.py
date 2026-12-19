@@ -2,6 +2,7 @@
 
 from app import crypto
 from app.integrations.base import Adapter, VendorError
+from app.integrations.custom_rmm import RmmClient
 from app.integrations.hudu import HuduClient
 from app.integrations.ninjaone import NinjaOneClient
 from app.models import Integration
@@ -9,7 +10,10 @@ from app.models import Integration
 CREDENTIAL_FIELDS = {
     "ninjaone": ("client_id", "client_secret"),
     "hudu": ("api_key",),
+    "rmm": ("tenant_id", "client_id", "client_secret"),
 }
+RMM_KINDS = ("ninjaone", "rmm")
+ALERT_POLL_KINDS = ("ninjaone",)
 
 
 def build_adapter(integration: Integration) -> Adapter:
@@ -21,4 +25,14 @@ def build_adapter(integration: Integration) -> Adapter:
         raise VendorError(str(exc)) from exc
     if integration.kind == "ninjaone":
         return NinjaOneClient(integration.base_url, creds["client_id"], creds["client_secret"])
-    return HuduClient(integration.base_url, creds["api_key"], integration.config)
+    if integration.kind == "rmm":
+        return RmmClient(
+            integration.base_url,
+            creds["tenant_id"],
+            creds["client_id"],
+            creds["client_secret"],
+            integration.config["app_id_uri"],
+        )
+    if integration.kind == "hudu":
+        return HuduClient(integration.base_url, creds["api_key"], integration.config)
+    raise VendorError(f"unknown integration kind {integration.kind}")

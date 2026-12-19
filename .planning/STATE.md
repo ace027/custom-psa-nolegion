@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 25 of 32 (planned)
-- **Status**: Phase 25 planned -- 3 plans across 2 waves
-- **Last Activity**: Phase 25 planning (2026-12-19)
+- **Phase**: 25 of 32 (executed, pending review)
+- **Status**: Phase 25 complete — all plans executed successfully
+- **Last Activity**: Plan 25-03 execution (2026-12-19)
 
 ## Progress
 ```
-[################....] 108/130 plans complete
+[#################...] 85% — 111/130 plans complete
 ```
 
 ## Recent Decisions
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:build` to execute Phase 25: Generalize integrations and connect the custom RMM
+Run `/triad:review` to verify Phase 25: Generalize integrations and connect the custom RMM
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -145,3 +145,17 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
+
+## Phase 25 Results
+(build started 2026-12-19)
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — PARTIAL: The 'rmm' kind, RmmClient adapter with Entra app token, extra CA support and per-kind validation are all implemented. All verification passes except one test in a file outside my write list. tests/tes
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — FAILED: Verification failed: grep -q "'rmm'" backend/app/integrations/registry.py
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are implemented and their tests pass. Asset sync now uses source 'rmm' for every kind in RMM_KINDS, the merge order puts the custom RMM ahead of NinjaOne (Hudu still wins for network g
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are on disk. Most of the code was already there from the earlier attempt; this run fixed the tests that attempt left broken.
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
+- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — Complete
+- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete

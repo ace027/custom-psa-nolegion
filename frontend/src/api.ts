@@ -899,7 +899,7 @@ export const WARRANTY_LABEL: Record<WarrantyState, string> = {
 };
 export interface Integration {
   id: number;
-  kind: "ninjaone" | "hudu";
+  kind: "rmm" | "hudu" | "ninjaone";
   name: string;
   base_url: string;
   config: Record<string, unknown>;

@@ -73,6 +73,7 @@ class Adapter(Protocol):
 
 
 class AlertAdapter(Protocol):
-    """Separate from Adapter: only RMM vendors (NinjaOne) report alerts; Hudu does not."""
+    """Separate from Adapter: RMMs that are polled for alerts (NinjaOne); the custom RMM pushes
+    alerts by webhook, and Hudu reports none."""
 
     def list_alerts(self) -> list[RemoteAlert]: ...

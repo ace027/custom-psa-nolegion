@@ -142,8 +142,9 @@ def integration_jobs() -> None:
 
 
 def alert_jobs() -> None:
-    """Poll NinjaOne for alerts on integrations that are due (or were asked to poll now) and turn
-    them into tickets. A vendor failure is recorded on the integration and never raises."""
+    """Poll RMMs that are polled for alerts (NinjaOne; the custom RMM pushes alerts by webhook) on
+    integrations that are due (or were asked to poll now) and turn them into tickets. A vendor
+    failure is recorded on the integration and never raises."""
     from datetime import UTC, datetime
 
     from app import db as dbmod
