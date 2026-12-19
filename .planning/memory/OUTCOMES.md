@@ -414,3 +414,4 @@ verification: 22/22 passed
 | O-314 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 28 | 28-00 | engineering-laravel-specialist | quality-review | partial | 5 | review, engineering | Phase 28 review ESCALATED in 3 cycle(s), 11 finding(s) |
 | O-315 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-01 | engineering-backend-architect | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | RMM site ids, context and device-to-PSA endpoints: Complete |
 | O-316 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-02 | engineering-frontend-developer | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | RMM nav, device list and device page: Complete |
+| O-317 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | 29 | 29-03 | engineering-frontend-developer | implementation | success | 2 | rmm-tab-devices-and-enrollment, engineering | Enrollment page and device approve, reject and revoke: Complete |

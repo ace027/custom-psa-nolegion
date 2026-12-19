@@ -1,14 +1,17 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api";
+import { can, useMe } from "../../auth";
+import ConfirmInline from "../../components/ConfirmInline";
 import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge from "../../components/StatusBadge";
-import { getDevicePsa, getRmmContext, rmmGet } from "../../rmm/api";
+import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import Sparkline from "../../rmm/Sparkline";
 import type { RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage } from "../../rmm/types";
-import { Button, Card, fmt } from "../../ui";
+import { Button, Card, ErrorMsg, fmt } from "../../ui";
 import { deviceStatus } from "./RmmDevices";
 
 // Metric names the agent reports (custom-rmm rmm-proto telemetry.rs). disk.free_bytes:<mount> and
@@ -84,6 +87,13 @@ export default function RmmDevice() {
     getNextPageParam: (l) => l.next_cursor ?? undefined,
   });
   const d = dev.data;
+  const qc = useQueryClient();
+  const { data: me } = useMe();
+  const [confirm, setConfirm] = useState<"reject" | "revoke" | null>(null);
+  const act = useMutation({
+    mutationFn: (path: string) => rmmPost<void>(path),
+    onSettled: () => { setConfirm(null); qc.invalidateQueries({ queryKey: ["rmm", "device", id] }); },
+  });
   const audit = useInfiniteQuery({
     queryKey: ["rmm", "audit", d?.client_id],
     enabled: !!d,
@@ -137,6 +147,29 @@ export default function RmmDevice() {
           <Row label="Client">{client?.name ?? "Unlinked"}</Row>
           <Row label="Site">{site?.name ?? "Unlinked"}</Row>
         </dl>
+        <RmmErrorBanner error={act.error} />
+        {act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {d.status === "pending_review" && can(me, "rmm:act") && (
+            <>
+              <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>
+              <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
+            </>
+          )}
+          {d.agent && can(me, "rmm:admin") && (
+            <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
+          )}
+        </div>
+        {confirm === "reject" && (
+          <div className="mt-3">
+            <ConfirmInline danger prompt={`Reject ${d.hostname}? It will not be admitted to the RMM.`} confirmLabel="Reject device" onConfirm={() => act.mutate(`devices/${d.id}/reject`)} onCancel={() => setConfirm(null)} />
+          </div>
+        )}
+        {confirm === "revoke" && d.agent && (
+          <div className="mt-3">
+            <ConfirmInline danger prompt={`Revoke the agent on ${d.hostname}? It will stop reporting until it enrolls again.`} confirmLabel="Revoke agent" onConfirm={() => act.mutate(`agents/${d.agent!.id}/revoke`)} onCancel={() => setConfirm(null)} />
+          </div>
+        )}
       </Card>
 
       <Card title="Inventory">

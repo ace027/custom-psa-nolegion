@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RmmDevice from "./RmmDevice";
@@ -17,10 +17,15 @@ const AUDIT = [
   { id: 3, at: "2026-01-02T12:00:00Z", actor: "cy", action: "device.reject", target: "other", detail: null, client_id: "c1" },
 ];
 
-function setup(deviceResponse: () => Response = () => new Response(JSON.stringify(DEVICE))) {
-  vi.stubGlobal("fetch", vi.fn((raw: string) => {
+function setup(deviceResponse: () => Response = () => new Response(JSON.stringify(DEVICE)), perms: string[] = ["rmm:view"], actionStatus = 204) {
+  const calls: { path: string; method: string; body: string | null }[] = [];
+  vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.split("?")[0].replace("/api/v1", "");
     const json = (b: unknown) => Promise.resolve(new Response(JSON.stringify(b)));
+    calls.push({ path, method: init?.method ?? "GET", body: (init?.body as string) ?? null });
+    if (path === "/auth/me") return json({ id: 1, permissions: perms });
+    if ((init?.method ?? "GET") === "POST")
+      return Promise.resolve(actionStatus === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ detail: { code: "rmm_forbidden", rmm: "not allowed" } }), { status: actionStatus }));
     if (path === "/rmm/context") return json(CTX);
     if (path === "/rmm/devices/d1/psa") return json({ organization: { id: 1, name: "Acme" }, asset: { id: 5, name: "host-1 asset" }, open_tickets: [{ id: 42, subject: "Disk full", status: "open" }] });
     if (path === "/rmm/proxy/devices/d1") return Promise.resolve(deviceResponse());
@@ -40,7 +45,10 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return calls;
 }
+const PENDING = () => new Response(JSON.stringify({ ...DEVICE, status: "pending_review", agent: null }));
+const posts = <T extends { method: string }>(calls: T[]) => calls.filter((c) => c.method === "POST");
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -71,5 +79,53 @@ describe("RmmDevice", () => {
     setup(() => new Response(JSON.stringify({ detail: "Not found" }), { status: 404 }));
     expect(await screen.findByRole("heading", { name: "Device not found" })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("heading", { name: "host-1" })).toBeNull());
+  });
+
+  it("approves a pending device with no body and refetches it", async () => {
+    const calls = setup(PENDING, ["rmm:view", "rmm:act"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/rmm/proxy/devices/d1/approve" && c.body === null)).toBe(true));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/rmm/proxy/devices/d1" && c.method === "GET").length).toBe(2));
+  });
+
+  it("asks before rejecting", async () => {
+    const calls = setup(PENDING, ["rmm:view", "rmm:act"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject device" }));
+    await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/devices/d1/reject"]));
+  });
+
+  it("shows no approve or reject for an active device or without rmm:act", async () => {
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    await screen.findByText("Version 1.2.3, online");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    cleanup();
+    setup(PENDING, ["rmm:view"]);
+    await screen.findByRole("heading", { name: "host-1" });
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("shows Revoke agent only for rmm:admin and a device with an agent, after confirming", async () => {
+    const calls = setup(undefined, ["rmm:view", "rmm:act", "rmm:admin"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke agent" }));
+    expect(screen.getByText(/Revoke the agent on host-1/)).toBeTruthy();
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Revoke agent" })[1]);
+    await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/agents/ag1/revoke"]));
+    cleanup();
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    await screen.findByRole("heading", { name: "host-1" });
+    expect(screen.queryByRole("button", { name: "Revoke agent" })).toBeNull();
+    cleanup();
+    setup(() => new Response(JSON.stringify({ ...DEVICE, agent: null })), ["rmm:view", "rmm:admin"]);
+    await screen.findByText("No agent");
+    expect(screen.queryByRole("button", { name: "Revoke agent" })).toBeNull();
+  });
+
+  it("shows the refusal banner on a 403", async () => {
+    setup(PENDING, ["rmm:view", "rmm:act"], 403);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/The RMM refused this request/)).toBeTruthy();
   });
 });

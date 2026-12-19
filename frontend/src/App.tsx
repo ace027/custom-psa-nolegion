@@ -53,6 +53,7 @@ import OnCall from "./pages/OnCall";
 import OnCallWidget from "./OnCallWidget";
 import RmmDevice from "./pages/rmm/RmmDevice";
 import RmmDevices from "./pages/rmm/RmmDevices";
+import RmmEnrollment from "./pages/rmm/RmmEnrollment";
 import Login from "./pages/Login";
 import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
@@ -250,11 +251,6 @@ function Layout() {
   );
 }
 
-// shortcut: placeholder until plan 29-03 adds the enrollment page.
-function RmmEnrollmentPlaceholder() {
-  return <p className="text-sm text-slate-600">Enrollment is coming in this phase</p>;
-}
-
 /** Old top-level admin URLs: same page under /admin/, query string kept. */
 function KeepSearch({ to }: { to: string }) {
   return <Navigate to={{ pathname: to, search: useLocation().search }} replace />;
@@ -294,7 +290,7 @@ function StaffApp() {
         <Route path="/oncall" element={can(me, "schedule:read") ? <OnCall /> : <Navigate to="/" replace />} />
         <Route path="/rmm/devices" element={can(me, "rmm:view") ? <RmmDevices /> : <Navigate to="/" replace />} />
         <Route path="/rmm/devices/:id" element={can(me, "rmm:view") ? <RmmDevice /> : <Navigate to="/" replace />} />
-        <Route path="/rmm/enrollment" element={can(me, "rmm:view") ? <RmmEnrollmentPlaceholder /> : <Navigate to="/" replace />} />
+        <Route path="/rmm/enrollment" element={can(me, "rmm:view") ? <RmmEnrollment /> : <Navigate to="/" replace />} />
         <Route path="/timesheet" element={can(me, "time:write") ? <Timesheet /> : <Navigate to="/" replace />} />
         <Route path="/expenses" element={can(me, "time:write") ? <Expenses /> : <Navigate to="/" replace />} />
         <Route path="/organizations" element={<Organizations />} />
