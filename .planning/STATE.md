@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 29 of 32 (executing)
-- **Status**: Phase 29 executing — Plan 29-01 complete
-- **Last Activity**: Plan 29-01 execution (2026-12-19)
+- **Status**: Phase 29 executing — Plan 29-02 complete
+- **Last Activity**: Plan 29-02 execution (2026-12-19)
 
 ## Progress
 ```
-[##################..] 92% — 120/130 plans complete
+[##################..] 93% — 121/130 plans complete
 ```
 
 ## Recent Decisions
@@ -188,3 +188,4 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 ## Phase 29 Results
 (build started 2026-12-19)
 - Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
+- Plan 29-02 (Wave 2): RMM nav, device list and device page — Complete
