@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 26 of 32 (executing)
-- **Status**: Phase 26 executing — Plan 26-01 complete
-- **Last Activity**: Plan 26-01 execution (2026-12-19)
+- **Status**: Phase 26 executing — Plan 26-03 complete
+- **Last Activity**: Plan 26-03 execution (2026-12-19)
 
 ## Progress
 ```
-[#################...] 86% — 112/130 plans complete
+[#################...] 87% — 114/130 plans complete
 ```
 
 ## Recent Decisions
@@ -164,3 +164,5 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 ## Phase 26 Results
 (build started 2026-12-19)
 - Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
+- Plan 26-02 (Wave 2): Technician scoping push, reconcile and failure display — Complete
+- Plan 26-03 (Wave 2): RMM devices into PSA assets — Complete
