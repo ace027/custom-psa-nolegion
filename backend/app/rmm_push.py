@@ -61,6 +61,14 @@ def enqueue_all_technicians(db: Session) -> None:
         enqueue(db, "technician", uid)
 
 
+def _rmm_id(resp, what: str) -> str:
+    """The RMM's id from a put response; a 2xx without a valid UUID id is a failed attempt."""
+    try:
+        return str(uuid.UUID(str(resp["id"])))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise VendorError(f"RMM returned no valid {what} id") from exc
+
+
 def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
     """Do one push from current state. False means 'not yet': leave pending without an attempt."""
     if job.kind == "technician":
@@ -88,11 +96,14 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
             job.next_attempt_at = now + timedelta(seconds=WAIT_SECONDS)
             return False
         try:
-            adapter.put_site(org.id, site.id, site.name)
+            resp = adapter.put_site(org.id, site.id, site.name)
         except RmmHttpError as exc:
             if exc.status == 422 and org.archived_at is not None:
                 return True
             raise
+        rmm_id = _rmm_id(resp, "site")
+        if site.rmm_site_id != rmm_id:
+            site.rmm_site_id = rmm_id
         return True
     org = db.get(Organization, int(job.key))
     if org is None:
@@ -109,11 +120,7 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
         return True
     if org.archived_at is not None:  # archived since; the 'offboard' job handles it
         return True
-    resp = adapter.put_client(org.id, org.name, "active")
-    try:
-        rmm_id = str(uuid.UUID(str(resp["id"])))
-    except (KeyError, ValueError) as exc:
-        raise VendorError("RMM returned no valid client id") from exc
+    rmm_id = _rmm_id(adapter.put_client(org.id, org.name, "active"), "client")
     if org.rmm_client_id != rmm_id:
         org.rmm_client_id = rmm_id
         enqueue_all_technicians(db)

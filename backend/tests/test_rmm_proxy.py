@@ -221,6 +221,15 @@ def test_empty_body_passes_as_no_content(login, rmm):
     assert r.status_code == 204 and r.content == b""
 
 
+@pytest.mark.parametrize("headers", [{}, {"Content-Type": "text/plain;charset=UTF-8"}])
+def test_body_less_post_is_forwarded_without_a_body(login, rmm, headers):
+    rmm.answer(resp(204, b""))
+    r = login("tech").post(f"{BASE}/devices/d1/approve", headers=headers)
+    assert r.status_code == 204
+    [(_, method, path, _, body)] = rmm.calls
+    assert (method, path, body) == ("POST", "/api/v1/devices/d1/approve", None)
+
+
 def test_oversize_body_is_413(login, rmm):
     r = login("tech").post(
         f"{BASE}/bulk-actions",

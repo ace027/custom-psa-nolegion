@@ -1,13 +1,19 @@
 """Permission-gated proxy to the custom RMM (Phase 28). Every call carries the signed-in
 technician's own delegated token (app/rmm_tokens.py), never the app token. Only the fixed ROUTES
-table is reachable; API keys are refused by KEY_FORBIDDEN on the base rmm:view dependency."""
+table is reachable; API keys are refused by KEY_FORBIDDEN on the base rmm:view dependency.
+
+Also two PSA-side reads for the RMM pages (Phase 29): the linked clients and sites (filters,
+enrollment) and the PSA records behind one RMM device."""
 
 import json
 import re
+import uuid
 from datetime import UTC, datetime
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel
+from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from app import audit, rmm_tokens
@@ -15,10 +21,11 @@ from app import permissions as P
 from app.deps import Ctx, require
 from app.integrations import registry
 from app.integrations.base import VendorError
+from app.models import Asset, Organization, Site, Ticket
 from app.permissions import has_permission
 from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
 
-router = APIRouter(prefix="/rmm/proxy", tags=["rmm"])
+router = APIRouter(prefix="/rmm", tags=["rmm"])
 
 MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -72,6 +79,105 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
 ]
 
 
+class ContextSiteOut(BaseModel):
+    site_id: int
+    name: str
+    rmm_site_id: str | None
+
+
+class ContextClientOut(BaseModel):
+    organization_id: int
+    name: str
+    rmm_client_id: str
+    sites: list[ContextSiteOut]
+
+
+class ContextOut(BaseModel):
+    clients: list[ContextClientOut]
+
+
+class RefOut(BaseModel):
+    id: int
+    name: str
+
+
+class OpenTicketOut(BaseModel):
+    id: int
+    subject: str
+    status: str
+
+
+class DevicePsaOut(BaseModel):
+    organization: RefOut | None
+    asset: RefOut | None
+    open_tickets: list[OpenTicketOut]
+
+
+@router.get("/context", response_model=ContextOut, summary="RMM-linked clients and their sites")
+def context(ctx: Ctx = require(P.RMM_VIEW)):
+    db = ctx.db
+    orgs = db.scalars(
+        select(Organization)
+        .where(Organization.archived_at.is_(None), Organization.rmm_client_id.is_not(None))
+        .order_by(Organization.name, Organization.id)
+    ).all()
+    sites: dict[int, list[dict]] = {o.id: [] for o in orgs}
+    for s in db.scalars(
+        select(Site)
+        .where(Site.archived_at.is_(None), Site.organization_id.in_(list(sites)))
+        .order_by(Site.name, Site.id)
+    ).all():
+        sites[s.organization_id].append(
+            {"site_id": s.id, "name": s.name, "rmm_site_id": s.rmm_site_id}
+        )
+    return {
+        "clients": [
+            {
+                "organization_id": o.id,
+                "name": o.name,
+                "rmm_client_id": o.rmm_client_id,
+                "sites": sites[o.id],
+            }
+            for o in orgs
+        ]
+    }
+
+
+@router.get(
+    "/devices/{device_id}/psa",
+    response_model=DevicePsaOut,
+    responses={404: {"description": "device_id is not a UUID"}},
+    summary="PSA organization, asset and open tickets for an RMM device",
+    # explicit: the generated id ends in "_psa_get", which the spec's "no psa_ token" check flags
+    operation_id="rmm_device_links",
+)
+def device_psa(device_id: str, ctx: Ctx = require(P.RMM_VIEW)):
+    try:
+        external_id = str(uuid.UUID(device_id))
+    except ValueError:
+        raise HTTPException(404, "Not found") from None
+    db = ctx.db
+    asset = db.scalar(
+        select(Asset)
+        .where(Asset.source == "rmm", Asset.external_id == external_id)
+        .order_by(Asset.id)
+        .limit(1)
+    )
+    if asset is None:
+        return {"organization": None, "asset": None, "open_tickets": []}
+    tickets = db.scalars(
+        select(Ticket)
+        .where(Ticket.asset_id == asset.id, Ticket.status.notin_(("resolved", "closed")))
+        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        .limit(20)
+    ).all()
+    return {
+        "organization": {"id": asset.organization.id, "name": asset.organization.name},
+        "asset": {"id": asset.id, "name": asset.name},
+        "open_tickets": [{"id": t.id, "subject": t.subject, "status": t.status} for t in tickets],
+    }
+
+
 def _find_permission(request: Request, method: str, path: str) -> str:
     raw = request.scope.get("raw_path") or b""
     if b"%" in raw:  # encoded dots, slashes or anything else: never decoded, never forwarded
@@ -104,10 +210,12 @@ async def _read_body(request: Request, method: str) -> bytes | None:
         body += chunk
         if len(body) > MAX_BODY:
             raise HTTPException(413, "Body too large")
+    if not body:  # body-less actions (approve, reject, revoke): no content-type to check
+        return None
     ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    if (ctype or body) and ctype != "application/json":
+    if ctype != "application/json":
         raise HTTPException(415, "The RMM proxy accepts application/json only")
-    return bytes(body) or None
+    return bytes(body)
 
 
 def _forward(ctx: Ctx, request: Request, method: str, path: str, permission: str, body):
@@ -201,21 +309,25 @@ _RESPONSES = {
 }
 
 
-@router.get("/{path:path}", summary="Proxy a read to the RMM as you", responses=_RESPONSES)
+@router.get("/proxy/{path:path}", summary="Proxy a read to the RMM as you", responses=_RESPONSES)
 async def proxy_get(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
-@router.post("/{path:path}", summary="Proxy an action to the RMM as you", responses=_RESPONSES)
+@router.post(
+    "/proxy/{path:path}", summary="Proxy an action to the RMM as you", responses=_RESPONSES
+)
 async def proxy_post(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
-@router.put("/{path:path}", summary="Proxy an update to the RMM as you", responses=_RESPONSES)
+@router.put("/proxy/{path:path}", summary="Proxy an update to the RMM as you", responses=_RESPONSES)
 async def proxy_put(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)
 
 
-@router.delete("/{path:path}", summary="Proxy a delete to the RMM as you", responses=_RESPONSES)
+@router.delete(
+    "/proxy/{path:path}", summary="Proxy a delete to the RMM as you", responses=_RESPONSES
+)
 async def proxy_delete(request: Request, path: str, ctx: Ctx = require(P.RMM_VIEW)):
     return await _proxy(request, path, ctx)

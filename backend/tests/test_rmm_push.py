@@ -32,6 +32,7 @@ class FakeRmm:
         self.fail: Exception | None = None
         self.offboard_error: Exception | None = None
         self.ids: dict[int, str] = {}
+        self.site_ids: dict[int, str] = {}
 
     def put_client(self, psa_company_id, name, status="active"):
         if self.fail:
@@ -43,7 +44,7 @@ class FakeRmm:
         if self.fail:
             raise self.fail
         self.calls.append(("put_site", psa_company_id, psa_site_id, name))
-        return {}
+        return {"id": self.site_ids.setdefault(psa_site_id, str(uuid.uuid4()))}
 
     def offboard_client(self, psa_company_id):
         if self.offboard_error:
@@ -148,6 +149,31 @@ def test_a_2xx_without_a_client_id_counts_as_a_failed_attempt(admin, owner, rmm,
     assert row[2:4] == ("pending", 1) and "no valid client id" in row[4]
     assert deliver(now) == 0  # backed off, not retried every tick
     assert jobs(owner)[0][3] == 1
+
+
+def test_site_job_stores_and_updates_the_rmm_site_id(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    site = admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "HQ"}).json()
+    assert deliver() == 2
+    stored = owner.execute(text("SELECT rmm_site_id FROM sites")).scalar()
+    assert str(stored) == rmm.site_ids[site["id"]]
+    rmm.site_ids[site["id"]] = str(uuid.uuid4())  # the RMM's id changed
+    admin.patch(f"/api/v1/sites/{site['id']}", json={"name": "Head Office"})
+    owner.execute(text("UPDATE rmm_push_jobs SET next_attempt_at = now()"))
+    deliver()
+    stored = owner.execute(text("SELECT rmm_site_id FROM sites")).scalar()
+    assert str(stored) == rmm.site_ids[site["id"]]
+
+
+def test_a_2xx_without_a_site_id_counts_as_a_failed_attempt(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "HQ"})
+    rmm.put_site = lambda *a, **k: {}
+    now = datetime.now(UTC) + timedelta(seconds=1)
+    assert deliver(now) == 1  # the client job settles; the site job does not
+    row = [j for j in jobs(owner) if j[0] == "site"][0]
+    assert row[2:4] == ("pending", 1) and "no valid site id" in row[4]
+    assert owner.execute(text("SELECT rmm_site_id FROM sites")).scalar() is None
 
 
 def test_status_counts_pending(admin, rmm, make_org):

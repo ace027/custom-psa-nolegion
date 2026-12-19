@@ -93,6 +93,7 @@ class Site(TimestampMixin, Base):
     postal_code: Mapped[str | None] = mapped_column(String(20))
     notes: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rmm_site_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), unique=True)
 
 
 class Contact(TimestampMixin, Base):

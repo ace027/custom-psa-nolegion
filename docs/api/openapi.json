@@ -2998,6 +2998,83 @@
         "title": "ContactPatch",
         "type": "object"
       },
+      "ContextClientOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "rmm_client_id": {
+            "title": "Rmm Client Id",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSiteOut"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organization_id",
+          "name",
+          "rmm_client_id",
+          "sites"
+        ],
+        "title": "ContextClientOut",
+        "type": "object"
+      },
+      "ContextOut": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ContextClientOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients"
+        ],
+        "title": "ContextOut",
+        "type": "object"
+      },
+      "ContextSiteOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rmm_site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Site Id"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "rmm_site_id"
+        ],
+        "title": "ContextSiteOut",
+        "type": "object"
+      },
       "CostRateIn": {
         "properties": {
           "cost_rate_cents": {
@@ -3931,6 +4008,44 @@
           "differs"
         ],
         "title": "DeviceCountOut",
+        "type": "object"
+      },
+      "DevicePsaOut": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_tickets": {
+            "items": {
+              "$ref": "#/components/schemas/OpenTicketOut"
+            },
+            "title": "Open Tickets",
+            "type": "array"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "organization",
+          "asset",
+          "open_tickets"
+        ],
+        "title": "DevicePsaOut",
         "type": "object"
       },
       "EmailStatementIn": {
@@ -8140,6 +8255,29 @@
           "message"
         ],
         "title": "OnboardingStepOut",
+        "type": "object"
+      },
+      "OpenTicketOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "status"
+        ],
+        "title": "OpenTicketOut",
         "type": "object"
       },
       "OpportunityIn": {
@@ -13664,6 +13802,24 @@
           "months"
         ],
         "title": "RecurringOut",
+        "type": "object"
+      },
+      "RefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RefOut",
         "type": "object"
       },
       "RefundIn": {
@@ -41735,6 +41891,72 @@
         "summary": "Warranty report as CSV",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/rmm/context": {
+      "get": {
+        "operationId": "context_api_v1_rmm_context_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "RMM-linked clients and their sites",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/devices/{device_id}/psa": {
+      "get": {
+        "operationId": "rmm_device_links",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePsaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "device_id is not a UUID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "PSA organization, asset and open tickets for an RMM device",
+        "tags": [
+          "rmm"
         ]
       }
     },
