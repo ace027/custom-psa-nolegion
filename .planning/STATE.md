@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 29 of 32 (executed, pending review)
-- **Status**: Phase 29 under review — cycle 1/3, 0 blocker(s) remaining
-- **Last Activity**: Phase 29 review cycle 1 (2026-12-19)
+- **Phase**: 29 of 32 (complete)
+- **Status**: Phase 29 complete — review passed (2 cycle(s))
+- **Last Activity**: Phase 29 review (2026-12-19)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 29: RMM tab: devices and enrollment
+Run `/triad:plan 30` to plan Phase 30: Actions, bulk actions, scans and action runs
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
