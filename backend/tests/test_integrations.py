@@ -252,6 +252,45 @@ def test_rekey_job_reencrypts_every_stored_credential(admin, owner, monkeypatch)
         get_settings.cache_clear()
 
 
+def test_rekey_skips_an_undecryptable_token_row_and_keeps_the_rest(
+    admin, owner, make_user, monkeypatch, capsys
+):
+    from cryptography.fernet import Fernet
+
+    from app import rekey
+    from app.config import get_settings
+
+    i = connect(admin)
+    good_uid = admin.user["id"]
+    bad_uid = make_user("tech")["id"]
+    good = crypto.encrypt_credentials({"refresh_token": "rt-1", "access_token": "at-1"})
+    bad = Fernet(Fernet.generate_key()).encrypt(b"{}").decode()  # an unrelated key
+    for uid, enc in ((good_uid, good), (bad_uid, bad)):
+        owner.execute(
+            text(
+                "INSERT INTO user_rmm_tokens (user_id, integration_id, token_enc) "
+                "VALUES (:u, :i, :t)"
+            ),
+            {"u": uid, "i": i["id"], "t": enc},
+        )
+    old = get_settings().credentials_key
+    new = Fernet.generate_key().decode()
+    monkeypatch.setenv("CREDENTIALS_KEY", f"{new},{old}")
+    get_settings.cache_clear()
+    try:
+        assert rekey.main() == 0
+        assert "skipped 1" in capsys.readouterr().out
+        rows = dict(owner.execute(text("SELECT user_id, token_enc FROM user_rmm_tokens")).all())
+        assert rows[bad_uid] == bad
+        assert rows[good_uid] != good
+        monkeypatch.setenv("CREDENTIALS_KEY", new)
+        get_settings.cache_clear()
+        assert crypto.decrypt_credentials(rows[good_uid])["refresh_token"] == "rt-1"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
 RMM = {
     "kind": "rmm",
     "name": "Custom RMM",
