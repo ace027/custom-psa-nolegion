@@ -21,7 +21,7 @@
 - [x] Phase 17: Agreement billing and profitability
 - [x] Phase 18: Accounting mail and readable audit log
 - [x] Phase 19: Azure deployment and onboarding wizard
-- [ ] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
+- [x] Phase 25: Generalize integrations and connect the custom RMM (3 plans)
 - [ ] Phase 26: Client, site, technician-scope and device sync (3 plans)
 - [ ] Phase 27: Signed webhook receiver and RMM alerts to tickets (2 plans)
 - [ ] Phase 28: Technician sign-in to the RMM and backend proxy (3 plans)
@@ -452,7 +452,7 @@
 | 22 | 8 | 8 | Complete (Archived) |
 | 23 | 11 | 11 | Complete (Archived) |
 | 24 | 7 | 7 | Complete (Archived) |
-| 25 | 3 | 3 | Executed |
+| 25 | 3 | 3 | Complete |
 | 26 | 3 | 0 | Not started |
 | 27 | 2 | 0 | Not started |
 | 28 | 3 | 0 | Not started |

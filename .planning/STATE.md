@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 25 of 32 (executed, pending review)
-- **Status**: Phase 25 under review — cycle 2/3, 0 blocker(s) remaining
-- **Last Activity**: Phase 25 review cycle 2 (2026-12-19)
+- **Phase**: 25 of 32 (complete)
+- **Status**: Phase 25 complete — review passed (3 cycle(s))
+- **Last Activity**: Phase 25 review (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 25: Generalize integrations and connect the custom RMM
+Run `/triad:plan 26` to plan Phase 26: Client, site, technician-scope and device sync
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
