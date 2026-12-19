@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 28 of 32 (planned)
-- **Status**: Phase 28 planned -- 3 plans across 3 waves
-- **Last Activity**: Phase 28 planning (2026-12-19)
+- **Phase**: 28 of 32 (executing)
+- **Status**: Phase 28 executing — Plan 28-01 failed
+- **Last Activity**: Plan 28-01 execution (2026-12-19)
 
 ## Progress
 ```
@@ -175,3 +175,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
 - Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — PARTIAL: Webhook event handling, the get_device fetch, the worker re-check, alert settings for rmm and the Custom RMM UI are done. One existing test in a file I may not edit now fails, and the Poll now button 
 - Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — Complete
+
+## Phase 28 Results
+(build started 2026-12-19)
+- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — PARTIAL: All 3 tasks are implemented and 71 tests pass. The ruff check still fails, but only on one line in backend/app/rmm_webhooks.py, a file I did not touch and may not edit. It is the only failure.
