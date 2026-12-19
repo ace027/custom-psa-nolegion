@@ -204,6 +204,7 @@ Managed by the memory manager. Learnings recorded with /triad:learn are kept bel
 | D-196 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | manual-edit | Phase 31, post-build manual edit to frontend/src/rmm/ShellDialog.test.tsx | Agent output for frontend/src/rmm/ShellDialog.test.tsx (see plan 31-03 SUMMARY.md) | User edited frontend/src/rmm/ShellDialog.test.tsx — +13/-0 lines: +  it("does not open a shell that resolves after Cancel", as / +    let release!: (s: typeof SIGNED) => void; / +    sign.mockReturnValue(new Promise((r) => { release = r; / ... | corrective | engineering-frontend-developer | manual-edit, tsx, engineering |
 | D-197 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | manual-edit | Phase 31, post-build manual edit to frontend/src/rmm/ShellDialog.tsx | Agent output for frontend/src/rmm/ShellDialog.tsx (see plan 31-03 SUMMARY.md) | User edited frontend/src/rmm/ShellDialog.tsx — +13/-8 lines: -const expired = (grant: ShellGrantResponse) => Date.now() / / +const expired = (grant: ShellGrantResponse): boolean => Dat / +  // Set once the user dismisses the dialog: a key prompt t / ... | corrective | engineering-frontend-developer | manual-edit, tsx, engineering |
 | D-198 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | review-verdict | Phase 32 review | PASS | accepted | positive | system | review |
+| D-199 | 2026-12-19 | claude/awesome-maxwell-n2mtoa | review-verdict | Phase 31 review | PASS | accepted | positive | system | review |
 
 ## PRF-001: Owner does no manual testing until the final Phase 15: Verify
 - **Date**: 2026-10-15
