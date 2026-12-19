@@ -63,9 +63,9 @@
 ## Escalations
 | # | Severity | Type | Decision | Status | Resolution |
 |---|----------|------|----------|--------|------------|
-| 1 | warning | out-of-scope file | Allow edits to backend/tests/test_integrations.py (drop the alerts_enabled-on-rmm case from test_rmm_validation_rejects_bad_input, line about 275) and to frontend/src/pages/RmmAlertsCard.tsx (hide "Check now" for kind rmm) | pending | INVALID: type "out-of-scope file" is not one of architecture, dependency, scope, schema, api, deletion, infrastructure, quality |
-| 2 | info | schema | Escalation #1 stays open. Granting DELETE on rmm_webhook_events to psa_app is still needed for the 7-day prune. | pending |  |
-| 3 | blocker | api | Resolve: $ service postgresql start >/dev/null 2>&1; cd backend && .venv/bin/python -m pytest -q tests/test_rmm_webhook_alerts.py tests/test_rmm_webhooks.py tests/test_rmm_alerts_api.py tests/test_custom_rmm_a | pending |  |
+| 1 | warning | out-of-scope file | Allow edits to backend/tests/test_integrations.py (drop the alerts_enabled-on-rmm case from test_rmm_validation_rejects_bad_input, line about 275) and to frontend/src/pages/RmmAlertsCard.tsx (hide "Check now" for kind rmm) | approved | Auto run default: approved. Alert settings are now allowed for rmm by design, so drop that case from test_integrations.py. Hide Check now for kind rmm in RmmAlertsCard.tsx. Both files were added to files_modified. |
+| 2 | info | schema | Escalation #1 stays open. Granting DELETE on rmm_webhook_events to psa_app is still needed for the 7-day prune. | approved | Approved after main-model review: add DELETE to the app-role grant on rmm_webhook_events in migration 0047 (unmerged, staff-internal, no RLS), needed for the 7-day prune. 0047 was added to files_modified. |
+| 3 | blocker | api | Resolve: $ service postgresql start >/dev/null 2>&1; cd backend && .venv/bin/python -m pytest -q tests/test_rmm_webhook_alerts.py tests/test_rmm_webhooks.py tests/test_rmm_alerts_api.py tests/test_custom_rmm_a | approved | Auto run default: approved. Resolved by #1 and #2; resume the build. |
 
 - #1 context: Both files are outside files_modified. The test now fails by design, because alert settings are allowed for rmm. The button would return 409 for rmm.
 - #2 context: The prune code is in place and degrades to a logged error without the grant.
