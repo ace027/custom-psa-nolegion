@@ -16,11 +16,14 @@ const LIMIT = 100;
 const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged" };
 const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger" };
 
-/** Status chip text: an offline device shows Offline whatever its review status. */
-export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since">) => ({
-  label: d.offline_since ? "Offline" : (STATUS_LABEL[d.status] ?? d.status),
-  tone: d.offline_since ? ("neutral" as Tone) : (STATUS_TONE[d.status] ?? "neutral"),
-});
+/** Status chip text: an active device that is offline shows Offline; other statuses keep theirs (the list adds an Offline chip). */
+export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since">) => {
+  const offline = !!d.offline_since && d.status === "active";
+  return {
+    label: offline ? "Offline" : (STATUS_LABEL[d.status] ?? d.status),
+    tone: offline ? ("neutral" as Tone) : (STATUS_TONE[d.status] ?? "neutral"),
+  };
+};
 
 export default function RmmDevices() {
   const [f, set, reset] = useUrlState({ client: "", site: "", status: "" });
@@ -47,7 +50,15 @@ export default function RmmDevices() {
     { key: "client", header: "Client", cell: (d) => clientNames.get(d.client_id) ?? "Unlinked" },
     { key: "site", header: "Site", cell: (d) => siteNames.get(d.site_id) ?? "Unlinked" },
     { key: "os", header: "OS", cell: (d) => [d.os_family, d.os_version].filter(Boolean).join(" ") },
-    { key: "status", header: "Status", cell: (d) => { const s = deviceStatus(d); return <StatusBadge tone={s.tone}>{s.label}</StatusBadge>; } },
+    { key: "status", header: "Status", cell: (d) => {
+      const s = deviceStatus(d);
+      return (
+        <span className="inline-flex flex-wrap gap-1">
+          <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+          {d.offline_since && d.status !== "active" && <StatusBadge tone="neutral">Offline</StatusBadge>}
+        </span>
+      );
+    } },
     { key: "updated", header: "Last change", cell: (d) => fmt(d.updated_at) },
   ];
 
@@ -94,7 +105,11 @@ export default function RmmDevices() {
             empty={
               q.error ? "Devices could not be loaded." : (
                 <EmptyState
-                  message={f.client || f.site || f.status ? "No devices match these filters." : "No devices yet."}
+                  message={
+                    f.status === "offline" && q.hasNextPage
+                      ? "No offline devices in the loaded pages. Load more to keep looking."
+                      : f.client || f.site || f.status ? "No devices match these filters." : "No devices yet."
+                  }
                   action={!f.client && !f.site && !f.status && <Link className="text-sm text-blue-700 hover:underline" to="/admin/integrations">Link clients to the RMM in Integrations</Link>}
                 />
               )

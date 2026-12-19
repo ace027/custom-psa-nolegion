@@ -11,7 +11,7 @@ import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import Sparkline from "../../rmm/Sparkline";
 import type { RmmAuditItem, RmmDeviceDetail, RmmEvent, RmmMetrics, RmmPage } from "../../rmm/types";
-import { Button, Card, ErrorMsg, fmt } from "../../ui";
+import { Button, Card, ErrorMsg, fmt, fmtBytes } from "../../ui";
 import { deviceStatus } from "./RmmDevices";
 
 // Metric names the agent reports (custom-rmm rmm-proto telemetry.rs). disk.free_bytes:<mount> and
@@ -21,18 +21,6 @@ const METRICS: { name: string; label: string; format: (n: number) => string }[] 
   { name: "cpu.usage_pct", label: "CPU usage", format: pct },
   { name: "mem.used_bytes", label: "Memory used", format: (n) => fmtBytes(n) },
 ];
-
-export function fmtBytes(n: number | null | undefined): string {
-  if (n == null) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let v = n;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
 
 const brief = (v: unknown) => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 
@@ -218,7 +206,7 @@ export default function RmmDevice() {
 
       <Card title="Audit">
         {audit.isLoading ? <Skeleton /> : audit.error ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : auditRows.length === 0 ? (
-          <EmptyState message="No audit entries for this device." />
+          <EmptyState message={audit.hasNextPage ? "No matching entries in the loaded pages. Load more audit entries to keep looking." : "No audit entries for this device."} />
         ) : (
           <ul className="divide-y divide-slate-100 text-sm">
             {auditRows.map((a) => (

@@ -62,6 +62,9 @@ function NewTokenDialog({ clients, defaultClient, defaultSite, onClose }: { clie
     ref.current?.querySelector<HTMLElement>("select, input")?.focus();
     return () => back?.focus?.();
   }, []);
+  const token = create.data?.token;
+  // The form (and its focused submit button) unmounts when the token appears; keep focus inside the dialog.
+  useEffect(() => { if (token) ref.current?.focus(); }, [token]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -85,7 +88,6 @@ function NewTokenDialog({ clients, defaultClient, defaultSite, onClose }: { clie
     setSubmitted(true);
     if (!Object.values(errors).some(Boolean)) create.mutate();
   };
-  const token = create.data?.token;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 sm:grid sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -93,6 +95,7 @@ function NewTokenDialog({ clients, defaultClient, defaultSite, onClose }: { clie
         ref={ref}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={titleId}
         onKeyDown={onKeyDown}
         className="h-full w-full overflow-y-auto bg-surface p-5 sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-xl sm:border sm:border-slate-200 sm:shadow-card"
@@ -183,13 +186,13 @@ export default function RmmEnrollment() {
   const columns: Column<EnrollmentToken>[] = [
     { key: "client", header: "Client", cell: (t) => clientNames.get(t.client_id) ?? "Unlinked" },
     { key: "site", header: "Site", cell: (t) => siteNames.get(t.site_id) ?? "Unlinked" },
-    { key: "state", header: "State", cell: (t) => <StatusBadge tone={STATE_TONE[t.state] ?? "neutral"}>{(t.revoked ? "revoked" : t.state).replace("_", " ")}</StatusBadge> },
+    { key: "state", header: "State", cell: (t) => { const s = t.revoked ? "revoked" : t.state; return <StatusBadge tone={STATE_TONE[s] ?? "neutral"}>{(s[0].toUpperCase() + s.slice(1)).replace("_", " ")}</StatusBadge>; } },
     { key: "uses", header: "Uses", numeric: true, cell: (t) => `${t.uses} / ${t.max_uses}` },
     { key: "expires", header: "Expires", cell: (t) => fmt(t.expires_at) },
     { key: "by", header: "Created by", cell: (t) => t.created_by ?? "—" },
     ...(canAct
       ? [{ key: "actions", header: "Actions", cell: (t: EnrollmentToken) => (
-          <Button type="button" variant="danger" disabled={t.revoked || revoke.isPending} onClick={() => setConfirm(t)}>Revoke</Button>
+          <Button type="button" variant="danger" aria-label={`Revoke token for ${siteNames.get(t.site_id) ?? "site"}`} disabled={t.revoked || revoke.isPending} onClick={() => setConfirm(t)}>Revoke</Button>
         ) }]
       : []),
   ];

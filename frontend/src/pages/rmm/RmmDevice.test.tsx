@@ -59,7 +59,7 @@ describe("RmmDevice", () => {
     expect(await screen.findByText("Version 1.2.3, online")).toBeTruthy();
     expect(await screen.findByText("Acme", { selector: "dd" })).toBeTruthy();
     expect(screen.getByText("EPYC")).toBeTruthy();
-    expect(screen.getByText("16.0 GB")).toBeTruthy();
+    expect(screen.getByText("16 GB")).toBeTruthy();
     expect(await screen.findByRole("img", { name: "CPU usage, last 24 hours" })).toBeTruthy();
     expect(screen.getByText("No data in the last 24 hours")).toBeTruthy();
     expect(await screen.findByText("status_changed")).toBeTruthy();

@@ -1,16 +1,10 @@
 import { DragEvent, useId, useRef, useState } from "react";
-import { Button } from "../ui";
+import { Button, fmtBytes } from "../ui";
 
 // A button plus a drop zone for one file. Wrong type or size is refused with a message and the
 // current value is kept. On touch devices the label offers the camera: the phone's own picker shows
 // "take photo" for image accept types, so the capture attribute is not set (it would hide the file
 // choice on Android).
-
-function fmtBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} MB`;
-}
 
 // Same rules as the <input accept> attribute: ".pdf", "image/*" or "application/pdf".
 function accepts(file: File, accept: string): boolean {

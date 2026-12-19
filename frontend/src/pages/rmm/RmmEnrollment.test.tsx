@@ -91,7 +91,7 @@ describe("RmmEnrollment", () => {
 
   it("revokes after confirmation", async () => {
     const calls = setup(["rmm:view", "rmm:act"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Revoke token for/ }));
     expect(calls.some((c) => c.path.endsWith("/revoke"))).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Revoke token" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/rmm/proxy/enrollment-tokens/t1/revoke" && c.method === "POST" && c.body === null)).toBe(true));
@@ -101,7 +101,7 @@ describe("RmmEnrollment", () => {
     setup(["rmm:view"]);
     expect(await screen.findByText("ann")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New token" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Revoke token for/ })).toBeNull();
   });
 
   it("shows the RMM refusal on a 403", async () => {

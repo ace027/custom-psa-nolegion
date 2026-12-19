@@ -95,12 +95,7 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
         if org.rmm_client_id is None:
             job.next_attempt_at = now + timedelta(seconds=WAIT_SECONDS)
             return False
-        try:
-            resp = adapter.put_site(org.id, site.id, site.name)
-        except RmmHttpError as exc:
-            if exc.status == 422 and org.archived_at is not None:
-                return True
-            raise
+        resp = adapter.put_site(org.id, site.id, site.name)
         rmm_id = _rmm_id(resp, "site")
         if site.rmm_site_id != rmm_id:
             site.rmm_site_id = rmm_id
