@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 25 of 32 (not started)
-- **Status**: Milestones 6-7 (RMM integration) added 2026-12-18
-- **Last Activity**: Roadmap extended from the RMM tab design exploration (2026-12-18)
+- **Phase**: 25 of 32 (planned)
+- **Status**: Phase 25 planned -- 3 plans across 2 waves
+- **Last Activity**: Phase 25 planning (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-RMM repo phase 0 first (custom-rmm), then `/triad:plan 25 --repo psa`
+Run `/triad:build` to execute Phase 25: Generalize integrations and connect the custom RMM
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -47,6 +47,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 12 issue: #17
 - Phase 13 issue: #18
 - Phase 14 issue: #19
+- Phase 25 issue: #25
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/

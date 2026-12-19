@@ -452,7 +452,7 @@
 | 22 | 8 | 8 | Complete (Archived) |
 | 23 | 11 | 11 | Complete (Archived) |
 | 24 | 7 | 7 | Complete (Archived) |
-| 25 | 3 | 0 | Not started |
+| 25 | 3 | 0 | Planned |
 | 26 | 3 | 0 | Not started |
 | 27 | 2 | 0 | Not started |
 | 28 | 3 | 0 | Not started |
