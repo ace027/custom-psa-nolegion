@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 30 of 32 (executed, pending review)
-- **Status**: Phase 30 review escalated — 1 unresolved finding(s) (0 blocker/critical) after 3 cycles
+- **Phase**: 30 of 32 (complete)
+- **Status**: Phase 30 complete — review passed after owner accepted F-009 as a false positive (3 cycle(s))
 - **Last Activity**: Phase 30 review (2026-12-19)
 
 ## Progress
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Fix the unresolved findings in 30-REVIEW.md, accept the phase as is, or re-plan; then run `/triad:review --phase 30`
+/triad:plan 31 — phase 30 is complete
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/

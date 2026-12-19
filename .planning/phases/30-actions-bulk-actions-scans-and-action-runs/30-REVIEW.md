@@ -1,6 +1,6 @@
 # Phase 30: Actions, bulk actions, scans and action runs — Review Summary
 
-## Result: ESCALATED
+## Result: PASSED (owner accepted F-009 as a false positive on 2026-12-19)
 
 **Cycles Used**: 3
 **Reviewers**: testing-qa-verification-specialist, design-ui-designer, engineering-senior-developer, design-ux-researcher
@@ -24,7 +24,7 @@
 | F-006 | major | `frontend/src/pages/TicketRmmRunsCard.tsx (also TicketRmmRunsCard.test.tsx:85):29-35` | The card treats a 409 from `GET /tickets/{id}/rmm-runs` as "This ticket has no RMM device" and hides the Run action button. `list_ticket_runs` (routers/rmm.py:429-438) never returns 409 for a missing device. It returns `[]`. The only 409s it can return are `rmm_not_configured` and `rmm_consent_required`. The no-device branch can therefore never fire for its stated reason. A consent or not-configured 409 shows the wrong "no device" text and removes the button. A ticket whose asset has no source for the enabled RMM integration still shows "Run action" and only fails on submit with "This ticket has no RMM device". The test at line 85 mocks a 409 the backend does not produce. | evaluator:integration | 85% | fixed |
 | F-007 | minor | `frontend/src/api.ts:1777` | `TicketRmmRun.started_by` is typed `string / null`. The backend `TicketRmmRunOut.started_by` (routers/rmm.py:376) is a non-null `int`. TicketRmmRunsCard.tsx:47 renders it directly, so the card shows "Started by 5" and never a name. | evaluator:integration | 90% | deferred |
 | F-008 | minor | `frontend/src/api.ts (also /home/user/custom-psa-nolegion/frontend/src/pages/TicketRmmRunsCard.tsx):1777` | `TicketRmmRun.started_by` is typed `string / null`, but the backend `TicketRmmRunOut.started_by` is an `int` user id. The card prints "Started by 5", a raw numeric id, with no name lookup. The `?? "unknown"` branch can never run. | evaluator:business-logic | 80% | deferred |
-| F-009 | major | `frontend/src/pages/TicketRmmRunsCard.tsx:30-33` | F-009 is not fixed. The card still can't tell whether the ticket has an RMM device. No field in `api.ts` or the `Ticket` type carries that, and the card doesn't use one. A ticket with no device gets `[]` from the runs query. The card then says "No RMM actions have been run from this ticket" and shows an enabled "Run action" button. The technician opens the dialog, picks an action and fills in its params. Only on submit does the backend reply 409 "This ticket has no RMM device" (`rmm_runs.py:109`). `ActionDialog.test.tsx:114` tests that 409 display, which confirms it is still the only signal the user gets. | design-ui-designer, design-ux-researcher, evaluator:ui-ux | 80% | open |
+| F-009 | major | `frontend/src/pages/TicketRmmRunsCard.tsx:30-33` | F-009 is not fixed. The card still can't tell whether the ticket has an RMM device. No field in `api.ts` or the `Ticket` type carries that, and the card doesn't use one. A ticket with no device gets `[]` from the runs query. The card then says "No RMM actions have been run from this ticket" and shows an enabled "Run action" button. The technician opens the dialog, picks an action and fills in its params. Only on submit does the backend reply 409 "This ticket has no RMM device" (`rmm_runs.py:109`). `ActionDialog.test.tsx:114` tests that 409 display, which confirms it is still the only signal the user gets. | design-ui-designer, design-ux-researcher, evaluator:ui-ux | 80% | accepted: false positive (owner 2026-12-19) |
 | F-010 | advisory | `none` | No defects found in the listed files. Both fixes from the last cycle are in place. | evaluator:code-quality | 80% | deferred |
 | F-011 | major | `frontend/src/rmm/ActionDialog.tsx:138-144` | When a bulk run succeeds, `result` is set and the form unmounts. The focused "Run on N devices" button is removed, so focus falls to `document.body`. Focus is not moved to the dialog or the Close button. | evaluator:ui-ux | 80% | fixed |
 | F-012 | minor | `frontend/src/rmm/ActionDialog.tsx:89` | The ticket-mode branch calls `api('/tickets/${id}/rmm-runs', {method: "POST", ...})` directly. api.ts:1783 already exports `startTicketRmmRun` for the same call, and nothing imports it. | engineering-senior-developer | 90% | deferred |
@@ -32,7 +32,7 @@
 ## Unresolved Findings
 | ID | Severity | Location | Issue | Reviewers | Confidence | Status |
 |----|----------|----------|-------|-----------|------------|--------|
-| F-009 | major | `frontend/src/pages/TicketRmmRunsCard.tsx:30-33` | F-009 is not fixed. The card still can't tell whether the ticket has an RMM device. No field in `api.ts` or the `Ticket` type carries that, and the card doesn't use one. A ticket with no device gets `[]` from the runs query. The card then says "No RMM actions have been run from this ticket" and shows an enabled "Run action" button. The technician opens the dialog, picks an action and fills in its params. Only on submit does the backend reply 409 "This ticket has no RMM device" (`rmm_runs.py:109`). `ActionDialog.test.tsx:114` tests that 409 display, which confirms it is still the only signal the user gets. | design-ui-designer, design-ux-researcher, evaluator:ui-ux | 80% | open |
+| F-009 | major | `frontend/src/pages/TicketRmmRunsCard.tsx:30-33` | F-009 is not fixed. The card still can't tell whether the ticket has an RMM device. No field in `api.ts` or the `Ticket` type carries that, and the card doesn't use one. A ticket with no device gets `[]` from the runs query. The card then says "No RMM actions have been run from this ticket" and shows an enabled "Run action" button. The technician opens the dialog, picks an action and fills in its params. Only on submit does the backend reply 409 "This ticket has no RMM device" (`rmm_runs.py:109`). `ActionDialog.test.tsx:114` tests that 409 display, which confirms it is still the only signal the user gets. | design-ui-designer, design-ux-researcher, evaluator:ui-ux | 80% | accepted: false positive (owner 2026-12-19) |
 
 ## Resolved Findings
 | ID | Severity | Location | Issue | Reviewers | Confidence | Status |
@@ -50,7 +50,7 @@
 | F-012 | minor | `frontend/src/rmm/ActionDialog.tsx:89` | The ticket-mode branch calls `api('/tickets/${id}/rmm-runs', {method: "POST", ...})` directly. api.ts:1783 already exports `startTicketRmmRun` for the same call, and nothing imports it. | engineering-senior-developer | 90% | deferred |
 
 ## Recommendation
-Fix the unresolved findings by hand, accept the phase as is, or investigate further.
+Owner decision 2026-12-19: F-009 is a false positive. TicketDetail.tsx:102 renders TicketRmmRunsCard only when the ticket's asset has source 'rmm', so a ticket without an RMM device never shows the card; a device without an agent gets the RMM's clear 409 message.
 
 ## Reviewer Verdicts
 - Cycle 1, testing-qa-verification-specialist: **NEEDS WORK**
