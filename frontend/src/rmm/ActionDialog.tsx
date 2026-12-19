@@ -42,6 +42,7 @@ function buildParams(item: CatalogItem, values: Values): Record<string, string |
   return out;
 }
 
+// Only a bulk execute can fail on an expired preview; elsewhere a 409/422 is a plain error to show.
 const isExpired = (e: unknown) => e instanceof ApiError && (e.status === 409 || e.status === 422) && !isRmmError(e);
 
 export default function ActionDialog({ onDone, onClose, ...target }: ActionTarget & { onDone: (result: ActionResult) => void; onClose: () => void }) {
@@ -211,12 +212,12 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
               </>
             )}
             <RmmErrorBanner error={err} />
-            {isExpired(run.error) && (
+            {target.mode === "bulk" && isExpired(run.error) && (
               <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 The preview expired or no longer matches. <button type="button" className="font-medium text-blue-700 underline" onClick={() => edit(() => undefined)}>Preview again</button>
               </p>
             )}
-            {err && !isRmmError(err) && !isExpired(run.error) && <ErrorMsg error={err} />}
+            {err && !isRmmError(err) && !(target.mode === "bulk" && isExpired(run.error)) && <ErrorMsg error={err} />}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {target.mode === "bulk" ? (

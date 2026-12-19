@@ -21,7 +21,7 @@ const PREVIEW = {
 };
 
 type Call = { path: string; method: string; body: unknown };
-function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202 }: { catalog?: unknown[]; preview?: unknown; executeStatus?: number } = {}) {
+function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202, ticketStatus = 201 }: { catalog?: unknown[]; preview?: unknown; executeStatus?: number; ticketStatus?: number } = {}) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -32,7 +32,7 @@ function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PRE
     if (path === "/rmm/proxy/bulk-actions/preview") return json(preview);
     if (path === "/rmm/proxy/bulk-actions") return executeStatus === 202 ? json({ bulk_id: "b1", count: 2, agent_ids: ["a1", "a2"] }, 202) : json({ detail: "token expired" }, executeStatus);
     if (path.endsWith("/actions")) return json({ cmd_id: "cmd-1" }, 202);
-    if (path === "/tickets/7/rmm-runs") return json({ id: 1, cmd_id: "cmd-2", status: "queued" }, 201);
+    if (path === "/tickets/7/rmm-runs") return ticketStatus === 201 ? json({ id: 1, cmd_id: "cmd-2", status: "queued" }, 201) : json({ detail: "This ticket has no RMM device" }, ticketStatus);
     return json({}, 404);
   }));
   const onDone = vi.fn();
@@ -109,6 +109,15 @@ describe("ActionDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run action" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(posts(calls)).toEqual([{ path: "/tickets/7/rmm-runs", method: "POST", body: { definition_content_id: "cid-clean", params: {} } }]);
+  });
+
+  it("ticket mode shows a 409 as an error, not as an expired preview", async () => {
+    const { onDone } = setup({ mode: "ticket", ticketId: 7 }, { ticketStatus: 409 });
+    await choose("Clear temp");
+    fireEvent.click(screen.getByRole("button", { name: "Run action" }));
+    expect(await screen.findByText(/This ticket has no RMM device/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Preview again" })).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("bulk mode cannot execute before preview, then sends the confirmation_token", async () => {

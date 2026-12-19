@@ -1,0 +1,1 @@
+{ "/tickets/42": [ {"wait": 800}, {"click": "text=Run action"}, {"wait": 500}, {"press": "Tab"}, {"press": "Tab"} ] }

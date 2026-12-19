@@ -1,7 +1,7 @@
 # Plan 30-03 Summary: Ticket RMM runs card and asset link
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 2
 **Agent**: engineering-frontend-developer
 **Completed**: 2026-12-19
@@ -21,7 +21,7 @@
 
 ## Completed Tasks
 - [x] Task 1: Ticket card (done)
-- [ ] Task 2: Asset link, tests and browser check (partial)
+- [x] Task 2: Asset link, tests and browser check (done)
 
 ## Files Modified
 (none)
@@ -42,7 +42,8 @@
 - A 409 on the list call shows "This ticket has no RMM device." and hides the button.
 
 ## Issues Encountered
-- The triad:ui-debug check (ticket card and dialog at 1280 and 390 px with the API mocked) was not run, so the SUMMARY has no browser result to record.
+- Orchestrator follow-up (owner-approved 2026-12-19): ActionDialog now shows the expired-preview message only in bulk mode, so a ticket-mode 409 (e.g. no RMM device) shows its own message; test added (54 tests pass).
+- ui: /tickets/42 with the RMM actions card and the ticket-mode dialog at 1280 and 390 => 0 fixed, 0 open from this change (404s are endpoints outside the mock; overlaps are the modal; the badge contrast flags are false positives); report in .triad/ui/30-03/report.json
 
 ## Escalations
 (none)
