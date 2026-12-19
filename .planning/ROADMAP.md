@@ -458,5 +458,5 @@
 | 28 | 3 | 3 | Shipped |
 | 29 | 3 | 3 | Shipped |
 | 30 | 3 | 3 | Shipped |
-| 31 | 3 | 3 | Complete |
+| 31 | 3 | 3 | Shipped |
 | 32 | 2 | 2 | Shipped |
