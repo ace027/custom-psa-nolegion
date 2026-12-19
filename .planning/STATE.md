@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 26 of 32 (complete)
-- **Status**: Phase 26 complete — review passed (2 cycle(s))
-- **Last Activity**: Phase 26 review (2026-12-19)
+- **Phase**: 27 of 32 (planned)
+- **Status**: Phase 27 planned -- 2 plans across 2 waves
+- **Last Activity**: Phase 27 planning (2026-12-19)
 
 ## Progress
 ```
@@ -29,7 +29,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 27` to plan Phase 27: Signed webhook receiver and RMM alerts to tickets
+Run `/triad:build` to execute Phase 27: Signed webhook receiver and RMM alerts to tickets
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -49,6 +49,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-blo
 - Phase 14 issue: #19
 - Phase 25 issue: #25
 - Phase 26 issue: #26
+- Phase 27 issue: #27
 
 ## Phase 2 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-scheduling-availability-appointments/

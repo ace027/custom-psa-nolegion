@@ -1,0 +1,30 @@
+# Phase 27: Signed webhook receiver and RMM alerts to tickets -- Context
+
+## Phase Goal
+RMM events reach the PSA through a public, signature-verified webhook endpoint, and RMM offline alerts open and clear [RMM] tickets like NinjaOne alerts do.
+
+## Requirements Covered
+- REQ-18: signed webhook receiver (Standard Webhooks HMAC-SHA256, timestamp window, replay protection by event id, encrypted secret with rotation overlap), then fetch details with the app token; alert events open and clear tickets via the existing source='rmm' path and rmm_alert.opened/cleared triggers
+
+## What Already Exists (from prior phases)
+- Phase 25: RmmClient in backend/app/integrations/custom_rmm.py (Entra app token, cached, refreshed on 401; extra CA), registry CREDENTIAL_FIELDS['rmm']=(tenant_id, client_id, client_secret), ALERT_POLL_KINDS=('ninjaone',) gating integration_services.py:68 and :236
+- Phase 26: rmm_push outbox, RmmHttpError(VendorError) with .status, devices synced into assets (source 'rmm', external_id = RMM device UUID), migration head 0046, tests use FakeRmm from tests/test_rmm_push.py
+- rmm_alerts.py: _apply_alert(ctx, integration, RemoteAlert, now, minimum, res) opens one ticket per condition_key (subject '[RMM] {asset}: {message}', events rmm_alert.opened), _clear(ctx, row, rule, now, res) clears per alert_clear_rule (events rmm_alert.cleared), settings(integration) merges DEFAULTS (alerts_enabled, alert_min_severity, alert_clear_rule, alert_poll_minutes)
+- worker.alert_jobs builds Ctx(db, user=None, scope=Scope.all()) after dbmod.set_org_scope(db, 'all')
+- RMM contract (ace027/custom-rmm): headers webhook-id, webhook-timestamp (unix seconds), webhook-signature = space-separated 'v1,<base64 HMAC-SHA256(secret, f"{id}.{ts}.{body}")>' entries (current then previous secret during 24 h rotation); secret is 'whsec_' + base64 key bytes; body {id, type, data:{id, url}}; event types device.created, device.updated, device.offline, action_run.queued, action_run.finished, enrollment_token.used, client.offboarded, ticket.requested. The offline sweep emits device.offline and ticket.requested (data.url = /api/v1/devices/{id}) when a device goes offline and emits nothing when it comes back. GET /api/v1/devices/{device_id} returns DeviceItem {id, client_id, site_id, hostname, os_family, os_version, status, updated_at, change_seq, offline_since (RFC 3339 or null)}. GET /api/v1/action-runs/{cmd_id} has no device_id.
+
+## Key Design Decisions
+- Receiver: POST /api/v1/rmm/webhooks/{integration_id}, public (no session or API key), in a new backend/app/routers/rmm_webhooks.py registered in main.py. Any failure to authenticate (unknown, disabled or non-rmm integration, no secret, missing headers, bad signature, timestamp outside +/-300 s) returns the same 401 {detail: 'invalid signature'} so integration ids cannot be probed. Body over 64 KiB returns 413 before verification.
+- Secret: credentials gain optional 'webhook_secret' and 'webhook_secret_previous' inside the existing Fernet-encrypted credentials; config['webhook_secret_previous_until'] (ISO) ends the overlap. Set or rotate only through POST /integrations/{id}/rmm-webhook-secret {secret} (INTEGRATION_MANAGE, audited without the value): a format check (whsec_ + base64 decoding to 24-64 bytes), the old current secret becomes previous for 24 h. The secret is never returned by any view; the view shows webhook_secret_set: bool and the receiver path.
+- Replay: new staff-internal table rmm_webhook_events (no RLS, like rmm_push_jobs) with UNIQUE (integration_id, event_id); the insert and the processing run in one transaction; a duplicate returns 200 {status: 'duplicate'} without processing. Rows older than 7 days are pruned by the worker (the 300 s window makes older ids unreplayable).
+- The receiver never fetches data.url as given. It parses the path, accepts only /api/v1/devices/{uuid}, and calls the RMM on the integration's own base URL with the app token (no SSRF, no token leak).
+- Alerts: ticket.requested with a device subject is the open signal (device.offline is acknowledged and ignored, so one offline makes one ticket). The PSA fetches the device; offline_since set -> RemoteAlert(external_id=event id, device_external_id=device id, condition_key='offline:{device id}', severity='MAJOR', message='Device offline since {offline_since}') through rmm_alerts._apply_alert, honouring alerts_enabled and alert_min_severity. Device already back online -> nothing.
+- Clear: the RMM sends no event on return, so a worker job re-checks open RmmAlert rows of rmm integrations every alert_poll_minutes (config['rmm_alerts_checked_at']): GET the device; offline_since null or 404 -> rmm_alerts._clear with the configured clear rule. A vendor error leaves the rows open and records last_error.
+- A fetch failure during the webhook returns 503 and rolls back the event row, so the RMM's own retries redeliver.
+- Scope cut (assumed, lean): ticket.requested for an action_run subject is acknowledged (200 ignored) because the RMM action-run detail has no device id; failed-action tickets move to Phase 30 (actions and action runs). Other event types are acknowledged and ignored.
+- Alert settings become allowed for kind 'rmm': registry gains ALERT_KINDS=('ninjaone','rmm') used by the alert-config checks; ALERT_POLL_KINDS stays ('ninjaone',) for polling. A 'Poll now' request for rmm stays a Conflict.
+- Light process: 2 plans; plan 27-01 (signature verification, a security boundary) runs on Opus per CLAUDE.md.
+
+## Plan Structure
+- **Plan 27-01 (Wave 1)**: Signed webhook receiver, replay table and secret rotation -- A public endpoint accepts only Standard Webhooks-signed RMM events within a 300 s window, records each event id once, and hands verified events to rmm_webhooks.handle_event; admins set and rotate the encrypted webhook secret.
+- **Plan 27-02 (Wave 2)**: RMM offline alerts to tickets, clear re-check and settings UI -- A verified ticket.requested event for a device opens one [RMM] ticket through rmm_alerts, a worker re-check clears it when the device is back, and admins set the webhook secret and alert settings for the custom RMM in the UI.
