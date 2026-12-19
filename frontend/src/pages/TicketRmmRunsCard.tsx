@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, Ticket, TicketRmmRun, listTicketRmmRuns } from "../api";
+import { Ticket, TicketRmmRun, listTicketRmmRuns } from "../api";
 import { can, useMe } from "../auth";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import { fmtDateTime } from "../format";
@@ -26,33 +26,26 @@ export default function TicketRmmRunsCard({ ticket: t }: { ticket: Ticket }) {
   });
   if (!can(me, "rmm:view")) return null;
   const items: TicketRmmRun[] = runs.data ?? [];
-  const noDevice = runs.error instanceof ApiError && runs.error.status === 409;
   return (
-    <Card title="RMM actions" actions={can(me, "rmm:act") && !noDevice ? <Button variant="secondary" onClick={() => setOpen(true)}>Run action</Button> : undefined}>
+    <Card title="RMM actions" actions={can(me, "rmm:act") ? <Button variant="secondary" onClick={() => setOpen(true)}>Run action</Button> : undefined}>
       <RmmErrorBanner error={runs.error} />
-      {noDevice ? (
-        <p className="text-sm text-slate-600">This ticket has no RMM device.</p>
-      ) : (
-        <>
-          {runs.error && !isRmmError(runs.error) && <ErrorMsg error={runs.error} />}
-          {runs.data && items.length === 0 && <p className="text-sm text-slate-500">No RMM actions have been run from this ticket.</p>}
-          <ul className="divide-y divide-slate-100">
-            {items.map((r) => (
-              <li key={r.id} className="space-y-0.5 py-2 text-sm">
-                <p className="flex flex-wrap items-center gap-2">
-                  <b className="font-medium">{r.title}</b>
-                  <StatusBadge tone={TONE[r.status] ?? "neutral"}>{label(r.status)}</StatusBadge>
-                </p>
-                <p className="text-slate-600">
-                  Started by {r.started_by ?? "unknown"} on {fmtDateTime(r.created_at)}
-                  {r.finished_at && <>, finished {fmtDateTime(r.finished_at)}</>}
-                </p>
-                {r.reason && <p className="break-words text-slate-600 [overflow-wrap:anywhere]">Reason: {r.reason}</p>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {runs.error && !isRmmError(runs.error) && <ErrorMsg error={runs.error} />}
+      {runs.data && items.length === 0 && <p className="text-sm text-slate-500">No RMM actions have been run from this ticket.</p>}
+      <ul className="divide-y divide-slate-100">
+        {items.map((r) => (
+          <li key={r.id} className="space-y-0.5 py-2 text-sm">
+            <p className="flex flex-wrap items-center gap-2">
+              <b className="font-medium">{r.title}</b>
+              <StatusBadge tone={TONE[r.status] ?? "neutral"}>{label(r.status)}</StatusBadge>
+            </p>
+            <p className="text-slate-600">
+              Started by {r.started_by ?? "unknown"} on {fmtDateTime(r.created_at)}
+              {r.finished_at && <>, finished {fmtDateTime(r.finished_at)}</>}
+            </p>
+            {r.reason && <p className="break-words text-slate-600 [overflow-wrap:anywhere]">Reason: {r.reason}</p>}
+          </li>
+        ))}
+      </ul>
       {open && (
         <ActionDialog
           mode="ticket"

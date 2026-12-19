@@ -12,7 +12,7 @@ const run = (id: number, status: string, over: object = {}) => ({
 });
 const CATALOG = [{ id: "i1", content_id: "cid-1", version: 1, title: "Clear temp", capability: "fs.cleanup", reversible: false, uploaded_at: "2026-01-01T00:00:00Z", params: [] }];
 
-function setup(runs: () => unknown[], perms = ["rmm:view", "rmm:act", "ticket:write"], listStatus = 200) {
+function setup(runs: () => unknown[], perms = ["rmm:view", "rmm:act", "ticket:write"]) {
   const calls: { path: string; method: string; body: string | null }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.split("?")[0].replace("/api/v1", "");
@@ -21,7 +21,7 @@ function setup(runs: () => unknown[], perms = ["rmm:view", "rmm:act", "ticket:wr
     calls.push({ path, method, body: (init?.body as string) ?? null });
     if (path === "/auth/me") return json({ id: 1, permissions: perms });
     if (path === "/tickets/7/rmm-runs" && method === "POST") return json(run(9, "queued"), 201);
-    if (path === "/tickets/7/rmm-runs") return listStatus === 200 ? json(runs()) : json({ detail: "This ticket has no RMM device" }, listStatus);
+    if (path === "/tickets/7/rmm-runs") return json(runs());
     if (path === "/rmm/proxy/catalog") return json(CATALOG);
     return Promise.resolve(new Response("{}", { status: 404 }));
   }));
@@ -82,9 +82,4 @@ describe("TicketRmmRunsCard", () => {
     expect(screen.queryByRole("button", { name: "Run action" })).toBeNull();
   });
 
-  it("shows the no-device message on 409", async () => {
-    setup(() => [], undefined, 409);
-    expect(await screen.findByText("This ticket has no RMM device.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Run action" })).toBeNull();
-  });
 });

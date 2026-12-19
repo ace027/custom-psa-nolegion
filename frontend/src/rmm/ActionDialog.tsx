@@ -67,9 +67,13 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
 
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("select, input")?.focus();
+    ref.current?.focus();
     return () => back?.focus?.();
   }, []);
+  // The form renders only once the catalog arrives, so move focus to its first control then.
+  useEffect(() => {
+    if (catalog.isSuccess) ref.current?.querySelector<HTMLElement>("select, input")?.focus();
+  }, [catalog.isSuccess]);
 
   const body = () => ({ definition_content_id: item!.content_id, params: buildParams(item!, values) });
   const bulkBody = () => ({ client_id: (target as { clientId: string }).clientId, device_ids: (target as { deviceIds: string[] }).deviceIds, ...body() });
@@ -141,7 +145,7 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
         ) : (
           <form className="space-y-3" noValidate onSubmit={submit}>
             {catalog.isLoading ? (
-              <p className="text-sm text-slate-500">Loading actions…</p>
+              <p role="status" className="text-sm text-slate-500">Loading actions…</p>
             ) : catalog.error ? (
               <>
                 <RmmErrorBanner error={catalog.error} />

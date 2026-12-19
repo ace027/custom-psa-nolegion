@@ -232,9 +232,11 @@ def finalize(db, row: TicketRmmRun, run: dict, now: datetime) -> bool:
     row.finished_at = finished
     ctx = Ctx(db=db, user=None, scope=Scope.all())
     ticket = db.get(Ticket, row.ticket_id)
-    minutes = max(1, math.ceil((finished - row.created_at).total_seconds() / 60))
-    on = finished.astimezone(ts.calendar(ctx).tz).date()
-    row.time_entry_id = _log_time(ctx, row, ticket, minutes, on)
+    # Rejected and expired runs never ran, so no time; time_entries caps at 1440.
+    minutes = min(1440, max(1, math.ceil((finished - row.created_at).total_seconds() / 60)))
+    if status not in ("rejected", "expired"):
+        on = finished.astimezone(ts.calendar(ctx).tz).date()
+        row.time_entry_id = _log_time(ctx, row, ticket, minutes, on)
     body = f"RMM action {row.title} {OUTCOME[status]}."
     if row.reason:
         body += f" Reason: {row.reason}"

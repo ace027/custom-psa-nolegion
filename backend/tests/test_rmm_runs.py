@@ -176,14 +176,45 @@ def test_finalize_logs_one_rounded_up_automation_entry_once(login, env, owner):
     )
 
 
-def test_rejected_run_logs_at_least_one_minute_with_the_reason(login, env, owner):
+def test_rejected_run_logs_no_time_and_keeps_the_reason(login, env, owner):
     created = datetime.fromisoformat(start(login("tech"), env.ticket).json()["created_at"])
     run = {"status": "rejected", "reason": "agent too old", "finished_at": created.isoformat()}
     assert finalize(run) is True
-    assert [(e.minutes_actual, e.billable) for e in entries(owner)] == [(1, False)]
-    assert "Reason: agent too old" in notes(owner)[-1]
+    assert entries(owner) == []
+    assert "Reason: agent too old" in notes(owner)[-1] and "Logged" not in notes(owner)[-1]
     reason = owner.execute(text("SELECT reason FROM ticket_rmm_runs")).scalar()
     assert reason == "agent too old"
+
+
+@pytest.mark.parametrize("status, logged", [("expired", False), ("failed", True)])
+def test_run_queued_for_days_finalizes_without_error(login, env, owner, status, logged):
+    start(login("tech"), env.ticket)
+    owner.execute(text("UPDATE ticket_rmm_runs SET created_at = now() - interval '3 days'"))
+    assert finalize({"status": status}) is True
+    row = owner.execute(text("SELECT status, time_entry_id FROM ticket_rmm_runs")).one()
+    assert row.status == status and (row.time_entry_id is not None) == logged
+    assert [e.minutes_actual for e in entries(owner)] == ([1440] if logged else [])
+
+
+@pytest.mark.parametrize("blocker", ["locked_week", "no_work_type"])
+def test_run_still_goes_final_when_no_time_can_be_logged(login, env, owner, blocker):
+    tech = login("tech")
+    created = datetime.fromisoformat(start(tech, env.ticket).json()["created_at"])
+    if blocker == "locked_week":
+        owner.execute(
+            text(
+                "INSERT INTO timesheets (user_id, week_start, status) VALUES (:u, :w, 'submitted')"
+            ),
+            {"u": tech.user["id"], "w": (created - timedelta(days=created.weekday())).date()},
+        )
+    else:
+        owner.execute(text("UPDATE work_types SET archived_at = now()"))
+    run = {"status": "succeeded", "finished_at": (created + timedelta(seconds=90)).isoformat()}
+    assert finalize(run) is True
+    row = owner.execute(text("SELECT status, time_entry_id FROM ticket_rmm_runs")).one()
+    assert (row.status, row.time_entry_id) == ("succeeded", None)
+    assert entries(owner) == []
+    assert "Logged" not in notes(owner)[-1]
 
 
 def test_get_refreshes_an_old_queued_row_that_finished(login, env, owner):
