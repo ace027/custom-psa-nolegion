@@ -38,6 +38,30 @@ Items for a future milestone. Planning reads this when a new milestone is define
 - The recording is fetched through the existing proxy route.
 - Download stays available.
 
+## FR-4: Live Windows management pages
+
+**Requested:** 2026-12-20 by the owner. RMM side: FR-3 in the RMM's `.planning/BACKLOG.md`.
+
+**Want:** Services, Processes and Registry tabs on the RMM device page, driven live through the RMM. Gated by `rmm:act` plus a hardware-key prompt like the shell; every change shows in the device history.
+
+## FR-5: Action builder
+
+**Requested:** 2026-12-20 by the owner. RMM side: FR-4.
+
+**Want:** build a catalog action in the PSA (script editor, parameters, platform, rollback), then submit it for signing and publishing, instead of uploading a pre-built file. This depends on the RMM's signing design.
+
+## FR-6: Patching pages
+
+**Requested:** 2026-12-20 by the owner. RMM side: FR-6.
+
+**Want:**
+- Patch status per device and per client, covering OS updates and winget apps.
+- Approve or defer updates, and set policies and maintenance windows per client or site.
+- A compliance report.
+- Tickets opened from patch failures.
+
+Shell as SYSTEM (RMM FR-5) only needs a shell-type choice in the Open shell dialog.
+
 ## Smaller items
 
 - **Revoked device shows Active (issue #41)** and **asset not retired on revoke (issue #42).** For the next coding session.
