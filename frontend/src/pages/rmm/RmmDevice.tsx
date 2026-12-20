@@ -153,9 +153,11 @@ export default function RmmDevice() {
   const [acting, setActing] = useState(false);
   const pollStart = useRef<number | null>(null);
   const runs = useInfiniteQuery({
-    queryKey: ["rmm", "runs", id],
+    queryKey: ["rmm", "runs", id, d?.client_id],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => rmmGet<RmmPage<RunItem>>("action-runs", { device_id: id, cursor: pageParam, limit: "20" }),
+    // The RMM requires client_id with device_id.
+    enabled: !!d?.client_id,
+    queryFn: ({ pageParam }) => rmmGet<RmmPage<RunItem>>("action-runs", { client_id: d!.client_id, device_id: id, cursor: pageParam, limit: "20" }),
     getNextPageParam: (l) => l.next_cursor ?? undefined,
     // Poll every 5 s while any run is queued, for at most 10 minutes from the first poll.
     refetchInterval: (query) => {
