@@ -64,6 +64,7 @@ See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/02-sch
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/03-dispatch-board/
 
 ## Quick Tasks
+- 2026-12-20: key registration reads the RMM's real begin response (flat user_id_b64url/user_name/user_display_name, numeric pub_key_cred_params, timeout_ms); the keys page shows the browser's error message
 - 2026-12-20: RMM connect requests the profile scope (Entra ID token then carries oid; was identity_mismatch); technician-clients push sends psa_company_ids as strings (RMM 422 on numbers)
 - 2026-12-20: All pages sections are collapsible drop-downs, collapsed by default
 - 2026-12-19: Shell socket URL must stay on the RMM origin (SEC LOW, Phase 31 security review)
