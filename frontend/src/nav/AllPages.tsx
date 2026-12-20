@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useRef } from "react";
+import { RefObject, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Me } from "../api";
 import { visibleSections } from "./navConfig";
@@ -18,6 +18,9 @@ export default function AllPages({
   onClose: () => void;
   returnFocus: RefObject<HTMLButtonElement | null>;
 }) {
+  const sections = visibleSections(me);
+  // Collapsed on every open; a lone section starts open so the panel is not empty.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => (sections.length === 1 ? { [sections[0].id]: true } : {}));
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     panel.current?.focus();
@@ -54,11 +57,23 @@ export default function AllPages({
         </button>
       </div>
       <p className="text-sm text-slate-500">Star a page to bookmark it on the rail (up to {MAX_BOOKMARKS}).</p>
-      <div className="mt-4 gap-6 sm:columns-2">
-        {visibleSections(me).map((s) => (
-          <section key={s.id} aria-labelledby={`all-pages-${s.id}`} className="mb-4 break-inside-avoid">
-            <h3 id={`all-pages-${s.id}`} className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{s.label}</h3>
-            <ul>
+      <div className="mt-4 space-y-1">
+        {sections.map((s) => (
+          <section key={s.id} aria-labelledby={`all-pages-${s.id}`}>
+            <h3 id={`all-pages-${s.id}`} className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <button
+                type="button"
+                aria-expanded={!!open[s.id]}
+                aria-controls={`all-pages-list-${s.id}`}
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-1.5 text-left uppercase hover:bg-slate-100"
+                onClick={() => setOpen((o) => ({ ...o, [s.id]: !o[s.id] }))}
+              >
+                <span className="flex-1">{s.label}</span>
+                <span aria-hidden className="font-normal text-slate-500">{s.items.length}</span>
+                <span aria-hidden className={`inline-block transition-transform ${open[s.id] ? "rotate-90" : ""}`}>▸</span>
+              </button>
+            </h3>
+            {open[s.id] && <ul id={`all-pages-list-${s.id}`}>
               {s.items.map((it) => {
                 const on = bookmarks.isBookmarked(it.id);
                 return (
@@ -78,7 +93,7 @@ export default function AllPages({
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
           </section>
         ))}
       </div>

@@ -1,17 +1,18 @@
 # Integration: psa → rmm
 
-Computed in code by `/triad:map --bridge rmm` on 2026-12-18. Calls: the HTTP requests psa makes; routes: what rmm serves (OpenAPI spec).
+Computed in code by `/triad:map --bridge rmm` on 2026-12-20. Calls: the HTTP requests psa makes; routes: what rmm serves (OpenAPI spec).
 
-**Summary:** 0 endpoint(s) matched, 4 missing on rmm, 0 with a method mismatch, 42 rmm endpoint(s) psa does not call. 5 call site(s), 42 route(s).
+**Summary:** 0 endpoint(s) matched, 5 missing on rmm, 0 with a method mismatch, 43 rmm endpoint(s) psa does not call. 8 call site(s), 43 route(s).
 
 ## Missing on rmm
 
 | Method | Path | Called from |
 |---|---|---|
+| POST | `/:param/oauth2/v2.0/token` | `backend/app/integrations/custom_rmm.py:73`, `backend/app/mail/graph.py:182`, `backend/app/rmm_tokens.py:109` |
 | GET | `/api/:param` | `backend/app/integrations/hudu.py:63`, `frontend/src/api.ts:13` |
 | POST | `/ws/oauth/token` | `backend/app/integrations/ninjaone.py:139` |
-| POST | `/:param/oauth2/v2.0/token` | `backend/app/mail/graph.py:182` |
 | POST | `/token` | `backend/app/onboarding_auth.py:119` |
+| GET | `/api/v1/rmm/proxy/shell-sessions/:param/recording` | `frontend/src/pages/rmm/RmmDevice.tsx:46` |
 
 ## Method mismatch
 
@@ -48,6 +49,7 @@ _None._
 | PUT | `/api/v1/integration/clients/:param` | `docs/openapi.json` |
 | POST | `/api/v1/integration/clients/:param/offboard` | `docs/openapi.json` |
 | PUT | `/api/v1/integration/clients/:param/sites/:param` | `docs/openapi.json` |
+| PUT | `/api/v1/integration/technicians/:param/clients` | `docs/openapi.json` |
 | POST | `/api/v1/shell-sessions/:param/open` | `docs/openapi.json` |
 | GET | `/api/v1/shell-sessions/:param/recording` | `docs/openapi.json` |
 | GET | `/api/v1/shell-sessions/:param/ws` | `docs/openapi.json` |

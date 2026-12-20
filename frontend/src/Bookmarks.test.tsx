@@ -44,6 +44,11 @@ async function loaded(names: string[]) {
   await waitFor(() => expect(railNames()).toEqual(names));
 }
 
+// Sections start collapsed, so open them all before looking for a page's star.
+function expandSections() {
+  within(screen.getByRole("region", { name: "All pages" })).queryAllByRole("button", { expanded: false }).forEach((b) => fireEvent.click(b));
+}
+
 describe("bookmarks", () => {
   it("shows the role defaults when nothing is saved", async () => {
     go(null);
@@ -54,6 +59,7 @@ describe("bookmarks", () => {
     go(["tickets", "dispatch"]);
     await loaded(["Tickets", "Dispatch"]);
     fireEvent.click(screen.getByRole("button", { name: "All pages" }));
+    expandSections();
     const star = screen.getByRole("button", { name: "Bookmark Projects" });
     expect(star).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(star);
@@ -112,6 +118,7 @@ describe("bookmarks", () => {
     go(eight);
     await waitFor(() => expect(railNames()).toHaveLength(8));
     fireEvent.click(screen.getByRole("button", { name: "All pages" }));
+    expandSections();
     fireEvent.click(screen.getByRole("button", { name: "Bookmark Leads" }));
     expect(screen.getByText(CAP_MESSAGE)).toHaveAttribute("role", "status");
     expect(railNames()).toHaveLength(8);

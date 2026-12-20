@@ -1,10 +1,10 @@
 {
   "metadata": {
     "map_schema_version": "2.0",
-    "generated_at": "2026-12-18T05:14:21Z",
-    "analyzed_commit": "ed72f79",
-    "source_file_count": 509,
-    "source_fingerprint": "0e412a624f7b7933",
+    "generated_at": "2026-12-20T12:07:31Z",
+    "analyzed_commit": "b8dbd4e",
+    "source_file_count": 559,
+    "source_fingerprint": "49487501824a70c3",
     "scope": "project-root"
   },
   "entry_points": [
@@ -14,7 +14,8 @@
       "kind": "entry_point",
       "summary": "Python entry point",
       "related_chunks": [
-        "map:backend-app-main:001"
+        "map:backend-app-main:001",
+        "map:backend-app-main:002"
       ]
     }
   ],
@@ -1905,6 +1906,28 @@
       ]
     },
     {
+      "name": "POST /{integration_id}/rmm-push/retry",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "route",
+      "summary": "POST /{integration_id}/rmm-push/retry",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001",
+        "map:backend-app-routers-integrations:002",
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
+      "name": "POST /{integration_id}/rmm-webhook-secret",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "route",
+      "summary": "POST /{integration_id}/rmm-webhook-secret",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001",
+        "map:backend-app-routers-integrations:002",
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
       "name": "PATCH /{integration_id}",
       "path": "backend/app/routers/integrations.py",
       "kind": "route",
@@ -2004,6 +2027,28 @@
       ]
     },
     {
+      "name": "POST /{integration_id}/rmm-push/retry",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "route",
+      "summary": "POST /{integration_id}/rmm-push/retry",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001",
+        "map:backend-app-routers-integrations:002",
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
+      "name": "POST /{integration_id}/rmm-webhook-secret",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "route",
+      "summary": "POST /{integration_id}/rmm-webhook-secret",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001",
+        "map:backend-app-routers-integrations:002",
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
       "name": "GET /invoices",
       "path": "backend/app/routers/invoices.py",
       "kind": "route",
@@ -6629,6 +6674,232 @@
         "map:backend-app-routers-reports:004",
         "map:backend-app-routers-reports:005",
         "map:backend-app-routers-reports:006"
+      ]
+    },
+    {
+      "name": "GET /rmm/context",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/context",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /rmm/devices/{device_id}/psa",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/devices/{device_id}/psa",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "POST /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "POST /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "PUT /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "PUT /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "DELETE /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "DELETE /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "POST /tickets/{ticket_id}/rmm-runs",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "POST /tickets/{ticket_id}/rmm-runs",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /tickets/{ticket_id}/rmm-runs",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /tickets/{ticket_id}/rmm-runs",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /rmm/context",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/context",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /rmm/devices/{device_id}/psa",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/devices/{device_id}/psa",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "POST /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "POST /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "PUT /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "PUT /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "DELETE /rmm/proxy/{path:path}",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "DELETE /rmm/proxy/{path:path}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "POST /tickets/{ticket_id}/rmm-runs",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "POST /tickets/{ticket_id}/rmm-runs",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "GET /tickets/{ticket_id}/rmm-runs",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "route",
+      "summary": "GET /tickets/{ticket_id}/rmm-runs",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "POST /rmm/webhooks/{integration_id}",
+      "path": "backend/app/routers/rmm_webhooks.py",
+      "kind": "route",
+      "summary": "POST /rmm/webhooks/{integration_id}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm-webhooks:001"
+      ]
+    },
+    {
+      "name": "POST /rmm/webhooks/{integration_id}",
+      "path": "backend/app/routers/rmm_webhooks.py",
+      "kind": "route",
+      "summary": "POST /rmm/webhooks/{integration_id}",
+      "related_chunks": [
+        "map:backend-app-routers-rmm-webhooks:001"
       ]
     },
     {
@@ -9170,6 +9441,126 @@
       ]
     },
     {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0045_rmm_integration_kind.py",
+      "kind": "def",
+      "line": 13,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0045-rmm-integration-kind:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0045_rmm_integration_kind.py",
+      "kind": "def",
+      "line": 20,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0045-rmm-integration-kind:001"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0046_rmm_push_jobs.py",
+      "kind": "def",
+      "line": 20,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0046-rmm-push-jobs:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0046_rmm_push_jobs.py",
+      "kind": "def",
+      "line": 49,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0046-rmm-push-jobs:001"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0047_rmm_webhook_events.py",
+      "kind": "def",
+      "line": 20,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0047-rmm-webhook-events:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0047_rmm_webhook_events.py",
+      "kind": "def",
+      "line": 42,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0047-rmm-webhook-events:001"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0048_user_rmm_tokens.py",
+      "kind": "def",
+      "line": 20,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0048-user-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0048_user_rmm_tokens.py",
+      "kind": "def",
+      "line": 46,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0048-user-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0049_site_rmm_site_id.py",
+      "kind": "def",
+      "line": 19,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0049-site-rmm-site-id:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0049_site_rmm_site_id.py",
+      "kind": "def",
+      "line": 24,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0049-site-rmm-site-id:001"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "path": "backend/alembic/versions/0050_ticket_rmm_runs.py",
+      "kind": "def",
+      "line": 21,
+      "summary": "def upgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0050-ticket-rmm-runs:001"
+      ]
+    },
+    {
+      "name": "downgrade",
+      "path": "backend/alembic/versions/0050_ticket_rmm_runs.py",
+      "kind": "def",
+      "line": 69,
+      "summary": "def downgrade",
+      "related_chunks": [
+        "map:backend-alembic-versions-0050-ticket-rmm-runs:002"
+      ]
+    },
+    {
       "name": "generate",
       "path": "backend/app/api_keys.py",
       "kind": "def",
@@ -9243,7 +9634,7 @@
       "name": "now",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 35,
+      "line": 36,
       "summary": "def now",
       "related_chunks": [
         "map:backend-app-asset-sync:001"
@@ -9253,7 +9644,7 @@
       "name": "refresh_clients",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 39,
+      "line": 40,
       "summary": "def refresh_clients",
       "related_chunks": [
         "map:backend-app-asset-sync:001"
@@ -9263,7 +9654,7 @@
       "name": "sync_integration",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 200,
+      "line": 197,
       "summary": "def sync_integration",
       "related_chunks": [
         "map:backend-app-asset-sync:002"
@@ -9273,7 +9664,7 @@
       "name": "safe_error",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 246,
+      "line": 243,
       "summary": "def safe_error",
       "related_chunks": [
         "map:backend-app-asset-sync:002"
@@ -9283,7 +9674,7 @@
       "name": "due",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 272,
+      "line": 269,
       "summary": "def due",
       "related_chunks": [
         "map:backend-app-asset-sync:003"
@@ -9323,7 +9714,7 @@
       "name": "merge",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 76,
+      "line": 75,
       "summary": "def merge",
       "related_chunks": [
         "map:backend-app-assets:002"
@@ -9333,7 +9724,7 @@
       "name": "asset_row",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 125,
+      "line": 124,
       "summary": "def asset_row",
       "related_chunks": [
         "map:backend-app-assets:003"
@@ -9343,7 +9734,7 @@
       "name": "list_assets",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 158,
+      "line": 157,
       "summary": "def list_assets",
       "related_chunks": [
         "map:backend-app-assets:003"
@@ -9353,7 +9744,7 @@
       "name": "asset_detail",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 168,
+      "line": 167,
       "summary": "def asset_detail",
       "related_chunks": [
         "map:backend-app-assets:003"
@@ -9363,7 +9754,7 @@
       "name": "set_override",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 194,
+      "line": 193,
       "summary": "def set_override",
       "related_chunks": [
         "map:backend-app-assets:004"
@@ -9373,7 +9764,7 @@
       "name": "clear_override",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 230,
+      "line": 229,
       "summary": "def clear_override",
       "related_chunks": [
         "map:backend-app-assets:004"
@@ -9383,7 +9774,7 @@
       "name": "warranty_report",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 250,
+      "line": 248,
       "summary": "def warranty_report",
       "related_chunks": [
         "map:backend-app-assets:004"
@@ -9393,7 +9784,7 @@
       "name": "warranty_csv",
       "path": "backend/app/assets.py",
       "kind": "def",
-      "line": 290,
+      "line": 288,
       "summary": "def warranty_csv",
       "related_chunks": [
         "map:backend-app-assets:005"
@@ -9463,7 +9854,7 @@
       "name": "get_oauth",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 33,
+      "line": 36,
       "summary": "def get_oauth",
       "related_chunks": [
         "map:backend-app-auth-oidc:001"
@@ -9473,7 +9864,7 @@
       "name": "portal_issuer_matches_tid",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 50,
+      "line": 54,
       "summary": "def portal_issuer_matches_tid",
       "related_chunks": [
         "map:backend-app-auth-oidc:001"
@@ -9483,17 +9874,17 @@
       "name": "portal_claims_options",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 60,
+      "line": 64,
       "summary": "def portal_claims_options",
       "related_chunks": [
-        "map:backend-app-auth-oidc:001"
+        "map:backend-app-auth-oidc:002"
       ]
     },
     {
       "name": "resolve_user_from_claims",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 76,
+      "line": 80,
       "summary": "def resolve_user_from_claims",
       "related_chunks": [
         "map:backend-app-auth-oidc:002"
@@ -9503,17 +9894,17 @@
       "name": "resolve_contact_from_claims",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 127,
+      "line": 133,
       "summary": "def resolve_contact_from_claims",
       "related_chunks": [
-        "map:backend-app-auth-oidc:002"
+        "map:backend-app-auth-oidc:003"
       ]
     },
     {
       "name": "bind_confirmed_oid",
       "path": "backend/app/auth/oidc.py",
       "kind": "def",
-      "line": 182,
+      "line": 188,
       "summary": "def bind_confirmed_oid",
       "related_chunks": [
         "map:backend-app-auth-oidc:003"
@@ -10223,7 +10614,7 @@
       "name": "list_products",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 31,
+      "line": 32,
       "summary": "def list_products",
       "related_chunks": [
         "map:backend-app-billing-repo:001"
@@ -10233,7 +10624,7 @@
       "name": "list_work_types",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 38,
+      "line": 39,
       "summary": "def list_work_types",
       "related_chunks": [
         "map:backend-app-billing-repo:001"
@@ -10243,7 +10634,7 @@
       "name": "list_org_rates",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 42,
+      "line": 43,
       "summary": "def list_org_rates",
       "related_chunks": [
         "map:backend-app-billing-repo:001"
@@ -10253,7 +10644,7 @@
       "name": "get_org_rate",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 50,
+      "line": 51,
       "summary": "def get_org_rate",
       "related_chunks": [
         "map:backend-app-billing-repo:001"
@@ -10263,7 +10654,7 @@
       "name": "list_agreements",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 61,
+      "line": 62,
       "summary": "def list_agreements",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10273,7 +10664,7 @@
       "name": "get_agreement",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 75,
+      "line": 76,
       "summary": "def get_agreement",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10283,7 +10674,7 @@
       "name": "agreements_overlapping",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 82,
+      "line": 83,
       "summary": "def agreements_overlapping",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10293,7 +10684,7 @@
       "name": "block_agreement_for",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 94,
+      "line": 95,
       "summary": "def block_agreement_for",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10303,7 +10694,7 @@
       "name": "quantity_log",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 111,
+      "line": 112,
       "summary": "def quantity_log",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10313,7 +10704,7 @@
       "name": "list_charges",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 120,
+      "line": 121,
       "summary": "def list_charges",
       "related_chunks": [
         "map:backend-app-billing-repo:002"
@@ -10323,7 +10714,7 @@
       "name": "get_charge",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 133,
+      "line": 134,
       "summary": "def get_charge",
       "related_chunks": [
         "map:backend-app-billing-repo:003"
@@ -10333,7 +10724,7 @@
       "name": "unbilled_charges",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 140,
+      "line": 141,
       "summary": "def unbilled_charges",
       "related_chunks": [
         "map:backend-app-billing-repo:003"
@@ -10343,7 +10734,7 @@
       "name": "unbilled_expenses",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 153,
+      "line": 154,
       "summary": "def unbilled_expenses",
       "related_chunks": [
         "map:backend-app-billing-repo:003"
@@ -10353,7 +10744,7 @@
       "name": "unbilled_time",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 187,
+      "line": 188,
       "summary": "def unbilled_time",
       "related_chunks": [
         "map:backend-app-billing-repo:003"
@@ -10363,7 +10754,7 @@
       "name": "block_candidates",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 225,
+      "line": 226,
       "summary": "def block_candidates",
       "related_chunks": [
         "map:backend-app-billing-repo:004"
@@ -10373,7 +10764,7 @@
       "name": "block_billed_months",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 272,
+      "line": 273,
       "summary": "def block_billed_months",
       "related_chunks": [
         "map:backend-app-billing-repo:004"
@@ -10383,7 +10774,7 @@
       "name": "block_minutes_used",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 291,
+      "line": 292,
       "summary": "def block_minutes_used",
       "related_chunks": [
         "map:backend-app-billing-repo:005"
@@ -10393,7 +10784,7 @@
       "name": "tickets_by_id",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 321,
+      "line": 322,
       "summary": "def tickets_by_id",
       "related_chunks": [
         "map:backend-app-billing-repo:005"
@@ -10403,7 +10794,7 @@
       "name": "orgs_with_billables",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 328,
+      "line": 329,
       "summary": "def orgs_with_billables",
       "related_chunks": [
         "map:backend-app-billing-repo:005"
@@ -10413,7 +10804,7 @@
       "name": "billable_projects",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 391,
+      "line": 392,
       "summary": "def billable_projects",
       "related_chunks": [
         "map:backend-app-billing-repo:006"
@@ -10423,7 +10814,7 @@
       "name": "project_billed_cents",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 411,
+      "line": 412,
       "summary": "def project_billed_cents",
       "related_chunks": [
         "map:backend-app-billing-repo:006"
@@ -10433,7 +10824,7 @@
       "name": "get_invoice",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 427,
+      "line": 428,
       "summary": "def get_invoice",
       "related_chunks": [
         "map:backend-app-billing-repo:006"
@@ -10443,7 +10834,7 @@
       "name": "list_invoices",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 434,
+      "line": 435,
       "summary": "def list_invoices",
       "related_chunks": [
         "map:backend-app-billing-repo:006"
@@ -10453,7 +10844,7 @@
       "name": "invoice_lines",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 464,
+      "line": 465,
       "summary": "def invoice_lines",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
@@ -10463,7 +10854,7 @@
       "name": "get_line",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 471,
+      "line": 472,
       "summary": "def get_line",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
@@ -10473,7 +10864,7 @@
       "name": "list_runs",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 479,
+      "line": 480,
       "summary": "def list_runs",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
@@ -10483,7 +10874,7 @@
       "name": "get_run",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 487,
+      "line": 488,
       "summary": "def get_run",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
@@ -10493,7 +10884,7 @@
       "name": "live_run_for_period",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 494,
+      "line": 495,
       "summary": "def live_run_for_period",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
@@ -10503,18 +10894,18 @@
       "name": "run_invoices",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 500,
+      "line": 501,
       "summary": "def run_invoices",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
       ]
     },
     {
-      "name": "ninjaone_device_count",
+      "name": "rmm_device_count",
       "path": "backend/app/billing_repo.py",
       "kind": "def",
-      "line": 509,
-      "summary": "def ninjaone_device_count",
+      "line": 510,
+      "summary": "def rmm_device_count",
       "related_chunks": [
         "map:backend-app-billing-repo:007"
       ]
@@ -10653,7 +11044,7 @@
       "name": "get_settings",
       "path": "backend/app/config.py",
       "kind": "def",
-      "line": 98,
+      "line": 99,
       "summary": "def get_settings",
       "related_chunks": [
         "map:backend-app-config:002"
@@ -11423,7 +11814,7 @@
       "name": "view",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 33,
+      "line": 53,
       "summary": "def view",
       "related_chunks": [
         "map:backend-app-integration-services:001"
@@ -11433,7 +11824,7 @@
       "name": "list_integrations",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 123,
+      "line": 176,
       "summary": "def list_integrations",
       "related_chunks": [
         "map:backend-app-integration-services:002"
@@ -11443,7 +11834,7 @@
       "name": "create",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 127,
+      "line": 180,
       "summary": "def create",
       "related_chunks": [
         "map:backend-app-integration-services:002"
@@ -11453,7 +11844,7 @@
       "name": "update",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 142,
+      "line": 195,
       "summary": "def update",
       "related_chunks": [
         "map:backend-app-integration-services:002"
@@ -11463,7 +11854,7 @@
       "name": "test",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 172,
+      "line": 228,
       "summary": "def test",
       "related_chunks": [
         "map:backend-app-integration-services:002"
@@ -11473,7 +11864,7 @@
       "name": "request_sync",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 189,
+      "line": 245,
       "summary": "def request_sync",
       "related_chunks": [
         "map:backend-app-integration-services:003"
@@ -11483,8 +11874,28 @@
       "name": "request_alert_poll",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 198,
+      "line": 256,
       "summary": "def request_alert_poll",
+      "related_chunks": [
+        "map:backend-app-integration-services:003"
+      ]
+    },
+    {
+      "name": "retry_rmm_push",
+      "path": "backend/app/integration_services.py",
+      "kind": "def",
+      "line": 267,
+      "summary": "def retry_rmm_push",
+      "related_chunks": [
+        "map:backend-app-integration-services:003"
+      ]
+    },
+    {
+      "name": "set_rmm_webhook_secret",
+      "path": "backend/app/integration_services.py",
+      "kind": "def",
+      "line": 280,
+      "summary": "def set_rmm_webhook_secret",
       "related_chunks": [
         "map:backend-app-integration-services:003"
       ]
@@ -11493,17 +11904,17 @@
       "name": "list_alerts",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 209,
+      "line": 307,
       "summary": "def list_alerts",
       "related_chunks": [
-        "map:backend-app-integration-services:003"
+        "map:backend-app-integration-services:004"
       ]
     },
     {
       "name": "runs",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 256,
+      "line": 354,
       "summary": "def runs",
       "related_chunks": [
         "map:backend-app-integration-services:004"
@@ -11513,30 +11924,30 @@
       "name": "clients",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 273,
+      "line": 370,
       "summary": "def clients",
       "related_chunks": [
-        "map:backend-app-integration-services:004"
+        "map:backend-app-integration-services:005"
       ]
     },
     {
       "name": "refresh_clients",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 300,
+      "line": 397,
       "summary": "def refresh_clients",
       "related_chunks": [
-        "map:backend-app-integration-services:004"
+        "map:backend-app-integration-services:005"
       ]
     },
     {
       "name": "map_client",
       "path": "backend/app/integration_services.py",
       "kind": "def",
-      "line": 309,
+      "line": 406,
       "summary": "def map_client",
       "related_chunks": [
-        "map:backend-app-integration-services:004"
+        "map:backend-app-integration-services:005"
       ]
     },
     {
@@ -11553,7 +11964,7 @@
       "name": "build_adapter",
       "path": "backend/app/integrations/registry.py",
       "kind": "def",
-      "line": 15,
+      "line": 21,
       "summary": "def build_adapter",
       "related_chunks": [
         "map:backend-app-integrations-registry:001"
@@ -11713,7 +12124,7 @@
       "name": "create_app",
       "path": "backend/app/main.py",
       "kind": "def",
-      "line": 53,
+      "line": 57,
       "summary": "def create_app",
       "related_chunks": [
         "map:backend-app-main:001"
@@ -12723,7 +13134,7 @@
       "name": "has_permission",
       "path": "backend/app/permissions.py",
       "kind": "def",
-      "line": 134,
+      "line": 154,
       "summary": "def has_permission",
       "related_chunks": [
         "map:backend-app-permissions:002"
@@ -13773,7 +14184,7 @@
       "name": "main",
       "path": "backend/app/rekey.py",
       "kind": "def",
-      "line": 16,
+      "line": 18,
       "summary": "def main",
       "related_chunks": [
         "map:backend-app-rekey:001"
@@ -14473,7 +14884,7 @@
       "name": "priority_for",
       "path": "backend/app/rmm_alerts.py",
       "kind": "def",
-      "line": 102,
+      "line": 103,
       "summary": "def priority_for",
       "related_chunks": [
         "map:backend-app-rmm-alerts:002"
@@ -14483,10 +14894,210 @@
       "name": "poll",
       "path": "backend/app/rmm_alerts.py",
       "kind": "def",
-      "line": 347,
+      "line": 348,
       "summary": "def poll",
       "related_chunks": [
         "map:backend-app-rmm-alerts:003"
+      ]
+    },
+    {
+      "name": "enqueue",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 30,
+      "summary": "def enqueue",
+      "related_chunks": [
+        "map:backend-app-rmm-push:001"
+      ]
+    },
+    {
+      "name": "enqueue_all_technicians",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 59,
+      "summary": "def enqueue_all_technicians",
+      "related_chunks": [
+        "map:backend-app-rmm-push:001"
+      ]
+    },
+    {
+      "name": "deliver_due",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 125,
+      "summary": "def deliver_due",
+      "related_chunks": [
+        "map:backend-app-rmm-push:002"
+      ]
+    },
+    {
+      "name": "status",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 184,
+      "summary": "def status",
+      "related_chunks": [
+        "map:backend-app-rmm-push:002"
+      ]
+    },
+    {
+      "name": "reconcile_due",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 205,
+      "summary": "def reconcile_due",
+      "related_chunks": [
+        "map:backend-app-rmm-push:003"
+      ]
+    },
+    {
+      "name": "run",
+      "path": "backend/app/rmm_push.py",
+      "kind": "def",
+      "line": 239,
+      "summary": "def run",
+      "related_chunks": [
+        "map:backend-app-rmm-push:003"
+      ]
+    },
+    {
+      "name": "start",
+      "path": "backend/app/rmm_runs.py",
+      "kind": "def",
+      "line": 86,
+      "summary": "def start",
+      "related_chunks": [
+        "map:backend-app-rmm-runs:002"
+      ]
+    },
+    {
+      "name": "finalize",
+      "path": "backend/app/rmm_runs.py",
+      "kind": "def",
+      "line": 221,
+      "summary": "def finalize",
+      "related_chunks": [
+        "map:backend-app-rmm-runs:003"
+      ]
+    },
+    {
+      "name": "refresh_ticket",
+      "path": "backend/app/rmm_runs.py",
+      "kind": "def",
+      "line": 250,
+      "summary": "def refresh_ticket",
+      "related_chunks": [
+        "map:backend-app-rmm-runs:003"
+      ]
+    },
+    {
+      "name": "app_id_uri",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "def",
+      "line": 40,
+      "summary": "def app_id_uri",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "store",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "def",
+      "line": 47,
+      "summary": "def store",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "clear",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "def",
+      "line": 68,
+      "summary": "def clear",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:002"
+      ]
+    },
+    {
+      "name": "has_token",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "def",
+      "line": 72,
+      "summary": "def has_token",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:002"
+      ]
+    },
+    {
+      "name": "access_token",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "def",
+      "line": 82,
+      "summary": "def access_token",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:002"
+      ]
+    },
+    {
+      "name": "decode_secret",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 51,
+      "summary": "def decode_secret",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:001"
+      ]
+    },
+    {
+      "name": "verify",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 64,
+      "summary": "def verify",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:002"
+      ]
+    },
+    {
+      "name": "secrets_for",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 93,
+      "summary": "def secrets_for",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:002"
+      ]
+    },
+    {
+      "name": "handle_event",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 133,
+      "summary": "def handle_event",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:003"
+      ]
+    },
+    {
+      "name": "recheck_due",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 167,
+      "summary": "def recheck_due",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:003"
+      ]
+    },
+    {
+      "name": "receive",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "def",
+      "line": 214,
+      "summary": "def receive",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:004"
       ]
     },
     {
@@ -14603,7 +15214,7 @@
       "name": "login",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 50,
+      "line": 57,
       "summary": "def login",
       "related_chunks": [
         "map:backend-app-routers-auth:001"
@@ -14613,7 +15224,7 @@
       "name": "callback",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 63,
+      "line": 70,
       "summary": "def callback",
       "related_chunks": [
         "map:backend-app-routers-auth:002"
@@ -14623,7 +15234,7 @@
       "name": "dev_login",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 107,
+      "line": 114,
       "summary": "def dev_login",
       "related_chunks": [
         "map:backend-app-routers-auth:002"
@@ -14633,50 +15244,80 @@
       "name": "logout",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 150,
+      "line": 157,
       "summary": "def logout",
       "related_chunks": [
         "map:backend-app-routers-auth:003"
       ]
     },
     {
+      "name": "rmm_connect",
+      "path": "backend/app/routers/auth.py",
+      "kind": "def",
+      "line": 229,
+      "summary": "def rmm_connect",
+      "related_chunks": [
+        "map:backend-app-routers-auth:004"
+      ]
+    },
+    {
+      "name": "rmm_callback",
+      "path": "backend/app/routers/auth.py",
+      "kind": "def",
+      "line": 261,
+      "summary": "def rmm_callback",
+      "related_chunks": [
+        "map:backend-app-routers-auth:004"
+      ]
+    },
+    {
+      "name": "rmm_status",
+      "path": "backend/app/routers/auth.py",
+      "kind": "def",
+      "line": 309,
+      "summary": "def rmm_status",
+      "related_chunks": [
+        "map:backend-app-routers-auth:005"
+      ]
+    },
+    {
       "name": "me",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 161,
+      "line": 320,
       "summary": "def me",
       "related_chunks": [
-        "map:backend-app-routers-auth:003"
+        "map:backend-app-routers-auth:005"
       ]
     },
     {
       "name": "update_my_notifications",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 184,
+      "line": 343,
       "summary": "def update_my_notifications",
       "related_chunks": [
-        "map:backend-app-routers-auth:003"
+        "map:backend-app-routers-auth:005"
       ]
     },
     {
       "name": "get_my_bookmarks",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 203,
+      "line": 362,
       "summary": "def get_my_bookmarks",
       "related_chunks": [
-        "map:backend-app-routers-auth:003"
+        "map:backend-app-routers-auth:005"
       ]
     },
     {
       "name": "put_my_bookmarks",
       "path": "backend/app/routers/auth.py",
       "kind": "def",
-      "line": 212,
+      "line": 371,
       "summary": "def put_my_bookmarks",
       "related_chunks": [
-        "map:backend-app-routers-auth:004"
+        "map:backend-app-routers-auth:006"
       ]
     },
     {
@@ -15383,7 +16024,7 @@
       "name": "list_integrations",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 28,
+      "line": 51,
       "summary": "def list_integrations",
       "related_chunks": [
         "map:backend-app-routers-integrations:001"
@@ -15393,37 +16034,37 @@
       "name": "create",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 39,
+      "line": 62,
       "summary": "def create",
       "related_chunks": [
-        "map:backend-app-routers-integrations:001"
+        "map:backend-app-routers-integrations:002"
       ]
     },
     {
       "name": "update",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 49,
+      "line": 72,
       "summary": "def update",
       "related_chunks": [
-        "map:backend-app-routers-integrations:001"
+        "map:backend-app-routers-integrations:002"
       ]
     },
     {
       "name": "test",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 59,
+      "line": 82,
       "summary": "def test",
       "related_chunks": [
-        "map:backend-app-routers-integrations:001"
+        "map:backend-app-routers-integrations:002"
       ]
     },
     {
       "name": "sync_now",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 69,
+      "line": 92,
       "summary": "def sync_now",
       "related_chunks": [
         "map:backend-app-routers-integrations:002"
@@ -15433,7 +16074,7 @@
       "name": "runs",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 79,
+      "line": 102,
       "summary": "def runs",
       "related_chunks": [
         "map:backend-app-routers-integrations:002"
@@ -15443,7 +16084,7 @@
       "name": "clients",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 89,
+      "line": 112,
       "summary": "def clients",
       "related_chunks": [
         "map:backend-app-routers-integrations:002"
@@ -15453,38 +16094,58 @@
       "name": "refresh_clients",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 99,
+      "line": 122,
       "summary": "def refresh_clients",
       "related_chunks": [
-        "map:backend-app-routers-integrations:002"
+        "map:backend-app-routers-integrations:003"
       ]
     },
     {
       "name": "map_client",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 109,
+      "line": 132,
       "summary": "def map_client",
       "related_chunks": [
-        "map:backend-app-routers-integrations:002"
+        "map:backend-app-routers-integrations:003"
       ]
     },
     {
       "name": "alerts",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 119,
+      "line": 142,
       "summary": "def alerts",
       "related_chunks": [
-        "map:backend-app-routers-integrations:002"
+        "map:backend-app-routers-integrations:003"
       ]
     },
     {
       "name": "poll_alerts",
       "path": "backend/app/routers/integrations.py",
       "kind": "def",
-      "line": 135,
+      "line": 158,
       "summary": "def poll_alerts",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
+      "name": "retry_rmm_push",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "def",
+      "line": 168,
+      "summary": "def retry_rmm_push",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:003"
+      ]
+    },
+    {
+      "name": "set_rmm_webhook_secret",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "def",
+      "line": 178,
+      "summary": "def set_rmm_webhook_secret",
       "related_chunks": [
         "map:backend-app-routers-integrations:003"
       ]
@@ -17340,6 +18001,106 @@
       ]
     },
     {
+      "name": "context",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 127,
+      "summary": "def context",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "device_psa",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 164,
+      "summary": "def device_psa",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:003"
+      ]
+    },
+    {
+      "name": "rmm_error",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 220,
+      "summary": "def rmm_error",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:003"
+      ]
+    },
+    {
+      "name": "proxy_get",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 375,
+      "summary": "def proxy_get",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "proxy_post",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 382,
+      "summary": "def proxy_post",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "proxy_put",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 389,
+      "summary": "def proxy_put",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "proxy_delete",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 396,
+      "summary": "def proxy_delete",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "start_ticket_run",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 453,
+      "summary": "def start_ticket_run",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "list_ticket_runs",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "def",
+      "line": 471,
+      "summary": "def list_ticket_runs",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "receive",
+      "path": "backend/app/routers/rmm_webhooks.py",
+      "kind": "def",
+      "line": 50,
+      "summary": "def receive",
+      "related_chunks": [
+        "map:backend-app-routers-rmm-webhooks:001"
+      ]
+    },
+    {
       "name": "get_schedule",
       "path": "backend/app/routers/scheduling.py",
       "kind": "def",
@@ -18363,7 +19124,7 @@
       "name": "update_organization",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 53,
+      "line": 54,
       "summary": "def update_organization",
       "related_chunks": [
         "map:backend-app-services:001"
@@ -18373,7 +19134,7 @@
       "name": "set_organization_archived",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 104,
+      "line": 107,
       "summary": "def set_organization_archived",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -18383,7 +19144,7 @@
       "name": "create_site",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 125,
+      "line": 129,
       "summary": "def create_site",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -18393,7 +19154,7 @@
       "name": "update_site",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 137,
+      "line": 142,
       "summary": "def update_site",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -18403,7 +19164,7 @@
       "name": "set_site_archived",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 157,
+      "line": 163,
       "summary": "def set_site_archived",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -18413,7 +19174,7 @@
       "name": "create_contact",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 203,
+      "line": 211,
       "summary": "def create_contact",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -18423,7 +19184,7 @@
       "name": "update_contact",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 231,
+      "line": 239,
       "summary": "def update_contact",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -18433,7 +19194,7 @@
       "name": "set_contact_archived",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 262,
+      "line": 270,
       "summary": "def set_contact_archived",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -18443,7 +19204,7 @@
       "name": "create_user",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 287,
+      "line": 294,
       "summary": "def create_user",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -18453,7 +19214,7 @@
       "name": "update_user",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 297,
+      "line": 305,
       "summary": "def update_user",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -18463,7 +19224,7 @@
       "name": "touch_login",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 325,
+      "line": 337,
       "summary": "def touch_login",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -19140,10 +19901,20 @@
       ]
     },
     {
-      "name": "alert_jobs",
+      "name": "rmm_push_jobs",
       "path": "backend/app/worker.py",
       "kind": "def",
       "line": 144,
+      "summary": "def rmm_push_jobs",
+      "related_chunks": [
+        "map:backend-app-worker:003"
+      ]
+    },
+    {
+      "name": "alert_jobs",
+      "path": "backend/app/worker.py",
+      "kind": "def",
+      "line": 160,
       "summary": "def alert_jobs",
       "related_chunks": [
         "map:backend-app-worker:003"
@@ -19153,7 +19924,7 @@
       "name": "webhook_jobs",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 171,
+      "line": 201,
       "summary": "def webhook_jobs",
       "related_chunks": [
         "map:backend-app-worker:003"
@@ -19163,17 +19934,17 @@
       "name": "retention_jobs",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 186,
+      "line": 216,
       "summary": "def retention_jobs",
       "related_chunks": [
-        "map:backend-app-worker:003"
+        "map:backend-app-worker:004"
       ]
     },
     {
       "name": "calendar_jobs",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 216,
+      "line": 246,
       "summary": "def calendar_jobs",
       "related_chunks": [
         "map:backend-app-worker:004"
@@ -19183,7 +19954,7 @@
       "name": "busy_job",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 234,
+      "line": 264,
       "summary": "def busy_job",
       "related_chunks": [
         "map:backend-app-worker:004"
@@ -19193,20 +19964,20 @@
       "name": "build_client",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 255,
+      "line": 285,
       "summary": "def build_client",
       "related_chunks": [
-        "map:backend-app-worker:004"
+        "map:backend-app-worker:005"
       ]
     },
     {
       "name": "main",
       "path": "backend/app/worker.py",
       "kind": "def",
-      "line": 267,
+      "line": 297,
       "summary": "def main",
       "related_chunks": [
-        "map:backend-app-worker:004"
+        "map:backend-app-worker:005"
       ]
     },
     {
@@ -19233,7 +20004,7 @@
       "name": "App",
       "path": "frontend/src/App.tsx",
       "kind": "function",
-      "line": 256,
+      "line": 262,
       "summary": "function App",
       "related_chunks": [
         "map:frontend-src-app:002"
@@ -19343,7 +20114,7 @@
       "name": "FilePicker",
       "path": "frontend/src/components/FilePicker.tsx",
       "kind": "function",
-      "line": 28,
+      "line": 22,
       "summary": "function FilePicker",
       "related_chunks": [
         "map:frontend-src-components-filepicker:001"
@@ -19723,17 +20494,17 @@
       "name": "canOpen",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "function",
-      "line": 134,
+      "line": 142,
       "summary": "function canOpen",
       "related_chunks": [
-        "map:frontend-src-nav-navconfig:002"
+        "map:frontend-src-nav-navconfig:003"
       ]
     },
     {
       "name": "visibleSections",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "function",
-      "line": 145,
+      "line": 153,
       "summary": "function visibleSections",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:003"
@@ -19743,7 +20514,7 @@
       "name": "itemForPath",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "function",
-      "line": 175,
+      "line": 183,
       "summary": "function itemForPath",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:003"
@@ -19833,7 +20604,7 @@
       "name": "Integrations",
       "path": "frontend/src/pages/Integrations.tsx",
       "kind": "function",
-      "line": 22,
+      "line": 25,
       "summary": "function Integrations",
       "related_chunks": [
         "map:frontend-src-pages-integrations:001"
@@ -19883,7 +20654,7 @@
       "name": "OrgAssetsCard",
       "path": "frontend/src/pages/OrgAssetsCard.tsx",
       "kind": "function",
-      "line": 15,
+      "line": 16,
       "summary": "function OrgAssetsCard",
       "related_chunks": [
         "map:frontend-src-pages-orgassetscard:001"
@@ -20103,7 +20874,7 @@
       "name": "TicketDetail",
       "path": "frontend/src/pages/TicketDetail.tsx",
       "kind": "function",
-      "line": 22,
+      "line": 23,
       "summary": "function TicketDetail",
       "related_chunks": [
         "map:frontend-src-pages-ticketdetail:001"
@@ -20113,7 +20884,7 @@
       "name": "fillCanned",
       "path": "frontend/src/pages/TicketDetail.tsx",
       "kind": "function",
-      "line": 342,
+      "line": 347,
       "summary": "function fillCanned",
       "related_chunks": [
         "map:frontend-src-pages-ticketdetail:002"
@@ -20123,7 +20894,7 @@
       "name": "NotesCard",
       "path": "frontend/src/pages/TicketDetail.tsx",
       "kind": "function",
-      "line": 358,
+      "line": 363,
       "summary": "function NotesCard",
       "related_chunks": [
         "map:frontend-src-pages-ticketdetail:002"
@@ -20157,6 +20928,16 @@
       "summary": "function TicketPicker",
       "related_chunks": [
         "map:frontend-src-pages-ticketpicker:001"
+      ]
+    },
+    {
+      "name": "TicketRmmRunsCard",
+      "path": "frontend/src/pages/TicketRmmRunsCard.tsx",
+      "kind": "function",
+      "line": 15,
+      "summary": "function TicketRmmRunsCard",
+      "related_chunks": [
+        "map:frontend-src-pages-ticketrmmrunscard:001"
       ]
     },
     {
@@ -21010,6 +21791,66 @@
       ]
     },
     {
+      "name": "RmmCatalog",
+      "path": "frontend/src/pages/rmm/RmmCatalog.tsx",
+      "kind": "function",
+      "line": 12,
+      "summary": "function RmmCatalog",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmcatalog:001"
+      ]
+    },
+    {
+      "name": "RmmDevice",
+      "path": "frontend/src/pages/rmm/RmmDevice.tsx",
+      "kind": "function",
+      "line": 133,
+      "summary": "function RmmDevice",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevice:002"
+      ]
+    },
+    {
+      "name": "RmmDevices",
+      "path": "frontend/src/pages/rmm/RmmDevices.tsx",
+      "kind": "function",
+      "line": 31,
+      "summary": "function RmmDevices",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevices:001"
+      ]
+    },
+    {
+      "name": "RmmEnrollment",
+      "path": "frontend/src/pages/rmm/RmmEnrollment.tsx",
+      "kind": "function",
+      "line": 156,
+      "summary": "function RmmEnrollment",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmenrollment:002"
+      ]
+    },
+    {
+      "name": "RmmKeys",
+      "path": "frontend/src/pages/rmm/RmmKeys.tsx",
+      "kind": "function",
+      "line": 15,
+      "summary": "function RmmKeys",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmkeys:001"
+      ]
+    },
+    {
+      "name": "RmmWebhooks",
+      "path": "frontend/src/pages/rmm/RmmWebhooks.tsx",
+      "kind": "function",
+      "line": 163,
+      "summary": "function RmmWebhooks",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmwebhooks:002"
+      ]
+    },
+    {
       "name": "AppointmentsPage",
       "path": "frontend/src/portal/AppointmentsPage.tsx",
       "kind": "function",
@@ -21247,6 +22088,146 @@
       "summary": "function zoneNote",
       "related_chunks": [
         "map:frontend-src-portal-portalformat:001"
+      ]
+    },
+    {
+      "name": "ActionDialog",
+      "path": "frontend/src/rmm/ActionDialog.tsx",
+      "kind": "function",
+      "line": 48,
+      "summary": "function ActionDialog",
+      "related_chunks": [
+        "map:frontend-src-rmm-actiondialog:001"
+      ]
+    },
+    {
+      "name": "isRmmError",
+      "path": "frontend/src/rmm/RmmErrorBanner.tsx",
+      "kind": "function",
+      "line": 16,
+      "summary": "function isRmmError",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmerrorbanner:001"
+      ]
+    },
+    {
+      "name": "RmmErrorBanner",
+      "path": "frontend/src/rmm/RmmErrorBanner.tsx",
+      "kind": "function",
+      "line": 21,
+      "summary": "function RmmErrorBanner",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmerrorbanner:001"
+      ]
+    },
+    {
+      "name": "RmmShell",
+      "path": "frontend/src/rmm/RmmShell.tsx",
+      "kind": "function",
+      "line": 14,
+      "summary": "function RmmShell",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmshell:001"
+      ]
+    },
+    {
+      "name": "ShellDialog",
+      "path": "frontend/src/rmm/ShellDialog.tsx",
+      "kind": "function",
+      "line": 55,
+      "summary": "function ShellDialog",
+      "related_chunks": [
+        "map:frontend-src-rmm-shelldialog:001"
+      ]
+    },
+    {
+      "name": "Sparkline",
+      "path": "frontend/src/rmm/Sparkline.tsx",
+      "kind": "function",
+      "line": 5,
+      "summary": "function Sparkline",
+      "related_chunks": [
+        "map:frontend-src-rmm-sparkline:001"
+      ]
+    },
+    {
+      "name": "rmmGet",
+      "path": "frontend/src/rmm/api.ts",
+      "kind": "function",
+      "line": 5,
+      "summary": "function rmmGet",
+      "related_chunks": [
+        "map:frontend-src-rmm-api:001"
+      ]
+    },
+    {
+      "name": "rmmPost",
+      "path": "frontend/src/rmm/api.ts",
+      "kind": "function",
+      "line": 13,
+      "summary": "function rmmPost",
+      "related_chunks": [
+        "map:frontend-src-rmm-api:001"
+      ]
+    },
+    {
+      "name": "rmmDelete",
+      "path": "frontend/src/rmm/api.ts",
+      "kind": "function",
+      "line": 18,
+      "summary": "function rmmDelete",
+      "related_chunks": [
+        "map:frontend-src-rmm-api:001"
+      ]
+    },
+    {
+      "name": "rmmPutBytes",
+      "path": "frontend/src/rmm/api.ts",
+      "kind": "function",
+      "line": 23,
+      "summary": "function rmmPutBytes",
+      "related_chunks": [
+        "map:frontend-src-rmm-api:001"
+      ]
+    },
+    {
+      "name": "b64urlToBytes",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "function",
+      "line": 3,
+      "summary": "function b64urlToBytes",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:001"
+      ]
+    },
+    {
+      "name": "bytesToB64url",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "function",
+      "line": 9,
+      "summary": "function bytesToB64url",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:001"
+      ]
+    },
+    {
+      "name": "registerKey",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "function",
+      "line": 39,
+      "summary": "function registerKey",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:001"
+      ]
+    },
+    {
+      "name": "signGrant",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "function",
+      "line": 71,
+      "summary": "function signGrant",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:002"
       ]
     },
     {
@@ -21630,20 +22611,30 @@
       ]
     },
     {
+      "name": "fmtBytes",
+      "path": "frontend/src/ui.tsx",
+      "kind": "function",
+      "line": 126,
+      "summary": "function fmtBytes",
+      "related_chunks": [
+        "map:frontend-src-ui:002"
+      ]
+    },
+    {
       "name": "WarrantyBadge",
       "path": "frontend/src/ui.tsx",
       "kind": "function",
-      "line": 135,
+      "line": 147,
       "summary": "function WarrantyBadge",
       "related_chunks": [
-        "map:frontend-src-ui:002"
+        "map:frontend-src-ui:003"
       ]
     },
     {
       "name": "StatTile",
       "path": "frontend/src/ui.tsx",
       "kind": "function",
-      "line": 139,
+      "line": 151,
       "summary": "function StatTile",
       "related_chunks": [
         "map:frontend-src-ui:003"
@@ -21653,7 +22644,7 @@
       "name": "ThemeToggle",
       "path": "frontend/src/ui.tsx",
       "kind": "function",
-      "line": 152,
+      "line": 164,
       "summary": "function ThemeToggle",
       "related_chunks": [
         "map:frontend-src-ui:003"
@@ -22102,6 +23093,61 @@
       ]
     },
     {
+      "name": "0045_rmm_integration_kind.py",
+      "path": "backend/alembic/versions/0045_rmm_integration_kind.py",
+      "kind": "module",
+      "summary": "Python module, 24 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0045-rmm-integration-kind:001"
+      ]
+    },
+    {
+      "name": "0046_rmm_push_jobs.py",
+      "path": "backend/alembic/versions/0046_rmm_push_jobs.py",
+      "kind": "module",
+      "summary": "Python module, 51 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0046-rmm-push-jobs:001"
+      ]
+    },
+    {
+      "name": "0047_rmm_webhook_events.py",
+      "path": "backend/alembic/versions/0047_rmm_webhook_events.py",
+      "kind": "module",
+      "summary": "Python module, 44 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0047-rmm-webhook-events:001"
+      ]
+    },
+    {
+      "name": "0048_user_rmm_tokens.py",
+      "path": "backend/alembic/versions/0048_user_rmm_tokens.py",
+      "kind": "module",
+      "summary": "Python module, 48 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0048-user-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "0049_site_rmm_site_id.py",
+      "path": "backend/alembic/versions/0049_site_rmm_site_id.py",
+      "kind": "module",
+      "summary": "Python module, 27 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0049-site-rmm-site-id:001"
+      ]
+    },
+    {
+      "name": "0050_ticket_rmm_runs.py",
+      "path": "backend/alembic/versions/0050_ticket_rmm_runs.py",
+      "kind": "module",
+      "summary": "Python module, 71 lines",
+      "related_chunks": [
+        "map:backend-alembic-versions-0050-ticket-rmm-runs:001",
+        "map:backend-alembic-versions-0050-ticket-rmm-runs:002"
+      ]
+    },
+    {
       "name": "__init__.py",
       "path": "backend/app/__init__.py",
       "kind": "module",
@@ -22125,7 +23171,7 @@
       "name": "asset_schemas.py",
       "path": "backend/app/asset_schemas.py",
       "kind": "module",
-      "summary": "Python module, 184 lines",
+      "summary": "Python module, 185 lines",
       "related_chunks": [
         "map:backend-app-asset-schemas:001",
         "map:backend-app-asset-schemas:002",
@@ -22136,7 +23182,7 @@
       "name": "asset_sync.py",
       "path": "backend/app/asset_sync.py",
       "kind": "module",
-      "summary": "Python module, 293 lines",
+      "summary": "Python module, 294 lines",
       "related_chunks": [
         "map:backend-app-asset-sync:001",
         "map:backend-app-asset-sync:002",
@@ -22147,7 +23193,7 @@
       "name": "assets.py",
       "path": "backend/app/assets.py",
       "kind": "module",
-      "summary": "Python module, 319 lines",
+      "summary": "Python module, 317 lines",
       "related_chunks": [
         "map:backend-app-assets:001",
         "map:backend-app-assets:002",
@@ -22189,7 +23235,7 @@
       "name": "oidc.py",
       "path": "backend/app/auth/oidc.py",
       "kind": "module",
-      "summary": "Python module, 213 lines",
+      "summary": "Python module, 219 lines",
       "related_chunks": [
         "map:backend-app-auth-oidc:001",
         "map:backend-app-auth-oidc:002",
@@ -22277,7 +23323,7 @@
       "name": "billing_repo.py",
       "path": "backend/app/billing_repo.py",
       "kind": "module",
-      "summary": "Python module, 523 lines",
+      "summary": "Python module, 524 lines",
       "related_chunks": [
         "map:backend-app-billing-repo:001",
         "map:backend-app-billing-repo:002",
@@ -22324,7 +23370,7 @@
       "name": "config.py",
       "path": "backend/app/config.py",
       "kind": "module",
-      "summary": "Python module, 100 lines",
+      "summary": "Python module, 101 lines",
       "related_chunks": [
         "map:backend-app-config:001",
         "map:backend-app-config:002"
@@ -22503,12 +23549,13 @@
       "name": "integration_services.py",
       "path": "backend/app/integration_services.py",
       "kind": "module",
-      "summary": "Python module, 334 lines",
+      "summary": "Python module, 431 lines",
       "related_chunks": [
         "map:backend-app-integration-services:001",
         "map:backend-app-integration-services:002",
         "map:backend-app-integration-services:003",
-        "map:backend-app-integration-services:004"
+        "map:backend-app-integration-services:004",
+        "map:backend-app-integration-services:005"
       ]
     },
     {
@@ -22524,10 +23571,20 @@
       "name": "base.py",
       "path": "backend/app/integrations/base.py",
       "kind": "module",
-      "summary": "Python module, 79 lines",
+      "summary": "Python module, 80 lines",
       "related_chunks": [
         "map:backend-app-integrations-base:001",
         "map:backend-app-integrations-base:002"
+      ]
+    },
+    {
+      "name": "custom_rmm.py",
+      "path": "backend/app/integrations/custom_rmm.py",
+      "kind": "module",
+      "summary": "Python module, 282 lines",
+      "related_chunks": [
+        "map:backend-app-integrations-custom-rmm:001",
+        "map:backend-app-integrations-custom-rmm:002"
       ]
     },
     {
@@ -22554,7 +23611,7 @@
       "name": "registry.py",
       "path": "backend/app/integrations/registry.py",
       "kind": "module",
-      "summary": "Python module, 25 lines",
+      "summary": "Python module, 44 lines",
       "related_chunks": [
         "map:backend-app-integrations-registry:001"
       ]
@@ -22628,16 +23685,17 @@
       "name": "main.py",
       "path": "backend/app/main.py",
       "kind": "module",
-      "summary": "Python module, 148 lines",
+      "summary": "Python module, 155 lines",
       "related_chunks": [
-        "map:backend-app-main:001"
+        "map:backend-app-main:001",
+        "map:backend-app-main:002"
       ]
     },
     {
       "name": "models.py",
       "path": "backend/app/models.py",
       "kind": "module",
-      "summary": "Python module, 2089 lines",
+      "summary": "Python module, 2180 lines",
       "related_chunks": [
         "map:backend-app-models:001",
         "map:backend-app-models:002",
@@ -22666,7 +23724,8 @@
         "map:backend-app-models:025",
         "map:backend-app-models:026",
         "map:backend-app-models:027",
-        "map:backend-app-models:028"
+        "map:backend-app-models:028",
+        "map:backend-app-models:029"
       ]
     },
     {
@@ -22802,7 +23861,7 @@
       "name": "permissions.py",
       "path": "backend/app/permissions.py",
       "kind": "module",
-      "summary": "Python module, 136 lines",
+      "summary": "Python module, 156 lines",
       "related_chunks": [
         "map:backend-app-permissions:001",
         "map:backend-app-permissions:002"
@@ -22954,7 +24013,7 @@
       "name": "rekey.py",
       "path": "backend/app/rekey.py",
       "kind": "module",
-      "summary": "Python module, 30 lines",
+      "summary": "Python module, 44 lines",
       "related_chunks": [
         "map:backend-app-rekey:001"
       ]
@@ -23041,11 +24100,55 @@
       "name": "rmm_alerts.py",
       "path": "backend/app/rmm_alerts.py",
       "kind": "module",
-      "summary": "Python module, 445 lines",
+      "summary": "Python module, 446 lines",
       "related_chunks": [
         "map:backend-app-rmm-alerts:001",
         "map:backend-app-rmm-alerts:002",
         "map:backend-app-rmm-alerts:003"
+      ]
+    },
+    {
+      "name": "rmm_push.py",
+      "path": "backend/app/rmm_push.py",
+      "kind": "module",
+      "summary": "Python module, 242 lines",
+      "related_chunks": [
+        "map:backend-app-rmm-push:001",
+        "map:backend-app-rmm-push:002",
+        "map:backend-app-rmm-push:003"
+      ]
+    },
+    {
+      "name": "rmm_runs.py",
+      "path": "backend/app/rmm_runs.py",
+      "kind": "module",
+      "summary": "Python module, 276 lines",
+      "related_chunks": [
+        "map:backend-app-rmm-runs:001",
+        "map:backend-app-rmm-runs:002",
+        "map:backend-app-rmm-runs:003"
+      ]
+    },
+    {
+      "name": "rmm_tokens.py",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "module",
+      "summary": "Python module, 141 lines",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:001",
+        "map:backend-app-rmm-tokens:002"
+      ]
+    },
+    {
+      "name": "rmm_webhooks.py",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "module",
+      "summary": "Python module, 243 lines",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:001",
+        "map:backend-app-rmm-webhooks:002",
+        "map:backend-app-rmm-webhooks:003",
+        "map:backend-app-rmm-webhooks:004"
       ]
     },
     {
@@ -23080,12 +24183,14 @@
       "name": "auth.py",
       "path": "backend/app/routers/auth.py",
       "kind": "module",
-      "summary": "Python module, 222 lines",
+      "summary": "Python module, 381 lines",
       "related_chunks": [
         "map:backend-app-routers-auth:001",
         "map:backend-app-routers-auth:002",
         "map:backend-app-routers-auth:003",
-        "map:backend-app-routers-auth:004"
+        "map:backend-app-routers-auth:004",
+        "map:backend-app-routers-auth:005",
+        "map:backend-app-routers-auth:006"
       ]
     },
     {
@@ -23194,7 +24299,7 @@
       "name": "integrations.py",
       "path": "backend/app/routers/integrations.py",
       "kind": "module",
-      "summary": "Python module, 137 lines",
+      "summary": "Python module, 185 lines",
       "related_chunks": [
         "map:backend-app-routers-integrations:001",
         "map:backend-app-routers-integrations:002",
@@ -23346,6 +24451,28 @@
       ]
     },
     {
+      "name": "rmm.py",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "module",
+      "summary": "Python module, 481 lines",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:001",
+        "map:backend-app-routers-rmm:002",
+        "map:backend-app-routers-rmm:003",
+        "map:backend-app-routers-rmm:004",
+        "map:backend-app-routers-rmm:005"
+      ]
+    },
+    {
+      "name": "rmm_webhooks.py",
+      "path": "backend/app/routers/rmm_webhooks.py",
+      "kind": "module",
+      "summary": "Python module, 60 lines",
+      "related_chunks": [
+        "map:backend-app-routers-rmm-webhooks:001"
+      ]
+    },
+    {
       "name": "scheduling.py",
       "path": "backend/app/routers/scheduling.py",
       "kind": "module",
@@ -23464,7 +24591,7 @@
       "name": "schemas.py",
       "path": "backend/app/schemas.py",
       "kind": "module",
-      "summary": "Python module, 2120 lines",
+      "summary": "Python module, 2121 lines",
       "related_chunks": [
         "map:backend-app-schemas:001",
         "map:backend-app-schemas:002",
@@ -23537,7 +24664,7 @@
       "name": "services.py",
       "path": "backend/app/services.py",
       "kind": "module",
-      "summary": "Python module, 327 lines",
+      "summary": "Python module, 339 lines",
       "related_chunks": [
         "map:backend-app-services:001",
         "map:backend-app-services:002",
@@ -23643,12 +24770,13 @@
       "name": "worker.py",
       "path": "backend/app/worker.py",
       "kind": "module",
-      "summary": "Python module, 318 lines",
+      "summary": "Python module, 350 lines",
       "related_chunks": [
         "map:backend-app-worker:001",
         "map:backend-app-worker:002",
         "map:backend-app-worker:003",
-        "map:backend-app-worker:004"
+        "map:backend-app-worker:004",
+        "map:backend-app-worker:005"
       ]
     },
     {
@@ -23693,7 +24821,7 @@
       "name": "App.tsx",
       "path": "frontend/src/App.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 394 lines",
+      "summary": "TypeScript module, 406 lines",
       "related_chunks": [
         "map:frontend-src-app:001",
         "map:frontend-src-app:002"
@@ -23712,7 +24840,7 @@
       "name": "api.ts",
       "path": "frontend/src/api.ts",
       "kind": "module",
-      "summary": "TypeScript module, 1761 lines",
+      "summary": "TypeScript module, 1785 lines",
       "related_chunks": [
         "map:frontend-src-api:001",
         "map:frontend-src-api:002",
@@ -23739,7 +24867,8 @@
         "map:frontend-src-api:023",
         "map:frontend-src-api:024",
         "map:frontend-src-api:025",
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:026",
+        "map:frontend-src-api:027"
       ]
     },
     {
@@ -23800,7 +24929,7 @@
       "name": "FilePicker.tsx",
       "path": "frontend/src/components/FilePicker.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 118 lines",
+      "summary": "TypeScript module, 112 lines",
       "related_chunks": [
         "map:frontend-src-components-filepicker:001"
       ]
@@ -24011,7 +25140,7 @@
       "name": "navConfig.ts",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "module",
-      "summary": "TypeScript module, 190 lines",
+      "summary": "TypeScript module, 198 lines",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:001",
         "map:frontend-src-nav-navconfig:002",
@@ -24103,10 +25232,11 @@
       "name": "Integrations.tsx",
       "path": "frontend/src/pages/Integrations.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 252 lines",
+      "summary": "TypeScript module, 318 lines",
       "related_chunks": [
         "map:frontend-src-pages-integrations:001",
-        "map:frontend-src-pages-integrations:002"
+        "map:frontend-src-pages-integrations:002",
+        "map:frontend-src-pages-integrations:003"
       ]
     },
     {
@@ -24150,7 +25280,7 @@
       "name": "OrgAssetsCard.tsx",
       "path": "frontend/src/pages/OrgAssetsCard.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 106 lines",
+      "summary": "TypeScript module, 113 lines",
       "related_chunks": [
         "map:frontend-src-pages-orgassetscard:001"
       ]
@@ -24301,7 +25431,7 @@
       "name": "TicketDetail.tsx",
       "path": "frontend/src/pages/TicketDetail.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 496 lines",
+      "summary": "TypeScript module, 501 lines",
       "related_chunks": [
         "map:frontend-src-pages-ticketdetail:001",
         "map:frontend-src-pages-ticketdetail:002",
@@ -24324,6 +25454,15 @@
       "summary": "TypeScript module, 86 lines",
       "related_chunks": [
         "map:frontend-src-pages-ticketpicker:001"
+      ]
+    },
+    {
+      "name": "TicketRmmRunsCard.tsx",
+      "path": "frontend/src/pages/TicketRmmRunsCard.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 63 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-ticketrmmrunscard:001"
       ]
     },
     {
@@ -24847,6 +25986,65 @@
       ]
     },
     {
+      "name": "RmmCatalog.tsx",
+      "path": "frontend/src/pages/rmm/RmmCatalog.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 69 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmcatalog:001"
+      ]
+    },
+    {
+      "name": "RmmDevice.tsx",
+      "path": "frontend/src/pages/rmm/RmmDevice.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 427 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevice:001",
+        "map:frontend-src-pages-rmm-rmmdevice:002",
+        "map:frontend-src-pages-rmm-rmmdevice:003"
+      ]
+    },
+    {
+      "name": "RmmDevices.tsx",
+      "path": "frontend/src/pages/rmm/RmmDevices.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 179 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevices:001",
+        "map:frontend-src-pages-rmm-rmmdevices:002"
+      ]
+    },
+    {
+      "name": "RmmEnrollment.tsx",
+      "path": "frontend/src/pages/rmm/RmmEnrollment.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 271 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmenrollment:001",
+        "map:frontend-src-pages-rmm-rmmenrollment:002"
+      ]
+    },
+    {
+      "name": "RmmKeys.tsx",
+      "path": "frontend/src/pages/rmm/RmmKeys.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 41 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmkeys:001"
+      ]
+    },
+    {
+      "name": "RmmWebhooks.tsx",
+      "path": "frontend/src/pages/rmm/RmmWebhooks.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 189 lines",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmwebhooks:001",
+        "map:frontend-src-pages-rmm-rmmwebhooks:002"
+      ]
+    },
+    {
       "name": "AppointmentsPage.tsx",
       "path": "frontend/src/portal/AppointmentsPage.tsx",
       "kind": "module",
@@ -24994,6 +26192,85 @@
       ]
     },
     {
+      "name": "ActionDialog.tsx",
+      "path": "frontend/src/rmm/ActionDialog.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 248 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-actiondialog:001",
+        "map:frontend-src-rmm-actiondialog:002"
+      ]
+    },
+    {
+      "name": "RmmErrorBanner.tsx",
+      "path": "frontend/src/rmm/RmmErrorBanner.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 47 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmerrorbanner:001"
+      ]
+    },
+    {
+      "name": "RmmShell.tsx",
+      "path": "frontend/src/rmm/RmmShell.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 107 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmshell:001"
+      ]
+    },
+    {
+      "name": "ShellDialog.tsx",
+      "path": "frontend/src/rmm/ShellDialog.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 158 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-shelldialog:001",
+        "map:frontend-src-rmm-shelldialog:002"
+      ]
+    },
+    {
+      "name": "Sparkline.tsx",
+      "path": "frontend/src/rmm/Sparkline.tsx",
+      "kind": "module",
+      "summary": "TypeScript module, 18 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-sparkline:001"
+      ]
+    },
+    {
+      "name": "api.ts",
+      "path": "frontend/src/rmm/api.ts",
+      "kind": "module",
+      "summary": "TypeScript module, 33 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-api:001"
+      ]
+    },
+    {
+      "name": "types.ts",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "module",
+      "summary": "TypeScript module, 265 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001",
+        "map:frontend-src-rmm-types:002",
+        "map:frontend-src-rmm-types:003",
+        "map:frontend-src-rmm-types:004",
+        "map:frontend-src-rmm-types:005"
+      ]
+    },
+    {
+      "name": "webauthn.ts",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "module",
+      "summary": "TypeScript module, 89 lines",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:001",
+        "map:frontend-src-rmm-webauthn:002"
+      ]
+    },
+    {
       "name": "BookingDialog.tsx",
       "path": "frontend/src/scheduling/BookingDialog.tsx",
       "kind": "module",
@@ -25085,7 +26362,7 @@
       "name": "ui.tsx",
       "path": "frontend/src/ui.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 166 lines",
+      "summary": "TypeScript module, 178 lines",
       "related_chunks": [
         "map:frontend-src-ui:001",
         "map:frontend-src-ui:002",
@@ -25220,7 +26497,9 @@
         "map:backend-tests-test-asset-sync:002",
         "map:backend-tests-test-asset-sync:003",
         "map:backend-tests-test-asset-sync:004",
-        "map:backend-tests-test-asset-sync:005"
+        "map:backend-tests-test-asset-sync:005",
+        "map:backend-tests-test-asset-sync:006",
+        "map:backend-tests-test-asset-sync:007"
       ]
     },
     {
@@ -25575,6 +26854,19 @@
       ]
     },
     {
+      "name": "test_custom_rmm_adapter.py",
+      "path": "backend/tests/test_custom_rmm_adapter.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-custom-rmm-adapter:001",
+        "map:backend-tests-test-custom-rmm-adapter:002",
+        "map:backend-tests-test-custom-rmm-adapter:003",
+        "map:backend-tests-test-custom-rmm-adapter:004",
+        "map:backend-tests-test-custom-rmm-adapter:005"
+      ]
+    },
+    {
       "name": "test_dashboards.py",
       "path": "backend/tests/test_dashboards.py",
       "kind": "test",
@@ -25680,7 +26972,8 @@
         "map:backend-tests-test-integrations:001",
         "map:backend-tests-test-integrations:002",
         "map:backend-tests-test-integrations:003",
-        "map:backend-tests-test-integrations:004"
+        "map:backend-tests-test-integrations:004",
+        "map:backend-tests-test-integrations:005"
       ]
     },
     {
@@ -25921,7 +27214,8 @@
       "related_chunks": [
         "map:backend-tests-test-permissions:001",
         "map:backend-tests-test-permissions:002",
-        "map:backend-tests-test-permissions:003"
+        "map:backend-tests-test-permissions:003",
+        "map:backend-tests-test-permissions:004"
       ]
     },
     {
@@ -26216,6 +27510,126 @@
       ]
     },
     {
+      "name": "test_rmm_connect.py",
+      "path": "backend/tests/test_rmm_connect.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-connect:001",
+        "map:backend-tests-test-rmm-connect:002",
+        "map:backend-tests-test-rmm-connect:003",
+        "map:backend-tests-test-rmm-connect:004"
+      ]
+    },
+    {
+      "name": "test_rmm_context.py",
+      "path": "backend/tests/test_rmm_context.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-context:001",
+        "map:backend-tests-test-rmm-context:002"
+      ]
+    },
+    {
+      "name": "test_rmm_device_sync.py",
+      "path": "backend/tests/test_rmm_device_sync.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-device-sync:001",
+        "map:backend-tests-test-rmm-device-sync:002"
+      ]
+    },
+    {
+      "name": "test_rmm_proxy.py",
+      "path": "backend/tests/test_rmm_proxy.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-proxy:001",
+        "map:backend-tests-test-rmm-proxy:002",
+        "map:backend-tests-test-rmm-proxy:003",
+        "map:backend-tests-test-rmm-proxy:004",
+        "map:backend-tests-test-rmm-proxy:005",
+        "map:backend-tests-test-rmm-proxy:006",
+        "map:backend-tests-test-rmm-proxy:007",
+        "map:backend-tests-test-rmm-proxy:008"
+      ]
+    },
+    {
+      "name": "test_rmm_push.py",
+      "path": "backend/tests/test_rmm_push.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-push:001",
+        "map:backend-tests-test-rmm-push:002",
+        "map:backend-tests-test-rmm-push:003"
+      ]
+    },
+    {
+      "name": "test_rmm_runs.py",
+      "path": "backend/tests/test_rmm_runs.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-runs:001",
+        "map:backend-tests-test-rmm-runs:002",
+        "map:backend-tests-test-rmm-runs:003",
+        "map:backend-tests-test-rmm-runs:004",
+        "map:backend-tests-test-rmm-runs:005"
+      ]
+    },
+    {
+      "name": "test_rmm_scoping.py",
+      "path": "backend/tests/test_rmm_scoping.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-scoping:001",
+        "map:backend-tests-test-rmm-scoping:002",
+        "map:backend-tests-test-rmm-scoping:003"
+      ]
+    },
+    {
+      "name": "test_rmm_tokens.py",
+      "path": "backend/tests/test_rmm_tokens.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-tokens:001",
+        "map:backend-tests-test-rmm-tokens:002",
+        "map:backend-tests-test-rmm-tokens:003",
+        "map:backend-tests-test-rmm-tokens:004"
+      ]
+    },
+    {
+      "name": "test_rmm_webhook_alerts.py",
+      "path": "backend/tests/test_rmm_webhook_alerts.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-webhook-alerts:001",
+        "map:backend-tests-test-rmm-webhook-alerts:002",
+        "map:backend-tests-test-rmm-webhook-alerts:003",
+        "map:backend-tests-test-rmm-webhook-alerts:004"
+      ]
+    },
+    {
+      "name": "test_rmm_webhooks.py",
+      "path": "backend/tests/test_rmm_webhooks.py",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-webhooks:001",
+        "map:backend-tests-test-rmm-webhooks:002",
+        "map:backend-tests-test-rmm-webhooks:003",
+        "map:backend-tests-test-rmm-webhooks:004",
+        "map:backend-tests-test-rmm-webhooks:005"
+      ]
+    },
+    {
       "name": "test_role_matrix.py",
       "path": "backend/tests/test_role_matrix.py",
       "kind": "test",
@@ -26273,7 +27687,8 @@
         "map:backend-tests-test-seed-and-migrations:002",
         "map:backend-tests-test-seed-and-migrations:003",
         "map:backend-tests-test-seed-and-migrations:004",
-        "map:backend-tests-test-seed-and-migrations:005"
+        "map:backend-tests-test-seed-and-migrations:005",
+        "map:backend-tests-test-seed-and-migrations:006"
       ]
     },
     {
@@ -26720,7 +28135,8 @@
       "kind": "test",
       "summary": "test file",
       "related_chunks": [
-        "map:frontend-src-integrations-test:001"
+        "map:frontend-src-integrations-test:001",
+        "map:frontend-src-integrations-test:002"
       ]
     },
     {
@@ -27085,6 +28501,15 @@
       ]
     },
     {
+      "name": "TicketRmmRunsCard.test.tsx",
+      "path": "frontend/src/pages/TicketRmmRunsCard.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-ticketrmmrunscard-test:001"
+      ]
+    },
+    {
       "name": "Setup.test.tsx",
       "path": "frontend/src/pages/admin/Setup.test.tsx",
       "kind": "test",
@@ -27100,6 +28525,99 @@
       "summary": "test file",
       "related_chunks": [
         "map:frontend-src-pages-admin-settings-mailcalendarsettings-test:001"
+      ]
+    },
+    {
+      "name": "RmmCatalog.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmCatalog.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmcatalog-test:001"
+      ]
+    },
+    {
+      "name": "RmmDevice.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmDevice.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevice-test:001",
+        "map:frontend-src-pages-rmm-rmmdevice-test:002",
+        "map:frontend-src-pages-rmm-rmmdevice-test:003"
+      ]
+    },
+    {
+      "name": "RmmDevices.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmDevices.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmdevices-test:001"
+      ]
+    },
+    {
+      "name": "RmmEnrollment.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmEnrollment.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmenrollment-test:001"
+      ]
+    },
+    {
+      "name": "RmmKeys.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmKeys.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmkeys-test:001"
+      ]
+    },
+    {
+      "name": "RmmWebhooks.test.tsx",
+      "path": "frontend/src/pages/rmm/RmmWebhooks.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-pages-rmm-rmmwebhooks-test:001"
+      ]
+    },
+    {
+      "name": "ActionDialog.test.tsx",
+      "path": "frontend/src/rmm/ActionDialog.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-rmm-actiondialog-test:001",
+        "map:frontend-src-rmm-actiondialog-test:002"
+      ]
+    },
+    {
+      "name": "RmmShell.test.tsx",
+      "path": "frontend/src/rmm/RmmShell.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-rmm-rmmshell-test:001"
+      ]
+    },
+    {
+      "name": "ShellDialog.test.tsx",
+      "path": "frontend/src/rmm/ShellDialog.test.tsx",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-rmm-shelldialog-test:001"
+      ]
+    },
+    {
+      "name": "webauthn.test.ts",
+      "path": "frontend/src/rmm/webauthn.test.ts",
+      "kind": "test",
+      "summary": "test file",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn-test:001"
       ]
     },
     {
@@ -27151,6 +28669,13 @@
     {
       "name": "ci.yml",
       "path": ".github/workflows/ci.yml",
+      "kind": "config",
+      "summary": "configuration file",
+      "related_chunks": []
+    },
+    {
+      "name": "deploy-dev.yml",
+      "path": ".github/workflows/deploy-dev.yml",
       "kind": "config",
       "summary": "configuration file",
       "related_chunks": []
@@ -27243,6 +28768,13 @@
     },
     {
       "name": "@vitejs",
+      "path": "",
+      "kind": "external",
+      "summary": "external import",
+      "related_chunks": []
+    },
+    {
+      "name": "@xterm",
       "path": "",
       "kind": "external",
       "summary": "external import",
@@ -27438,6 +28970,13 @@
       "related_chunks": []
     },
     {
+      "name": "math",
+      "path": "",
+      "kind": "external",
+      "summary": "external import",
+      "related_chunks": []
+    },
+    {
       "name": "mimetypes",
       "path": "",
       "kind": "external",
@@ -27586,6 +29125,13 @@
     },
     {
       "name": "sqlalchemy",
+      "path": "",
+      "kind": "external",
+      "summary": "external import",
+      "related_chunks": []
+    },
+    {
+      "name": "ssl",
       "path": "",
       "kind": "external",
       "summary": "external import",
@@ -27746,34 +29292,34 @@
       "name": "frontend/src/components/PageHeader.tsx",
       "path": "frontend/src/components/PageHeader.tsx",
       "kind": "untested",
-      "summary": "untested, fan-in 54, risk 540.7",
+      "summary": "untested, fan-in 60, risk 600.7",
       "related_chunks": [
         "map:frontend-src-components-pageheader:001"
-      ]
-    },
-    {
-      "name": "frontend/src/components/DataTable.tsx",
-      "path": "frontend/src/components/DataTable.tsx",
-      "kind": "untested",
-      "summary": "untested, fan-in 35, risk 351.3",
-      "related_chunks": [
-        "map:frontend-src-components-datatable:001"
       ]
     },
     {
       "name": "frontend/src/components/StatusBadge.tsx",
       "path": "frontend/src/components/StatusBadge.tsx",
       "kind": "untested",
-      "summary": "untested, fan-in 35, risk 350.7",
+      "summary": "untested, fan-in 41, risk 410.7",
       "related_chunks": [
         "map:frontend-src-components-statusbadge:001"
+      ]
+    },
+    {
+      "name": "frontend/src/components/DataTable.tsx",
+      "path": "frontend/src/components/DataTable.tsx",
+      "kind": "untested",
+      "summary": "untested, fan-in 37, risk 371.3",
+      "related_chunks": [
+        "map:frontend-src-components-datatable:001"
       ]
     },
     {
       "name": "frontend/src/components/ConfirmInline.tsx",
       "path": "frontend/src/components/ConfirmInline.tsx",
       "kind": "untested",
-      "summary": "untested, fan-in 28, risk 280.6",
+      "summary": "untested, fan-in 31, risk 310.6",
       "related_chunks": [
         "map:frontend-src-components-confirminline:001"
       ]
@@ -27813,7 +29359,7 @@
       "name": "IntegrationPatch",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 29,
+      "line": 30,
       "summary": "class IntegrationPatch",
       "related_chunks": [
         "map:backend-app-asset-schemas:001"
@@ -27823,7 +29369,7 @@
       "name": "IntegrationOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 37,
+      "line": 38,
       "summary": "class IntegrationOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:001"
@@ -27833,7 +29379,7 @@
       "name": "RmmAlertOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 55,
+      "line": 56,
       "summary": "class RmmAlertOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:001"
@@ -27843,7 +29389,7 @@
       "name": "TestOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 73,
+      "line": 74,
       "summary": "class TestOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27853,7 +29399,7 @@
       "name": "SyncRunOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 78,
+      "line": 79,
       "summary": "class SyncRunOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27863,7 +29409,7 @@
       "name": "ClientMapOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 91,
+      "line": 92,
       "summary": "class ClientMapOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27873,7 +29419,7 @@
       "name": "ClientMapIn",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 102,
+      "line": 103,
       "summary": "class ClientMapIn",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27883,7 +29429,7 @@
       "name": "AssetOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 107,
+      "line": 108,
       "summary": "class AssetOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27893,7 +29439,7 @@
       "name": "SourceOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 128,
+      "line": 129,
       "summary": "class SourceOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:002"
@@ -27903,7 +29449,7 @@
       "name": "OverrideOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 135,
+      "line": 136,
       "summary": "class OverrideOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27913,7 +29459,7 @@
       "name": "AssetDetailOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 143,
+      "line": 144,
       "summary": "class AssetDetailOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27923,7 +29469,7 @@
       "name": "OverrideIn",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 148,
+      "line": 149,
       "summary": "class OverrideIn",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27933,7 +29479,7 @@
       "name": "WarrantyReportOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 153,
+      "line": 154,
       "summary": "class WarrantyReportOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27943,7 +29489,7 @@
       "name": "SharingIn",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 160,
+      "line": 161,
       "summary": "class SharingIn",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27953,7 +29499,7 @@
       "name": "SharingOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 164,
+      "line": 165,
       "summary": "class SharingOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27963,7 +29509,7 @@
       "name": "PortalAssetOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 170,
+      "line": 171,
       "summary": "class PortalAssetOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27973,7 +29519,7 @@
       "name": "PortalAssetsOut",
       "path": "backend/app/asset_schemas.py",
       "kind": "class",
-      "line": 179,
+      "line": 180,
       "summary": "class PortalAssetsOut",
       "related_chunks": [
         "map:backend-app-asset-schemas:003"
@@ -27983,7 +29529,7 @@
       "name": "LoginDenied",
       "path": "backend/app/auth/oidc.py",
       "kind": "class",
-      "line": 71,
+      "line": 75,
       "summary": "class LoginDenied",
       "related_chunks": [
         "map:backend-app-auth-oidc:002"
@@ -27993,7 +29539,7 @@
       "name": "PortalLoginDenied",
       "path": "backend/app/auth/oidc.py",
       "kind": "class",
-      "line": 110,
+      "line": 116,
       "summary": "class PortalLoginDenied",
       "related_chunks": [
         "map:backend-app-auth-oidc:002"
@@ -28003,7 +29549,7 @@
       "name": "PortalMatch",
       "path": "backend/app/auth/oidc.py",
       "kind": "class",
-      "line": 116,
+      "line": 122,
       "summary": "class PortalMatch",
       "related_chunks": [
         "map:backend-app-auth-oidc:002"
@@ -28310,6 +29856,36 @@
       ]
     },
     {
+      "name": "RmmHttpError",
+      "path": "backend/app/integrations/custom_rmm.py",
+      "kind": "class",
+      "line": 32,
+      "summary": "class RmmHttpError",
+      "related_chunks": [
+        "map:backend-app-integrations-custom-rmm:001"
+      ]
+    },
+    {
+      "name": "RmmResponseTooLarge",
+      "path": "backend/app/integrations/custom_rmm.py",
+      "kind": "class",
+      "line": 40,
+      "summary": "class RmmResponseTooLarge",
+      "related_chunks": [
+        "map:backend-app-integrations-custom-rmm:001"
+      ]
+    },
+    {
+      "name": "RmmClient",
+      "path": "backend/app/integrations/custom_rmm.py",
+      "kind": "class",
+      "line": 44,
+      "summary": "class RmmClient",
+      "related_chunks": [
+        "map:backend-app-integrations-custom-rmm:001"
+      ]
+    },
+    {
       "name": "HuduClient",
       "path": "backend/app/integrations/hudu.py",
       "kind": "class",
@@ -28453,7 +30029,7 @@
       "name": "Contact",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 98,
+      "line": 99,
       "summary": "class Contact",
       "related_chunks": [
         "map:backend-app-models:002"
@@ -28463,7 +30039,7 @@
       "name": "User",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 138,
+      "line": 139,
       "summary": "class User",
       "related_chunks": [
         "map:backend-app-models:003"
@@ -28473,7 +30049,7 @@
       "name": "Session",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 163,
+      "line": 164,
       "summary": "class Session",
       "related_chunks": [
         "map:backend-app-models:003"
@@ -28483,7 +30059,7 @@
       "name": "OnboardingToken",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 178,
+      "line": 179,
       "summary": "class OnboardingToken",
       "related_chunks": [
         "map:backend-app-models:003"
@@ -28493,7 +30069,7 @@
       "name": "AuditLog",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 194,
+      "line": 195,
       "summary": "class AuditLog",
       "related_chunks": [
         "map:backend-app-models:003"
@@ -28503,7 +30079,7 @@
       "name": "TicketStatus",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 232,
+      "line": 233,
       "summary": "class TicketStatus",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28513,7 +30089,7 @@
       "name": "TicketType",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 241,
+      "line": 242,
       "summary": "class TicketType",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28523,7 +30099,7 @@
       "name": "CustomField",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 245,
+      "line": 246,
       "summary": "class CustomField",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28533,7 +30109,7 @@
       "name": "CannedResponse",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 258,
+      "line": 259,
       "summary": "class CannedResponse",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28543,7 +30119,7 @@
       "name": "Queue",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 266,
+      "line": 267,
       "summary": "class Queue",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28553,7 +30129,7 @@
       "name": "Category",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 271,
+      "line": 272,
       "summary": "class Category",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28563,7 +30139,7 @@
       "name": "Priority",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 275,
+      "line": 276,
       "summary": "class Priority",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28573,7 +30149,7 @@
       "name": "WorkType",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 283,
+      "line": 284,
       "summary": "class WorkType",
       "related_chunks": [
         "map:backend-app-models:004"
@@ -28583,7 +30159,7 @@
       "name": "Settings",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 293,
+      "line": 294,
       "summary": "class Settings",
       "related_chunks": [
         "map:backend-app-models:005"
@@ -28593,7 +30169,7 @@
       "name": "Holiday",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 356,
+      "line": 357,
       "summary": "class Holiday",
       "related_chunks": [
         "map:backend-app-models:006"
@@ -28603,7 +30179,7 @@
       "name": "UserWorkHours",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 376,
+      "line": 377,
       "summary": "class UserWorkHours",
       "related_chunks": [
         "map:backend-app-models:006"
@@ -28613,7 +30189,7 @@
       "name": "UserTimeOff",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 396,
+      "line": 397,
       "summary": "class UserTimeOff",
       "related_chunks": [
         "map:backend-app-models:006"
@@ -28623,7 +30199,7 @@
       "name": "Appointment",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 428,
+      "line": 429,
       "summary": "class Appointment",
       "related_chunks": [
         "map:backend-app-models:007"
@@ -28633,7 +30209,7 @@
       "name": "AppointmentNotice",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 474,
+      "line": 475,
       "summary": "class AppointmentNotice",
       "related_chunks": [
         "map:backend-app-models:007"
@@ -28643,7 +30219,7 @@
       "name": "OncallRotation",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 509,
+      "line": 510,
       "summary": "class OncallRotation",
       "related_chunks": [
         "map:backend-app-models:008"
@@ -28653,7 +30229,7 @@
       "name": "OncallMember",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 532,
+      "line": 533,
       "summary": "class OncallMember",
       "related_chunks": [
         "map:backend-app-models:008"
@@ -28663,7 +30239,7 @@
       "name": "OncallOverride",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 546,
+      "line": 547,
       "summary": "class OncallOverride",
       "related_chunks": [
         "map:backend-app-models:008"
@@ -28673,7 +30249,7 @@
       "name": "AppointmentSync",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 565,
+      "line": 566,
       "summary": "class AppointmentSync",
       "related_chunks": [
         "map:backend-app-models:008"
@@ -28683,7 +30259,7 @@
       "name": "BusyBlock",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 595,
+      "line": 596,
       "summary": "class BusyBlock",
       "related_chunks": [
         "map:backend-app-models:009"
@@ -28693,7 +30269,7 @@
       "name": "CalendarBusyStatus",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 610,
+      "line": 611,
       "summary": "class CalendarBusyStatus",
       "related_chunks": [
         "map:backend-app-models:009"
@@ -28703,7 +30279,7 @@
       "name": "MailboxStatus",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 619,
+      "line": 620,
       "summary": "class MailboxStatus",
       "related_chunks": [
         "map:backend-app-models:009"
@@ -28713,7 +30289,7 @@
       "name": "Ticket",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 633,
+      "line": 634,
       "summary": "class Ticket",
       "related_chunks": [
         "map:backend-app-models:009"
@@ -28723,7 +30299,7 @@
       "name": "EmailMessage",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 702,
+      "line": 703,
       "summary": "class EmailMessage",
       "related_chunks": [
         "map:backend-app-models:010"
@@ -28733,7 +30309,7 @@
       "name": "TicketNote",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 730,
+      "line": 731,
       "summary": "class TicketNote",
       "related_chunks": [
         "map:backend-app-models:010"
@@ -28743,7 +30319,7 @@
       "name": "TimeEntry",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 751,
+      "line": 752,
       "summary": "class TimeEntry",
       "related_chunks": [
         "map:backend-app-models:010"
@@ -28753,7 +30329,7 @@
       "name": "TimeCategory",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 773,
+      "line": 774,
       "summary": "class TimeCategory",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28763,7 +30339,7 @@
       "name": "InternalTimeEntry",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 779,
+      "line": 780,
       "summary": "class InternalTimeEntry",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28773,7 +30349,7 @@
       "name": "Timer",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 793,
+      "line": 794,
       "summary": "class Timer",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28783,7 +30359,7 @@
       "name": "Timesheet",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 808,
+      "line": 809,
       "summary": "class Timesheet",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28793,7 +30369,7 @@
       "name": "ExpenseCategory",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 824,
+      "line": 825,
       "summary": "class ExpenseCategory",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28803,7 +30379,7 @@
       "name": "Expense",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 828,
+      "line": 829,
       "summary": "class Expense",
       "related_chunks": [
         "map:backend-app-models:011"
@@ -28813,7 +30389,7 @@
       "name": "ExpenseReceipt",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 855,
+      "line": 856,
       "summary": "class ExpenseReceipt",
       "related_chunks": [
         "map:backend-app-models:012"
@@ -28823,7 +30399,7 @@
       "name": "Attachment",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 871,
+      "line": 872,
       "summary": "class Attachment",
       "related_chunks": [
         "map:backend-app-models:012"
@@ -28833,7 +30409,7 @@
       "name": "OrgWorkTypeRate",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 896,
+      "line": 897,
       "summary": "class OrgWorkTypeRate",
       "related_chunks": [
         "map:backend-app-models:012"
@@ -28843,7 +30419,7 @@
       "name": "Product",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 904,
+      "line": 905,
       "summary": "class Product",
       "related_chunks": [
         "map:backend-app-models:012"
@@ -28853,7 +30429,7 @@
       "name": "Agreement",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 917,
+      "line": 918,
       "summary": "class Agreement",
       "related_chunks": [
         "map:backend-app-models:013"
@@ -28863,7 +30439,7 @@
       "name": "AgreementQuantityLog",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 941,
+      "line": 942,
       "summary": "class AgreementQuantityLog",
       "related_chunks": [
         "map:backend-app-models:013"
@@ -28873,7 +30449,7 @@
       "name": "BillingRun",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 955,
+      "line": 956,
       "summary": "class BillingRun",
       "related_chunks": [
         "map:backend-app-models:013"
@@ -28883,7 +30459,7 @@
       "name": "Invoice",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 972,
+      "line": 973,
       "summary": "class Invoice",
       "related_chunks": [
         "map:backend-app-models:013"
@@ -28893,7 +30469,7 @@
       "name": "InvoiceLine",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1003,
+      "line": 1004,
       "summary": "class InvoiceLine",
       "related_chunks": [
         "map:backend-app-models:014"
@@ -28903,7 +30479,7 @@
       "name": "ProductCharge",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1025,
+      "line": 1026,
       "summary": "class ProductCharge",
       "related_chunks": [
         "map:backend-app-models:014"
@@ -28913,7 +30489,7 @@
       "name": "InvoiceCounter",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1046,
+      "line": 1047,
       "summary": "class InvoiceCounter",
       "related_chunks": [
         "map:backend-app-models:014"
@@ -28923,7 +30499,7 @@
       "name": "Payment",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1059,
+      "line": 1060,
       "summary": "class Payment",
       "related_chunks": [
         "map:backend-app-models:014"
@@ -28933,7 +30509,7 @@
       "name": "PaymentApplication",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1081,
+      "line": 1082,
       "summary": "class PaymentApplication",
       "related_chunks": [
         "map:backend-app-models:015"
@@ -28943,7 +30519,7 @@
       "name": "WriteOff",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1097,
+      "line": 1098,
       "summary": "class WriteOff",
       "related_chunks": [
         "map:backend-app-models:015"
@@ -28953,7 +30529,7 @@
       "name": "LateFeeApplication",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1113,
+      "line": 1114,
       "summary": "class LateFeeApplication",
       "related_chunks": [
         "map:backend-app-models:015"
@@ -28963,7 +30539,7 @@
       "name": "CreditMemo",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1134,
+      "line": 1135,
       "summary": "class CreditMemo",
       "related_chunks": [
         "map:backend-app-models:015"
@@ -28973,7 +30549,7 @@
       "name": "CreditMemoLine",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1158,
+      "line": 1159,
       "summary": "class CreditMemoLine",
       "related_chunks": [
         "map:backend-app-models:016"
@@ -28983,7 +30559,7 @@
       "name": "CreditMemoApplication",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1175,
+      "line": 1176,
       "summary": "class CreditMemoApplication",
       "related_chunks": [
         "map:backend-app-models:016"
@@ -28993,7 +30569,7 @@
       "name": "Refund",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1191,
+      "line": 1192,
       "summary": "class Refund",
       "related_chunks": [
         "map:backend-app-models:016"
@@ -29003,7 +30579,7 @@
       "name": "ReminderStage",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1217,
+      "line": 1218,
       "summary": "class ReminderStage",
       "related_chunks": [
         "map:backend-app-models:016"
@@ -29013,7 +30589,7 @@
       "name": "Statement",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1231,
+      "line": 1232,
       "summary": "class Statement",
       "related_chunks": [
         "map:backend-app-models:017"
@@ -29023,7 +30599,7 @@
       "name": "BillingNotice",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1245,
+      "line": 1246,
       "summary": "class BillingNotice",
       "related_chunks": [
         "map:backend-app-models:017"
@@ -29033,7 +30609,7 @@
       "name": "BillingNoticeInvoice",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1274,
+      "line": 1275,
       "summary": "class BillingNoticeInvoice",
       "related_chunks": [
         "map:backend-app-models:017"
@@ -29043,7 +30619,7 @@
       "name": "OutboundAttachment",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1285,
+      "line": 1286,
       "summary": "class OutboundAttachment",
       "related_chunks": [
         "map:backend-app-models:017"
@@ -29053,7 +30629,7 @@
       "name": "StaffNotification",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1298,
+      "line": 1299,
       "summary": "class StaffNotification",
       "related_chunks": [
         "map:backend-app-models:018"
@@ -29063,7 +30639,7 @@
       "name": "ApiKey",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1314,
+      "line": 1315,
       "summary": "class ApiKey",
       "related_chunks": [
         "map:backend-app-models:018"
@@ -29073,7 +30649,7 @@
       "name": "WebhookEndpoint",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1334,
+      "line": 1335,
       "summary": "class WebhookEndpoint",
       "related_chunks": [
         "map:backend-app-models:018"
@@ -29083,7 +30659,7 @@
       "name": "WebhookDelivery",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1363,
+      "line": 1364,
       "summary": "class WebhookDelivery",
       "related_chunks": [
         "map:backend-app-models:019"
@@ -29093,7 +30669,7 @@
       "name": "AutomationRule",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1394,
+      "line": 1395,
       "summary": "class AutomationRule",
       "related_chunks": [
         "map:backend-app-models:019"
@@ -29103,7 +30679,7 @@
       "name": "AutomationRun",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1422,
+      "line": 1423,
       "summary": "class AutomationRun",
       "related_chunks": [
         "map:backend-app-models:019"
@@ -29113,8 +30689,18 @@
       "name": "TicketLink",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1449,
+      "line": 1450,
       "summary": "class TicketLink",
+      "related_chunks": [
+        "map:backend-app-models:020"
+      ]
+    },
+    {
+      "name": "TicketRmmRun",
+      "path": "backend/app/models.py",
+      "kind": "class",
+      "line": 1465,
+      "summary": "class TicketRmmRun",
       "related_chunks": [
         "map:backend-app-models:020"
       ]
@@ -29123,7 +30709,7 @@
       "name": "CsatSurvey",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1464,
+      "line": 1488,
       "summary": "class CsatSurvey",
       "related_chunks": [
         "map:backend-app-models:020"
@@ -29133,7 +30719,7 @@
       "name": "TicketAutoAck",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1484,
+      "line": 1508,
       "summary": "class TicketAutoAck",
       "related_chunks": [
         "map:backend-app-models:020"
@@ -29143,17 +30729,17 @@
       "name": "TicketEscalation",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1497,
+      "line": 1521,
       "summary": "class TicketEscalation",
       "related_chunks": [
-        "map:backend-app-models:020"
+        "map:backend-app-models:021"
       ]
     },
     {
       "name": "PortalLoginToken",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1510,
+      "line": 1534,
       "summary": "class PortalLoginToken",
       "related_chunks": [
         "map:backend-app-models:021"
@@ -29163,7 +30749,7 @@
       "name": "PortalSession",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1530,
+      "line": 1554,
       "summary": "class PortalSession",
       "related_chunks": [
         "map:backend-app-models:021"
@@ -29173,7 +30759,7 @@
       "name": "QuoteSettings",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1543,
+      "line": 1567,
       "summary": "class QuoteSettings",
       "related_chunks": [
         "map:backend-app-models:021"
@@ -29183,17 +30769,17 @@
       "name": "SiteSurvey",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1565,
+      "line": 1589,
       "summary": "class SiteSurvey",
       "related_chunks": [
-        "map:backend-app-models:021"
+        "map:backend-app-models:022"
       ]
     },
     {
       "name": "SurveyDevice",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1586,
+      "line": 1610,
       "summary": "class SurveyDevice",
       "related_chunks": [
         "map:backend-app-models:022"
@@ -29203,7 +30789,7 @@
       "name": "SurveyApp",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1601,
+      "line": 1625,
       "summary": "class SurveyApp",
       "related_chunks": [
         "map:backend-app-models:022"
@@ -29213,7 +30799,7 @@
       "name": "Quote",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1612,
+      "line": 1636,
       "summary": "class Quote",
       "related_chunks": [
         "map:backend-app-models:022"
@@ -29223,220 +30809,250 @@
       "name": "Integration",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1646,
+      "line": 1670,
       "summary": "class Integration",
       "related_chunks": [
         "map:backend-app-models:023"
       ]
     },
     {
+      "name": "RmmPushJob",
+      "path": "backend/app/models.py",
+      "kind": "class",
+      "line": 1691,
+      "summary": "class RmmPushJob",
+      "related_chunks": [
+        "map:backend-app-models:023"
+      ]
+    },
+    {
+      "name": "RmmWebhookEvent",
+      "path": "backend/app/models.py",
+      "kind": "class",
+      "line": 1723,
+      "summary": "class RmmWebhookEvent",
+      "related_chunks": [
+        "map:backend-app-models:023"
+      ]
+    },
+    {
+      "name": "UserRmmToken",
+      "path": "backend/app/models.py",
+      "kind": "class",
+      "line": 1742,
+      "summary": "class UserRmmToken",
+      "related_chunks": [
+        "map:backend-app-models:024"
+      ]
+    },
+    {
       "name": "IntegrationClientMap",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1667,
+      "line": 1758,
       "summary": "class IntegrationClientMap",
       "related_chunks": [
-        "map:backend-app-models:023"
+        "map:backend-app-models:024"
       ]
     },
     {
       "name": "SyncRun",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1683,
+      "line": 1774,
       "summary": "class SyncRun",
       "related_chunks": [
-        "map:backend-app-models:023"
+        "map:backend-app-models:024"
       ]
     },
     {
       "name": "Asset",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1700,
+      "line": 1791,
       "summary": "class Asset",
       "related_chunks": [
-        "map:backend-app-models:023"
+        "map:backend-app-models:024"
       ]
     },
     {
       "name": "AssetSource",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1731,
+      "line": 1822,
       "summary": "class AssetSource",
       "related_chunks": [
-        "map:backend-app-models:024"
+        "map:backend-app-models:025"
       ]
     },
     {
       "name": "AssetOverride",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1748,
+      "line": 1839,
       "summary": "class AssetOverride",
       "related_chunks": [
-        "map:backend-app-models:024"
+        "map:backend-app-models:025"
       ]
     },
     {
       "name": "RmmAlert",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1759,
+      "line": 1850,
       "summary": "class RmmAlert",
       "related_chunks": [
-        "map:backend-app-models:024"
+        "map:backend-app-models:025"
       ]
     },
     {
       "name": "Project",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1803,
+      "line": 1894,
       "summary": "class Project",
       "related_chunks": [
-        "map:backend-app-models:025"
+        "map:backend-app-models:026"
       ]
     },
     {
       "name": "ProjectPhase",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1826,
+      "line": 1917,
       "summary": "class ProjectPhase",
       "related_chunks": [
-        "map:backend-app-models:025"
+        "map:backend-app-models:026"
       ]
     },
     {
       "name": "ProjectTask",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1840,
+      "line": 1931,
       "summary": "class ProjectTask",
       "related_chunks": [
-        "map:backend-app-models:025"
+        "map:backend-app-models:026"
       ]
     },
     {
       "name": "ProjectTaskDependency",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1876,
+      "line": 1967,
       "summary": "class ProjectTaskDependency",
       "related_chunks": [
-        "map:backend-app-models:026"
+        "map:backend-app-models:027"
       ]
     },
     {
       "name": "Lead",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1885,
+      "line": 1976,
       "summary": "class Lead",
       "related_chunks": [
-        "map:backend-app-models:026"
+        "map:backend-app-models:027"
       ]
     },
     {
       "name": "OpportunityStage",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1903,
+      "line": 1994,
       "summary": "class OpportunityStage",
       "related_chunks": [
-        "map:backend-app-models:026"
+        "map:backend-app-models:027"
       ]
     },
     {
       "name": "Opportunity",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1916,
+      "line": 2007,
       "summary": "class Opportunity",
       "related_chunks": [
-        "map:backend-app-models:026"
+        "map:backend-app-models:027"
       ]
     },
     {
       "name": "RenewalReminder",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1939,
+      "line": 2030,
       "summary": "class RenewalReminder",
       "related_chunks": [
-        "map:backend-app-models:027"
+        "map:backend-app-models:028"
       ]
     },
     {
       "name": "Vendor",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1959,
+      "line": 2050,
       "summary": "class Vendor",
       "related_chunks": [
-        "map:backend-app-models:027"
+        "map:backend-app-models:028"
       ]
     },
     {
       "name": "PurchaseOrder",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1972,
+      "line": 2063,
       "summary": "class PurchaseOrder",
       "related_chunks": [
-        "map:backend-app-models:027"
+        "map:backend-app-models:028"
       ]
     },
     {
       "name": "PurchaseOrderLine",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 1993,
+      "line": 2084,
       "summary": "class PurchaseOrderLine",
       "related_chunks": [
-        "map:backend-app-models:027"
+        "map:backend-app-models:028"
       ]
     },
     {
       "name": "InventoryItem",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 2016,
+      "line": 2107,
       "summary": "class InventoryItem",
       "related_chunks": [
-        "map:backend-app-models:028"
+        "map:backend-app-models:029"
       ]
     },
     {
       "name": "MarkupRule",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 2043,
+      "line": 2134,
       "summary": "class MarkupRule",
       "related_chunks": [
-        "map:backend-app-models:028"
+        "map:backend-app-models:029"
       ]
     },
     {
       "name": "ReportSchedule",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 2057,
+      "line": 2148,
       "summary": "class ReportSchedule",
       "related_chunks": [
-        "map:backend-app-models:028"
+        "map:backend-app-models:029"
       ]
     },
     {
       "name": "ReportScheduleRun",
       "path": "backend/app/models.py",
       "kind": "class",
-      "line": 2071,
+      "line": 2162,
       "summary": "class ReportScheduleRun",
       "related_chunks": [
-        "map:backend-app-models:028"
+        "map:backend-app-models:029"
       ]
     },
     {
@@ -30400,6 +32016,96 @@
       ]
     },
     {
+      "name": "RmmNotConfigured",
+      "path": "backend/app/rmm_runs.py",
+      "kind": "class",
+      "line": 42,
+      "summary": "class RmmNotConfigured",
+      "related_chunks": [
+        "map:backend-app-rmm-runs:001"
+      ]
+    },
+    {
+      "name": "RmmConsentRequired",
+      "path": "backend/app/rmm_tokens.py",
+      "kind": "class",
+      "line": 31,
+      "summary": "class RmmConsentRequired",
+      "related_chunks": [
+        "map:backend-app-rmm-tokens:001"
+      ]
+    },
+    {
+      "name": "BadSignature",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "class",
+      "line": 43,
+      "summary": "class BadSignature",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:001"
+      ]
+    },
+    {
+      "name": "BadPayload",
+      "path": "backend/app/rmm_webhooks.py",
+      "kind": "class",
+      "line": 47,
+      "summary": "class BadPayload",
+      "related_chunks": [
+        "map:backend-app-rmm-webhooks:001"
+      ]
+    },
+    {
+      "name": "RmmStatusOut",
+      "path": "backend/app/routers/auth.py",
+      "kind": "class",
+      "line": 172,
+      "summary": "class RmmStatusOut",
+      "related_chunks": [
+        "map:backend-app-routers-auth:003"
+      ]
+    },
+    {
+      "name": "RmmPushOut",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "class",
+      "line": 26,
+      "summary": "class RmmPushOut",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001"
+      ]
+    },
+    {
+      "name": "IntegrationView",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "class",
+      "line": 32,
+      "summary": "class IntegrationView",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001"
+      ]
+    },
+    {
+      "name": "WebhookSecretIn",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "class",
+      "line": 38,
+      "summary": "class WebhookSecretIn",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001"
+      ]
+    },
+    {
+      "name": "RetryOut",
+      "path": "backend/app/routers/integrations.py",
+      "kind": "class",
+      "line": 42,
+      "summary": "class RetryOut",
+      "related_chunks": [
+        "map:backend-app-routers-integrations:001"
+      ]
+    },
+    {
       "name": "ConsentStartOut",
       "path": "backend/app/routers/onboarding.py",
       "kind": "class",
@@ -30407,6 +32113,96 @@
       "summary": "class ConsentStartOut",
       "related_chunks": [
         "map:backend-app-routers-onboarding:001"
+      ]
+    },
+    {
+      "name": "ContextSiteOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 92,
+      "summary": "class ContextSiteOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "ContextClientOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 98,
+      "summary": "class ContextClientOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "ContextOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 105,
+      "summary": "class ContextOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "RefOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 109,
+      "summary": "class RefOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "OpenTicketOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 114,
+      "summary": "class OpenTicketOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "DevicePsaOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 120,
+      "summary": "class DevicePsaOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:002"
+      ]
+    },
+    {
+      "name": "TicketRmmRunIn",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 401,
+      "summary": "class TicketRmmRunIn",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "TicketRmmRunOut",
+      "path": "backend/app/routers/rmm.py",
+      "kind": "class",
+      "line": 406,
+      "summary": "class TicketRmmRunOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm:004"
+      ]
+    },
+    {
+      "name": "WebhookOut",
+      "path": "backend/app/routers/rmm_webhooks.py",
+      "kind": "class",
+      "line": 20,
+      "summary": "class WebhookOut",
+      "related_chunks": [
+        "map:backend-app-routers-rmm-webhooks:001"
       ]
     },
     {
@@ -31613,7 +33409,7 @@
       "name": "ChargeIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1151,
+      "line": 1152,
       "summary": "class ChargeIn",
       "related_chunks": [
         "map:backend-app-schemas:017"
@@ -31623,7 +33419,7 @@
       "name": "ChargeOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1162,
+      "line": 1163,
       "summary": "class ChargeOut",
       "related_chunks": [
         "map:backend-app-schemas:017"
@@ -31633,7 +33429,7 @@
       "name": "LineOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1176,
+      "line": 1177,
       "summary": "class LineOut",
       "related_chunks": [
         "map:backend-app-schemas:018"
@@ -31643,7 +33439,7 @@
       "name": "LineIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1191,
+      "line": 1192,
       "summary": "class LineIn",
       "related_chunks": [
         "map:backend-app-schemas:018"
@@ -31653,7 +33449,7 @@
       "name": "LinePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1202,
+      "line": 1203,
       "summary": "class LinePatch",
       "related_chunks": [
         "map:backend-app-schemas:018"
@@ -31663,7 +33459,7 @@
       "name": "InvoiceOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1211,
+      "line": 1212,
       "summary": "class InvoiceOut",
       "related_chunks": [
         "map:backend-app-schemas:018"
@@ -31673,7 +33469,7 @@
       "name": "InvoiceDetailOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1242,
+      "line": 1243,
       "summary": "class InvoiceDetailOut",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31683,7 +33479,7 @@
       "name": "InvoiceIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1248,
+      "line": 1249,
       "summary": "class InvoiceIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31693,7 +33489,7 @@
       "name": "InvoicePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1254,
+      "line": 1255,
       "summary": "class InvoicePatch",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31703,7 +33499,7 @@
       "name": "FinalizeIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1258,
+      "line": 1259,
       "summary": "class FinalizeIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31713,7 +33509,7 @@
       "name": "VoidIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1262,
+      "line": 1263,
       "summary": "class VoidIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31723,7 +33519,7 @@
       "name": "RunIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1266,
+      "line": 1267,
       "summary": "class RunIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31733,7 +33529,7 @@
       "name": "RunOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1270,
+      "line": 1271,
       "summary": "class RunOut",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31743,7 +33539,7 @@
       "name": "RunDetailOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1283,
+      "line": 1284,
       "summary": "class RunDetailOut",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31753,7 +33549,7 @@
       "name": "ApplyIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1294,
+      "line": 1295,
       "summary": "class ApplyIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31763,7 +33559,7 @@
       "name": "PaymentIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1299,
+      "line": 1300,
       "summary": "class PaymentIn",
       "related_chunks": [
         "map:backend-app-schemas:019"
@@ -31773,7 +33569,7 @@
       "name": "ReasonIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1311,
+      "line": 1312,
       "summary": "class ReasonIn",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31783,7 +33579,7 @@
       "name": "ApplicationOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1315,
+      "line": 1316,
       "summary": "class ApplicationOut",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31793,7 +33589,7 @@
       "name": "PaymentOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1325,
+      "line": 1326,
       "summary": "class PaymentOut",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31803,7 +33599,7 @@
       "name": "RefundIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1343,
+      "line": 1344,
       "summary": "class RefundIn",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31813,7 +33609,7 @@
       "name": "RefundOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1351,
+      "line": 1352,
       "summary": "class RefundOut",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31823,7 +33619,7 @@
       "name": "PaymentDetailOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1365,
+      "line": 1366,
       "summary": "class PaymentDetailOut",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31833,7 +33629,7 @@
       "name": "CreditMemoLineIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1370,
+      "line": 1371,
       "summary": "class CreditMemoLineIn",
       "related_chunks": [
         "map:backend-app-schemas:020"
@@ -31843,7 +33639,7 @@
       "name": "CreditMemoIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1377,
+      "line": 1378,
       "summary": "class CreditMemoIn",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31853,7 +33649,7 @@
       "name": "CreditMemoLineOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1388,
+      "line": 1389,
       "summary": "class CreditMemoLineOut",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31863,7 +33659,7 @@
       "name": "MemoApplicationOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1398,
+      "line": 1399,
       "summary": "class MemoApplicationOut",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31873,7 +33669,7 @@
       "name": "CreditMemoOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1408,
+      "line": 1409,
       "summary": "class CreditMemoOut",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31883,7 +33679,7 @@
       "name": "CreditMemoDetailOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1427,
+      "line": 1428,
       "summary": "class CreditMemoDetailOut",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31893,7 +33689,7 @@
       "name": "WriteOffIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1432,
+      "line": 1433,
       "summary": "class WriteOffIn",
       "related_chunks": [
         "map:backend-app-schemas:021"
@@ -31903,7 +33699,7 @@
       "name": "WriteOffOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1439,
+      "line": 1440,
       "summary": "class WriteOffOut",
       "related_chunks": [
         "map:backend-app-schemas:022"
@@ -31913,7 +33709,7 @@
       "name": "InvoicePaymentLine",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1449,
+      "line": 1450,
       "summary": "class InvoicePaymentLine",
       "related_chunks": [
         "map:backend-app-schemas:022"
@@ -31923,7 +33719,7 @@
       "name": "AgingRow",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1460,
+      "line": 1461,
       "summary": "class AgingRow",
       "related_chunks": [
         "map:backend-app-schemas:022"
@@ -31933,7 +33729,7 @@
       "name": "ReceivablesOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1475,
+      "line": 1476,
       "summary": "class ReceivablesOut",
       "related_chunks": [
         "map:backend-app-schemas:022"
@@ -31943,7 +33739,7 @@
       "name": "ReminderStageOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1493,
+      "line": 1494,
       "summary": "class ReminderStageOut",
       "related_chunks": [
         "map:backend-app-schemas:022"
@@ -31953,7 +33749,7 @@
       "name": "ReminderStagePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1503,
+      "line": 1504,
       "summary": "class ReminderStagePatch",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -31963,7 +33759,7 @@
       "name": "StatementOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1511,
+      "line": 1512,
       "summary": "class StatementOut",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -31973,7 +33769,7 @@
       "name": "NoticeInvoiceOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1523,
+      "line": 1524,
       "summary": "class NoticeInvoiceOut",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -31983,7 +33779,7 @@
       "name": "NoticeOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1532,
+      "line": 1533,
       "summary": "class NoticeOut",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -31993,7 +33789,7 @@
       "name": "NoticePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1554,
+      "line": 1555,
       "summary": "class NoticePatch",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -32003,7 +33799,7 @@
       "name": "NoticeSendIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1559,
+      "line": 1560,
       "summary": "class NoticeSendIn",
       "related_chunks": [
         "map:backend-app-schemas:023"
@@ -32013,7 +33809,7 @@
       "name": "SendResult",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1563,
+      "line": 1564,
       "summary": "class SendResult",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32023,7 +33819,7 @@
       "name": "PrepareOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1569,
+      "line": 1570,
       "summary": "class PrepareOut",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32033,7 +33829,7 @@
       "name": "ReminderIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1574,
+      "line": 1575,
       "summary": "class ReminderIn",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32043,7 +33839,7 @@
       "name": "EmailStatementIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1580,
+      "line": 1581,
       "summary": "class EmailStatementIn",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32053,7 +33849,7 @@
       "name": "RevenueRow",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1585,
+      "line": 1586,
       "summary": "class RevenueRow",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32063,7 +33859,7 @@
       "name": "RevenueClient",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1597,
+      "line": 1598,
       "summary": "class RevenueClient",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32073,7 +33869,7 @@
       "name": "RevenueMonth",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1602,
+      "line": 1603,
       "summary": "class RevenueMonth",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32083,7 +33879,7 @@
       "name": "RevenueOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1606,
+      "line": 1607,
       "summary": "class RevenueOut",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32093,7 +33889,7 @@
       "name": "UnbilledRow",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1614,
+      "line": 1615,
       "summary": "class UnbilledRow",
       "related_chunks": [
         "map:backend-app-schemas:024"
@@ -32103,7 +33899,7 @@
       "name": "UnbilledTotals",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1629,
+      "line": 1630,
       "summary": "class UnbilledTotals",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32113,7 +33909,7 @@
       "name": "UnbilledOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1641,
+      "line": 1642,
       "summary": "class UnbilledOut",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32123,7 +33919,7 @@
       "name": "RecurringMonth",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1647,
+      "line": 1648,
       "summary": "class RecurringMonth",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32133,7 +33929,7 @@
       "name": "RecurringOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1655,
+      "line": 1656,
       "summary": "class RecurringOut",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32143,7 +33939,7 @@
       "name": "PortalLinkIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1660,
+      "line": 1661,
       "summary": "class PortalLinkIn",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32153,7 +33949,7 @@
       "name": "PortalVerifyIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1664,
+      "line": 1665,
       "summary": "class PortalVerifyIn",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32163,7 +33959,7 @@
       "name": "PortalMeOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1668,
+      "line": 1669,
       "summary": "class PortalMeOut",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32173,7 +33969,7 @@
       "name": "PortalNoticeOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1683,
+      "line": 1684,
       "summary": "class PortalNoticeOut",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32183,7 +33979,7 @@
       "name": "PortalInvoiceOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1687,
+      "line": 1688,
       "summary": "class PortalInvoiceOut",
       "related_chunks": [
         "map:backend-app-schemas:025"
@@ -32193,7 +33989,7 @@
       "name": "PortalLineOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1700,
+      "line": 1701,
       "summary": "class PortalLineOut",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32203,7 +33999,7 @@
       "name": "PortalPaymentOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1708,
+      "line": 1709,
       "summary": "class PortalPaymentOut",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32213,7 +34009,7 @@
       "name": "PortalInvoiceDetail",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1713,
+      "line": 1714,
       "summary": "class PortalInvoiceDetail",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32223,7 +34019,7 @@
       "name": "PortalTicketOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1720,
+      "line": 1721,
       "summary": "class PortalTicketOut",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32233,7 +34029,7 @@
       "name": "PortalNoteOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1732,
+      "line": 1733,
       "summary": "class PortalNoteOut",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32243,7 +34039,7 @@
       "name": "PortalFieldOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1741,
+      "line": 1742,
       "summary": "class PortalFieldOut",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32253,7 +34049,7 @@
       "name": "PortalTicketDetail",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1746,
+      "line": 1747,
       "summary": "class PortalTicketDetail",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32263,7 +34059,7 @@
       "name": "PortalTicketIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1752,
+      "line": 1753,
       "summary": "class PortalTicketIn",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32273,7 +34069,7 @@
       "name": "PortalReplyIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1757,
+      "line": 1758,
       "summary": "class PortalReplyIn",
       "related_chunks": [
         "map:backend-app-schemas:026"
@@ -32283,7 +34079,7 @@
       "name": "WeekIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1761,
+      "line": 1762,
       "summary": "class WeekIn",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32293,7 +34089,7 @@
       "name": "WeekUserIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1765,
+      "line": 1766,
       "summary": "class WeekUserIn",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32303,7 +34099,7 @@
       "name": "WeekReturnIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1770,
+      "line": 1771,
       "summary": "class WeekReturnIn",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32313,7 +34109,7 @@
       "name": "TimesheetStatusOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1781,
+      "line": 1782,
       "summary": "class TimesheetStatusOut",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32323,7 +34119,7 @@
       "name": "TimesheetQueueRow",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1790,
+      "line": 1791,
       "summary": "class TimesheetQueueRow",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32333,7 +34129,7 @@
       "name": "ExpenseIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1803,
+      "line": 1804,
       "summary": "class ExpenseIn",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32343,7 +34139,7 @@
       "name": "ExpensePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1819,
+      "line": 1820,
       "summary": "class ExpensePatch",
       "related_chunks": [
         "map:backend-app-schemas:027"
@@ -32353,7 +34149,7 @@
       "name": "ReceiptOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1834,
+      "line": 1835,
       "summary": "class ReceiptOut",
       "related_chunks": [
         "map:backend-app-schemas:028"
@@ -32363,7 +34159,7 @@
       "name": "ExpenseOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1842,
+      "line": 1843,
       "summary": "class ExpenseOut",
       "related_chunks": [
         "map:backend-app-schemas:028"
@@ -32373,7 +34169,7 @@
       "name": "ApiKeyCreate",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1868,
+      "line": 1869,
       "summary": "class ApiKeyCreate",
       "related_chunks": [
         "map:backend-app-schemas:028"
@@ -32383,7 +34179,7 @@
       "name": "ApiKeyOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1874,
+      "line": 1875,
       "summary": "class ApiKeyOut",
       "related_chunks": [
         "map:backend-app-schemas:028"
@@ -32393,7 +34189,7 @@
       "name": "ApiKeyCreated",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1888,
+      "line": 1889,
       "summary": "class ApiKeyCreated",
       "related_chunks": [
         "map:backend-app-schemas:028"
@@ -32403,7 +34199,7 @@
       "name": "WebhookCreate",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1894,
+      "line": 1895,
       "summary": "class WebhookCreate",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32413,7 +34209,7 @@
       "name": "WebhookPatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1901,
+      "line": 1902,
       "summary": "class WebhookPatch",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32423,7 +34219,7 @@
       "name": "WebhookOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1908,
+      "line": 1909,
       "summary": "class WebhookOut",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32433,7 +34229,7 @@
       "name": "WebhookCreated",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1922,
+      "line": 1923,
       "summary": "class WebhookCreated",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32443,7 +34239,7 @@
       "name": "WebhookDeliveryOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1927,
+      "line": 1928,
       "summary": "class WebhookDeliveryOut",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32453,7 +34249,7 @@
       "name": "WebhookTestOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1943,
+      "line": 1944,
       "summary": "class WebhookTestOut",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32463,7 +34259,7 @@
       "name": "RuleIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1948,
+      "line": 1949,
       "summary": "class RuleIn",
       "related_chunks": [
         "map:backend-app-schemas:029"
@@ -32473,7 +34269,7 @@
       "name": "RulePatch",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1957,
+      "line": 1958,
       "summary": "class RulePatch",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32483,7 +34279,7 @@
       "name": "RuleOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1966,
+      "line": 1967,
       "summary": "class RuleOut",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32493,7 +34289,7 @@
       "name": "RuleTest",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1984,
+      "line": 1985,
       "summary": "class RuleTest",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32503,7 +34299,7 @@
       "name": "TraceCondition",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1990,
+      "line": 1991,
       "summary": "class TraceCondition",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32513,7 +34309,7 @@
       "name": "TraceAction",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 1998,
+      "line": 1999,
       "summary": "class TraceAction",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32523,7 +34319,7 @@
       "name": "RunTrace",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2005,
+      "line": 2006,
       "summary": "class RunTrace",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32533,7 +34329,7 @@
       "name": "RuleRunOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2010,
+      "line": 2011,
       "summary": "class RuleRunOut",
       "related_chunks": [
         "map:backend-app-schemas:030"
@@ -32543,7 +34339,7 @@
       "name": "RuleTestOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2023,
+      "line": 2024,
       "summary": "class RuleTestOut",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32553,7 +34349,7 @@
       "name": "HuduArticleOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2030,
+      "line": 2031,
       "summary": "class HuduArticleOut",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32563,7 +34359,7 @@
       "name": "HuduArticlesOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2040,
+      "line": 2041,
       "summary": "class HuduArticlesOut",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32573,7 +34369,7 @@
       "name": "OnboardingMailAppIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2063,
+      "line": 2064,
       "summary": "class OnboardingMailAppIn",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32583,7 +34379,7 @@
       "name": "OnboardingConnectIn",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2067,
+      "line": 2068,
       "summary": "class OnboardingConnectIn",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32593,7 +34389,7 @@
       "name": "OnboardingAppExistsOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2081,
+      "line": 2082,
       "summary": "class OnboardingAppExistsOut",
       "related_chunks": [
         "map:backend-app-schemas:031"
@@ -32603,7 +34399,7 @@
       "name": "OnboardingPortalAppOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2086,
+      "line": 2087,
       "summary": "class OnboardingPortalAppOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32613,7 +34409,7 @@
       "name": "OnboardingMailAppOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2091,
+      "line": 2092,
       "summary": "class OnboardingMailAppOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32623,7 +34419,7 @@
       "name": "OnboardingConnectOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2098,
+      "line": 2099,
       "summary": "class OnboardingConnectOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32633,7 +34429,7 @@
       "name": "OnboardingStepOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2108,
+      "line": 2109,
       "summary": "class OnboardingStepOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32643,7 +34439,7 @@
       "name": "OnboardingStatusOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2114,
+      "line": 2115,
       "summary": "class OnboardingStatusOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32653,7 +34449,7 @@
       "name": "OnboardingFinishOut",
       "path": "backend/app/schemas.py",
       "kind": "class",
-      "line": 2118,
+      "line": 2119,
       "summary": "class OnboardingFinishOut",
       "related_chunks": [
         "map:backend-app-schemas:032"
@@ -32837,6 +34633,76 @@
       "summary": "class FakeOAuth",
       "related_chunks": [
         "map:backend-tests-test-portal-sso:001"
+      ]
+    },
+    {
+      "name": "FakeConsent",
+      "path": "backend/tests/test_rmm_connect.py",
+      "kind": "class",
+      "line": 17,
+      "summary": "class FakeConsent",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-connect:001"
+      ]
+    },
+    {
+      "name": "FakeOAuth",
+      "path": "backend/tests/test_rmm_connect.py",
+      "kind": "class",
+      "line": 37,
+      "summary": "class FakeOAuth",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-connect:001"
+      ]
+    },
+    {
+      "name": "Rmm",
+      "path": "backend/tests/test_rmm_proxy.py",
+      "kind": "class",
+      "line": 17,
+      "summary": "class Rmm",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-proxy:001"
+      ]
+    },
+    {
+      "name": "FakeRmm",
+      "path": "backend/tests/test_rmm_push.py",
+      "kind": "class",
+      "line": 29,
+      "summary": "class FakeRmm",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-push:001"
+      ]
+    },
+    {
+      "name": "FakeRmm",
+      "path": "backend/tests/test_rmm_runs.py",
+      "kind": "class",
+      "line": 27,
+      "summary": "class FakeRmm",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-runs:001"
+      ]
+    },
+    {
+      "name": "TechRmm",
+      "path": "backend/tests/test_rmm_scoping.py",
+      "kind": "class",
+      "line": 16,
+      "summary": "class TechRmm",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-scoping:001"
+      ]
+    },
+    {
+      "name": "FakeDevices",
+      "path": "backend/tests/test_rmm_webhook_alerts.py",
+      "kind": "class",
+      "line": 28,
+      "summary": "class FakeDevices",
+      "related_chunks": [
+        "map:backend-tests-test-rmm-webhook-alerts:001"
       ]
     },
     {
@@ -33763,7 +35629,7 @@
       "name": "RmmAlert",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 917,
+      "line": 920,
       "summary": "interface RmmAlert",
       "related_chunks": [
         "map:frontend-src-api:014"
@@ -33773,7 +35639,7 @@
       "name": "RmmAlertState",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 934,
+      "line": 937,
       "summary": "type RmmAlertState",
       "related_chunks": [
         "map:frontend-src-api:014"
@@ -33783,7 +35649,7 @@
       "name": "SyncRun",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 938,
+      "line": 943,
       "summary": "interface SyncRun",
       "related_chunks": [
         "map:frontend-src-api:014"
@@ -33793,17 +35659,17 @@
       "name": "ClientMap",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 950,
+      "line": 955,
       "summary": "interface ClientMap",
       "related_chunks": [
-        "map:frontend-src-api:014"
+        "map:frontend-src-api:015"
       ]
     },
     {
       "name": "Asset",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 959,
+      "line": 964,
       "summary": "interface Asset",
       "related_chunks": [
         "map:frontend-src-api:015"
@@ -33813,7 +35679,7 @@
       "name": "WarrantyReport",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 977,
+      "line": 982,
       "summary": "interface WarrantyReport",
       "related_chunks": [
         "map:frontend-src-api:015"
@@ -33823,7 +35689,7 @@
       "name": "PortalAssets",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 983,
+      "line": 988,
       "summary": "interface PortalAssets",
       "related_chunks": [
         "map:frontend-src-api:015"
@@ -33833,7 +35699,7 @@
       "name": "LateFeeRow",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 991,
+      "line": 996,
       "summary": "interface LateFeeRow",
       "related_chunks": [
         "map:frontend-src-api:015"
@@ -33843,7 +35709,7 @@
       "name": "LateFeePreview",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1006,
+      "line": 1011,
       "summary": "interface LateFeePreview",
       "related_chunks": [
         "map:frontend-src-api:015"
@@ -33853,17 +35719,17 @@
       "name": "ApiKey",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1016,
+      "line": 1021,
       "summary": "interface ApiKey",
       "related_chunks": [
-        "map:frontend-src-api:015"
+        "map:frontend-src-api:016"
       ]
     },
     {
       "name": "Webhook",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1035,
+      "line": 1040,
       "summary": "interface Webhook",
       "related_chunks": [
         "map:frontend-src-api:016"
@@ -33873,7 +35739,7 @@
       "name": "WebhookDelivery",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1048,
+      "line": 1053,
       "summary": "interface WebhookDelivery",
       "related_chunks": [
         "map:frontend-src-api:016"
@@ -33883,7 +35749,7 @@
       "name": "RuleCondition",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1075,
+      "line": 1080,
       "summary": "interface RuleCondition",
       "related_chunks": [
         "map:frontend-src-api:016"
@@ -33893,27 +35759,27 @@
       "name": "RuleAction",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1080,
+      "line": 1085,
       "summary": "interface RuleAction",
       "related_chunks": [
-        "map:frontend-src-api:016"
+        "map:frontend-src-api:017"
       ]
     },
     {
       "name": "AutomationRule",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1084,
+      "line": 1089,
       "summary": "interface AutomationRule",
       "related_chunks": [
-        "map:frontend-src-api:016"
+        "map:frontend-src-api:017"
       ]
     },
     {
       "name": "RuleBody",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1099,
+      "line": 1104,
       "summary": "interface RuleBody",
       "related_chunks": [
         "map:frontend-src-api:017"
@@ -33923,7 +35789,7 @@
       "name": "TraceCondition",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1107,
+      "line": 1112,
       "summary": "interface TraceCondition",
       "related_chunks": [
         "map:frontend-src-api:017"
@@ -33933,7 +35799,7 @@
       "name": "TraceAction",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1114,
+      "line": 1119,
       "summary": "interface TraceAction",
       "related_chunks": [
         "map:frontend-src-api:017"
@@ -33943,7 +35809,7 @@
       "name": "RuleRun",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1120,
+      "line": 1125,
       "summary": "interface RuleRun",
       "related_chunks": [
         "map:frontend-src-api:017"
@@ -33953,7 +35819,7 @@
       "name": "RuleTestResult",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1130,
+      "line": 1135,
       "summary": "interface RuleTestResult",
       "related_chunks": [
         "map:frontend-src-api:017"
@@ -33963,37 +35829,37 @@
       "name": "ProjectStatus",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1146,
+      "line": 1151,
       "summary": "type ProjectStatus",
       "related_chunks": [
-        "map:frontend-src-api:017"
+        "map:frontend-src-api:018"
       ]
     },
     {
       "name": "BillingMode",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1155,
+      "line": 1160,
       "summary": "type BillingMode",
       "related_chunks": [
-        "map:frontend-src-api:017"
+        "map:frontend-src-api:018"
       ]
     },
     {
       "name": "ProjectSummary",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1156,
+      "line": 1161,
       "summary": "interface ProjectSummary",
       "related_chunks": [
-        "map:frontend-src-api:017"
+        "map:frontend-src-api:018"
       ]
     },
     {
       "name": "ProjectPhase",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1177,
+      "line": 1182,
       "summary": "interface ProjectPhase",
       "related_chunks": [
         "map:frontend-src-api:018"
@@ -34003,7 +35869,7 @@
       "name": "ProjectTask",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1186,
+      "line": 1191,
       "summary": "interface ProjectTask",
       "related_chunks": [
         "map:frontend-src-api:018"
@@ -34013,117 +35879,117 @@
       "name": "ProjectBudget",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1205,
+      "line": 1210,
       "summary": "interface ProjectBudget",
       "related_chunks": [
-        "map:frontend-src-api:018"
+        "map:frontend-src-api:019"
       ]
     },
     {
       "name": "Project",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1215,
+      "line": 1220,
       "summary": "interface Project",
       "related_chunks": [
-        "map:frontend-src-api:018"
+        "map:frontend-src-api:019"
       ]
     },
     {
       "name": "ProjectInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1221,
+      "line": 1226,
       "summary": "interface ProjectInput",
       "related_chunks": [
-        "map:frontend-src-api:018"
+        "map:frontend-src-api:019"
       ]
     },
     {
       "name": "TaskInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1233,
+      "line": 1238,
       "summary": "interface TaskInput",
       "related_chunks": [
-        "map:frontend-src-api:018"
+        "map:frontend-src-api:019"
       ]
     },
     {
       "name": "LeadStatus",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1277,
+      "line": 1282,
       "summary": "type LeadStatus",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "OppKind",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1278,
+      "line": 1283,
       "summary": "type OppKind",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "StageKind",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1279,
+      "line": 1284,
       "summary": "type StageKind",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "ReminderStatus",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1280,
+      "line": 1285,
       "summary": "type ReminderStatus",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "Lead",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1281,
+      "line": 1286,
       "summary": "interface Lead",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "LeadInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1297,
+      "line": 1302,
       "summary": "interface LeadInput",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "LeadConvertInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1307,
+      "line": 1312,
       "summary": "interface LeadConvertInput",
       "related_chunks": [
-        "map:frontend-src-api:019"
+        "map:frontend-src-api:020"
       ]
     },
     {
       "name": "Opportunity",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1314,
+      "line": 1319,
       "summary": "interface Opportunity",
       "related_chunks": [
         "map:frontend-src-api:020"
@@ -34133,47 +35999,47 @@
       "name": "OpportunityInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1340,
+      "line": 1345,
       "summary": "interface OpportunityInput",
       "related_chunks": [
-        "map:frontend-src-api:020"
+        "map:frontend-src-api:021"
       ]
     },
     {
       "name": "Stage",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1351,
+      "line": 1356,
       "summary": "interface Stage",
       "related_chunks": [
-        "map:frontend-src-api:020"
+        "map:frontend-src-api:021"
       ]
     },
     {
       "name": "StageInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1359,
+      "line": 1364,
       "summary": "interface StageInput",
       "related_chunks": [
-        "map:frontend-src-api:020"
+        "map:frontend-src-api:021"
       ]
     },
     {
       "name": "ForecastBucket",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1366,
+      "line": 1371,
       "summary": "interface ForecastBucket",
       "related_chunks": [
-        "map:frontend-src-api:020"
+        "map:frontend-src-api:021"
       ]
     },
     {
       "name": "Forecast",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1374,
+      "line": 1379,
       "summary": "interface Forecast",
       "related_chunks": [
         "map:frontend-src-api:021"
@@ -34183,7 +36049,7 @@
       "name": "RenewalReminder",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1380,
+      "line": 1385,
       "summary": "interface RenewalReminder",
       "related_chunks": [
         "map:frontend-src-api:021"
@@ -34193,37 +36059,37 @@
       "name": "PoStatus",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1430,
+      "line": 1435,
       "summary": "type PoStatus",
       "related_chunks": [
-        "map:frontend-src-api:021"
+        "map:frontend-src-api:022"
       ]
     },
     {
       "name": "InventoryStatus",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1431,
+      "line": 1436,
       "summary": "type InventoryStatus",
       "related_chunks": [
-        "map:frontend-src-api:021"
+        "map:frontend-src-api:022"
       ]
     },
     {
       "name": "ProductCategory",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1432,
+      "line": 1437,
       "summary": "type ProductCategory",
       "related_chunks": [
-        "map:frontend-src-api:021"
+        "map:frontend-src-api:022"
       ]
     },
     {
       "name": "Vendor",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1436,
+      "line": 1441,
       "summary": "interface Vendor",
       "related_chunks": [
         "map:frontend-src-api:022"
@@ -34233,7 +36099,7 @@
       "name": "VendorInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1448,
+      "line": 1453,
       "summary": "interface VendorInput",
       "related_chunks": [
         "map:frontend-src-api:022"
@@ -34243,7 +36109,7 @@
       "name": "PoLineInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1457,
+      "line": 1462,
       "summary": "interface PoLineInput",
       "related_chunks": [
         "map:frontend-src-api:022"
@@ -34253,7 +36119,7 @@
       "name": "PoLine",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1467,
+      "line": 1472,
       "summary": "interface PoLine",
       "related_chunks": [
         "map:frontend-src-api:022"
@@ -34263,27 +36129,27 @@
       "name": "PurchaseOrderInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1481,
+      "line": 1486,
       "summary": "interface PurchaseOrderInput",
       "related_chunks": [
-        "map:frontend-src-api:022"
+        "map:frontend-src-api:023"
       ]
     },
     {
       "name": "PurchaseOrder",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1490,
+      "line": 1495,
       "summary": "interface PurchaseOrder",
       "related_chunks": [
-        "map:frontend-src-api:022"
+        "map:frontend-src-api:023"
       ]
     },
     {
       "name": "InventoryItem",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1509,
+      "line": 1514,
       "summary": "interface InventoryItem",
       "related_chunks": [
         "map:frontend-src-api:023"
@@ -34293,7 +36159,7 @@
       "name": "DeliverInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1529,
+      "line": 1534,
       "summary": "interface DeliverInput",
       "related_chunks": [
         "map:frontend-src-api:023"
@@ -34303,7 +36169,7 @@
       "name": "MarkupRule",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1536,
+      "line": 1541,
       "summary": "interface MarkupRule",
       "related_chunks": [
         "map:frontend-src-api:023"
@@ -34313,17 +36179,17 @@
       "name": "MarkupRuleInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1544,
+      "line": 1549,
       "summary": "interface MarkupRuleInput",
       "related_chunks": [
-        "map:frontend-src-api:023"
+        "map:frontend-src-api:024"
       ]
     },
     {
       "name": "RangeOut",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1592,
+      "line": 1597,
       "summary": "interface RangeOut",
       "related_chunks": [
         "map:frontend-src-api:024"
@@ -34333,7 +36199,7 @@
       "name": "SlaClock",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1596,
+      "line": 1601,
       "summary": "interface SlaClock",
       "related_chunks": [
         "map:frontend-src-api:024"
@@ -34343,77 +36209,77 @@
       "name": "SlaRow",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1605,
+      "line": 1610,
       "summary": "interface SlaRow",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "SlaGroup",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1612,
+      "line": 1617,
       "summary": "type SlaGroup",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "SlaReport",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1613,
+      "line": 1618,
       "summary": "interface SlaReport",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "UtilisationTotals",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1619,
+      "line": 1624,
       "summary": "interface UtilisationTotals",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "UtilisationReport",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1626,
+      "line": 1631,
       "summary": "interface UtilisationReport",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "AgingReport",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1631,
+      "line": 1636,
       "summary": "interface AgingReport",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "ProfitabilityTotals",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1636,
+      "line": 1641,
       "summary": "interface ProfitabilityTotals",
       "related_chunks": [
-        "map:frontend-src-api:024"
+        "map:frontend-src-api:025"
       ]
     },
     {
       "name": "ProfitabilityReport",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1647,
+      "line": 1652,
       "summary": "interface ProfitabilityReport",
       "related_chunks": [
         "map:frontend-src-api:025"
@@ -34423,7 +36289,7 @@
       "name": "MyDashboard",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1653,
+      "line": 1658,
       "summary": "interface MyDashboard",
       "related_chunks": [
         "map:frontend-src-api:025"
@@ -34433,7 +36299,7 @@
       "name": "ManagerDashboard",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1660,
+      "line": 1665,
       "summary": "interface ManagerDashboard",
       "related_chunks": [
         "map:frontend-src-api:025"
@@ -34443,47 +36309,47 @@
       "name": "ReportName",
       "path": "frontend/src/api.ts",
       "kind": "type",
-      "line": 1670,
+      "line": 1675,
       "summary": "type ReportName",
       "related_chunks": [
-        "map:frontend-src-api:025"
+        "map:frontend-src-api:026"
       ]
     },
     {
       "name": "ReportSchedule",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1672,
+      "line": 1677,
       "summary": "interface ReportSchedule",
       "related_chunks": [
-        "map:frontend-src-api:025"
+        "map:frontend-src-api:026"
       ]
     },
     {
       "name": "ScheduleInput",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1685,
+      "line": 1690,
       "summary": "interface ScheduleInput",
       "related_chunks": [
-        "map:frontend-src-api:025"
+        "map:frontend-src-api:026"
       ]
     },
     {
       "name": "ScheduleRun",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1694,
+      "line": 1699,
       "summary": "interface ScheduleRun",
       "related_chunks": [
-        "map:frontend-src-api:025"
+        "map:frontend-src-api:026"
       ]
     },
     {
       "name": "HuduArticle",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1725,
+      "line": 1730,
       "summary": "interface HuduArticle",
       "related_chunks": [
         "map:frontend-src-api:026"
@@ -34493,50 +36359,60 @@
       "name": "HuduArticles",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1732,
+      "line": 1737,
       "summary": "interface HuduArticles",
       "related_chunks": [
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:027"
       ]
     },
     {
       "name": "OnboardingStep",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1740,
+      "line": 1745,
       "summary": "interface OnboardingStep",
       "related_chunks": [
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:027"
       ]
     },
     {
       "name": "OnboardingStatus",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1745,
+      "line": 1750,
       "summary": "interface OnboardingStatus",
       "related_chunks": [
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:027"
       ]
     },
     {
       "name": "OnboardingCreated",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1748,
+      "line": 1753,
       "summary": "interface OnboardingCreated",
       "related_chunks": [
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:027"
       ]
     },
     {
       "name": "OnboardingConnected",
       "path": "frontend/src/api.ts",
       "kind": "interface",
-      "line": 1753,
+      "line": 1758,
       "summary": "interface OnboardingConnected",
       "related_chunks": [
-        "map:frontend-src-api:026"
+        "map:frontend-src-api:027"
+      ]
+    },
+    {
+      "name": "TicketRmmRun",
+      "path": "frontend/src/api.ts",
+      "kind": "interface",
+      "line": 1767,
+      "summary": "interface TicketRmmRun",
+      "related_chunks": [
+        "map:frontend-src-api:027"
       ]
     },
     {
@@ -34663,7 +36539,7 @@
       "name": "IconName",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "type",
-      "line": 55,
+      "line": 57,
       "summary": "type IconName",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:001"
@@ -34673,7 +36549,7 @@
       "name": "NavItem",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "interface",
-      "line": 57,
+      "line": 59,
       "summary": "interface NavItem",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:001"
@@ -34683,7 +36559,7 @@
       "name": "SettingsPage",
       "path": "frontend/src/nav/navConfig.ts",
       "kind": "interface",
-      "line": 152,
+      "line": 160,
       "summary": "interface SettingsPage",
       "related_chunks": [
         "map:frontend-src-nav-navconfig:003"
@@ -34727,6 +36603,356 @@
       "summary": "type PortalAppointment",
       "related_chunks": [
         "map:frontend-src-portal-appointments:001"
+      ]
+    },
+    {
+      "name": "ActionTarget",
+      "path": "frontend/src/rmm/ActionDialog.tsx",
+      "kind": "type",
+      "line": 12,
+      "summary": "type ActionTarget",
+      "related_chunks": [
+        "map:frontend-src-rmm-actiondialog:001"
+      ]
+    },
+    {
+      "name": "ActionResult",
+      "path": "frontend/src/rmm/ActionDialog.tsx",
+      "kind": "type",
+      "line": 18,
+      "summary": "type ActionResult",
+      "related_chunks": [
+        "map:frontend-src-rmm-actiondialog:001"
+      ]
+    },
+    {
+      "name": "DeviceStatus",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "type",
+      "line": 3,
+      "summary": "type DeviceStatus",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmAgent",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 5,
+      "summary": "interface RmmAgent",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmDevice",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 12,
+      "summary": "interface RmmDevice",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmVolume",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 26,
+      "summary": "interface RmmVolume",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmDeviceDetail",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 32,
+      "summary": "interface RmmDeviceDetail",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmPage",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 44,
+      "summary": "interface RmmPage",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmEvent",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 49,
+      "summary": "interface RmmEvent",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmAuditItem",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 59,
+      "summary": "interface RmmAuditItem",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:001"
+      ]
+    },
+    {
+      "name": "RmmMetricPoint",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 69,
+      "summary": "interface RmmMetricPoint",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "RmmMetrics",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 77,
+      "summary": "interface RmmMetrics",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "RmmContextSite",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 85,
+      "summary": "interface RmmContextSite",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "RmmContextClient",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 91,
+      "summary": "interface RmmContextClient",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "RmmContext",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 98,
+      "summary": "interface RmmContext",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "DevicePsa",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 102,
+      "summary": "interface DevicePsa",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "CatalogParam",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 109,
+      "summary": "interface CatalogParam",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "CatalogItem",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 119,
+      "summary": "interface CatalogItem",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:002"
+      ]
+    },
+    {
+      "name": "RunStatus",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "type",
+      "line": 131,
+      "summary": "type RunStatus",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "RunItem",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 133,
+      "summary": "interface RunItem",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "RunStage",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 146,
+      "summary": "interface RunStage",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "ActionRun",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 152,
+      "summary": "interface ActionRun",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "PreviewResponse",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 161,
+      "summary": "interface PreviewResponse",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "ExecuteResponse",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 169,
+      "summary": "interface ExecuteResponse",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "RmmStatus",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 176,
+      "summary": "interface RmmStatus",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "ShellKind",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "type",
+      "line": 184,
+      "summary": "type ShellKind",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "ShellGrantResponse",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 186,
+      "summary": "interface ShellGrantResponse",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:003"
+      ]
+    },
+    {
+      "name": "ShellOpenResponse",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 196,
+      "summary": "interface ShellOpenResponse",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:004"
+      ]
+    },
+    {
+      "name": "RmmWebhook",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 218,
+      "summary": "interface RmmWebhook",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:004"
+      ]
+    },
+    {
+      "name": "RmmWebhookCreated",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 232,
+      "summary": "interface RmmWebhookCreated",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:004"
+      ]
+    },
+    {
+      "name": "RmmDeadLetter",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 240,
+      "summary": "interface RmmDeadLetter",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:004"
+      ]
+    },
+    {
+      "name": "RmmDeadLetterPage",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 252,
+      "summary": "interface RmmDeadLetterPage",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:004"
+      ]
+    },
+    {
+      "name": "RmmCatalogEntry",
+      "path": "frontend/src/rmm/types.ts",
+      "kind": "interface",
+      "line": 258,
+      "summary": "interface RmmCatalogEntry",
+      "related_chunks": [
+        "map:frontend-src-rmm-types:005"
+      ]
+    },
+    {
+      "name": "ShellGrant",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "interface",
+      "line": 62,
+      "summary": "interface ShellGrant",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:002"
+      ]
+    },
+    {
+      "name": "SignedGrant",
+      "path": "frontend/src/rmm/webauthn.ts",
+      "kind": "interface",
+      "line": 63,
+      "summary": "interface SignedGrant",
+      "related_chunks": [
+        "map:frontend-src-rmm-webauthn:002"
       ]
     },
     {

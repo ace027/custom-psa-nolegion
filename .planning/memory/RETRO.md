@@ -122,3 +122,32 @@ Didn't work: 3/5 plans re-run (05-01, 05-03, 05-05); 05-01 and 05-05 marked Part
 - Files modified: 28
 
 ---
+
+## Milestone 7 (Operate the RMM from the PSA), Phases 28-32 — 2026-12-20
+
+### Key Findings
+Went well: all five phases ended PASSED; Phases 31 and 32 passed in 1 cycle with 0 must-fix; Phase 31 security review PASS, SEC-001 (RmmShell.tsx:26) fixed by a quick task; planning caught cross-repo mismatches early (console_rp_id follow-up in 31, octet-stream catalog upload in 32-01); reruns recovered 28-01 (O-308 to O-309) and 31-02 (O-332 to O-333); 32-02 ran ui-debug alone because its plan named the mock (.triad/ui/mock32.cjs).
+Did not work: Phases 28 and 30 escalated after 3 cycles and passed only on owner decisions (F-008/F-010/F-011, F-009); 30-03 failed Partial twice (O-325, O-326; no git diff) and was fixed by the orchestrator; the WebAuthn user-verification gap (webauthn.ts sent UV preferred, passed snake_case authenticator_selection) passed review and the security review and was found after ship; a Phase 28 oidc change broke test_portal_sso.py, found only in Phase 31 (c6cbd19) because phases ran targeted tests; ship's tests gate found no test command, so the full suite ran only in PR CI; files left uncommitted after reruns (27, 28, 31), ruff format failures from review fix agents (27, 28), Postgres stopping (75 errors), and SPEND.json tripping the clean-tree gate (29-31); gitleaks flagged a public webhook test vector (test_rmm_webhooks.py:22); the map bridge report cannot see runtime-built proxy calls.
+
+### Action Items
+| # | Action | Priority | Evidence |
+|---|--------|----------|----------|
+| 1 | Commit the first attempt's files before any build rerun, and check the tree is clean after each rerun | High | Phases 27, 28, 31; 642ef49, 24a1603; RETRO High item 1 |
+| 2 | Run the full backend suite at phase verification, not only targeted tests; set a test command so ship's Tests gate runs it | High | test_portal_sso.py break found in Phase 31 (c6cbd19); ship "no test command found" |
+| 3 | Add a user-verification check to WebAuthn plans and the review checklist: the PSA must send the options the RMM agent requires, in the form browsers read | High | Phase 31; frontend/src/rmm/webauthn.ts; missed by review and security review |
+| 4 | Name the mock server file in every plan that needs ui-debug | Medium | 30-03, 31-02 vs 32-02 (.triad/ui/mock32.cjs) |
+| 5 | Run ruff format as a required step for review fix agents | Medium | Phases 27, 28; rmm_webhooks.py, test_integrations.py |
+| 6 | Stop ship dirtying the tree via .planning/SPEND.json, or exempt it from the clean-tree gate | Medium | Phases 29-31 workaround; RETRO Medium item 4 |
+| 7 | Check Postgres is running before test runs, or fail fast with a clear message | Medium | Phase 28-30 window; 75 test errors |
+| 8 | Add public test vectors to .gitleaksignore at plan time for webhook tests | Low | backend/tests/test_rmm_webhooks.py:22 |
+| 9 | Record cross-repo dev config follow-ups (e.g. console_rp_id) as RMM quick tasks before ship | Low | Phase 31 planning; custom-rmm scripts/dev-trust.sh |
+| 10 | Show the bridge report's blind spot for runtime-built proxy calls in the map output | Low | triad map bridge: 0 matches for Milestone 7 |
+
+### Metrics
+- Plans completed: 14
+- Review pass rate: 2/5 (40%) — Phases 28 and 30 passed only after owner decisions; all five ended PASSED
+- Escalations: 8 (0 blockers)
+- Agents used: 3 (engineering-security-engineer, engineering-backend-architect, engineering-frontend-developer)
+- Files modified: 52
+
+---
