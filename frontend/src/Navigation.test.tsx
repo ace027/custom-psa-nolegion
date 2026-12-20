@@ -73,9 +73,16 @@ async function settled() {
   await act(() => new Promise((r) => setTimeout(r, 0)));
 }
 
-async function openAllPages() {
+async function openCollapsedAllPages() {
   fireEvent.click(await screen.findByRole("button", { name: "All pages" }));
   return screen.getByRole("region", { name: "All pages" });
+}
+
+// Sections start collapsed, so open them all before looking for pages.
+async function openAllPages() {
+  const panel = await openCollapsedAllPages();
+  within(panel).getAllByRole("button", { expanded: false }).forEach((b) => fireEvent.click(b));
+  return panel;
 }
 
 describe("All pages by role", () => {
@@ -266,5 +273,37 @@ describe("All pages panel", () => {
     expect(screen.queryByRole("region", { name: "All pages" })).toBeNull();
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("starts with every section collapsed and no page links", async () => {
+    go("/organizations", "admin");
+    const panel = await openCollapsedAllPages();
+    const toggles = within(panel).getAllByRole("button", { expanded: false });
+    expect(toggles.length).toBeGreaterThan(1);
+    expect(within(panel).queryAllByRole("button", { expanded: true })).toHaveLength(0);
+    expect(within(panel).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("opens a section on click and collapses it on the second click", async () => {
+    go("/organizations", "admin");
+    const panel = await openCollapsedAllPages();
+    const toggle = within(panel).getByRole("button", { name: "Finance" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).not.toBeNull();
+    expect(within(panel).getByRole("link", { name: "Invoices" })).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(panel).queryByRole("link", { name: "Invoices" })).toBeNull();
+  });
+
+  it("starts collapsed again when the panel is re-opened", async () => {
+    go("/organizations", "admin");
+    const panel = await openCollapsedAllPages();
+    fireEvent.click(within(panel).getByRole("button", { name: "Finance" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    const again = await openCollapsedAllPages();
+    expect(within(again).getByRole("button", { name: "Finance" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(again).queryAllByRole("link")).toHaveLength(0);
   });
 });
