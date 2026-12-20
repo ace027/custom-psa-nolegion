@@ -28,7 +28,7 @@ export default function RmmKeys() {
       {!supported && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">This browser does not support hardware keys (WebAuthn).</p>}
       <RmmErrorBanner error={reg.error} />
       {reg.error && !note && !isRmmError(reg.error) && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{reg.error instanceof ApiError ? reg.error.message : "Could not register the key."}</p>
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{reg.error instanceof ApiError ? reg.error.message : `Could not register the key${reg.error instanceof Error && reg.error.message ? `: ${reg.error.message}` : "."}`}</p>
       )}
       {note && <p role="status" className="text-sm text-slate-700">{note}</p>}
       {reg.isSuccess && <p role="status" className="text-sm text-green-700">Key registered.</p>}

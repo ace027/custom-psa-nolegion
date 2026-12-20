@@ -23,7 +23,7 @@ describe("ceremonies", () => {
     vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
       calls.push({ path: raw, body: (init?.body as string) ?? null });
       if (raw.endsWith("/begin")) {
-        return json({ challenge_id: "c1", challenge_b64url: "AQID", rp_id: "psa.test", user: { id: "BAUG", name: "ann" }, exclude_credentials_b64url: ["Bw"] });
+        return json({ challenge_id: "c1", challenge_b64url: "AQID", rp_id: "psa.test", user_id_b64url: "BAUG", user_name: "ann", user_display_name: "Ann", timeout_ms: 60000, pub_key_cred_params: [-7, -8], exclude_credentials_b64url: ["Bw"] });
       }
       return json({}, 201);
     }));
@@ -33,7 +33,11 @@ describe("ceremonies", () => {
     const pk = create.mock.calls[0][0].publicKey;
     expect(pk.rp).toEqual({ id: "psa.test", name: "psa.test" });
     expect(pk.attestation).toBe("direct");
-    expect(pk.user.displayName).toBe("ann");
+    expect([...new Uint8Array(pk.user.id)]).toEqual([4, 5, 6]);
+    expect(pk.user.name).toBe("ann");
+    expect(pk.user.displayName).toBe("Ann");
+    expect(pk.pubKeyCredParams).toEqual([{ type: "public-key", alg: -7 }, { type: "public-key", alg: -8 }]);
+    expect(pk.timeout).toBe(60000);
     expect(pk.excludeCredentials).toHaveLength(1);
     expect(pk.authenticatorSelection).toEqual({ userVerification: "required", residentKey: "discouraged" });
     expect(calls[1].path).toContain("register/finish");
@@ -41,7 +45,7 @@ describe("ceremonies", () => {
   });
 
   it("registerKey does not call finish when the prompt is cancelled", async () => {
-    const fetchMock = vi.fn(() => json({ challenge_id: "c1", challenge_b64url: "AQID", rp_id: "psa.test", user: { id: "BAUG", name: "ann" } }));
+    const fetchMock = vi.fn(() => json({ challenge_id: "c1", challenge_b64url: "AQID", rp_id: "psa.test", user_id_b64url: "BAUG", user_name: "ann", user_display_name: "Ann" }));
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("navigator", { credentials: { create: vi.fn().mockRejectedValue(new DOMException("x", "NotAllowedError")) } });
     await expect(registerKey()).rejects.toMatchObject({ name: "NotAllowedError" });

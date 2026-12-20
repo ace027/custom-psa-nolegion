@@ -16,24 +16,24 @@ export function bytesToB64url(b: ArrayBuffer | Uint8Array): string {
 // BufferSource wants an ArrayBuffer-backed view; copy so the types hold.
 const buf = (s: string): ArrayBuffer => b64urlToBytes(s).slice().buffer as ArrayBuffer;
 
+// The RMM's RegisterBeginResponse (crates/rmm-api/src/technicians.rs).
 interface BeginResponse {
   challenge_id: string;
   challenge_b64url: string;
   rp_id: string;
-  rp_name?: string;
-  // shortcut: the user field shape is not pinned by the plan; id is read as base64url, names are optional.
-  user: { id: string; name: string; display_name?: string };
-  pub_key_cred_params?: PublicKeyCredentialParameters[];
+  user_id_b64url: string;
+  user_name: string;
+  user_display_name: string;
+  timeout_ms?: number;
+  // COSE algorithm numbers, e.g. [-7, -8].
+  pub_key_cred_params?: number[];
   attestation?: AttestationConveyancePreference;
   // The RMM sends snake_case (user_verification, resident_key), which browsers ignore.
   authenticator_selection?: { resident_key?: ResidentKeyRequirement };
   exclude_credentials_b64url?: string[];
 }
 
-const DEFAULT_PARAMS: PublicKeyCredentialParameters[] = [
-  { type: "public-key", alg: -7 },
-  { type: "public-key", alg: -8 },
-];
+const DEFAULT_ALGS = [-7, -8];
 
 /** Registers a hardware key on the PSA origin: begin and finish go through the PSA proxy. */
 export async function registerKey(): Promise<void> {
@@ -41,9 +41,10 @@ export async function registerKey(): Promise<void> {
   const cred = (await navigator.credentials.create({
     publicKey: {
       challenge: buf(b.challenge_b64url),
-      rp: { id: b.rp_id, name: b.rp_name ?? b.rp_id },
-      user: { id: buf(b.user.id), name: b.user.name, displayName: b.user.display_name ?? b.user.name },
-      pubKeyCredParams: b.pub_key_cred_params?.length ? b.pub_key_cred_params : DEFAULT_PARAMS,
+      rp: { id: b.rp_id, name: b.rp_id },
+      user: { id: buf(b.user_id_b64url), name: b.user_name, displayName: b.user_display_name || b.user_name },
+      pubKeyCredParams: (b.pub_key_cred_params?.length ? b.pub_key_cred_params : DEFAULT_ALGS).map((alg) => ({ type: "public-key" as const, alg })),
+      timeout: b.timeout_ms,
       attestation: b.attestation ?? "direct",
       // The agent refuses a shell without user verification (the key's PIN), so it is always required.
       authenticatorSelection: { userVerification: "required", residentKey: b.authenticator_selection?.resident_key ?? "discouraged" },
