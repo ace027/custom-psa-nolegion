@@ -16,11 +16,13 @@ import { Button, fmt, inputCls } from "../../ui";
 
 const LIMIT = 100;
 const BULK_CAP = 50; // the cap the RMM enforces on a bulk action
-const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged" };
-const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger" };
+const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged", rejected: "Rejected" };
+const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger", rejected: "danger" };
 
-/** Status chip text: an active device that is offline shows Offline; other statuses keep theirs (the list adds an Offline chip). */
-export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since">) => {
+/** Status chip text: an active device whose agent is revoked or a suspect clone shows that; else an offline one shows Offline; other statuses keep theirs (the list adds an Offline chip). */
+export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since" | "agent">) => {
+  if (d.status === "active" && d.agent?.status === "revoked") return { label: "Revoked", tone: "danger" as Tone };
+  if (d.status === "active" && d.agent?.status === "suspect_clone") return { label: "Suspect clone", tone: "warning" as Tone };
   const offline = !!d.offline_since && d.status === "active";
   return {
     label: offline ? "Offline" : (STATUS_LABEL[d.status] ?? d.status),
@@ -115,6 +117,7 @@ export default function RmmDevices() {
             <option value="active">Active</option>
             <option value="pending_review">Pending review</option>
             <option value="flagged">Flagged</option>
+            <option value="rejected">Rejected</option>
             <option value="offline">Offline</option>
           </select>
         </label>

@@ -1,6 +1,6 @@
 // Hand-written types for the RMM API fields the PSA reads (custom-rmm docs/openapi.json).
 
-export type DeviceStatus = "active" | "pending_review" | "flagged";
+export type DeviceStatus = "active" | "pending_review" | "flagged" | "rejected";
 
 export interface RmmAgent {
   id: string;

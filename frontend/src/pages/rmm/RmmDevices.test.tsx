@@ -67,6 +67,20 @@ describe("RmmDevices", () => {
     expect(screen.getByRole("link", { name: "host-b" })).toBeTruthy();
   });
 
+  it("shows Revoked, Suspect clone and Rejected chips; revoked wins over offline", async () => {
+    const agent = (status: string) => ({ id: "ag", version: "1", status, last_seen: null });
+    setup(() => ({ items: [
+      dev("a", { agent: agent("revoked"), offline_since: "2026-01-01T00:00:00Z" }),
+      dev("b", { agent: agent("suspect_clone") }),
+      dev("c", { status: "rejected" }),
+    ], next_cursor: null }));
+    await screen.findByRole("link", { name: "host-a" });
+    expect(screen.getByText("Revoked")).toBeTruthy();
+    expect(screen.getByText("Suspect clone")).toBeTruthy();
+    expect(screen.getByText("Rejected", { selector: "span" })).toBeTruthy();
+    expect(screen.queryByText("Offline", { selector: "span" })).toBeNull();
+  });
+
   it("Load more appends the next page and hides itself at the end", async () => {
     setup((p) => (p.get("cursor") ? { items: [dev("b")], next_cursor: null } : { items: [dev("a")], next_cursor: "n1" }));
     await screen.findByRole("link", { name: "host-a" });

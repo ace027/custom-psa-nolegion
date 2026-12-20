@@ -441,3 +441,30 @@ def test_a_device_the_custom_rmm_stops_reporting_is_retired(admin, make_org, ven
     assert run_sync(rmm["id"])["retired"] == 1
     assert assets_of(admin, org) == []
     assert [a["name"] for a in assets_of(admin, org, include_retired=True)] == ["PC-R"]
+
+
+def test_a_revoked_rmm_agent_retires_the_asset_and_a_new_agent_restores_it(
+    admin,
+    make_org,
+    vendors,  # noqa: F811
+):
+    org = make_org("Acme Corp")
+
+    def rmm_dev(status):
+        return dev("r1", "PC-R", "SN-RMM-00001", extra={"agent_status": status})
+
+    rmm = map_client(admin, vendors, org, RMM, [rmm_dev("active")])
+    run_sync(rmm["id"])
+    assert len(assets_of(admin, org)) == 1
+    vendors[rmm["id"]].assets = {"R1": [rmm_dev("revoked")]}
+    run_sync(rmm["id"])
+    assert assets_of(admin, org) == []
+    vendors[rmm["id"]].assets = {"R1": [rmm_dev("active")]}
+    run_sync(rmm["id"])
+    assert len(assets_of(admin, org)) == 1
+
+
+def test_non_rmm_devices_without_agent_status_are_never_retired_by_it(admin, make_org, vendors):  # noqa: F811
+    org, i, _ = setup_ninja(admin, make_org, vendors, [dev("n1", "PC-N", "SN-NINJA-0001")])
+    run_sync(i["id"])
+    assert len(assets_of(admin, org)) == 1
