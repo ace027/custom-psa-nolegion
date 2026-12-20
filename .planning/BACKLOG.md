@@ -22,3 +22,5 @@ Items for a future milestone. Planning reads this when a new milestone is define
 ## Smaller items
 
 - **Existing sites are not pushed when a client is linked:** in `backend/app/rmm_push.py`, when a client job first sets `org.rmm_client_id`, only technicians are re-queued. The client's existing sites wait for the 24 h reconcile. Queue the org's sites at that point too. Found 2026-12-20 (worked around by clearing `rmm_reconciled_at`).
+- **Shell starts at 80x24 (issue #39):** the first resize is sent before the agent listens; re-send the size on the first output frame in `RmmShell.tsx`. For the next coding session.
+- **Shell shows Connected after an agent rejection (issue #40):** surface the rejection reason (e.g. `unknown_tech`); may need the RMM relay to forward it. For the next coding session.
