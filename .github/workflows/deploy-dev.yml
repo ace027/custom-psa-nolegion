@@ -1,9 +1,9 @@
 name: Deploy dev
 
+# Runs on every push to main. CI runs on pull requests only (merged PRs were
+# already tested against main), so the deploy does not wait for a second run.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
 
 permissions:
@@ -15,14 +15,11 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: [self-hosted, linux, dev-server]
     env:
       COMPOSE_PROJECT_NAME: psa-dev
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
       - name: Check server env file
         run: test -f /srv/psa/.env || { echo "::error::/srv/psa/.env is missing; see docs/dev-server.md"; exit 1; }
       - name: Up
@@ -33,4 +30,4 @@ jobs:
           docker compose --env-file /srv/psa/.env ps
           docker image prune -f
       - name: Summary
-        run: echo "Deployed ${{ github.event.workflow_run.head_sha }} to psa-dev" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Deployed ${{ github.sha }} to psa-dev" >> "$GITHUB_STEP_SUMMARY"
