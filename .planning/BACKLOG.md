@@ -64,6 +64,8 @@ Shell as SYSTEM (RMM FR-5) only needs a shell-type choice in the Open shell dial
 
 ## Smaller items
 
+- **Remove the deprecated NinjaOne integration:** deprecated 2026-12-20; the UI no longer offers it. Removal covers the adapter (`backend/app/integrations/ninjaone.py`), the registry kinds, alert polling, URL checks, the `ninjaone_devices` billing field, the `IntegrationKind` literal, the seed data and the tests that use it as a fake vendor (`tests/vendorfakes.py`). Existing `ninjaone` rows need a migration or a cleanup step. Plan it as a phase.
+
 - **Revoked device shows Active (issue #41)** and **asset not retired on revoke (issue #42).** For the next coding session.
 
 - **Existing sites are not pushed when a client is linked:** in `backend/app/rmm_push.py`, when a client job first sets `org.rmm_client_id`, only technicians are re-queued. The client's existing sites wait for the 24 h reconcile. Queue the org's sites at that point too. Found 2026-12-20 (worked around by clearing `rmm_reconciled_at`).
