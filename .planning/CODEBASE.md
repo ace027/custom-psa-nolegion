@@ -1,21 +1,21 @@
 # Codebase Map
 
-**Analyzed:** 2026-12-18
-**Generated At:** 2026-12-18T05:14:21Z
+**Analyzed:** 2026-12-20
+**Generated At:** 2026-12-20T12:07:31Z
 **Map Schema Version:** 2.0
-**Analyzed Commit:** ed72f79
-**Source File Count:** 509
-**Source Fingerprint:** 0e412a624f7b7933
+**Analyzed Commit:** b8dbd4e
+**Source File Count:** 559
+**Source Fingerprint:** 49487501824a70c3
 **Scope:** project-root
 **Root:** /home/user/custom-psa-nolegion
-**Confidence:** MEDIUM: computed data is current (commit ed72f79), but only 14 files were read to verify; the route table and the untested-component list were wrong and are corrected above.
+**Confidence:** MEDIUM
 
 ```yaml
 map_schema_version: "2.0"
-generated_at: "2026-12-18T05:14:21Z"
-analyzed_commit: ed72f79
-source_file_count: 509
-source_fingerprint: "0e412a624f7b7933"
+generated_at: "2026-12-20T12:07:31Z"
+analyzed_commit: b8dbd4e
+source_file_count: 559
+source_fingerprint: "49487501824a70c3"
 source_fingerprint_kind: content
 scope: project-root
 ```
@@ -32,14 +32,14 @@ scope: project-root
 ## Language Distribution
 | Extension | File Count | % of Codebase |
 |-----------|------------|---------------|
-| .py | 291 | 57% |
-| .tsx | 180 | 35% |
-| .ts | 38 | 7% |
+| .py | 315 | 56% |
+| .tsx | 202 | 36% |
+| .ts | 42 | 8% |
 
 ## Detected Stack
 | Layer | Technology | Evidence |
 |-------|------------|----------|
-| Language | Python | 291 .py files |
+| Language | Python | 315 .py files |
 | Framework | fastapi | import or requirement |
 | Testing | pytest | test_*.py / pytest reference |
 
@@ -47,7 +47,7 @@ scope: project-root
 - **File naming**: snake_case
 - **Module structure**: Monorepo
 - **Config location**: .env files, *.config files
-- **Test approach**: separate test directories (180 test files)
+- **Test approach**: separate test directories (202 test files)
 - **Import style**: relative
 - **Linting/formatting**: none detected
 
@@ -112,9 +112,9 @@ _None detected_
 ### Complexity (largest files)
 | File | Lines | Level |
 |------|-------|-------|
-| `backend/app/schemas.py` | 2120 | HIGH |
-| `backend/app/models.py` | 2089 | HIGH |
-| `frontend/src/api.ts` | 1761 | HIGH |
+| `backend/app/models.py` | 2180 | HIGH |
+| `backend/app/schemas.py` | 2121 | HIGH |
+| `frontend/src/api.ts` | 1785 | HIGH |
 | `backend/app/billing.py` | 1486 | HIGH |
 | `backend/app/notices.py` | 905 | HIGH |
 
@@ -137,12 +137,12 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - Secret-exposure warnings in the computed map are literal-match hits (test and config files); values were not read and must not be quoted.
 
 ## Dependency Graph
-**Files analyzed**: 509 | **Internal edges**: 1042 | **External deps**: 70
+**Files analyzed**: 559 | **Internal edges**: 1145 | **External deps**: 73
 
 ### Fan-out (most imports)
 | File | Imports |
 |------|---------|
-| `frontend/src/App.tsx` | 76 |
+| `frontend/src/App.tsx` | 82 |
 | `frontend/src/pages/OrganizationDetail.tsx` | 19 |
 | `frontend/src/pages/billing/Invoices.tsx` | 18 |
 | `frontend/src/pages/procurement/Inventory.tsx` | 17 |
@@ -151,11 +151,11 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 ### Fan-in (most imported)
 | File | Imported by |
 |------|-------------|
-| `frontend/src/api.ts` | 109 |
-| `frontend/src/ui.tsx` | 103 |
-| `frontend/src/auth.tsx` | 55 |
-| `frontend/src/components/PageHeader.tsx` | 54 |
-| `frontend/src/components/States.tsx` | 47 |
+| `frontend/src/api.ts` | 118 |
+| `frontend/src/ui.tsx` | 113 |
+| `frontend/src/auth.tsx` | 60 |
+| `frontend/src/components/PageHeader.tsx` | 60 |
+| `frontend/src/components/States.tsx` | 52 |
 
 ### Key Dependency Chains
 - frontend/src/App.tsx → frontend/src/api.ts → frontend/src/auth.tsx
@@ -170,14 +170,14 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 ### Critical Untested Files
 | File | Lines | Fan-in | Risk Score | Risk Level |
 |------|-------|--------|------------|------------|
-| `frontend/src/components/PageHeader.tsx` | 73 | 54 | 540.7 | CRITICAL |
-| `frontend/src/components/DataTable.tsx` | 127 | 35 | 351.3 | CRITICAL |
-| `frontend/src/components/StatusBadge.tsx` | 66 | 35 | 350.7 | CRITICAL |
-| `frontend/src/components/ConfirmInline.tsx` | 64 | 28 | 280.6 | CRITICAL |
+| `frontend/src/components/PageHeader.tsx` | 73 | 60 | 600.7 | CRITICAL |
+| `frontend/src/components/StatusBadge.tsx` | 66 | 41 | 410.7 | CRITICAL |
+| `frontend/src/components/DataTable.tsx` | 127 | 37 | 371.3 | CRITICAL |
+| `frontend/src/components/ConfirmInline.tsx` | 64 | 31 | 310.6 | CRITICAL |
 | `frontend/src/clientScope.ts` | 48 | 23 | 230.5 | CRITICAL |
 
 ## API Surface
-**Framework**: fastapi | **Routes detected**: 690 | **Resources**: 98
+**Framework**: fastapi | **Routes detected**: 712 | **Resources**: 99
 
 | Method | Path | File |
 |--------|------|------|
@@ -223,13 +223,14 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | POST | `/products` | `backend/app/routers/billing.py` |
 
 ## Config & Environment
-**Config files**: 9 detected | **Env variables**: 36 referenced | **Sensitive vars**: 7
+**Config files**: 10 detected | **Env variables**: 36 referenced | **Sensitive vars**: 7
 
 ### Config Files
 | File |
 |------|
 | `.env.example` |
 | `.github/workflows/ci.yml` |
+| `.github/workflows/deploy-dev.yml` |
 | `backend/.env.example` |
 | `backend/Dockerfile` |
 | `docker-compose.yml` |
@@ -282,6 +283,7 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - MEDIUM: backend/tests/test_keyvault.py has a long literal assigned to a key/secret/token name (value not shown)
 - MEDIUM: backend/tests/test_onboarding.py has a long literal assigned to a key/secret/token name (value not shown)
 - MEDIUM: backend/tests/test_onboarding_auth.py has a long literal assigned to a key/secret/token name (value not shown)
+- MEDIUM: backend/tests/test_rmm_webhooks.py has a long literal assigned to a key/secret/token name (value not shown)
 - MEDIUM: frontend/src/ApiKeys.test.tsx has a long literal assigned to a key/secret/token name (value not shown)
 - MEDIUM: frontend/src/Webhooks.test.tsx has a long literal assigned to a key/secret/token name (value not shown)
 - MEDIUM: frontend/src/pages/RemindersCard.tsx has a long literal assigned to a key/secret/token name (value not shown)
