@@ -192,7 +192,8 @@ class RmmClient:
         return self._write(
             "PUT",
             f"/api/v1/integration/technicians/{quote(tech_id, safe='')}/clients",
-            {"display_name": display_name, "psa_company_ids": psa_company_ids},
+            # The RMM takes company ids as strings (Vec<String>); numbers get a 422.
+            {"display_name": display_name, "psa_company_ids": [str(i) for i in psa_company_ids]},
         )
 
     def get_device(self, device_id: str) -> dict | None:

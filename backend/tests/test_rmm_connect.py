@@ -102,7 +102,7 @@ def test_connect_redirects_to_entra_with_the_rmm_scope(tech, rmm, fake):
     assert r.status_code == 302 and "login.microsoftonline.com" in r.headers["location"]
     redirect_uri, kwargs = consent.redirects[0]
     assert redirect_uri.endswith("/api/v1/auth/rmm/callback")
-    assert kwargs["scope"] == "openid offline_access api://custom-rmm/access_as_user"
+    assert kwargs["scope"] == "openid profile offline_access api://custom-rmm/access_as_user"
     assert kwargs["login_hint"] == "tech@example.com" and "prompt" not in kwargs
 
 
