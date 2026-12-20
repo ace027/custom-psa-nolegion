@@ -39,6 +39,7 @@ describe("integrations", () => {
     });
     expect(await screen.findByText("Error")).toBeInTheDocument();
     expect(screen.getAllByText("Not connected")).toHaveLength(2); // Custom RMM and Hudu
+    expect(screen.getByText("NinjaOne (deprecated): NinjaOne")).toBeInTheDocument(); // an existing connection stays visible
     expect(screen.queryByText(/vendor/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(screen.getByText(/set /)).toBeInTheDocument();
@@ -47,11 +48,21 @@ describe("integrations", () => {
     expect(await screen.findByText(/Connection failed/)).toBeInTheDocument();
   });
 
+  it("does not offer the deprecated NinjaOne when none is connected", async () => {
+    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]) });
+    expect(await screen.findByText("Custom RMM")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(2); // Custom RMM and Hudu
+    expect(screen.queryByText(/NinjaOne/)).toBeNull();
+  });
+
   it("secret input is masked until Show, and sent only when connecting", async () => {
-    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]), "POST /api/v1/integrations": json(integ(), 201) });
+    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]), "POST /api/v1/integrations": json(integ({ kind: "rmm" }), 201) });
     const buttons = await screen.findAllByRole("button", { name: "Connect" });
-    fireEvent.click(buttons[1]); // NinjaOne (Custom RMM is first)
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ninja" } });
+    fireEvent.click(buttons[0]); // Custom RMM
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Our RMM" } });
+    fireEvent.change(screen.getByLabelText("Address (https)"), { target: { value: "https://rmm.example.com:8443" } });
+    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "tid" } });
+    fireEvent.change(screen.getByLabelText("Application ID URI"), { target: { value: "api://rmm" } });
     const secret = screen.getByLabelText("Client secret") as HTMLInputElement;
     expect(secret.type).toBe("password");
     const show = screen.getByRole("button", { name: "Show" });
@@ -63,7 +74,7 @@ describe("integrations", () => {
     expect(secret.type).toBe("password");
     fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "cid" } });
     fireEvent.change(secret, { target: { value: "shh" } });
-    const panel = screen.getByRole("region", { name: "Connect NinjaOne" });
+    const panel = screen.getByRole("region", { name: "Connect Custom RMM" });
     fireEvent.click(within(panel).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations ") && c.includes('"client_secret":"shh"'))).toBe(true));
   });

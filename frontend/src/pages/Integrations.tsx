@@ -8,7 +8,9 @@ import StatusBadge from "../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import RmmAlertsCard from "./RmmAlertsCard";
 
-const SYSTEMS = [["rmm", "Custom RMM"], ["ninjaone", "NinjaOne"], ["hudu", "Hudu"]] as const;
+const SYSTEMS = [["rmm", "Custom RMM"], ["ninjaone", "NinjaOne (deprecated)"], ["hudu", "Hudu"]] as const;
+// Deprecated kinds: shown only while a connection of that kind still exists, so none can be added.
+const DEPRECATED: readonly string[] = ["ninjaone"];
 const CRED_FIELDS = {
   rmm: [["tenant_id", "Tenant ID"], ["client_id", "Client ID"], ["client_secret", "Client secret"]],
   ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
@@ -37,6 +39,7 @@ function IntegrationsPage() {
       <ErrorMsg error={list.error} />
       {list.data && SYSTEMS.map(([kind, label]) => {
         const found = list.data.filter((i) => i.kind === kind);
+        if (found.length === 0 && DEPRECATED.includes(kind)) return null;
         // One card per connection; a system with none gets one "Not connected" card.
         return found.length > 0
           ? found.map((i) => <SystemCard key={i.id} kind={kind} label={label} integration={i} onSaved={() => list.refetch()} />)

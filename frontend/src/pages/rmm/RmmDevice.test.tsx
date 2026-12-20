@@ -103,6 +103,13 @@ describe("RmmDevice", () => {
     expect(screen.getByRole("link", { name: /Disk full/ })).toHaveAttribute("href", "/tickets/42");
   });
 
+  it("shows Revoked and hides the shell, action and revoke buttons when the agent is revoked", async () => {
+    setup(() => new Response(JSON.stringify({ ...DEVICE, agent: { ...DEVICE.agent, status: "revoked" } })), ["rmm:view", "rmm:act", "rmm:admin"]);
+    expect(await screen.findByText("Revoked", { selector: "span" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Scan inventory" })).toBeTruthy();
+    for (const name of ["Open shell", "Run action", "Revoke agent"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   it("shows No agent when the device has none", async () => {
     setup(() => new Response(JSON.stringify({ ...DEVICE, agent: null })));
     expect(await screen.findByText("No agent")).toBeTruthy();

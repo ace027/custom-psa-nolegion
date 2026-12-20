@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,9 @@ from app.webhooks import BACKOFF, MAX_ATTEMPTS
 
 log = logging.getLogger("psa.rmm_push")
 BATCH = 100
+# Clients go before sites and technicians, so a technician pushed with a just-restored client
+# finds it active in the RMM.
+_KIND_ORDER = case((RmmPushJob.kind == "client", 0), (RmmPushJob.kind == "site", 1), else_=2)
 TECH_ROLES = ("admin", "manager", "tech")
 RECONCILE_EVERY = timedelta(hours=24)
 WAIT_SECONDS = 60  # a site waits this long for its client to be linked
@@ -128,7 +131,7 @@ def deliver_due(db: Session, now: datetime) -> int:
     ids = db.scalars(
         select(RmmPushJob.id)
         .where(RmmPushJob.status == "pending", RmmPushJob.next_attempt_at <= now)
-        .order_by(RmmPushJob.id)
+        .order_by(_KIND_ORDER, RmmPushJob.id)
         .limit(BATCH)
     ).all()
     db.rollback()

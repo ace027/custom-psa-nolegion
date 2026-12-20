@@ -140,7 +140,7 @@ def test_list_assets_paginates_and_maps_devices():
                 "os_version": "11",
                 "status": "online",
                 "site_id": "s1",
-                "agent": {"last_seen": "2026-01-02T03:04:05Z"},
+                "agent": {"last_seen": "2026-01-02T03:04:05Z", "status": "revoked"},
                 "updated_at": "2025-01-01T00:00:00Z",
             },
             {"id": "d2", "hostname": "PC-2", "agent": None, "updated_at": "2025-01-01T00:00:00Z"},
@@ -155,11 +155,13 @@ def test_list_assets_paginates_and_maps_devices():
     d1, d2, d5 = got
     assert (d1.name, d1.kind, d1.serial, d1.manufacturer) == ("PC-1", "computer", None, None)
     assert d1.last_seen.year == 2026 and d2.last_seen.year == 2025 and d5.last_seen is None
+    assert d2.extra["agent_status"] is None
     assert d1.extra == {
         "os_family": "windows",
         "os_version": "11",
         "status": "online",
         "site_id": "s1",
+        "agent_status": "revoked",
     }
     reqs = api(calls)
     assert reqs[0].url.params["client_id"] == "guid-1" and reqs[0].url.params["limit"] == "200"

@@ -71,8 +71,37 @@ describe("RmmShell", () => {
     expect(FakeSocket.args).toEqual(["wss://rmm.example:8443/api/v1/shell-sessions/abc/ws?ticket=t1"]);
     expect(ws.binaryType).toBe("arraybuffer");
     expect(screen.getByText("Session abc")).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent("Connected");
     expect(ws.sent).toEqual([JSON.stringify({ type: "resize", cols: 80, rows: 24 })]);
+  });
+
+  it("waits for the device after open, shows Connected only after the first output, and resends the size once", () => {
+    const ws = mount();
+    const resize = JSON.stringify({ type: "resize", cols: 80, rows: 24 });
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for the device…");
+    act(() => ws.onmessage!({ data: new Uint8Array([104]).buffer }));
+    act(() => ws.onmessage!({ data: new Uint8Array([105]).buffer }));
+    expect(screen.getByRole("status")).toHaveTextContent("Connected");
+    expect(ws.sent).toEqual([resize, resize]);
+  });
+
+  it("hints after 20 s without output, and not once output arrives", () => {
+    vi.useFakeTimers();
+    try {
+      const ws = mount();
+      act(() => { vi.advanceTimersByTime(19_000); });
+      expect(screen.queryByText(/No response from the device/)).toBeNull();
+      act(() => { vi.advanceTimersByTime(1_000); });
+      expect(screen.getByText(/No response from the device/)).toBeTruthy();
+      act(() => ws.onmessage!({ data: new Uint8Array([104]).buffer }));
+      expect(screen.queryByText(/No response from the device/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shows a readable reason when the agent rejects the session", () => {
+    const ws = mount();
+    act(() => ws.onmessage!({ data: JSON.stringify({ type: "closed", reason: "unknown_tech" }) }));
+    act(() => ws.onclose!({ code: 1000, reason: "" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected: the device doesn't trust you yet; techlist not updated (unknown_tech)");
   });
 
   it.each(["@evil.com/x", "//evil.com/x", ".evil.com/x"])("refuses %s: no socket, Invalid shell address", (wsUrl) => {
@@ -93,7 +122,7 @@ describe("RmmShell", () => {
     act(() => ws.onmessage!({ data: bytes.buffer }));
     expect(term.instance!.write).toHaveBeenCalledWith(bytes);
     act(() => term.instance!.data!("ls\r"));
-    expect(ws.sent[1]).toEqual(new TextEncoder().encode("ls\r"));
+    expect(ws.sent.at(-1)).toEqual(new TextEncoder().encode("ls\r"));
   });
 
   it("names the terminal for assistive technology", () => {
@@ -115,7 +144,7 @@ describe("RmmShell", () => {
     const ws = mount(onClose);
     act(() => ws.onmessage!({ data: JSON.stringify({ type: "closed", reason: "max_duration" }) }));
     act(() => ws.onclose!({ code: 1000, reason: "" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Disconnected (max_duration)");
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected: max_duration");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(ws.close).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -124,6 +153,6 @@ describe("RmmShell", () => {
   it("shows Disconnected on a socket error", () => {
     const ws = mount();
     act(() => { ws.onerror!(); ws.onclose!({ code: 1006, reason: "" }); });
-    expect(screen.getByRole("status")).toHaveTextContent("Disconnected (connection error)");
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected: connection error");
   });
 });

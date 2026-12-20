@@ -122,6 +122,8 @@ def set_organization_archived(ctx: Ctx, org_id: int, archived: bool) -> Organiza
         organization_id=org.id,
     )
     rmm_push.enqueue(ctx.db, "offboard" if archived else "client", org.id)
+    if not archived:  # the offboard dropped this client from every technician's RMM scope
+        rmm_push.enqueue_all_technicians(ctx.db)
     return org
 
 

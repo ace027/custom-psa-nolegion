@@ -120,6 +120,25 @@ def test_archive_offboards_and_404_counts_as_done(admin, owner, rmm, make_org):
     assert ("offboard", org["id"]) in rmm.calls
 
 
+def test_restore_requeues_technicians_after_the_client(admin, owner, rmm, make_org):
+    rmm.put_technician_clients = lambda oid, name, ids: rmm.calls.append(("put_tech", oid))
+    owner.execute(
+        text("UPDATE users SET entra_oid = :o WHERE id = :u"),
+        {"o": "1ca6e077-0000-0000-0000-000000000001", "u": admin.user["id"]},
+    )
+    org = make_org("Acme Corp")
+    deliver()
+    admin.post(f"/api/v1/organizations/{org['id']}/archive")
+    deliver()
+    rmm.calls.clear()
+    admin.post(f"/api/v1/organizations/{org['id']}/unarchive")
+    pending = [j[0] for j in jobs(owner) if j[2] == "pending"]
+    assert sorted(pending) == ["client", "technician"]
+    deliver()
+    kinds = [c[0] for c in rmm.calls]
+    assert kinds[0] == "put_client" and "put_tech" in kinds
+
+
 def test_failure_backs_off_then_fails_after_max_attempts(admin, owner, rmm, make_org):
     make_org("Acme Corp")
     rmm.fail = VendorError("RMM returned HTTP 500 for PUT /x")

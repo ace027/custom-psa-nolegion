@@ -216,6 +216,7 @@ export default function RmmDevice() {
   const client = ctx.data?.clients.find((c) => c.rmm_client_id === d.client_id);
   const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
   const st = deviceStatus(d);
+  const live = !!d.agent && d.agent.status !== "revoked"; // a revoked agent cannot be reached, so no shell, action or second revoke
   const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && ([d.id, `device:${d.id}`, d.agent?.id, d.agent && `agent:${d.agent.id}`].includes(a.target)));
   const shellRows = d.agent ? (shells.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.action === SHELL_OPEN_ACTION && a.target === `agent:${d.agent!.id}` && sessionOf(a)) : [];
   const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
@@ -250,10 +251,10 @@ export default function RmmDevice() {
               <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
             </>
           )}
-          {d.agent && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
-          {d.agent && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
+          {live && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
+          {live && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
           {canAct && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
-          {d.agent && can(me, "rmm:admin") && (
+          {live && can(me, "rmm:admin") && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
           )}
         </div>

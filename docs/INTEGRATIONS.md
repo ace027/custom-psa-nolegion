@@ -1,5 +1,7 @@
 # Vendor integrations and asset warranty (vCISO Phase 1)
 
+> **NinjaOne is deprecated (2026-12-20).** The custom RMM replaces it. The Integrations page no longer offers a new NinjaOne connection; an existing one stays visible and keeps working until it is removed. The API still accepts the `ninjaone` kind for now. Full removal is in `.planning/BACKLOG.md`.
+
 Status: **built.** Plan and later phases: [VCISO_PLAN.md](VCISO_PLAN.md). Step-by-step check: [verify/vciso-phase1.md](verify/vciso-phase1.md).
 
 The PSA pulls device inventory and warranty dates from **NinjaOne** (computers, servers) and **Hudu**

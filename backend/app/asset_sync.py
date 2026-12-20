@@ -99,6 +99,14 @@ def _match(ctx: Ctx, org_id: int, ra: RemoteAsset, integration_id: int) -> Asset
     return None
 
 
+def _gone(ra: RemoteAsset) -> bool:
+    """A custom-RMM device whose agent is revoked or missing, or that was rejected."""
+    x = ra.extra
+    return "agent_status" in x and (
+        x["agent_status"] in (None, "revoked") or x.get("status") == "rejected"
+    )
+
+
 def _apply_client(
     ctx: Ctx,
     integration: Integration,
@@ -154,7 +162,10 @@ def _apply_client(
                     last_seen_at=stamp,
                 )
             )
-        asset.retired_at = None
+        if _gone(ra):
+            asset.retired_at = asset.retired_at or stamp
+        else:
+            asset.retired_at = None
         ctx.db.flush()
         ctx.db.refresh(asset)
         old_end = asset.warranty_end
