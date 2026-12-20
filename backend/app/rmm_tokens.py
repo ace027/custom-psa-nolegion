@@ -22,7 +22,8 @@ from app.integrations.base import VendorError
 from app.models import Integration, User, UserRmmToken
 
 LOGIN_URL = "https://login.microsoftonline.com"
-SCOPE_TEMPLATE = "openid offline_access {app_id_uri}/access_as_user"
+# profile: Entra puts oid in the ID token only with it, and the connect callback checks oid.
+SCOPE_TEMPLATE = "openid profile offline_access {app_id_uri}/access_as_user"
 REFRESH_SCOPE_TEMPLATE = "offline_access {app_id_uri}/access_as_user"
 EARLY_REFRESH = timedelta(seconds=120)
 CONSENT_ERRORS = frozenset({"invalid_grant", "interaction_required"})

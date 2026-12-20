@@ -94,7 +94,7 @@ def ok(access="at-new", refresh="rt-new", expires_in=3600):
 
 
 def test_scope_template():
-    assert rmm_tokens.SCOPE_TEMPLATE == "openid offline_access {app_id_uri}/access_as_user"
+    assert rmm_tokens.SCOPE_TEMPLATE == "openid profile offline_access {app_id_uri}/access_as_user"
 
 
 def test_fresh_token_is_reused_without_calling_entra(make_user, integration_id, entra, owner):

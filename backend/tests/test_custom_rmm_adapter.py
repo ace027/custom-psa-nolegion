@@ -263,7 +263,7 @@ def test_put_site_offboard_and_technician_shapes():
     assert tech.method == "PUT" and tech.url.raw_path == (
         b"/api/v1/integration/technicians/a%20b%2Fc/clients"
     )
-    assert json.loads(tech.content) == {"display_name": "Tech", "psa_company_ids": [7, 8]}
+    assert json.loads(tech.content) == {"display_name": "Tech", "psa_company_ids": ["7", "8"]}
 
 
 def test_write_401_refreshes_once_and_retries():
