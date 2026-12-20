@@ -36,11 +36,11 @@ let SCAN_STATUS = 202;
 let AUDIT_PAGED = false;
 
 function setup(deviceResponse: () => Response = () => new Response(JSON.stringify(DEVICE)), perms: string[] = ["rmm:view"], actionStatus = 204) {
-  const calls: { path: string; method: string; body: string | null }[] = [];
+  const calls: { path: string; method: string; body: string | null; query: string }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.split("?")[0].replace("/api/v1", "");
     const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
-    calls.push({ path, method: init?.method ?? "GET", body: (init?.body as string) ?? null });
+    calls.push({ path, method: init?.method ?? "GET", body: (init?.body as string) ?? null, query: raw.split("?")[1] ?? "" });
     if (path === "/auth/me") return json({ id: 1, permissions: perms });
     if (path === "/rmm/proxy/action-runs") return json({ items: RUNS, next_cursor: NEXT });
     if (path === "/rmm/proxy/action-runs/cmd-1") return json({ cmd_id: "cmd-1", status: "failed", reason: "agent_version", stages: [{ stage: "verify", ok: true, detail: "signature ok" }, { stage: "run", ok: false, detail: "exit 1" }], created_at: "2026-01-02T10:00:00Z", finished_at: "2026-01-02T10:01:00Z" });
@@ -175,6 +175,10 @@ describe("RmmDevice", () => {
     NEXT = null;
     fireEvent.click(screen.getByRole("button", { name: "Load more runs" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/rmm/proxy/action-runs" && c.method === "GET")).toBe(true));
+    // The RMM rejects action-runs without client_id.
+    const q = new URLSearchParams(calls.find((c) => c.path === "/rmm/proxy/action-runs")!.query);
+    expect(q.get("client_id")).toBe(DEVICE.client_id);
+    expect(q.get("device_id")).toBe("d1");
   });
 
   it("polls every 5 s while a run is queued and stops once it finishes", async () => {
