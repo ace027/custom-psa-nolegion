@@ -1,4 +1,4 @@
-"""Poll NinjaOne for active alerts and keep tickets in step. Read-only toward the vendor.
+"""Turn RMM alerts into tickets and keep them in step. Read-only toward the vendor.
 
 Guarantees (each covered by tests):
 - One open ticket per alert condition: polling the same alert again never makes a second ticket.
@@ -10,7 +10,7 @@ Guarantees (each covered by tests):
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -76,30 +76,6 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def due(ctx: Ctx, now: datetime) -> list[Integration]:
-    """Enabled integrations that poll for alerts (NinjaOne) with alerts on that were asked to poll
-    or are past due."""
-    out = []
-    for i in ctx.db.scalars(
-        select(Integration)
-        .where(Integration.kind.in_(registry.ALERT_POLL_KINDS), Integration.enabled.is_(True))
-        .order_by(Integration.id)
-    ):
-        s = settings(i)
-        if s["alerts_enabled"] is not True or not i.credentials:
-            continue
-        minutes = s["alert_poll_minutes"]
-        if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 60:
-            minutes = DEFAULTS["alert_poll_minutes"]
-        if (
-            i.alerts_requested_at is not None
-            or i.alerts_polled_at is None
-            or i.alerts_polled_at <= now - timedelta(minutes=minutes)
-        ):
-            out.append(i)
-    return out
-
-
 def priority_for(ctx: Ctx, severity: str) -> Priority:
     """CRITICAL -> most urgent priority, MAJOR -> second most urgent (or the first when only one
     exists), everything else -> the default priority."""
@@ -123,7 +99,7 @@ def _description(alert: RemoteAlert, asset: Asset, first_seen: datetime, message
         [
             f"Severity: {alert.severity}",
             f"Device: {asset.name}",
-            f"NinjaOne device id: {alert.device_external_id}",
+            f"RMM device id: {alert.device_external_id}",
             f"Condition: {alert.condition_key}",
             f"Message: {message}",
             f"First seen: {first_seen.isoformat(timespec='seconds')}",
@@ -307,7 +283,7 @@ def _clear(ctx: Ctx, row: RmmAlert, rule: str, now: datetime, res: PollResult) -
         )
         if resolve:
             tsvc.system_note(
-                ctx, ticket, f"Alert cleared in NinjaOne at {stamp}; resolved automatically."
+                ctx, ticket, f"Alert cleared in the RMM at {stamp}; resolved automatically."
             )
             tsvc.resolve_by_system(ctx, ticket)
             row.resolution = "resolved"
@@ -318,7 +294,7 @@ def _clear(ctx: Ctx, row: RmmAlert, rule: str, now: datetime, res: PollResult) -
                 if rule == "note_only"
                 else "a technician has worked this ticket, so it was left open"
             )
-            tsvc.system_note(ctx, ticket, f"Alert cleared in NinjaOne at {stamp}; {why}.")
+            tsvc.system_note(ctx, ticket, f"Alert cleared in the RMM at {stamp}; {why}.")
             row.resolution = "noted"
             res.noted += 1
     ctx.db.flush()
@@ -417,7 +393,7 @@ def poll(
     if not alerts and open_rows:
         res.suspicious = True
         suspicious_text = (
-            f"NinjaOne returned no active alerts while {len(open_rows)} are open; "
+            f"The RMM returned no active alerts while {len(open_rows)} are open; "
             f"clears wait for {CLEAR_AFTER_EMPTY_POLLS} empty polls in a row"
         )
 

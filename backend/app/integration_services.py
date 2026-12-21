@@ -29,9 +29,6 @@ from app.rmm_alerts import settings as alert_settings
 
 GUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 ALERT_KEYS = ("alerts_enabled", "alert_min_severity", "alert_clear_rule", "alert_poll_minutes")
-# The worker sends the stored client secret to base_url, so NinjaOne may only point at NinjaOne's
-# own regional hosts (app., eu., oc., ca., us2. ...). Hudu is self-hosted and keeps any host.
-NINJAONE_DOMAINS = ("ninjarmm.com", "ninjaone.com")
 # Kept by the server in an rmm integration's config: a client can neither drop nor set them.
 RMM_INTERNAL_CONFIG = (
     "rmm_reconciled_at",
@@ -105,7 +102,7 @@ def _validate_alert_config(kind: str, config: dict) -> None:
 
 
 def _clean_url(kind: str, raw: str) -> str:
-    """A bare https origin (no credentials, query or fragment); NinjaOne hosts allowlisted.
+    """A bare https origin (no credentials, query or fragment).
 
     Any port is accepted only for kind rmm. Private and loopback hosts are accepted on purpose:
     the custom RMM is self-hosted and admin-configured (accepted SSRF trade-off)."""
@@ -126,10 +123,6 @@ def _clean_url(kind: str, raw: str) -> str:
         or parts.fragment
     ):
         raise Conflict("Base URL must be a plain https:// address")
-    if kind == "ninjaone" and not any(
-        host == d or host.endswith("." + d) for d in NINJAONE_DOMAINS
-    ):
-        raise Conflict("NinjaOne base URL must be a ninjarmm.com or ninjaone.com address")
     return url
 
 

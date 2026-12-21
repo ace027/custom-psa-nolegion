@@ -6,11 +6,12 @@ from sqlalchemy import text
 from app import worker
 from tests.test_asset_sync import setup_ninja
 from tests.test_integrations import connect
-from tests.vendorfakes import HUDU, NINJA, alert, dev, run_sync, vendors  # noqa: F401
+from tests.test_rmm_alerts import poll
+from tests.vendorfakes import HUDU, RMM, alert, dev, run_sync, vendors  # noqa: F401
 
 
 def patch(admin, iid, **cfg):
-    return admin.patch(f"/api/v1/integrations/{iid}", json={"config": cfg})
+    return admin.patch(f"/api/v1/integrations/{iid}", json={"config": {**RMM["config"], **cfg}})
 
 
 @pytest.fixture
@@ -30,7 +31,7 @@ def test_valid_alert_config_is_saved(admin):
         "alert_poll_minutes": 15,
     }
     r = patch(admin, i["id"], **cfg)
-    assert r.status_code == 200 and r.json()["config"] == cfg
+    assert r.status_code == 200 and r.json()["config"] == {**RMM["config"], **cfg}
     assert r.json()["alerts_requested"] is False and r.json()["alerts_polled_at"] is None
 
 
@@ -73,12 +74,10 @@ def test_non_admins_cannot_use_the_alert_routes(login, env, role):
 
 def test_alert_list_has_names_and_filters_by_state(admin, env):
     env.vendor.alerts = [alert("1", "disk"), alert("1", "cpu")]
-    worker.alert_jobs()
+    poll(env.iid)
     env.vendor.alerts = [alert("1", "cpu")]
-    admin.post(f"/api/v1/integrations/{env.iid}/alerts/poll")
-    worker.alert_jobs()
-    admin.post(f"/api/v1/integrations/{env.iid}/alerts/poll")
-    worker.alert_jobs()  # a clear needs two polls
+    poll(env.iid)
+    poll(env.iid)  # a clear needs two polls
     openr = admin.get(f"/api/v1/integrations/{env.iid}/alerts").json()
     assert len(openr) == 1
     a = openr[0]
@@ -105,23 +104,11 @@ def test_alert_list_has_names_and_filters_by_state(admin, env):
 
 
 def test_poll_request_rules(admin, env):
-    r = admin.post(f"/api/v1/integrations/{env.iid}/alerts/poll")
-    assert r.status_code == 202 and r.json()["alerts_requested"] is True
-    assert admin.post("/api/v1/integrations/9999/alerts/poll").status_code == 404
-    patch(admin, env.iid, alerts_enabled=False)
+    # no kind is polled for alerts any more: the custom RMM pushes them by webhook
     assert admin.post(f"/api/v1/integrations/{env.iid}/alerts/poll").status_code == 409
+    assert admin.post("/api/v1/integrations/9999/alerts/poll").status_code == 404
     h = connect(admin, HUDU)
     assert admin.post(f"/api/v1/integrations/{h['id']}/alerts/poll").status_code == 409
-
-
-def test_worker_job_creates_the_ticket_end_to_end_and_is_idempotent(admin, env, owner):
-    env.vendor.alerts = [alert("1", severity="CRITICAL")]
-    worker.alert_jobs()
-    assert owner.execute(text("SELECT count(*) FROM tickets WHERE source = 'rmm'")).scalar() == 1
-    row = admin.get("/api/v1/integrations").json()[0]
-    assert row["alerts_polled_at"] and row["alerts_last_error"] is None
-    worker.alert_jobs()  # nothing due now
-    assert owner.execute(text("SELECT count(*) FROM tickets")).scalar() == 1
 
 
 def test_worker_job_is_a_no_op_when_nothing_is_due(admin, owner, vendors):  # noqa: F811
@@ -130,16 +117,9 @@ def test_worker_job_is_a_no_op_when_nothing_is_due(admin, owner, vendors):  # no
     assert owner.execute(text("SELECT count(*) FROM tickets")).scalar() == 0
 
 
-def test_worker_job_records_a_vendor_failure(admin, env, owner):
-    env.vendor.fail_alerts = True
-    worker.alert_jobs()
-    err = admin.get("/api/v1/integrations").json()[0]["alerts_last_error"]
-    assert err and "HTTP 500" in err
-
-
 def test_tickets_expose_the_linked_asset(admin, env):
     env.vendor.alerts = [alert("1")]
-    worker.alert_jobs()
+    poll(env.iid)
     listed = [t for t in admin.get("/api/v1/tickets").json()["items"] if t["source"] == "rmm"]
     assert len(listed) == 1 and listed[0]["asset_name"] == "PC-1"
     t = admin.get(f"/api/v1/tickets/{listed[0]['id']}").json()
@@ -150,24 +130,3 @@ def test_tickets_expose_the_linked_asset(admin, env):
     assert plain["asset_id"] is None and plain["asset_name"] is None
     got = admin.get(f"/api/v1/tickets/{plain['id']}").json()
     assert got["asset_id"] is None and got["asset_name"] is None
-
-
-def test_worker_one_failing_integration_does_not_stop_the_next(admin, env, owner, monkeypatch):
-    from app import rmm_alerts
-
-    other = connect(admin, {**NINJA, "name": "Ninja Two"})
-    assert patch(admin, other["id"], alerts_enabled=True).status_code == 200
-    real = rmm_alerts.poll
-    seen = []
-
-    def flaky(ctx, integration, *a, **kw):
-        seen.append(integration.id)
-        if len(seen) == 1:
-            raise RuntimeError("boom")
-        return real(ctx, integration, *a, **kw)
-
-    monkeypatch.setattr(rmm_alerts, "poll", flaky)
-    worker.alert_jobs()
-    assert len(seen) == 2
-    rows = admin.get("/api/v1/integrations").json()
-    assert sum(1 for r in rows if r["alerts_polled_at"]) == 1

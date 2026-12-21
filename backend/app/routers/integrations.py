@@ -1,4 +1,4 @@
-"""Vendor integrations (NinjaOne, Hudu): connect, test, sync, map clients. Admin only."""
+"""Vendor integrations (RMM, Hudu): connect, test, sync, map clients. Admin only."""
 
 from typing import Literal
 

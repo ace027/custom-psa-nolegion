@@ -1,6 +1,6 @@
 """The alert poller: one ticket per open condition, repeats bump a counter, clears resolve or note."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -12,8 +12,7 @@ from app.deps import Ctx
 from app.integrations.base import VendorError
 from app.models import Integration
 from app.scope import Scope
-from tests.test_asset_sync import RMM, setup_ninja
-from tests.test_integrations import connect
+from tests.test_asset_sync import setup_ninja
 from tests.vendorfakes import alert, dev, run_sync, vendors  # noqa: F401
 
 
@@ -27,7 +26,10 @@ def poll(iid, now=None, adapter=None):
 
 
 def configure(admin, iid, **cfg):
-    r = admin.patch(f"/api/v1/integrations/{iid}", json={"config": {"alerts_enabled": True, **cfg}})
+    r = admin.patch(
+        f"/api/v1/integrations/{iid}",
+        json={"config": {"app_id_uri": "api://custom-rmm", "alerts_enabled": True, **cfg}},
+    )
     assert r.status_code == 200, r.text
 
 
@@ -291,44 +293,6 @@ def test_one_failing_alert_does_not_stop_the_others(env, owner, monkeypatch):
     assert len(tickets(owner)) == 1 and len(alert_rows(owner)) == 1
 
 
-def test_due_respects_enabled_minutes_and_requests(env, admin):
-    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
-
-    def due_ids():
-        with dbmod.new_session() as db:
-            dbmod.set_org_scope(db, "all")
-            return [i.id for i in rmm_alerts.due(Ctx(db=db, user=None, scope=Scope.all()), now)]
-
-    assert due_ids() == [env.iid]  # never polled
-    poll(env.iid, now=now)
-    assert due_ids() == []
-    poll_at = now + timedelta(minutes=5)
-    with dbmod.new_session() as db:
-        dbmod.set_org_scope(db, "all")
-        assert rmm_alerts.due(Ctx(db=db, user=None, scope=Scope.all()), poll_at)
-    assert admin.post(f"/api/v1/integrations/{env.iid}/alerts/poll").status_code == 202
-    assert due_ids() == [env.iid]  # asked to poll now
-    admin.patch(f"/api/v1/integrations/{env.iid}", json={"config": {"alerts_enabled": False}})
-    assert due_ids() == []
-
-
-def test_due_never_polls_the_custom_rmm(env, admin, owner):
-    rmm = connect(admin, RMM)
-    owner.execute(
-        text(
-            "UPDATE integrations SET config = config || '{\"alerts_enabled\": true}'::jsonb, "
-            "alerts_requested_at = now() WHERE id = :i"
-        ),
-        {"i": rmm["id"]},
-    )
-    with dbmod.new_session() as db:
-        dbmod.set_org_scope(db, "all")
-        row = db.get(Integration, rmm["id"])
-        assert row.enabled and row.credentials and row.config["alerts_enabled"] is True
-        due = rmm_alerts.due(Ctx(db=db, user=None, scope=Scope.all()), datetime.now(UTC))
-        assert [i.id for i in due] == [env.iid]  # NinjaOne still polled; the custom RMM never
-
-
 def missed(owner):
     return owner.execute(text("SELECT missed_polls FROM rmm_alerts ORDER BY id")).scalars().all()
 
@@ -395,8 +359,7 @@ def test_empty_list_while_alerts_are_open_holds_clears_and_warns_once(env, owner
         assert res.suspicious and res.cleared == 0
     assert alert_rows(owner)[0].state == "open" and missed(owner) == [2]
     assert last_error(owner) == (
-        "NinjaOne returned no active alerts while 1 are open; "
-        "clears wait for 3 empty polls in a row"
+        "The RMM returned no active alerts while 1 are open; clears wait for 3 empty polls in a row"
     )
     assert audit_count(owner, "integration.alerts_suspicious") == 1
 
@@ -474,7 +437,7 @@ def test_identical_failures_audit_once_and_a_different_error_audits_again(env, o
 
     class Other:
         def list_alerts(self):
-            raise VendorError("NinjaOne returned HTTP 503 for /v2/alerts")
+            raise VendorError("RMM returned HTTP 503 for /alerts")
 
     poll(env.iid, adapter=Other())
     assert audit_count(owner, "integration.alerts_failed") == 2
@@ -485,24 +448,6 @@ def test_message_is_bounded_before_it_is_stored(env, owner):
     poll(env.iid)
     assert owner.execute(text("SELECT length(message) FROM rmm_alerts")).scalar() == 1000
     assert owner.execute(text("SELECT length(subject) FROM tickets")).scalar() <= 200
-
-
-def test_corrupt_poll_minutes_fall_back_to_five(env, owner):
-    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
-    poll(env.iid, now=now)
-    for bad in ('"x"', "true", "0", "999", "null", "[1]", "1.5"):
-        owner.execute(
-            text(
-                "UPDATE integrations SET config = jsonb_set(config::jsonb, "
-                "'{alert_poll_minutes}', CAST(:v AS jsonb))"
-            ),
-            {"v": bad},
-        )
-        with dbmod.new_session() as db:
-            dbmod.set_org_scope(db, "all")
-            ctx = Ctx(db=db, user=None, scope=Scope.all())
-            assert rmm_alerts.due(ctx, now + timedelta(minutes=4)) == []
-            assert len(rmm_alerts.due(ctx, now + timedelta(minutes=5))) == 1
 
 
 def test_no_priority_configured_is_a_failed_alert_not_a_crash(env, owner):
@@ -539,11 +484,11 @@ def test_asset_in_another_org_than_the_mapped_client_gets_no_ticket(env, owner, 
 
 def test_same_device_id_on_two_integrations_stays_in_each_org(admin, make_org, vendors, owner):  # noqa: F811
     from tests.test_integrations import connect
-    from tests.vendorfakes import NINJA
+    from tests.vendorfakes import RMM
 
     org1, i1, v1 = setup_ninja(admin, make_org, vendors, [dev("1", "PC-A", "SER-AAAA-0001")])
     org2 = make_org("Globex")
-    i2 = connect(admin, {**NINJA, "name": "Ninja Two"})
+    i2 = connect(admin, {**RMM, "name": "RMM Two"})
     v2 = vendors[i2["id"]]
     v2.clients = {"8": "Globex"}
     v2.assets = {"8": [dev("1", "PC-B", "SER-BBBB-0002")]}

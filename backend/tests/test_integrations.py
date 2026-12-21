@@ -4,10 +4,13 @@ import pytest
 from sqlalchemy import text
 
 from app import crypto
-from tests.vendorfakes import HUDU, NINJA, dev, run_sync, vendors  # noqa: F401
+from tests.vendorfakes import HUDU, dev, run_sync, vendors  # noqa: F401
+from tests.vendorfakes import RMM as DEFAULT_RMM
+
+NEW_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 
-def connect(admin, body=NINJA):
+def connect(admin, body=DEFAULT_RMM):
     r = admin.post("/api/v1/integrations", json=body)
     assert r.status_code == 201, r.text
     return r.json()
@@ -16,9 +19,13 @@ def connect(admin, body=NINJA):
 def test_credentials_are_encrypted_at_rest_and_never_returned(admin, owner):
     i = connect(admin)
     assert i["credentials_set"] is True
-    assert "super-secret-value" not in str(i) and "cid-123" not in str(i)
+    assert "super-secret-value" not in str(i) and "66666666-7777-8888-9999-000000000000" not in str(
+        i
+    )
     stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
-    assert "super-secret-value" not in stored and "cid-123" not in stored
+    assert (
+        "super-secret-value" not in stored and "66666666-7777-8888-9999-000000000000" not in stored
+    )
     assert crypto.decrypt_credentials(stored)["client_secret"] == "super-secret-value"
     for r in (admin.get("/api/v1/integrations"), admin.get(f"/api/v1/integrations/{i['id']}/runs")):
         assert "super-secret-value" not in r.text
@@ -28,10 +35,21 @@ def test_secrets_never_reach_the_audit_log(admin, owner):
     i = connect(admin)
     admin.patch(
         f"/api/v1/integrations/{i['id']}",
-        json={"credentials": {"client_id": "new-id-999", "client_secret": "rotated-secret-777"}},
+        json={
+            "credentials": {
+                **DEFAULT_RMM["credentials"],
+                "client_id": NEW_ID,
+                "client_secret": "rotated-secret-777",
+            }
+        },
     )
     dump = str(owner.execute(text("SELECT before, after, detail FROM audit_log")).all())
-    for secret in ("super-secret-value", "cid-123", "rotated-secret-777", "new-id-999"):
+    for secret in (
+        "super-secret-value",
+        "66666666-7777-8888-9999-000000000000",
+        "rotated-secret-777",
+        NEW_ID,
+    ):
         assert secret not in dump
     actions = [r[0] for r in owner.execute(text("SELECT action FROM audit_log"))]
     assert "integration.created" in actions and "integration.credentials_changed" in actions
@@ -41,42 +59,27 @@ def test_replacing_credentials_overwrites_the_old_value(admin, owner):
     i = connect(admin)
     admin.patch(
         f"/api/v1/integrations/{i['id']}",
-        json={"credentials": {"client_id": "b", "client_secret": "second"}},
+        json={"credentials": {**DEFAULT_RMM["credentials"], "client_secret": "second"}},
     )
     stored = owner.execute(text("SELECT credentials FROM integrations")).scalar()
-    assert crypto.decrypt_credentials(stored) == {"client_id": "b", "client_secret": "second"}
+    assert crypto.decrypt_credentials(stored)["client_secret"] == "second"
 
 
 def test_incomplete_credentials_are_refused(admin):
-    r = admin.post("/api/v1/integrations", json={**NINJA, "credentials": {"client_id": "x"}})
+    r = admin.post("/api/v1/integrations", json={**DEFAULT_RMM, "credentials": {"client_id": "x"}})
     assert r.status_code == 409
 
 
 def test_vendor_url_must_be_https(admin):
-    r = admin.post("/api/v1/integrations", json={**NINJA, "base_url": "http://app.ninjarmm.com"})
+    r = admin.post(
+        "/api/v1/integrations", json={**DEFAULT_RMM, "base_url": "http://rmm.example.com"}
+    )
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        "https://evil.example.com",
-        "https://ninjarmm.com.evil.example",
-        "https://user:pw@app.ninjarmm.com",
-        "https://app.ninjarmm.com:8443",
-        "https://app.ninjarmm.com/?x=1",
-        "https://app.ninjarmm.com:notaport",
-    ],
-)
-def test_ninjaone_url_must_be_a_plain_ninjaone_host(admin, url):
-    r = admin.post("/api/v1/integrations", json={**NINJA, "base_url": url})
-    assert r.status_code == 409
-
-
-@pytest.mark.parametrize("url", ["https://eu.ninjarmm.com/", "https://app.ninjaone.com"])
-def test_regional_ninjaone_hosts_are_accepted(admin, url):
-    r = admin.post("/api/v1/integrations", json={**NINJA, "base_url": url})
-    assert r.status_code == 201 and r.json()["base_url"] == url.rstrip("/")
+def test_ninjaone_kind_is_rejected(admin):
+    r = admin.post("/api/v1/integrations", json={**DEFAULT_RMM, "kind": "ninjaone"})
+    assert r.status_code == 422
 
 
 def test_hudu_keeps_any_https_host(admin):
@@ -86,21 +89,19 @@ def test_hudu_keeps_any_https_host(admin):
 
 def test_changing_the_host_needs_the_credentials_again(admin, owner):
     i = connect(admin)
-    r = admin.patch(f"/api/v1/integrations/{i['id']}", json={"base_url": "https://eu.ninjarmm.com"})
+    r = admin.patch(f"/api/v1/integrations/{i['id']}", json={"base_url": "https://eu.rmm.example"})
     assert r.status_code == 409
     stored = owner.execute(text("SELECT base_url FROM integrations")).scalar()
-    assert stored == NINJA["base_url"]
+    assert stored == DEFAULT_RMM["base_url"]
     r = admin.patch(
         f"/api/v1/integrations/{i['id']}",
         json={
-            "base_url": "https://eu.ninjarmm.com",
-            "credentials": {"client_id": "a", "client_secret": "b"},
+            "base_url": "https://eu.rmm.example",
+            "credentials": DEFAULT_RMM["credentials"],
         },
     )
-    assert r.status_code == 200 and r.json()["base_url"] == "https://eu.ninjarmm.com"
-    r = admin.patch(
-        f"/api/v1/integrations/{i['id']}", json={"base_url": "https://eu.ninjarmm.com/"}
-    )
+    assert r.status_code == 200 and r.json()["base_url"] == "https://eu.rmm.example"
+    r = admin.patch(f"/api/v1/integrations/{i['id']}", json={"base_url": "https://eu.rmm.example/"})
     assert r.status_code == 200
 
 
@@ -117,7 +118,7 @@ def test_missing_key_is_a_clear_error_not_a_crash(admin, monkeypatch):
     monkeypatch.setenv("CREDENTIALS_KEY", "")
     get_settings.cache_clear()
     try:
-        r = admin.post("/api/v1/integrations", json=NINJA)
+        r = admin.post("/api/v1/integrations", json=DEFAULT_RMM)
         assert r.status_code == 409 and "CREDENTIALS_KEY" in r.json()["detail"]
     finally:
         monkeypatch.undo()
@@ -207,7 +208,7 @@ def test_only_admins_manage_integrations(login, admin):
     for role in ("tech", "billing", "read_only"):
         c = login(role)
         assert c.get("/api/v1/integrations").status_code == 403
-        assert c.post("/api/v1/integrations", json=NINJA).status_code == 403
+        assert c.post("/api/v1/integrations", json=DEFAULT_RMM).status_code == 403
         assert (
             c.patch(f"/api/v1/integrations/{i['id']}", json={"enabled": False}).status_code == 403
         )
@@ -334,8 +335,3 @@ def test_rmm_validation_rejects_bad_input(admin, patch):
 def test_rmm_test_connection_uses_the_adapter(admin, vendors):  # noqa: F811
     i = connect(admin, RMM)
     assert admin.post(f"/api/v1/integrations/{i['id']}/test").json() == {"ok": True, "error": None}
-
-
-def test_ninjaone_still_rejects_other_ports(admin):
-    body = {**NINJA, "base_url": "https://app.ninjarmm.com:8443"}
-    assert admin.post("/api/v1/integrations", json=body).status_code == 409

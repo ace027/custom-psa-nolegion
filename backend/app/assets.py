@@ -68,15 +68,15 @@ def effective(asset: Asset, field: str) -> tuple[date | None, bool]:
     return getattr(asset, field), False
 
 
-_OWNER_ORDER = {"network": ("hudu", "rmm", "ninjaone")}
-_DEFAULT_ORDER = ("rmm", "ninjaone", "hudu")
+_OWNER_ORDER = {"network": ("hudu", "rmm")}
+_DEFAULT_ORDER = ("rmm", "hudu")
 
 
 def merge(asset: Asset, kinds_by_integration: dict[int, str]) -> None:
     """Recompute the asset's synced fields from its sources.
 
-    Precedence: the system that owns that class of device (the custom RMM, then NinjaOne, for
-    computers and servers; Hudu for network gear), then the others. A manual override is applied
+    Precedence: the system that owns that class of device (the custom RMM for computers and
+    servers; Hudu for network gear), then the others. A manual override is applied
     on read, never here."""
     sources = list(asset.sources)
     if not sources:

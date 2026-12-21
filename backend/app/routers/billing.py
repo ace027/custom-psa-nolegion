@@ -278,9 +278,7 @@ def agreement_device_count(agreement_id: int, ctx: Ctx = require(P.BILLING_READ)
     if a.type != "per_device":
         raise HTTPException(409, "Only per-device agreements have a device count")
     n = brepo.rmm_device_count(ctx.db, ctx.scope, a.organization_id)
-    return DeviceCountOut(
-        rmm_devices=n, ninjaone_devices=n, agreement_quantity=a.quantity, differs=n != a.quantity
-    )
+    return DeviceCountOut(rmm_devices=n, agreement_quantity=a.quantity, differs=n != a.quantity)
 
 
 # ---- one-off product charges ----
