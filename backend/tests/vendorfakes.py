@@ -117,8 +117,6 @@ RMM = {
     },
     "config": {"app_id_uri": "api://custom-rmm"},
 }
-# shortcut: alias for tests outside this plan that still import NINJA; drop when they move to RMM.
-NINJA = RMM
 HUDU = {
     "kind": "hudu",
     "name": "Hudu",

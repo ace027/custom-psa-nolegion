@@ -23,7 +23,6 @@ def setup_rmm(admin, make_org, vendors, assets, name="Acme Corp"):  # noqa: F811
 
 
 # shortcut: alias for test_rmm_alerts*.py (outside this plan); drop when they import setup_rmm.
-setup_ninja = setup_rmm
 
 
 def assets_of(admin, org, **q):

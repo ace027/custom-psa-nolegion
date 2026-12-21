@@ -12,7 +12,7 @@ from app.deps import Ctx
 from app.integrations.base import VendorError
 from app.models import Integration
 from app.scope import Scope
-from tests.test_asset_sync import setup_ninja
+from tests.test_asset_sync import setup_rmm
 from tests.vendorfakes import alert, dev, run_sync, vendors  # noqa: F401
 
 
@@ -35,7 +35,7 @@ def configure(admin, iid, **cfg):
 
 @pytest.fixture
 def env(admin, make_org, vendors):  # noqa: F811
-    org, i, v = setup_ninja(
+    org, i, v = setup_rmm(
         admin,
         make_org,
         vendors,
@@ -486,7 +486,7 @@ def test_same_device_id_on_two_integrations_stays_in_each_org(admin, make_org, v
     from tests.test_integrations import connect
     from tests.vendorfakes import RMM
 
-    org1, i1, v1 = setup_ninja(admin, make_org, vendors, [dev("1", "PC-A", "SER-AAAA-0001")])
+    org1, i1, v1 = setup_rmm(admin, make_org, vendors, [dev("1", "PC-A", "SER-AAAA-0001")])
     org2 = make_org("Globex")
     i2 = connect(admin, {**RMM, "name": "RMM Two"})
     v2 = vendors[i2["id"]]

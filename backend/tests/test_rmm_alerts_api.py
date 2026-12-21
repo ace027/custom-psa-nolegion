@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from app import worker
-from tests.test_asset_sync import setup_ninja
+from tests.test_asset_sync import setup_rmm
 from tests.test_integrations import connect
 from tests.test_rmm_alerts import poll
 from tests.vendorfakes import HUDU, RMM, alert, dev, run_sync, vendors  # noqa: F401
@@ -16,7 +16,7 @@ def patch(admin, iid, **cfg):
 
 @pytest.fixture
 def env(admin, make_org, vendors):  # noqa: F811
-    org, i, v = setup_ninja(admin, make_org, vendors, [dev("1", "PC-1", "SER-ONE-0001")])
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1", "PC-1", "SER-ONE-0001")])
     run_sync(i["id"])
     assert patch(admin, i["id"], alerts_enabled=True).status_code == 200
     return type("Env", (), {"org": org, "iid": i["id"], "vendor": v})
