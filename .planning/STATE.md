@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase**: 33 of 36 (executing)
-- **Status**: Phase 33 executing — Plan 33-01 complete
-- **Last Activity**: Plan 33-01 execution (2026-12-21)
+- **Status**: Phase 33 executing — Plan 33-02 failed
+- **Last Activity**: Plan 33-02 execution (2026-12-21)
 
 ## Progress
 ```
@@ -191,3 +191,4 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 - Plan 33-01 (Wave 1): Remove NinjaOne from the backend — PARTIAL: NinjaOne is gone from the backend app, migration 0051 is added, and the openapi.json diff is only the real changes. Ruff check and format pass, and 3 of the 6 verify test files pass in full. Four test
 - Plan 33-03 (Wave 1): Remove NinjaOne from the frontend and docs — Complete
 - Plan 33-01 (Wave 1): Remove NinjaOne from the backend — Complete
+- Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks are done and the full suite passes (2021 passed). The `! grep -rni 'ninja' backend/tests` check still fails, because the remaining hits are in files outside this plan's list.
