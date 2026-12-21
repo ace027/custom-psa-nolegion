@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 33 of 36 (partial — 1 plan(s) failed)
-- **Status**: Phase 33 partial — 33-02 failed, stopped after wave 2, review needed
+- **Phase**: 33 of 36 (executing)
+- **Status**: Phase 33 executing — Plan 33-02 failed
 - **Last Activity**: Plan 33-02 execution (2026-12-21)
 
 ## Progress
@@ -193,3 +193,4 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 - Plan 33-01 (Wave 1): Remove NinjaOne from the backend — Complete
 - Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks are done and the full suite passes (2021 passed). The `! grep -rni 'ninja' backend/tests` check still fails, because the remaining hits are in files outside this plan's list.
 - Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: The full suite passes (2021 passed), and ruff check and format are clean. I made no edits. The push-on-link code and its test were already in place. The `! grep -rni 'ninja' backend/tests` check still
+- Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks were already in place on disk, so I changed no files. Lint, the targeted suites and the ninja grep are green. The full suite is not confirmed green.
