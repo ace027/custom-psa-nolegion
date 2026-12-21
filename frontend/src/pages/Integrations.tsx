@@ -8,16 +8,13 @@ import StatusBadge from "../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import RmmAlertsCard from "./RmmAlertsCard";
 
-const SYSTEMS = [["rmm", "Custom RMM"], ["ninjaone", "NinjaOne (deprecated)"], ["hudu", "Hudu"]] as const;
-// Deprecated kinds: shown only while a connection of that kind still exists, so none can be added.
-const DEPRECATED: readonly string[] = ["ninjaone"];
+const SYSTEMS = [["rmm", "Custom RMM"], ["hudu", "Hudu"]] as const;
 const CRED_FIELDS = {
   rmm: [["tenant_id", "Tenant ID"], ["client_id", "Client ID"], ["client_secret", "Client secret"]],
-  ninjaone: [["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
 // Kinds with alert settings (registry.ALERT_KINDS); keep in step.
-const ALERT_KINDS: readonly string[] = ["ninjaone", "rmm"];
+const ALERT_KINDS: readonly string[] = ["rmm"];
 const HUDU_CONFIG =JSON.stringify(
   { layouts: { Switches: "network", Firewalls: "network" }, warranty_end_field: "Warranty Expiration" },
   null,
@@ -39,7 +36,6 @@ function IntegrationsPage() {
       <ErrorMsg error={list.error} />
       {list.data && SYSTEMS.map(([kind, label]) => {
         const found = list.data.filter((i) => i.kind === kind);
-        if (found.length === 0 && DEPRECATED.includes(kind)) return null;
         // One card per connection; a system with none gets one "Not connected" card.
         return found.length > 0
           ? found.map((i) => <SystemCard key={i.id} kind={kind} label={label} integration={i} onSaved={() => list.refetch()} />)
@@ -61,8 +57,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
         title={i && i.name !== label ? `${label}: ${i.name}` : label}
         actions={<div className="flex items-center gap-2">{badge}<Button variant={i ? "secondary" : "primary"} onClick={() => setOpen(!open)} aria-expanded={open}>{i ? "Manage" : "Connect"}</Button></div>}
       >
-        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM."
-          : kind === "ninjaone" ? "Devices and alerts." : "Documentation and related articles."}</p>
+        <p className="text-sm text-slate-600">{kind === "rmm" ? "Connection to your own RMM." : "Documentation and related articles."}</p>
         {i?.rmm_push && <RmmPushStatus integration={i} push={i.rmm_push} onDone={onSaved} />}
         {i?.last_error && <p role="alert" className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{i.last_error}</p>}
       </Card>
@@ -273,7 +268,7 @@ function Detail({ integration: i }: { integration: Integration }) {
 function ConnectForm({ kind, onDone }: { kind: Integration["kind"]; onDone: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
-  const [url, setUrl] = useState(kind === "ninjaone" ? "https://app.ninjarmm.com" : "https://");
+  const [url, setUrl] = useState("https://");
   const [appIdUri, setAppIdUri] = useState("");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [config, setConfig] = useState(HUDU_CONFIG);

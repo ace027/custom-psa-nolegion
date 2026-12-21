@@ -491,3 +491,5 @@ agent: ship-pipeline
 result: success
 pr: N/A
 verification: 6/6 passed
+| O-345 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-01 | engineering-backend-architect | implementation | failed | 5 | remove-ninjaone-and-push-sites-on-client-link, engineering | Remove NinjaOne from the backend: Partial |
+| O-346 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-03 | engineering-frontend-developer | implementation | success | 2 | remove-ninjaone-and-push-sites-on-client-link, engineering | Remove NinjaOne from the frontend and docs: Complete |

@@ -22,7 +22,7 @@ describe("RMM device count suggestion", () => {
       "/api/v1/organizations": json({ items: [], total: 0 }),
       "/api/v1/receivables": json({ as_of: "2026-10-08", rows: [], totals: { overdue_invoice_count: 0 } }),
       "/api/v1/billing-notices": json({ items: [], total: 0 }),
-      "/api/v1/agreements/4/device-count": json({ rmm_devices: 42, ninjaone_devices: 42, agreement_quantity: 40, differs: true }),
+      "/api/v1/agreements/4/device-count": json({ rmm_devices: 42, agreement_quantity: 40, differs: true }),
       "/api/v1/agreements/4": (init) => { patches.push(String(init?.body)); return new Response(JSON.stringify(agreement)); },
     };
     vi.stubGlobal(

@@ -1,21 +1,12 @@
 # Vendor integrations and asset warranty (vCISO Phase 1)
 
-> **NinjaOne is deprecated (2026-12-20).** The custom RMM replaces it. The Integrations page no longer offers a new NinjaOne connection; an existing one stays visible and keeps working until it is removed. The API still accepts the `ninjaone` kind for now. Full removal is in `.planning/BACKLOG.md`.
+> NinjaOne support was removed (phase 33). The custom RMM replaces it.
 
 Status: **built.** Plan and later phases: [VCISO_PLAN.md](VCISO_PLAN.md). Step-by-step check: [verify/vciso-phase1.md](verify/vciso-phase1.md).
 
-The PSA pulls device inventory and warranty dates from **NinjaOne** (computers, servers) and **Hudu**
+The PSA pulls device inventory and warranty dates from the **custom RMM** (computers, servers) and **Hudu**
 (network gear and anything else you document there), merges them into one asset list per client,
 and reports on warranties. It is **read-only toward the vendors**: it never changes anything in them.
-
-## Read this first: NinjaOne field names are not verified
-NinjaOne's API reference could not be read during the build, so the adapter in
-`backend/app/integrations/ninjaone.py` uses the documented sign-in and the `organizations` /
-`devices-detailed` endpoints, but the **warranty and serial field names are best guesses**. Everything
-vendor-specific lives in one function (`_to_asset`). On the first real connection:
-1. Connect and map one small client, press **Sync now**, and look at the devices.
-2. If warranty dates are blank, send one `GET /v2/devices-detailed?pageSize=1` response (redact
-   serials if you like) and the field mapping gets fixed in that one function, with a test.
 
 Hudu is documented from its public REST API (`/api/v1/companies`, `/asset_layouts`, `/assets`, `x-api-key`).
 
@@ -25,11 +16,6 @@ Hudu is documented from its public REST API (`/api/v1/companies`, `/asset_layout
 - **Organization page > Devices and warranty:** the merged device list with warranty status, a "Correct date" action, and (admin) a switch to publish to the portal.
 - **Warranty** (admin, billing): all clients, soonest expiry first, filter by client, window and status, CSV download (audited).
 - **Client portal > Devices** (optional): see below.
-
-## Connecting NinjaOne
-1. In NinjaOne: Administration > Apps > API > Client app IDs > Add. Platform **API Services (machine-to-machine)**, grant type **Client credentials**, scope **Monitoring** (read-only). Copy the Client ID and Client Secret (the secret is shown once).
-2. Address by region: `https://app.ninjarmm.com` (US), `https://eu.ninjarmm.com`, `https://ca.ninjarmm.com`, `https://oc.ninjarmm.com`.
-3. In the PSA: Integrations > Connect a vendor > NinjaOne.
 
 ## Hudu articles
 Ticket pages (`GET /tickets/{id}/hudu-articles`) and client pages (`GET /organizations/{id}/hudu-articles`, `ticket:read`) show article titles and links only, never content, up to 5, cached for 5 minutes. The client list is the mapped company's newest articles. Both answers carry `hudu_url` (the connected Hudu address) whenever Hudu is connected: `configured` is false when it is not, and a client with no Hudu mapping gets `configured: true` and no articles.
@@ -46,7 +32,7 @@ Layouts not listed are never imported (Hudu also holds documents and application
 
 ## How the data is merged
 - **De-duplication:** by normalized serial number within a client. Placeholder serials ("To Be Filled By O.E.M.", "0", "Default string") are ignored. If a serial is missing on either side, the hostname is used instead, but only when it cannot be a different device. The same serial under two clients stays two assets.
-- **Precedence per field:** a tech's correction, then the system that owns that class of device (NinjaOne for computers and servers, Hudu for network gear), then the other. A device reported as network by either system is treated as network.
+- **Precedence per field:** a tech's correction, then the system that owns that class of device (the RMM for computers and servers, Hudu for network gear), then the other. A device reported as network by either system is treated as network.
 - **Disagreements:** if two systems give different warranty end dates, the owner's value is used and the device shows **sources disagree** so a tech can look.
 - **Warranty status** is derived when you look: expired, expiring within 30 / 60 / 90 days, in warranty, or unknown. It is never stored.
 - **Retired, not deleted:** a device the vendor stops reporting is marked retired after 30 days (`retire_after_days` in the integration's config). It comes back automatically if it reappears. The database does not let the app delete assets.
@@ -54,7 +40,7 @@ Layouts not listed are never imported (Hudu also holds documents and application
 - **A failed sync changes nothing.** If the vendor is down, credentials are bad, or one client's fetch fails, existing data is untouched and the run shows the error. Other clients still sync.
 
 ## Sync schedule
-The worker (`python -m app.worker`) syncs each enabled integration every 6 hours (`sync_hours` in its config, default 6; NinjaOne itself refreshes warranty weekly so faster gains little). **Sync now** asks the worker, which picks it up within about a minute. A failing integration retries on the same interval, not in a tight loop.
+The worker (`python -m app.worker`) syncs each enabled integration every 6 hours (`sync_hours` in its config, default 6). **Sync now** asks the worker, which picks it up within about a minute. A failing integration retries on the same interval, not in a tight loop.
 
 ## Credentials and the encryption key
 - Vendor credentials are entered in the UI and stored **encrypted (Fernet)** in the database. The key is `CREDENTIALS_KEY` in `.env`, never in the database or repo.
@@ -88,7 +74,7 @@ Hooks for the future custom RMM and other modules. They are columns and API fiel
 |---|---|---|
 | `uuid` on clients, sites, contacts | UUID, always present, never changes | The database, at creation. Not client-writable. The integer `id` and all routes stay. |
 | `rmm_client_id` on a client | UUID or null; unique across clients | Staff with `org:write` (PATCH a client). A second client with the same value gets 409 "rmm_client_id already linked to another client". |
-| `source` on an asset | `manual`, `rmm`, `import` | The system. Assets created by a NinjaOne sync are `rmm`, other syncs `import`, hand-entered ones `manual`. A sync never changes a manual asset's source. |
+| `source` on an asset | `manual`, `rmm`, `import` | The system. Assets created by a RMM sync are `rmm`, other syncs `import`, hand-entered ones `manual`. A sync never changes a manual asset's source. |
 | `external_id` on an asset | text or null; unique per `source` when set | Read-only; reserved for the RMM's own device id. |
 | `source` on a ticket | `manual`, `email`, `portal`, `rmm`, `api`, `rule` (and `project` for project tasks) | The system: `manual` for a staff session, `api` for an API-key request. The old `ui` value became `manual`, including in stored automation rule conditions. |
 | `external_ref` on a ticket | up to 200 characters or null; unique per `source` when set | Sent when creating a ticket (trimmed; blank means none). A duplicate returns 409 with the existing `ticket_id` when the caller can see it. Cannot be changed afterwards. |
@@ -180,9 +166,9 @@ Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, ticket
 
 ## Decisions taken when building (change them if wrong)
 These were assumptions in the plan (section 8). Building went ahead on them being right:
-1. NinjaOne and Hudu are single MSP-level accounts with clients inside. If Hudu is per-client instances, the mapping screen needs rework.
+1. The RMM and Hudu are single MSP-level accounts with clients inside. If Hudu is per-client instances, the mapping screen needs rework.
 2. Hudu warranty lives in a named field on a layout (configured above). Hudu *Expiration* entries are **not** read yet.
-3. Where a device is in both systems, NinjaOne wins for computers/servers and Hudu for network gear.
+3. Where a device is in both systems, the RMM wins for computers/servers and Hudu for network gear.
 4. Read-only everywhere; no write-back.
 5. Warranty data reaches clients only when published per client and flagged per contact.
 6. Syncing every 6 hours.
