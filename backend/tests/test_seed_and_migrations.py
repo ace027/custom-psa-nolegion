@@ -90,7 +90,7 @@ def test_migration_0032_reporting_tables_and_constraints(owner_engine, make_user
     from sqlalchemy.exc import IntegrityError
 
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0050"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0051"
     uid = make_user("admin")["id"]
 
     def schedule(**kw):
@@ -403,3 +403,32 @@ def test_migration_0050_ticket_rmm_runs_rls_grants_and_round_trip(owner_engine):
     assert state() is None
     command.upgrade(cfg, "head")
     assert state() == ((True, True), {"SELECT", "INSERT", "UPDATE"})
+
+
+def test_migration_0051_removes_ninjaone_and_round_trips(owner_engine):
+    from sqlalchemy.exc import IntegrityError
+
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0050")
+    with owner_engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO integrations (kind, name, base_url) VALUES"
+                " ('ninjaone', 'n1', 'https://x'), ('rmm', 'r1', 'https://x')"
+            )
+        )
+    command.upgrade(cfg, "head")
+    with owner_engine.connect() as c:
+        kinds = c.execute(text("SELECT kind FROM integrations")).scalars().all()
+    assert "ninjaone" not in kinds and "rmm" in kinds
+    with pytest.raises(IntegrityError), owner_engine.begin() as c:
+        c.execute(
+            text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n2','u')")
+        )
+    command.downgrade(cfg, "0050")
+    with owner_engine.begin() as c:
+        c.execute(
+            text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n3','u')")
+        )
+        c.execute(text("DELETE FROM integrations WHERE kind = 'ninjaone'"))
+    command.upgrade(cfg, "head")
