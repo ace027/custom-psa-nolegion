@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 33 of 36 (executed, pending review)
-- **Status**: Phase 33 under review — cycle 1/3, 0 blocker(s) remaining
-- **Last Activity**: Phase 33 review cycle 1 (2026-12-21)
+- **Phase**: 33 of 36 (complete)
+- **Status**: Phase 33 complete — review passed (2 cycle(s))
+- **Last Activity**: Phase 33 review (2026-12-21)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 33: Remove NinjaOne and push sites on client link
+Run `/triad:plan 34` to plan Phase 34: Real-time RMM pages
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
