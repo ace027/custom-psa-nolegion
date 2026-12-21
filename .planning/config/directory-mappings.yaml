@@ -1,4 +1,4 @@
-generated: "2026-12-20"
+generated: "2026-12-21"
 source: CODEBASE.md
 version: "1.0"
 mappings:
@@ -27,6 +27,12 @@ mappings:
     priority: 10
     pattern: "backend/app/**"
     description: pages files
+  assets:
+    paths:
+      - frontend/public
+    priority: 5
+    pattern: "frontend/public/**"
+    description: assets files
   scripts:
     paths:
       - scripts

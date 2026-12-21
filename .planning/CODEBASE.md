@@ -1,21 +1,21 @@
 # Codebase Map
 
-**Analyzed:** 2026-12-20
-**Generated At:** 2026-12-20T12:07:31Z
+**Analyzed:** 2026-12-21
+**Generated At:** 2026-12-21T12:23:43Z
 **Map Schema Version:** 2.0
-**Analyzed Commit:** b8dbd4e
-**Source File Count:** 559
-**Source Fingerprint:** 49487501824a70c3
+**Analyzed Commit:** 0a94e0f
+**Source File Count:** 560
+**Source Fingerprint:** 06695553f1572413
 **Scope:** project-root
 **Root:** /home/user/custom-psa-nolegion
 **Confidence:** MEDIUM
 
 ```yaml
 map_schema_version: "2.0"
-generated_at: "2026-12-20T12:07:31Z"
-analyzed_commit: b8dbd4e
-source_file_count: 559
-source_fingerprint: "49487501824a70c3"
+generated_at: "2026-12-21T12:23:43Z"
+analyzed_commit: "0a94e0f"
+source_file_count: 560
+source_fingerprint: "06695553f1572413"
 source_fingerprint_kind: content
 scope: project-root
 ```
@@ -137,7 +137,7 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - Secret-exposure warnings in the computed map are literal-match hits (test and config files); values were not read and must not be quoted.
 
 ## Dependency Graph
-**Files analyzed**: 559 | **Internal edges**: 1145 | **External deps**: 73
+**Files analyzed**: 560 | **Internal edges**: 1145 | **External deps**: 73
 
 ### Fan-out (most imports)
 | File | Imports |
@@ -317,6 +317,7 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 | routes | `docs/api` | explicit | `docs/api/**` |
 | components | `frontend/src/components` | explicit | `frontend/src/components/**` |
 | pages | `backend/app` | explicit | `backend/app/**` |
+| assets | `frontend/public` | inferred | `frontend/public/**` |
 | scripts | `scripts` | inferred | `scripts/**` |
 | docs | `docs` | inferred | `docs/**` |
 
