@@ -159,35 +159,17 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
-- Milestone 6: RMM sync and alerts — Complete (2026-12-21)
+- Milestone 6: RMM sync and alerts — Archived (2026-12-21)
 - Milestone 7: Operate the RMM from the PSA — Complete (2026-12-21)
 
-## Phase 25 Results
-(build started 2026-12-19)
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — PARTIAL: The 'rmm' kind, RmmClient adapter with Entra app token, extra CA support and per-kind validation are all implemented. All verification passes except one test in a file outside my write list. tests/tes
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — FAILED: Verification failed: grep -q "'rmm'" backend/app/integrations/registry.py
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are implemented and their tests pass. Asset sync now uses source 'rmm' for every kind in RMM_KINDS, the merge order puts the custom RMM ahead of NinjaOne (Hudu still wins for network g
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are on disk. Most of the code was already there from the earlier attempt; this run fixed the tests that attempt left broken.
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — Complete
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+## Phase 25 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/25-generalize-integrations-and-connect-the-custom-rmm/
 
-## Phase 26 Results
-(build started 2026-12-19)
-- Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
-- Plan 26-02 (Wave 2): Technician scoping push, reconcile and failure display — Complete
-- Plan 26-03 (Wave 2): RMM devices into PSA assets — Complete
+## Phase 26 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/26-client-site-technician-scope-and-device-sync/
 
-## Phase 27 Results
-(build started 2026-12-19)
-- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
-- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
-- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — PARTIAL: Webhook event handling, the get_device fetch, the worker re-check, alert settings for rmm and the Custom RMM UI are done. One existing test in a file I may not edit now fails, and the Poll now button 
-- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — Complete
+## Phase 27 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/27-signed-webhook-receiver-and-rmm-alerts-to-tickets/
 
 ## Phase 28 Results
 (build started 2026-12-19)
