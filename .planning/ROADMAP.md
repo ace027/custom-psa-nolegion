@@ -29,6 +29,10 @@
 - [x] Phase 30: Actions, bulk actions, scans and action runs (3 plans)
 - [x] Phase 31: Remote shell and hardware-key registration (3 plans)
 - [x] Phase 32: RMM admin pages (2 plans)
+- [ ] Phase 33: Remove NinjaOne and push sites on client link
+- [ ] Phase 34: Real-time RMM pages
+- [ ] Phase 35: Shell and hardware keys on the profile
+- [ ] Phase 36: Duplicate RMM devices
 
 ## Phase Details
 
@@ -382,6 +386,54 @@
 - [ ] Only users with PSA rmm.admin and the RMM Admin role can use these pages; tests and the ui-debug check pass
 **Plans**: 2
 
+### Phase 33: Remove NinjaOne and push sites on client link
+**Goal**: The deprecated NinjaOne integration is gone, and a newly linked client's sites reach the RMM at once.
+**Requirements**: REQ-27
+**Design**: .planning/BACKLOG.md (smaller items)
+**Recommended Agents**: engineering-backend-architect, engineering-senior-developer
+**Success Criteria**:
+- [ ] The NinjaOne adapter, registry kinds, alert polling, URL checks, `IntegrationKind` value, seed data and UI references are removed; the billing `ninjaone_devices` field is dropped or kept as a documented alias per the API's compatibility rules
+- [ ] A migration (or cleanup step) handles existing `ninjaone` integration rows and their assets' sources; tests that used NinjaOne as a fake vendor use another fake kind
+- [ ] When a client job first sets `rmm_client_id`, the client's existing sites are queued for push (no 24 h wait); tested
+- [ ] Full backend and frontend suites pass; OpenAPI spec regenerated
+**Plans**: TBD
+
+### Phase 34: Real-time RMM pages
+**Goal**: RMM device pages update live without a reload.
+**Requirements**: REQ-24
+**Design**: .planning/BACKLOG.md FR-1; depends on RMM phase 16 (presence and change webhooks)
+**Recommended Agents**: engineering-backend-architect, engineering-frontend-developer, engineering-security-engineer
+**Success Criteria**:
+- [ ] RMM `device.*` and `action_run.updated` webhooks are accepted by the signed receiver and fanned out to open tabs over Server-Sent Events, through Caddy, with a heartbeat and reconnect
+- [ ] A user only receives events for clients they may see; API keys and users without `rmm:view` get none
+- [ ] The devices list and device page update status, last seen and new devices within about 10 s, and action-run status updates live; after a dropped stream the page refetches once; tab focus refetches as a fallback
+- [ ] Tests cover scoping, fan-out and the client update logic; ui-debug check passes
+**Plans**: TBD
+
+### Phase 35: Shell and hardware keys on the profile
+**Goal**: Technicians manage their hardware keys on their profile, see why a shell was refused, choose SYSTEM or user shells, and play recordings in the PSA.
+**Requirements**: REQ-25
+**Design**: issues #40 and #45; .planning/BACKLOG.md FR-3; depends on RMM phase 17
+**Recommended Agents**: engineering-frontend-developer, engineering-security-engineer
+**Success Criteria**:
+- [ ] The profile page has a Hardware keys section (users with `rmm:act` and a connected RMM account): list keys with name/model, registered and last used, register a new one, remove one with a confirm; `/rmm/keys` is removed or redirects; the shell dialog links there (issue #45)
+- [ ] The shell shows the agent's rejection reason in plain words (issue #40)
+- [ ] The Open shell dialog offers SYSTEM or the signed-in user for Windows devices, per the RMM grant contract
+- [ ] Each recorded session has a Play button that opens an in-app player (play, pause, seek, speed) fed through the proxy; download stays
+- [ ] Proxy allowlist updated for the new RMM routes; tests and the ui-debug check pass
+**Plans**: TBD
+
+### Phase 36: Duplicate RMM devices
+**Goal**: Duplicate devices from re-enrollment can be merged or removed from the PSA.
+**Requirements**: REQ-26
+**Design**: .planning/BACKLOG.md FR-2; depends on RMM phase 18
+**Recommended Agents**: engineering-frontend-developer, engineering-backend-architect
+**Success Criteria**:
+- [ ] The device page of a held duplicate offers Merge into the original, and a stale device offers Remove, behind `rmm:admin`, with confirms
+- [ ] After a merge the list and the PSA assets show one entry for the machine
+- [ ] Tests and the ui-debug check pass
+**Plans**: TBD
+
 ## Milestones
 
 ### Milestone 1: Scheduling, dispatch and agreements
@@ -426,6 +478,11 @@
 - **Status**: Archived
 - **Completed**: 2026-12-21
 
+### Milestone 8: Real-time RMM, shell and keys, device hygiene
+- **Phases**: 33-36
+- **Goal**: Remove NinjaOne, live RMM pages, hardware keys on the profile with shell rejection reasons, SYSTEM-or-user shells and in-app recording playback, and duplicate device handling. Needs RMM milestone 3.
+- **Status**: Planned
+
 ## Progress
 
 | Phase | Plans | Completed | Status |
@@ -462,3 +519,7 @@
 | 30 | 3 | 3 | Complete (Archived) |
 | 31 | 3 | 3 | Complete (Archived) |
 | 32 | 2 | 2 | Complete (Archived) |
+| 33 | TBD | 0 | Not started |
+| 34 | TBD | 0 | Not started |
+| 35 | TBD | 0 | Not started |
+| 36 | TBD | 0 | Not started |

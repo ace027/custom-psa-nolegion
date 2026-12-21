@@ -38,6 +38,10 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - REQ-21: Actions: catalog actions, bulk actions, scans and action runs linked to tickets and assets.
 - REQ-22: Remote shell from the PSA with hardware-key co-signature and key registration.
 - REQ-23: RMM admin pages: webhooks and catalog.
+- REQ-24: Real-time RMM pages: device status, last seen, new devices and action-run progress update live from RMM webhooks over Server-Sent Events, scoped like the proxy.
+- REQ-25: Shell and keys: hardware keys managed on the user profile (list, register, remove); the shell shows the agent's rejection reason; Windows shells open as SYSTEM or the signed-in user; shell recordings play back in the PSA.
+- REQ-26: Duplicate RMM devices: merge a held duplicate into the original or remove a stale one from the device page, with one asset per physical device.
+- REQ-27: Remove the deprecated NinjaOne integration; sites are pushed when a client is first linked to the RMM.
 
 ### Out of Scope
 - Online card/ACH payments or any payment-processor integration (payments stay recorded by hand)
@@ -46,7 +50,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - vCISO phases 2-5 (blocked on ConnectSecure and Compliance Scorecard details)
 - Outlook inbound sync, Graph change notifications/webhooks, recurring appointments
 - Paid calendar libraries (e.g. FullCalendar Premium)
-- New RMM capabilities in the PSA integration (patching, monitors/policies, script library, script.run); a separate RMM web UI; removing NinjaOne; replacing the RMM's hardware-key co-signature
+- New RMM capabilities in the PSA integration (patching, monitors/policies, script library, script.run); a separate RMM web UI; replacing the RMM's hardware-key co-signature
 
 ## Constraints
 - Stack is fixed: FastAPI + SQLAlchemy + Alembic + PostgreSQL backend, React 19 + Vite + Tailwind 4 + react-query frontend, Docker Compose with Caddy, a separate worker process
