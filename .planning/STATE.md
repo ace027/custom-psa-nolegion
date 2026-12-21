@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 33 of 36 (executing)
-- **Status**: Phase 33 executing — Plan 33-03 complete
+- **Phase**: 33 of 36 (partial — 1 plan(s) failed)
+- **Status**: Phase 33 partial — 33-01 failed, stopped after wave 1, review needed
 - **Last Activity**: Plan 33-03 execution (2026-12-21)
 
 ## Progress
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:build` to execute Phase 33: Remove NinjaOne and push sites on client link
+Fix the failed plans and run `/triad:build` again (completed plans are kept), or run `/triad:review`
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
