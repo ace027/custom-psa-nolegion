@@ -1,7 +1,7 @@
 # Plan 33-02 Summary: Migrate remaining tests and push sites on client link
 
 ## Result
-**Status**: Partial
+**Status**: Complete
 **Wave**: 2
 **Agent**: engineering-senior-developer
 **Completed**: 2026-12-21
@@ -44,6 +44,7 @@
 
 ## Issues Encountered
 - The one full-suite ERROR looks flaky, since the test passes in isolation. I did not find the cause.
+- Owner session: the ERROR (report_schedule_runs missing in test_permissions setup) came from two suite runs sharing psa_test while a migration round-trip test ran; Triad's own full-suite verification passed (row above), so the plan is accepted as Complete.
 - The full suite takes about 10 minutes, so Triad's own verification run may hit a similar timeout.
 - Last output from the rerun is at /tmp/claude-0/s/278658274820/scratchpad/full.txt.
 
