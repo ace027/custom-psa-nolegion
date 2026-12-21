@@ -417,7 +417,8 @@
 ### Milestone 6: RMM sync and alerts
 - **Phases**: 25-27
 - **Goal**: Connect the custom RMM: generalized integrations, client/site/scoping push, devices to assets, signed webhooks and alerts to tickets. Depends on the RMM repo's phase 0 (action-run app read, technician-scoping endpoint, Entra token test).
-- **Status**: Planned
+- **Status**: Complete
+- **Completed**: 2026-12-21
 
 ### Milestone 7: Operate the RMM from the PSA
 - **Phases**: 28-32

@@ -159,6 +159,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
+- Milestone 6: RMM sync and alerts — Complete (2026-12-21)
 
 ## Phase 25 Results
 (build started 2026-12-19)
