@@ -423,7 +423,7 @@
 ### Milestone 7: Operate the RMM from the PSA
 - **Phases**: 28-32
 - **Goal**: On-behalf-of technician authority and an RMM tab: devices, enrollment, actions, bulk actions, scans, remote shell and admin pages.
-- **Status**: Complete
+- **Status**: Archived
 - **Completed**: 2026-12-21
 
 ## Progress
@@ -457,8 +457,8 @@
 | 25 | 3 | 3 | Complete (Archived) |
 | 26 | 3 | 3 | Complete (Archived) |
 | 27 | 2 | 2 | Complete (Archived) |
-| 28 | 3 | 3 | Shipped |
-| 29 | 3 | 3 | Shipped |
-| 30 | 3 | 3 | Shipped |
-| 31 | 3 | 3 | Shipped |
-| 32 | 2 | 2 | Shipped |
+| 28 | 3 | 3 | Complete (Archived) |
+| 29 | 3 | 3 | Complete (Archived) |
+| 30 | 3 | 3 | Complete (Archived) |
+| 31 | 3 | 3 | Complete (Archived) |
+| 32 | 2 | 2 | Complete (Archived) |

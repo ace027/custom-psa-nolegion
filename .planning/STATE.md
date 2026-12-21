@@ -160,7 +160,7 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
 - Milestone 6: RMM sync and alerts — Archived (2026-12-21)
-- Milestone 7: Operate the RMM from the PSA — Complete (2026-12-21)
+- Milestone 7: Operate the RMM from the PSA — Archived (2026-12-21)
 
 ## Phase 25 Results — Archived
 See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/25-generalize-integrations-and-connect-the-custom-rmm/
@@ -171,35 +171,18 @@ See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/26-cli
 ## Phase 27 Results — Archived
 See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/27-signed-webhook-receiver-and-rmm-alerts-to-tickets/
 
-## Phase 28 Results
-(build started 2026-12-19)
-- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — PARTIAL: All 3 tasks are implemented and 71 tests pass. The ruff check still fails, but only on one line in backend/app/rmm_webhooks.py, a file I did not touch and may not edit. It is the only failure.
-- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — Complete
-- Plan 28-02 (Wave 2): Connect-to-RMM consent flow — Complete with Warnings
-- Plan 28-03 (Wave 3): Permission-gated RMM proxy — Complete
+## Phase 28 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/28-technician-sign-in-to-the-rmm-and-backend-proxy/
 
-## Phase 29 Results
-(build started 2026-12-19)
-- Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
-- Plan 29-02 (Wave 2): RMM nav, device list and device page — Complete
-- Plan 29-03 (Wave 3): Enrollment page and device approve, reject and revoke — Complete
+## Phase 29 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/29-rmm-tab-devices-and-enrollment/
 
-## Phase 30 Results
-(build started 2026-12-19)
-- Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
-- Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, asset link, API helpers and tests were already on disk when I started, and I changed nothing. tsc, vitest and the build all pass. I did not run the triad:ui-debug browser check at 128
+## Phase 30 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/30-actions-bulk-actions-scans-and-action-runs/
 
-## Phase 31 Results
-(build started 2026-12-19)
-- Plan 31-01 (Wave 1): Shell and key proxy routes, recording pass-through, ws_base and CSP — Complete with Warnings
-- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — PARTIAL: The WebAuthn helpers, the /rmm/keys page, the nav item and the route are done. tsc, webauthn.test.ts and RmmKeys.test.tsx pass. Navigation.test.tsx fails, so the plan's verify command fails overall. I
-- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — Complete
-- Plan 31-03 (Wave 2): Shell dialog, xterm terminal and recordings on the device page — Complete with Warnings
+## Phase 31 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/31-remote-shell-and-hardware-key-registration/
 
-## Phase 32 Results
-(build started 2026-12-19)
-- Plan 32-01 (Wave 1): Binary catalog upload through the proxy, and admin API helpers — Complete
-- Plan 32-02 (Wave 2): Webhook and catalog admin pages — Complete
+## Phase 32 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm-admin-pages/
+
