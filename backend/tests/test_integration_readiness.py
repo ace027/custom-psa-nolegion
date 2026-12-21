@@ -18,7 +18,7 @@ from app.deps import Ctx
 from app.main import app
 from app.scope import Scope
 from tests.conftest import RouteRecorder
-from tests.test_asset_sync import setup_ninja
+from tests.test_asset_sync import setup_rmm
 from tests.vendorfakes import dev, run_sync, vendors  # noqa: F401
 
 
@@ -112,7 +112,7 @@ def test_asset_source_defaults_check_and_partial_unique(owner_engine):
 
 
 def test_sync_created_asset_is_rmm_and_read_only(admin, make_org, vendors):  # noqa: F811
-    org, i, _ = setup_ninja(admin, make_org, vendors, [dev("1", "PC-1", "SER-0000001")])
+    org, i, _ = setup_rmm(admin, make_org, vendors, [dev("1", "PC-1", "SER-0000001")])
     run_sync(i["id"])
     got = admin.get(f"/api/v1/organizations/{org['id']}/assets").json()
     assert [(a["source"], a["external_id"]) for a in got] == [("rmm", None)]

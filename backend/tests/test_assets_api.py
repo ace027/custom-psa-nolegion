@@ -6,14 +6,14 @@ from sqlalchemy import text
 
 from app.main import app
 from tests.conftest import RouteRecorder
-from tests.test_asset_sync import assets_of, iso, setup_ninja
+from tests.test_asset_sync import assets_of, iso, setup_rmm
 from tests.test_portal import add_contact, link_emails, portal_on, sign_in, token_for  # noqa: F401
 from tests.vendorfakes import dev, run_sync, vendors  # noqa: F401
 
 
 @pytest.fixture
 def synced(admin, make_org, vendors):  # noqa: F811
-    org, i, v = setup_ninja(
+    org, i, v = setup_rmm(
         admin,
         make_org,
         vendors,
@@ -65,7 +65,7 @@ def test_warranty_report_uses_corrected_dates_and_skips_retired_and_inactive(
 
 
 def test_warranty_csv_is_audited_and_neutralises_formulas(admin, make_org, vendors, owner):  # noqa: F811
-    org, i, _ = setup_ninja(
+    org, i, _ = setup_rmm(
         admin, make_org, vendors, [dev("1", "=cmd()", "SER-FORM-0001", end=iso(10))]
     )
     run_sync(i["id"])

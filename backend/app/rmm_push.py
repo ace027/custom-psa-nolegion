@@ -121,6 +121,10 @@ def _send(db: Session, adapter, job: RmmPushJob, now: datetime) -> bool:
     rmm_id = _rmm_id(adapter.put_client(org.id, org.name, "active"), "client")
     if org.rmm_client_id != rmm_id:
         org.rmm_client_id = rmm_id
+        for site_id in db.scalars(
+            select(Site.id).where(Site.organization_id == org.id, Site.archived_at.is_(None))
+        ).all():
+            enqueue(db, "site", site_id)
         enqueue_all_technicians(db)
     return True
 

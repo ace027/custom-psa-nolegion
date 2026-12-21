@@ -6,10 +6,10 @@ from sqlalchemy import text
 
 from tests.conftest import biz_today
 from tests.test_integrations import connect
-from tests.vendorfakes import HUDU, NINJA, dev, run_sync, vendors  # noqa: F401
+from tests.vendorfakes import HUDU, dev, run_sync, vendors  # noqa: F401
 
 
-def setup_ninja(admin, make_org, vendors, assets, name="Acme Corp"):  # noqa: F811
+def setup_rmm(admin, make_org, vendors, assets, name="Acme Corp"):  # noqa: F811
     org = make_org(name)
     i = connect(admin)
     v = vendors[i["id"]]
@@ -20,6 +20,10 @@ def setup_ninja(admin, make_org, vendors, assets, name="Acme Corp"):  # noqa: F8
         f"/api/v1/integrations/{i['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
     )
     return org, i, v
+
+
+# shortcut: alias for test_rmm_alerts*.py (outside this plan); drop when they import setup_rmm.
+setup_ninja = setup_rmm
 
 
 def assets_of(admin, org, **q):
@@ -33,7 +37,7 @@ def iso(days):
 
 
 def test_first_sync_creates_assets_with_derived_warranty_status(admin, make_org, vendors):  # noqa: F811
-    org, i, _ = setup_ninja(
+    org, i, _ = setup_rmm(
         admin,
         make_org,
         vendors,
@@ -60,7 +64,7 @@ def test_first_sync_creates_assets_with_derived_warranty_status(admin, make_org,
 
 
 def test_a_repeat_sync_changes_nothing(admin, make_org, vendors, owner):  # noqa: F811
-    org, i, _ = setup_ninja(
+    org, i, _ = setup_rmm(
         admin, make_org, vendors, [dev("1", end=iso(100)), dev("2", "PC-2", "SER-TWO-0002")]
     )
     run_sync(i["id"])
@@ -77,7 +81,7 @@ def test_a_repeat_sync_changes_nothing(admin, make_org, vendors, owner):  # noqa
 
 
 def test_a_vendor_change_updates_the_asset_and_is_audited(admin, make_org, vendors, owner):  # noqa: F811
-    org, i, v = setup_ninja(admin, make_org, vendors, [dev("1", end=iso(100))])
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1", end=iso(100))])
     run_sync(i["id"])
     v.assets["7"] = [dev("1", end=iso(500))]
     run = run_sync(i["id"])
@@ -90,7 +94,7 @@ def test_a_vendor_change_updates_the_asset_and_is_audited(admin, make_org, vendo
 
 
 def test_failed_sync_changes_nothing_and_shows_a_clear_error(admin, make_org, vendors):  # noqa: F811
-    org, i, v = setup_ninja(admin, make_org, vendors, [dev("1", end=iso(100))])
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1", end=iso(100))])
     run_sync(i["id"])
     v.fail_clients = True
     run = run_sync(i["id"])
@@ -101,7 +105,7 @@ def test_failed_sync_changes_nothing_and_shows_a_clear_error(admin, make_org, ve
 
 
 def test_a_client_that_fails_is_left_alone_while_others_sync(admin, make_org, vendors, owner):  # noqa: F811
-    org_a, i, v = setup_ninja(admin, make_org, vendors, [dev("1")])
+    org_a, i, v = setup_rmm(admin, make_org, vendors, [dev("1")])
     org_b = make_org("Globex")
     v.clients["8"] = "Globex"
     v.assets["8"] = [dev("9", "G-PC", "SER-GLOB-0009")]
@@ -122,7 +126,7 @@ def test_a_client_that_fails_is_left_alone_while_others_sync(admin, make_org, ve
 def test_vanished_devices_are_retired_after_the_grace_period_not_deleted(
     admin, make_org, vendors, owner
 ):  # noqa: F811
-    org, i, v = setup_ninja(admin, make_org, vendors, [dev("1"), dev("2", "PC-2", "SER-TWO-0002")])
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1"), dev("2", "PC-2", "SER-TWO-0002")])
     run_sync(i["id"])
     v.assets["7"] = [dev("1")]
     assert run_sync(i["id"])["retired"] == 0  # just missing, still inside the grace period
@@ -158,7 +162,7 @@ def test_unmapped_and_ignored_clients_are_never_synced(admin, make_org, vendors,
 
 
 def test_same_serial_in_both_systems_merges_with_two_sources(admin, make_org, vendors, owner):  # noqa: F811
-    org, ninja, nv = setup_ninja(
+    org, rmm, nv = setup_rmm(
         admin, make_org, vendors, [dev("1", "pc-1", "SN-ABCD-1234", end=iso(100))]
     )
     hudu = connect(admin, HUDU)
@@ -169,7 +173,7 @@ def test_same_serial_in_both_systems_merges_with_two_sources(admin, make_org, ve
     admin.put(
         f"/api/v1/integrations/{hudu['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
     )
-    run_sync(ninja["id"])
+    run_sync(rmm["id"])
     run_sync(hudu["id"])
     rows = assets_of(admin, org)
     assert len(rows) == 1 and rows[0]["conflict"] is False
@@ -177,7 +181,7 @@ def test_same_serial_in_both_systems_merges_with_two_sources(admin, make_org, ve
 
 
 def test_disagreeing_warranty_dates_are_flagged_not_silently_resolved(admin, make_org, vendors):  # noqa: F811
-    org, ninja, nv = setup_ninja(admin, make_org, vendors, [dev("1", end=iso(100))])
+    org, rmm, nv = setup_rmm(admin, make_org, vendors, [dev("1", end=iso(100))])
     hudu = connect(admin, HUDU)
     vendors[hudu["id"]].clients = {"H1": "Acme Corp"}
     vendors[hudu["id"]].assets = {"H1": [dev("a9", "PC-1", "SN-ABCD-1234", end=iso(300))]}
@@ -185,15 +189,15 @@ def test_disagreeing_warranty_dates_are_flagged_not_silently_resolved(admin, mak
     admin.put(
         f"/api/v1/integrations/{hudu['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
     )
-    run_sync(ninja["id"])
+    run_sync(rmm["id"])
     run_sync(hudu["id"])
     row = assets_of(admin, org)[0]
     assert row["conflict"] is True
-    assert row["warranty_end"] == iso(100)  # NinjaOne owns computers
+    assert row["warranty_end"] == iso(100)  # the RMM owns computers
 
 
 def test_network_gear_takes_its_values_from_hudu_first(admin, make_org, vendors):  # noqa: F811
-    org, ninja, nv = setup_ninja(
+    org, rmm, nv = setup_rmm(
         admin, make_org, vendors, [dev("1", "sw-core", "SW-CORE-0001", kind="other", end=iso(100))]
     )
     hudu = connect(admin, HUDU)
@@ -205,7 +209,7 @@ def test_network_gear_takes_its_values_from_hudu_first(admin, make_org, vendors)
     admin.put(
         f"/api/v1/integrations/{hudu['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
     )
-    run_sync(ninja["id"])
+    run_sync(rmm["id"])
     run_sync(hudu["id"])
     row = assets_of(admin, org)[0]
     assert row["kind"] == "network" and row["name"] == "Core Switch"
@@ -213,7 +217,7 @@ def test_network_gear_takes_its_values_from_hudu_first(admin, make_org, vendors)
 
 
 def test_junk_serials_never_merge_unrelated_devices(admin, make_org, vendors):  # noqa: F811
-    org, i, _ = setup_ninja(
+    org, i, _ = setup_rmm(
         admin,
         make_org,
         vendors,
@@ -229,9 +233,7 @@ def test_junk_serials_never_merge_unrelated_devices(admin, make_org, vendors):  
 
 
 def test_hostname_fallback_only_when_a_serial_is_missing(admin, make_org, vendors):  # noqa: F811
-    org, ninja, _ = setup_ninja(
-        admin, make_org, vendors, [dev("1", "FILE-SRV", None, kind="server")]
-    )
+    org, rmm, _ = setup_rmm(admin, make_org, vendors, [dev("1", "FILE-SRV", None, kind="server")])
     hudu = connect(admin, HUDU)
     vendors[hudu["id"]].clients = {"H1": "Acme Corp"}
     vendors[hudu["id"]].assets = {
@@ -246,13 +248,13 @@ def test_hostname_fallback_only_when_a_serial_is_missing(admin, make_org, vendor
     admin.put(
         f"/api/v1/integrations/{hudu['id']}/clients/{m['id']}", json={"organization_id": org["id"]}
     )
-    run_sync(ninja["id"])
+    run_sync(rmm["id"])
     run_sync(hudu["id"])
     assert len(assets_of(admin, org)) == 2
 
 
 def test_same_serial_in_two_clients_stays_two_assets(admin, make_org, vendors):  # noqa: F811
-    org_a, i, v = setup_ninja(admin, make_org, vendors, [dev("1")])
+    org_a, i, v = setup_rmm(admin, make_org, vendors, [dev("1")])
     org_b = make_org("Globex")
     v.clients["8"] = "Globex"
     v.assets["8"] = [dev("2")]  # same serial, different client
@@ -266,7 +268,7 @@ def test_same_serial_in_two_clients_stays_two_assets(admin, make_org, vendors): 
 
 
 def test_override_wins_survives_sync_and_can_be_removed(admin, make_org, vendors, owner):  # noqa: F811
-    org, i, v = setup_ninja(admin, make_org, vendors, [dev("1", end=iso(-10))])
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1", end=iso(-10))])
     run_sync(i["id"])
     a = assets_of(admin, org)[0]
     assert a["warranty_status"] == "expired"
@@ -289,7 +291,7 @@ def test_override_wins_survives_sync_and_can_be_removed(admin, make_org, vendors
 
 
 def test_override_needs_a_reason_and_a_known_field(admin, make_org, vendors):  # noqa: F811
-    org, i, _ = setup_ninja(admin, make_org, vendors, [dev("1")])
+    org, i, _ = setup_rmm(admin, make_org, vendors, [dev("1")])
     run_sync(i["id"])
     a = assets_of(admin, org)[0]
     url = f"/api/v1/assets/{a['id']}/overrides"
@@ -307,7 +309,7 @@ def test_override_needs_a_reason_and_a_known_field(admin, make_org, vendors):  #
 
 
 def test_remapping_a_vendor_client_moves_its_devices(admin, make_org, vendors):  # noqa: F811
-    org_a, i, v = setup_ninja(admin, make_org, vendors, [dev("1")])
+    org_a, i, v = setup_rmm(admin, make_org, vendors, [dev("1")])
     org_b = make_org("Globex")
     run_sync(i["id"])
     m = admin.get(f"/api/v1/integrations/{i['id']}/clients").json()[0]
@@ -324,7 +326,7 @@ def test_due_logic_respects_interval_and_sync_now(admin, make_org, vendors, owne
     from app.deps import Ctx
     from app.scope import Scope
 
-    org, i, _ = setup_ninja(admin, make_org, vendors, [dev("1")])
+    org, i, _ = setup_rmm(admin, make_org, vendors, [dev("1")])
 
     def due_ids():
         with dbmod.new_session() as db:
@@ -390,23 +392,6 @@ def test_custom_rmm_assets_are_sourced_rmm(admin, make_org, vendors):  # noqa: F
     assert row["source"] == "rmm" and row["name"] == "PC-R"
 
 
-def test_custom_rmm_wins_over_ninjaone_for_computers(admin, make_org, vendors):  # noqa: F811
-    org, ninja, _ = setup_ninja(
-        admin, make_org, vendors, [dev("1", "pc-ninja", "SN-ABCD-1234", end=iso(100))]
-    )
-    rmm = map_client(admin, vendors, org, RMM, [dev("r1", "PC-RMM", "SN-ABCD-1234", end=iso(300))])
-    hudu = map_client(
-        admin, vendors, org, HUDU, [dev("h1", "pc-hudu", "SN-ABCD-1234", end=iso(500))]
-    )
-    run_sync(ninja["id"])
-    run_sync(hudu["id"])
-    run_sync(rmm["id"])
-    [row] = assets_of(admin, org)
-    assert row["name"] == "PC-RMM" and row["warranty_end"] == iso(300)
-    assert row["conflict"] is True
-    assert len(admin.get(f"/api/v1/assets/{row['id']}").json()["sources"]) == 3
-
-
 def test_network_gear_still_prefers_hudu_over_custom_rmm(admin, make_org, vendors):  # noqa: F811
     org = make_org("Acme Corp")
     rmm = map_client(
@@ -465,6 +450,6 @@ def test_a_revoked_rmm_agent_retires_the_asset_and_a_new_agent_restores_it(
 
 
 def test_non_rmm_devices_without_agent_status_are_never_retired_by_it(admin, make_org, vendors):  # noqa: F811
-    org, i, _ = setup_ninja(admin, make_org, vendors, [dev("n1", "PC-N", "SN-NINJA-0001")])
+    org, i, _ = setup_rmm(admin, make_org, vendors, [dev("n1", "PC-N", "SN-RMM-0001")])
     run_sync(i["id"])
     assert len(assets_of(admin, org)) == 1

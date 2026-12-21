@@ -2,7 +2,7 @@
 
 from sqlalchemy import text
 
-from tests.test_asset_sync import RMM, assets_of, setup_ninja
+from tests.test_asset_sync import RMM, assets_of
 from tests.test_integrations import connect
 from tests.vendorfakes import dev, run_sync, vendors  # noqa: F401
 
@@ -66,22 +66,6 @@ def test_an_unlinked_org_gets_no_map_and_no_assets(admin, make_org, vendors, own
     assert run["status"] == "ok" and run["clients_synced"] == 0
     assert owner.execute(text("SELECT count(*) FROM integration_client_maps")).scalar() == 0
     assert assets_of(admin, org) == []
-
-
-def test_a_ninjaone_asset_with_the_same_hostname_merges_and_rmm_wins(
-    admin,
-    make_org,
-    vendors,  # noqa: F811
-    owner,
-):
-    org, ninja, _ = setup_ninja(admin, make_org, vendors, [dev("1", "pc-1", serial=None)])
-    link(owner, org)
-    rmm = connect_rmm(admin, vendors, [rmm_dev("d1", "PC-1")])
-    run_sync(ninja["id"])
-    run_sync(rmm["id"])
-    [row] = assets_of(admin, org)
-    assert row["name"] == "PC-1"
-    assert len(admin.get(f"/api/v1/assets/{row['id']}").json()["sources"]) == 2
 
 
 def test_a_device_missing_from_a_later_sync_is_retired(admin, make_org, vendors, owner):  # noqa: F811

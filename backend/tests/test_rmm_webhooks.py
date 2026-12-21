@@ -326,18 +326,16 @@ def test_secret_endpoint_permissions_format_and_no_leak(admin, login, rmm_id, ow
         ).status_code
         == 404
     )
-    ninja = admin.post(
+    hudu = admin.post(
         "/api/v1/integrations",
         json={
-            "kind": "ninjaone",
-            "name": "Ninja",
-            "base_url": "https://app.ninjarmm.com",
-            "credentials": {"client_id": "a", "client_secret": "b"},
+            "kind": "hudu",
+            "name": "Hudu",
+            "base_url": "https://hudu.example.com",
+            "credentials": {"api_key": "k"},
         },
     ).json()
-    r = admin.post(
-        f"/api/v1/integrations/{ninja['id']}/rmm-webhook-secret", json={"secret": SECRET}
-    )
+    r = admin.post(f"/api/v1/integrations/{hudu['id']}/rmm-webhook-secret", json={"secret": SECRET})
     assert r.status_code == 409
     r = admin.post(url, json={"secret": SECRET_B})
     assert (r.status_code, r.content) == (204, b"")
@@ -345,7 +343,7 @@ def test_secret_endpoint_permissions_format_and_no_leak(admin, login, rmm_id, ow
     view = next(v for v in views.json() if v["id"] == rmm_id)
     assert view["webhook_secret_set"] is True
     assert view["webhook_path"] == f"/api/v1/rmm/webhooks/{rmm_id}"
-    assert next(v for v in views.json() if v["id"] == ninja["id"])["webhook_secret_set"] is None
+    assert next(v for v in views.json() if v["id"] == hudu["id"])["webhook_secret_set"] is None
     audit = str(owner.execute(text("SELECT * FROM audit_log")).all())
     assert "integration.rmm_webhook_secret_set" in audit
     for secret in (SECRET, SECRET_B):

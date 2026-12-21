@@ -106,6 +106,28 @@ def test_site_waits_for_the_client_without_counting_an_attempt(admin, owner, rmm
     assert rmm.calls[-1] == ("put_site", org["id"], site["id"], "HQ")
 
 
+def test_linking_a_client_queues_its_active_sites_after_the_client_job(admin, owner, rmm, make_org):
+    org = make_org("Acme Corp")
+    hq = admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "HQ"}).json()
+    branch = admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "Branch"}).json()
+    old = admin.post(f"/api/v1/organizations/{org['id']}/sites", json={"name": "Old"}).json()
+    owner.execute(text("UPDATE sites SET archived_at = now() WHERE id = :i"), {"i": old["id"]})
+    make_org("Empty Co")  # a client with no sites queues no site jobs
+    owner.execute(text("DELETE FROM rmm_push_jobs WHERE kind='site'"))
+    assert deliver() == 2  # both client jobs
+    site_jobs = [j for j in jobs(owner) if j[0] == "site"]
+    assert sorted(j[1] for j in site_jobs) == sorted([str(hq["id"]), str(branch["id"])])
+    assert {j[2] for j in site_jobs} == {"pending"}
+    assert deliver() == 2
+    sent = [c for c in rmm.calls if c[0] == "put_site"]
+    assert sorted(c[2] for c in sent) == sorted([hq["id"], branch["id"]])
+    assert rmm.calls.index(sent[0]) > rmm.calls.index(
+        ("put_client", org["id"], "Acme Corp", "active")
+    )
+    deliver()  # client already linked: no new site jobs
+    assert len([j for j in jobs(owner) if j[0] == "site"]) == 2
+
+
 def test_archive_offboards_and_404_counts_as_done(admin, owner, rmm, make_org):
     org = make_org("Acme Corp")
     deliver()

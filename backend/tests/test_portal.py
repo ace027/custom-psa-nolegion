@@ -527,7 +527,7 @@ def test_portal_actions_need_the_csrf_header(admin, sign_in, two_clients):
 def test_monitoring_ticket_shows_contacts_a_plain_description(admin, sign_in, two_clients, owner):
     a, _ = two_clients
     pat = add_contact(admin, a, "Pat", "pat@acme.com")
-    stored = "Device: PC-1\nNinjaOne device id: 4242\nCondition: 4242:cfg-secret-key"
+    stored = "Device: PC-1\nRMM device id: 4242\nCondition: 4242:cfg-secret-key"
 
     def make(subject, description):
         return admin.post(
