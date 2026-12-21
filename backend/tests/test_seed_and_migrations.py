@@ -410,17 +410,65 @@ def test_migration_0051_removes_ninjaone_and_round_trips(owner_engine):
 
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "0050")
+    dependents = ("asset_sources", "integration_client_maps", "sync_runs", "rmm_alerts")
     with owner_engine.begin() as c:
-        c.execute(
-            text(
-                "INSERT INTO integrations (kind, name, base_url) VALUES"
-                " ('ninjaone', 'n1', 'https://x'), ('rmm', 'r1', 'https://x')"
+        org = c.execute(
+            text("INSERT INTO organizations (name) VALUES ('Mig51') RETURNING id")
+        ).scalar_one()
+        for kind in ("ninjaone", "rmm"):
+            iid = c.execute(
+                text(
+                    "INSERT INTO integrations (kind, name, base_url)"
+                    " VALUES (:k, :n, 'https://x') RETURNING id"
+                ),
+                {"k": kind, "n": f"{kind}-mig51"},
+            ).scalar_one()
+            aid = c.execute(
+                text(
+                    "INSERT INTO assets (organization_id, kind, name)"
+                    " VALUES (:o, 'computer', :n) RETURNING id"
+                ),
+                {"o": org, "n": f"dev-{kind}"},
+            ).scalar_one()
+            p = {"o": org, "i": iid, "a": aid}
+            c.execute(
+                text(
+                    "INSERT INTO asset_sources (asset_id, organization_id, integration_id,"
+                    " external_id, data, data_hash)"
+                    " VALUES (:a, :o, :i, 'e1', '{}'::jsonb, 'h')"
+                ),
+                p,
             )
-        )
+            c.execute(
+                text(
+                    "INSERT INTO integration_client_maps (integration_id, external_id,"
+                    " external_name, psa_organization_id) VALUES (:i, 'c1', 'C1', :o)"
+                ),
+                p,
+            )
+            c.execute(text("INSERT INTO sync_runs (integration_id) VALUES (:i)"), p)
+            c.execute(
+                text(
+                    "INSERT INTO rmm_alerts (organization_id, integration_id, external_id,"
+                    " condition_key, device_external_id, asset_id, severity, message)"
+                    " VALUES (:o, :i, 'x1', 'k1', 'd1', :a, 'MINOR', 'm')"
+                ),
+                p,
+            )
     command.upgrade(cfg, "head")
     with owner_engine.connect() as c:
         kinds = c.execute(text("SELECT kind FROM integrations")).scalars().all()
-    assert "ninjaone" not in kinds and "rmm" in kinds
+        assert "ninjaone" not in kinds and "rmm" in kinds
+        for table in dependents:
+            by_kind = dict(
+                c.execute(
+                    text(
+                        f"SELECT i.kind, count(*) FROM {table} t"
+                        " JOIN integrations i ON i.id = t.integration_id GROUP BY i.kind"
+                    )
+                ).all()
+            )
+            assert by_kind == {"rmm": 1}, table
     with pytest.raises(IntegrityError), owner_engine.begin() as c:
         c.execute(
             text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n2','u')")
