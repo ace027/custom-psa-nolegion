@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 33 of 36 (milestone 8, not planned)
-- **Status**: Milestone 8 defined 2026-12-21; phases 34-36 depend on RMM milestone 3 (phases 16-18)
-- **Last Activity**: Milestones 6 and 7 completed and archived; milestone 8 defined (2026-12-21)
+- **Phase**: 33 of 36 (planned)
+- **Status**: Phase 33 planned -- 3 plans across 2 waves
+- **Last Activity**: Phase 33 planning (2026-12-21)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 32` to plan Phase 32: RMM admin pages
+Run `/triad:build` to execute Phase 33: Remove NinjaOne and push sites on client link
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
