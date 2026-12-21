@@ -13,8 +13,6 @@ const CRED_FIELDS = {
   rmm: [["tenant_id", "Tenant ID"], ["client_id", "Client ID"], ["client_secret", "Client secret"]],
   hudu: [["api_key", "API key"]],
 } as const;
-// Kinds with alert settings (registry.ALERT_KINDS); keep in step.
-const ALERT_KINDS: readonly string[] = ["rmm"];
 const HUDU_CONFIG =JSON.stringify(
   { layouts: { Switches: "network", Firewalls: "network" }, warranty_end_field: "Warranty Expiration" },
   null,
@@ -31,7 +29,7 @@ function IntegrationsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Integrations"
-        subtitle="The PSA only reads from these systems; it never changes anything in them. Use a dedicated read-only account for each. Credentials are stored encrypted and are never shown again after you save them."
+        subtitle="The PSA only reads from Hudu, so use a read-only account there. It pushes clients and sites to your RMM, so the RMM credentials need write access. Credentials are stored encrypted and are never shown again after you save them."
       />
       <ErrorMsg error={list.error} />
       {list.data && SYSTEMS.map(([kind, label]) => {
@@ -67,7 +65,7 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
         </Panel>
       )}
       {open && i && kind === "rmm" && <RmmWebhookCard integration={i} onSaved={onSaved ?? (() => {})} />}
-      {open && i && ALERT_KINDS.includes(kind) && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
+      {open && i && kind === "rmm" && <RmmAlertsCard integration={i} onSaved={onSaved ?? (() => {})} />}
     </div>
   );
 }
@@ -75,6 +73,12 @@ function SystemCard({ kind, label, integration: i, onSaved }: { kind: Integratio
 function RmmWebhookCard({ integration: i, onSaved }: { integration: Integration; onSaved: () => void }) {
   const [secret, setSecret] = useState("");
   const url = `${window.location.origin}${i.webhook_path ?? ""}`;
+  const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
+  const copy = () => {
+    const write = navigator.clipboard?.writeText(url);
+    if (!write) return setCopied("failed");
+    write.then(() => setCopied("ok"), () => setCopied("failed"));
+  };
   const save = useMutation({
     mutationFn: () => setRmmWebhookSecret(i.id, secret),
     onSuccess: () => { setSecret(""); onSaved(); },
@@ -86,8 +90,11 @@ function RmmWebhookCard({ integration: i, onSaved }: { integration: Integration;
           <p className="text-slate-600">Receiver URL</p>
           <div className="flex items-center gap-2">
             <code className="break-all rounded bg-slate-100 px-2 py-1">{url}</code>
-            <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(url)}>Copy</Button>
+            <Button type="button" variant="secondary" aria-label="Copy receiver URL" onClick={copy}>Copy</Button>
           </div>
+          <p role="status" className={copied === "failed" ? "text-red-700" : "text-green-700"}>
+            {copied === "ok" ? "Copied" : copied === "failed" ? "Could not copy. Select the URL and copy it by hand." : ""}
+          </p>
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <div className="flex-1">
@@ -108,11 +115,12 @@ function RmmPushStatus({ integration: i, push, onDone }: { integration: Integrat
   const retry = useMutation({ mutationFn: () => api(`/integrations/${i.id}/rmm-push/retry`, { method: "POST" }), onSuccess: () => onDone?.() });
   return (
     <div className="mt-2 text-sm text-slate-600">
-      <p>Sync to RMM: {push.pending} pending, {push.failed} failed</p>
+      <p role="status">Sync to RMM: {push.pending} pending, {push.failed} failed</p>
+      {push.pending > 0 && <p className="text-xs text-slate-500">Queued clients and sites are pushed to the RMM by the background worker, usually within a minute.</p>}
       {push.failed > 0 && (
         <div className="mt-1 flex items-center gap-2">
           {push.last_error && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-red-700">{push.last_error}</p>}
-          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry failed</Button>
+          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>{retry.isPending ? "Retrying…" : "Retry failed"}</Button>
         </div>
       )}
       <ErrorMsg error={retry.error} />

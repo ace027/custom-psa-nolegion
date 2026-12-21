@@ -1,5 +1,7 @@
 """Remove NinjaOne: delete its integrations and narrow the kind constraint to hudu and rmm
 
+Assets reported only by NinjaOne are retired (retired_at set), not deleted.
+
 Revision ID: 0051
 Revises: 0050
 """
@@ -14,6 +16,15 @@ _DEPENDENTS = ("asset_sources", "integration_client_maps", "sync_runs", "rmm_ale
 
 
 def upgrade() -> None:
+    # Assets whose only source is a NinjaOne integration would otherwise stay active forever
+    # (no integration is left to retire them), so retire them; assets stay, never deleted.
+    op.execute(
+        "UPDATE assets SET retired_at = now() WHERE retired_at IS NULL"
+        " AND id IN (SELECT s.asset_id FROM asset_sources s JOIN integrations i"
+        " ON i.id = s.integration_id WHERE i.kind = 'ninjaone')"
+        " AND id NOT IN (SELECT s.asset_id FROM asset_sources s JOIN integrations i"
+        " ON i.id = s.integration_id WHERE i.kind <> 'ninjaone')"
+    )
     for table in _DEPENDENTS:
         op.execute(
             f"DELETE FROM {table} WHERE integration_id IN "

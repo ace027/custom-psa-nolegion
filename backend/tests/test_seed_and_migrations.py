@@ -469,6 +469,13 @@ def test_migration_0051_removes_ninjaone_and_round_trips(owner_engine):
                 ).all()
             )
             assert by_kind == {"rmm": 1}, table
+        retired = dict(
+            c.execute(
+                text("SELECT name, retired_at IS NOT NULL FROM assets WHERE organization_id = :o"),
+                {"o": org},
+            ).all()
+        )
+        assert retired == {"dev-ninjaone": True, "dev-rmm": False}
     with pytest.raises(IntegrityError), owner_engine.begin() as c:
         c.execute(
             text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n2','u')")
