@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 34 of 36 (executed, pending review)
-- **Status**: Phase 34 under review — cycle 1/2, 0 blocker(s) remaining
-- **Last Activity**: Phase 34 review cycle 1 (2026-12-22)
+- **Phase**: 34 of 36 (complete)
+- **Status**: Phase 34 complete — review passed (2 cycle(s))
+- **Last Activity**: Phase 34 review (2026-12-22)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 34: Real-time RMM pages
+Run `/triad:plan 35` to plan Phase 35: Shell and hardware keys on the profile
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/

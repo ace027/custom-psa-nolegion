@@ -30,7 +30,7 @@
 - [x] Phase 31: Remote shell and hardware-key registration (3 plans)
 - [x] Phase 32: RMM admin pages (2 plans)
 - [x] Phase 33: Remove NinjaOne and push sites on client link
-- [ ] Phase 34: Real-time RMM pages
+- [x] Phase 34: Real-time RMM pages
 - [ ] Phase 35: Shell and hardware keys on the profile
 - [ ] Phase 36: Duplicate RMM devices
 
@@ -520,6 +520,6 @@
 | 31 | 3 | 3 | Complete (Archived) |
 | 32 | 2 | 2 | Complete (Archived) |
 | 33 | 3 | 3 | Complete |
-| 34 | 2 | 2 | Executed |
+| 34 | 2 | 2 | Complete |
 | 35 | TBD | 0 | Not started |
 | 36 | TBD | 0 | Not started |
