@@ -71,6 +71,7 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
     if (path === "/rmm/proxy/devices/d1/merge" && actionStatus === 204) return json({ device_id: "d0" });
     if (path === "/rmm/proxy/devices/d1/merge" || path === "/rmm/proxy/devices/d1/archive") {
       if (actionStatus === 409) return json({ detail: "the original is not offline" }, 409);
+      if (actionStatus === 502) return json({ detail: { code: "rmm_unavailable" } }, 502);
     }
     if (path === "/rmm/proxy/devices/d0") return ORIGINAL_GONE ? json({ detail: "Not found" }, 404) : json({ ...DEVICE, id: "d0", hostname: "host-0" });
     if ((init?.method ?? "GET") === "POST")
@@ -422,6 +423,16 @@ describe("RmmDevice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Merge devices" }));
     expect(await screen.findByText("the original is not offline")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "host-1" })).toBeTruthy();
+  });
+
+  it("says the change was made when a merge fails but the device is now merged", async () => {
+    let over: object = { status: "pending_review", possible_clone_of: "d0" };
+    setup(() => device(over)(), ADMIN, 502);
+    fireEvent.click(await screen.findByRole("button", { name: "Merge into the original" }));
+    over = { status: "merged", merged_into: "d0" };
+    fireEvent.click(screen.getByRole("button", { name: "Merge devices" }));
+    expect(await screen.findByText("The change was made, but the RMM may not have disconnected the old agent.")).toBeTruthy();
+    expect(screen.queryByText(/not reachable/)).toBeNull();
   });
 
   it("removes a stale device after confirming and returns to the list", async () => {

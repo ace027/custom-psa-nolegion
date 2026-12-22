@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app import crypto, live, rmm_alerts, rmm_runs
 from app import db as dbmod
-from app.asset_sync import safe_error
+from app.asset_sync import REMOVED, safe_error
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import RemoteAlert, VendorError
@@ -108,7 +108,7 @@ def secrets_for(integration: Integration, now: datetime) -> list[bytes]:
 
 def _offline_since(device: dict | None) -> datetime | None:
     """When the device went offline, or None when it is gone, merged, archived or online."""
-    if not isinstance(device, dict) or device.get("status") in ("merged", "archived"):
+    if not isinstance(device, dict) or device.get("status") in REMOVED:
         return None
     value = device.get("offline_since")
     if not isinstance(value, str):

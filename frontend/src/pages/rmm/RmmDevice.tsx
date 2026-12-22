@@ -253,9 +253,12 @@ function DevicePage({ id }: { id: string }) {
           </p>
         )}
         {d.status === "archived" && <p className="mt-2 text-sm text-slate-700">Removed</p>}
-        <RmmErrorBanner error={dev.error ?? act.error} />
+        <RmmErrorBanner error={dev.error ?? (gone ? null : act.error)} />
         {dev.error && !isRmmError(dev.error) && <ErrorMsg error={dev.error} />}
-        {act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
+        {/* The RMM can commit a merge or archive and still fail on disconnecting the old agent. */}
+        {act.error && gone ? (
+          <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">The change was made, but the RMM may not have disconnected the old agent.</p>
+        ) : act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
         <RmmErrorBanner error={scan.error} />
         {scan.error instanceof ApiError && scan.error.status === 429 ? (
           <p role="alert" className="text-sm text-red-700">A scan was requested recently; try again later</p>
