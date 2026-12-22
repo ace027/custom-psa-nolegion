@@ -65,10 +65,10 @@ describe("ShellDialog", () => {
     expect(screen.getByLabelText("Shell")).toHaveValue("sh");
   });
 
-  it("links to the keys page when the RMM refuses for want of a key (403) or allows no credentials", async () => {
+  it("links to the profile keys section when the RMM refuses for want of a key (403) or allows no credentials", async () => {
     setup({ grantRes: () => new Response(JSON.stringify({ detail: { code: "rmm_forbidden", rmm: null } }), { status: 403 }) });
     await submit();
-    expect(await screen.findByRole("link", { name: "Register a hardware key" })).toHaveAttribute("href", "/rmm/keys");
+    expect(await screen.findByRole("link", { name: "Register a hardware key" })).toHaveAttribute("href", "/profile#hardware-keys");
     cleanup();
     const { calls } = setup({ grantRes: () => new Response(JSON.stringify(grant({ allow_credentials: [] })), { status: 201 }) });
     await submit();

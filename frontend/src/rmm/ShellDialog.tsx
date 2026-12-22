@@ -137,7 +137,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
           {kind === "nokey" && (
             <p role="alert" className={note}>
               You have no hardware key registered for the RMM shell, or the RMM does not let you open one on this device.{" "}
-              <Link className="font-medium text-blue-700 underline" to="/rmm/keys">Register a hardware key</Link>
+              <Link className="font-medium text-blue-700 underline" to="/profile#hardware-keys">Register a hardware key</Link>
             </p>
           )}
           {kind === "expired" && <p role="alert" className={note}>The grant expired; try again.</p>}

@@ -505,3 +505,4 @@ verification: 6/6 passed
 | O-356 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-02 | engineering-frontend-developer | implementation | success | 2 | real-time-rmm-pages, engineering | Live updates on the devices list and device page: Complete |
 | O-357 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 34 review PASSED in 2 cycle(s), 2 finding(s) |
 | O-358 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 34 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-359 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-01 | engineering-frontend-developer | implementation | success | 2 | shell-and-hardware-keys-on-the-profile, engineering | Hardware keys on the profile: Complete |

@@ -35,10 +35,12 @@ logger = logging.getLogger(__name__)
 
 MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
+CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,200}")  # WebAuthn credential id, unpadded base64url
 
 
 def _route(method: str, spec: str, permission: str) -> tuple[str, re.Pattern, str]:
-    pattern = "/".join(SEGMENT.pattern if p == "{id}" else re.escape(p) for p in spec.split("/"))
+    ids = {"{id}": SEGMENT.pattern, "{cred}": CRED_ID.pattern}
+    pattern = "/".join(ids.get(p) or re.escape(p) for p in spec.split("/"))
     return method, re.compile(pattern), permission
 
 
@@ -75,6 +77,8 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
         )
     ),
     _route("GET", "shell-sessions/{id}/recording", P.RMM_ACT),  # asciicast, audited
+    _route("GET", "technicians/me/credentials", P.RMM_ACT),
+    _route("DELETE", "technicians/me/credentials/{cred}", P.RMM_ACT),
     _route("POST", "agents/{id}/revoke", P.RMM_ADMIN),
     _route("GET", "webhooks", P.RMM_ADMIN),
     _route("POST", "webhooks", P.RMM_ADMIN),
@@ -195,7 +199,7 @@ def _find_permission(request: Request, method: str, path: str) -> str:
     if b"%" in raw:  # encoded dots, slashes or anything else: never decoded, never forwarded
         raise HTTPException(404, "Not found")
     segments = path.split("/")
-    if not all(SEGMENT.fullmatch(s) for s in segments):
+    if not all(SEGMENT.fullmatch(s) or CRED_ID.fullmatch(s) for s in segments):
         raise HTTPException(404, "Not found")
     for m, pattern, permission in ROUTES:
         if m == method and pattern.fullmatch(path):

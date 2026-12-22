@@ -25,7 +25,7 @@ const PERMS: Record<string, string[]> = {
 const COMMON = ["Dashboard", "Tickets", "Projects", "Dispatch", "On-call", "Clients", "Pipeline", "Leads", "Forecast", "Renewals", "Quotes", "Rate card", "Search"];
 const FINANCE_INVOICES = ["Monthly runs", "Invoices", "Receivables", "Client emails", "Payments", "Credit memos", "Late fees", "Agreements", "Products", "Rates", "Billing reports"];
 const PROCUREMENT = ["Procurement"];
-const RMM_PAGES = ["Devices", "Enrollment", "Hardware keys"];
+const RMM_PAGES = ["Devices", "Enrollment"];
 // rmm:admin adds Webhooks and Action catalog; the admin list comes from NAV_ITEMS, so tech and manager (rmm:act only) must not list them.
 const REPORTS = ["SLA report", "Utilisation report", "Aging report", "Profitability report", "Report schedules", "Warranty"];
 const EXPECTED: Record<string, string[]> = {
@@ -136,6 +136,7 @@ describe("routes", () => {
     ["/users", "/admin/users"],
     ["/kb", "/tickets"],
     ["/kb/123", "/tickets"],
+    ["/rmm/keys", "/profile"],
   ])("redirects %s to %s", async (from, to) => {
     go(from, "admin");
     await settled();

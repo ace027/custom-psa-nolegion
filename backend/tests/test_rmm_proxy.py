@@ -355,6 +355,9 @@ SHELL_ROUTES = [
     ("GET", "shell-sessions/s1/recording"),
     ("POST", "technicians/me/credentials/register/begin"),
     ("POST", "technicians/me/credentials/register/finish"),
+    ("GET", "technicians/me/credentials"),
+    ("DELETE", "technicians/me/credentials/-Zm9vYmFyYmF6cXV4MTIzNA"),
+    ("DELETE", "technicians/me/credentials/_" + "a" * 199),
 ]
 
 
@@ -375,12 +378,38 @@ def test_shell_and_key_routes_are_rmm_act_and_audited(login, rmm, owner, method,
         "technicians/t1/credentials/register/begin",
         "technicians/me/credentials",
         "technicians/me/credentials/register",
+        "technicians/me/credentials/" + "a" * 22,
         "technicians/me/credentials/register/begin/x",
     ],
 )
 def test_only_the_exact_technicians_me_paths_are_proxied(login, rmm, path):
     assert login("tech").post(f"{BASE}/{path}", json={}).status_code == 404
     assert rmm.calls == []
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("GET", "technicians/t1/credentials"),
+        ("DELETE", "technicians/t1/credentials/" + "a" * 22),
+        ("DELETE", "technicians/me/credentials/" + "a" * 21),
+        ("DELETE", "technicians/me/credentials/" + "a" * 201),
+        ("DELETE", "technicians/me/credentials/" + "a" * 22 + ".b"),
+        ("DELETE", "technicians/me/credentials/" + "a" * 22 + "%2F"),
+    ],
+)
+def test_bad_credential_paths_are_404(login, rmm, method, path):
+    assert login("tech").request(method, f"{BASE}/{path}").status_code == 404
+    assert rmm.calls == []
+
+
+def test_key_list_and_removal_use_the_users_token(login, rmm, owner):
+    rmm.answer(resp(200, b'{"items": []}'), resp(204, b""))
+    tech = login("tech")
+    assert tech.get(f"{BASE}/technicians/me/credentials").json() == {"items": []}
+    assert tech.delete(f"{BASE}/technicians/me/credentials/{'a' * 43}").status_code == 204
+    assert [c[0] for c in rmm.calls] == ["user-token", "user-token"]
+    assert json.loads(_audit(owner)[-1])["status"] == 204
 
 
 def test_shell_open_audit_detail_has_no_ticket(login, rmm, owner):

@@ -1,8 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Me, api } from "../api";
-import { useMe } from "../auth";
+import { can, useMe } from "../auth";
 import PageHeader from "../components/PageHeader";
 import SaveStatus, { SaveState } from "../components/SaveStatus";
+import { ErrorState } from "../components/States";
+import HardwareKeys from "../rmm/HardwareKeys";
+import { rmmStatusQuery } from "../rmm/ShellDialog";
 import { Card } from "../ui";
 
 const OPTIONS: { key: "notify_assigned" | "notify_sla" | "notify_reply"; label: string; help: string }[] = [
@@ -18,6 +21,8 @@ export default function Profile() {
     mutationFn: (patch: Partial<Pick<Me, "notify_assigned" | "notify_sla" | "notify_reply">>) => api("/auth/me/notifications", { method: "PATCH", json: patch }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
+  const canKeys = !!me && can(me, "rmm:act");
+  const rmm = useQuery({ ...rmmStatusQuery, enabled: canKeys });
   if (!me) return null;
   const role = me.role.charAt(0).toUpperCase() + me.role.slice(1).replace(/_/g, " ");
   const stateOf = (key: string): SaveState => {
@@ -42,6 +47,14 @@ export default function Profile() {
           ))}
         </ul>
       </Card>
+      {canKeys && <ErrorState error={rmm.error} onRetry={() => rmm.refetch()} />}
+      {canKeys && rmm.data?.connected && <HardwareKeys />}
+      {canKeys && rmm.data && !rmm.data.connected && rmm.data.configured && (
+        <p id="hardware-keys" className="text-sm text-slate-700">
+          To manage hardware keys,{" "}
+          <a className="font-medium text-blue-700 underline" href={`${rmm.data.connect_url}?return_to=%2Fprofile`}>connect your account to the RMM</a>.
+        </p>
+      )}
     </div>
   );
 }
