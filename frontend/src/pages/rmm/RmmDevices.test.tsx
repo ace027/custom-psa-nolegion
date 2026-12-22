@@ -168,4 +168,24 @@ describe("RmmDevices", () => {
     expect(await screen.findByText("Offline", { selector: "span" }, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByLabelText("Select host-a")).toBeChecked();
   });
+
+  it("labels merged and removed devices and leaves them out of the selection", async () => {
+    const urls = setup((p) => ({ items: p.get("status") === "archived"
+      ? [dev("b", { status: "archived", offline_since: "2026-01-01T00:00:00Z" })]
+      : [dev("m", { status: "merged" }), dev("a", { client_id: "c2" })], next_cursor: null }), undefined, ACT);
+    await screen.findByRole("link", { name: "host-m" });
+    expect(screen.getByText("Merged")).toBeTruthy();
+    await screen.findByLabelText("Select host-a"); // the merged row does not decide the page's client
+    expect(screen.queryByLabelText("Select host-m")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Select all on this page"));
+    expect(screen.getByText(/^1 selected/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "archived" } });
+    await screen.findByRole("link", { name: "host-b" });
+    expect(urls.some((u) => u.includes("status=archived"))).toBe(true);
+    expect(screen.getByText("Removed", { selector: "span" })).toBeTruthy();
+    expect(screen.queryByText("Offline", { selector: "span" })).toBeNull();
+    expect(screen.queryByLabelText("Select host-b")).toBeNull();
+    expect(screen.getByLabelText("Select all on this page")).toBeDisabled();
+  });
 });

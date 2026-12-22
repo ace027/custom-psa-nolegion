@@ -510,3 +510,4 @@ verification: 6/6 passed
 | O-361 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 35 review PASSED in 2 cycle(s), 2 finding(s) |
 | O-362 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 35 review PASSED in 2 cycle(s), 2 finding(s) |
 | O-363 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-01 | engineering-backend-architect | implementation | success | 2 | duplicate-rmm-devices, engineering | Proxy routes and one asset per machine: Complete |
+| O-364 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-02 | engineering-frontend-developer | implementation | success | 2 | duplicate-rmm-devices, engineering | Merge and Remove on the device page: Complete |

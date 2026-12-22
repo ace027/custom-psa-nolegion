@@ -39,6 +39,7 @@ let RUNS: unknown[] = [];
 let NEXT: string | null = null;
 let SCAN_STATUS = 202;
 let AUDIT_PAGED = false;
+let ORIGINAL_GONE = false;
 
 class FakeSource {
   static CLOSED = 2;
@@ -67,6 +68,11 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
       return json({ grant_id_b64url: "g1", grant_cbor_b64url: "x", challenge_b64url: "ch", rp_id: "psa", allow_credentials: ["c"], open_by: Date.now() / 1000 + 60 }, 201);
     if (path === "/rmm/proxy/shell-sessions/g1/open") return json({ session_id: "s9", ws_ticket: "t", ws_url: "/api/v1/shell-sessions/s9/ws?ticket=t" });
     if (path === "/rmm/proxy/agents/ag1/actions") return json({ cmd_id: "cmd-new" }, 202);
+    if (path === "/rmm/proxy/devices/d1/merge" && actionStatus === 204) return json({ device_id: "d0" });
+    if (path === "/rmm/proxy/devices/d1/merge" || path === "/rmm/proxy/devices/d1/archive") {
+      if (actionStatus === 409) return json({ detail: "the original is not offline" }, 409);
+    }
+    if (path === "/rmm/proxy/devices/d0") return ORIGINAL_GONE ? json({ detail: "Not found" }, 404) : json({ ...DEVICE, id: "d0", hostname: "host-0" });
     if ((init?.method ?? "GET") === "POST")
       return Promise.resolve(actionStatus === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ detail: { code: "rmm_forbidden", rmm: "not allowed" } }), { status: actionStatus }));
     if (path === "/rmm/context") return json(CTX);
@@ -88,7 +94,10 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={["/rmm/devices/d1"]}>
-        <Routes><Route path="/rmm/devices/:id" element={<RmmDevice />} /></Routes>
+        <Routes>
+          <Route path="/rmm/devices" element={<h1>Device list</h1>} />
+          <Route path="/rmm/devices/:id" element={<RmmDevice />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -97,7 +106,7 @@ function setup(deviceResponse: () => Response = () => new Response(JSON.stringif
 const PENDING = () => new Response(JSON.stringify({ ...DEVICE, status: "pending_review", agent: null }));
 const posts = <T extends { method: string }>(calls: T[]) => calls.filter((c) => c.method === "POST");
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); RUNS = []; NEXT = null; SCAN_STATUS = 202; AUDIT_PAGED = false; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); RUNS = []; NEXT = null; SCAN_STATUS = 202; AUDIT_PAGED = false; ORIGINAL_GONE = false; });
 
 describe("RmmDevice", () => {
   it("renders summary, inventory, a sparkline, events, filtered audit rows and the PSA links", async () => {
@@ -367,5 +376,79 @@ describe("RmmDevice", () => {
     expect(await screen.findByText("server restarting", {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "host-1" })).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  const ADMIN = ["rmm:view", "rmm:act", "rmm:admin"];
+  const device = (over: object) => () => new Response(JSON.stringify({ ...DEVICE, ...over }));
+  const HELD = device({ status: "pending_review", possible_clone_of: "d0" });
+
+  it("merges a held duplicate into the original after confirming and opens the original", async () => {
+    const calls = setup(HELD, ADMIN);
+    expect(await screen.findByRole("link", { name: "host-0" })).toHaveAttribute("href", "/rmm/devices/d0");
+    fireEvent.click(await screen.findByRole("button", { name: "Merge into the original" }));
+    expect(screen.getByText(/The original keeps its history/)).toBeTruthy();
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Merge devices" }));
+    expect(await screen.findByRole("heading", { name: "host-0" })).toBeTruthy();
+    expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/devices/d1/merge"]);
+  });
+
+  it("offers Merge only to rmm:admin with a known original, named or not", async () => {
+    setup(HELD, ["rmm:view", "rmm:act"]);
+    await screen.findByRole("link", { name: "host-0" });
+    expect(screen.queryByRole("button", { name: "Merge into the original" })).toBeNull();
+    cleanup();
+    setup(device({ status: "flagged", possible_clone_of: null }), ADMIN);
+    await screen.findByRole("button", { name: "Revoke agent" });
+    expect(screen.queryByRole("button", { name: "Merge into the original" })).toBeNull();
+    cleanup();
+    ORIGINAL_GONE = true;
+    setup(HELD, ADMIN);
+    expect(await screen.findByRole("button", { name: "Merge into the original" })).toBeTruthy();
+    expect(screen.getByText("Possible duplicate of another device")).toBeTruthy();
+  });
+
+  it("shows a 409 from a merge and stays on the duplicate", async () => {
+    setup(HELD, ADMIN, 409);
+    fireEvent.click(await screen.findByRole("button", { name: "Merge into the original" }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge devices" }));
+    expect(await screen.findByText("the original is not offline")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "host-1" })).toBeTruthy();
+  });
+
+  it("removes a stale device after confirming and returns to the list", async () => {
+    const calls = setup(device({ offline_since: "2026-01-03T00:00:00Z" }), ADMIN);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(screen.getByText(/must be enrolled again/)).toBeTruthy();
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Remove device" }));
+    expect(await screen.findByRole("heading", { name: "Device list" })).toBeTruthy();
+    expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/devices/d1/archive"]);
+  });
+
+  it("offers Remove only to rmm:admin on an active device that is offline or has no live agent", async () => {
+    setup(device({ agent: null }), ADMIN);
+    expect(await screen.findByRole("button", { name: "Remove" })).toBeTruthy();
+    cleanup();
+    setup(undefined, ADMIN);
+    await screen.findByRole("button", { name: "Revoke agent" });
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    cleanup();
+    setup(device({ agent: null }), ["rmm:view", "rmm:act"]);
+    await screen.findByText("No agent");
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  });
+
+  it("says where a merged device went, or that it was removed, and offers no action", async () => {
+    const actions = ["Approve", "Run action", "Open shell", "Scan inventory", "Revoke agent", "Remove", "Merge into the original"];
+    setup(device({ status: "merged", merged_into: "d0", offline_since: "2026-01-03T00:00:00Z" }), ADMIN);
+    expect(await screen.findByRole("link", { name: "host-0" })).toHaveAttribute("href", "/rmm/devices/d0");
+    expect(screen.getByText(/Merged into/)).toBeTruthy();
+    for (const name of actions) expect(screen.queryByRole("button", { name })).toBeNull();
+    cleanup();
+    setup(device({ status: "archived" }), ADMIN);
+    expect(await screen.findByText("Removed", { selector: "p" })).toBeTruthy();
+    await screen.findByText("status_changed");
+    for (const name of actions) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 });
