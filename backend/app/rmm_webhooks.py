@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import re
+import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
@@ -21,13 +22,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import crypto, rmm_alerts, rmm_runs
+from app import crypto, live, rmm_alerts, rmm_runs
 from app import db as dbmod
 from app.asset_sync import safe_error
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import RemoteAlert, VendorError
-from app.models import Integration, RmmAlert, RmmWebhookEvent, TicketRmmRun
+from app.models import Integration, Organization, RmmAlert, RmmWebhookEvent, TicketRmmRun
 from app.scope import Scope
 
 log = logging.getLogger("psa.rmm_webhooks")
@@ -36,6 +37,7 @@ TOLERANCE_SECONDS = 300
 SECRET_PREFIX = "whsec_"
 DEVICE_PATH = re.compile(r"^/api/v1/devices/([0-9a-f-]{36})$")
 RUN_PATH = re.compile(r"^/api/v1/action-runs/([0-9a-f-]{36})$")
+LIVE_TYPE = re.compile(r"(device|action_run)\.[a-z_]{1,40}")
 EVENT_RETENTION = timedelta(days=7)
 MAX_ID = 2**63 - 1  # BIGINT: a larger path id must look unknown, not fail in the database
 
@@ -164,6 +166,27 @@ def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime)
     return "opened" if res.created else "repeated" if res.repeated else "ignored"
 
 
+def _uuid(value) -> str | None:
+    try:
+        return str(uuid.UUID(value)) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _publish(db: Session, event: dict) -> None:
+    """Tell open pages about a device or run change, if its RMM client is linked to a PSA client."""
+    m = LIVE_TYPE.fullmatch(event["type"])
+    data = event.get("data")
+    if m is None or not isinstance(data, dict):
+        return
+    resource_id, client_id = _uuid(data.get("id")), _uuid(data.get("client_id"))
+    if resource_id is None or client_id is None:
+        return
+    org_id = db.scalar(select(Organization.id).where(Organization.rmm_client_id == client_id))
+    if org_id is not None:
+        live.publish(db, event["type"], m.group(1), resource_id, org_id)
+
+
 def recheck_due(ctx: Ctx, now: datetime) -> None:
     """Worker: clear open alerts of devices that are back online, then prune old event rows."""
     for i in ctx.db.scalars(
@@ -239,4 +262,5 @@ def receive(
         return {"status": "duplicate"}
     ctx = Ctx(db=db, user=None, scope=Scope.all())
     outcome = handle_event(ctx, i, event, now)
+    _publish(db, event)
     return {"status": "ignored" if outcome == "ignored" else "ok"}  # the router's public contract

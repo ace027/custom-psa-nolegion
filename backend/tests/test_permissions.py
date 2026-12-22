@@ -2,7 +2,9 @@
 
 import pytest
 
+from app import live
 from app import permissions as P
+from tests.test_api_keys import bearer
 
 ROLES = ["admin", "manager", "tech", "billing", "read_only"]
 
@@ -259,3 +261,15 @@ def test_missing_csrf_header_is_rejected(admin):
     admin.headers.pop("X-Requested-With")
     assert admin.post("/api/v1/organizations", json={"name": "x"}).status_code == 403
     assert admin.get("/api/v1/organizations").status_code == 200  # safe methods unaffected
+
+
+def test_live_event_stream_access(anon, admin, login, monkeypatch):
+    # No stream may open, so an allowed caller gets 429 instead of an endless response.
+    monkeypatch.setattr(live, "MAX_STREAMS_PER_USER", 0)
+    url = "/api/v1/rmm/events"
+    assert anon.get(url).status_code == 401
+    for role in ROLES:
+        expected = 429 if role in ("admin", "manager", "tech") else 403
+        assert login(role).get(url).status_code == expected, role
+    key = admin.post("/api/v1/api-keys", json={"name": "k", "permissions": ["ticket:read"]})
+    assert bearer(key.json()["token"]).get(url).status_code == 403

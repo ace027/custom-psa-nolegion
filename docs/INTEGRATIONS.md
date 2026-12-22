@@ -161,6 +161,22 @@ holds is that 60 s single-use `ws_ticket`; the RMM bearer token stays in the PSA
    trust its TLS certificate (for a private CA, install the CA on technician machines; the
    `RMM_CA_FILE` setting only covers the PSA server's own calls).
 
+## Webhook from the custom RMM
+The RMM sends signed events to `POST /api/v1/rmm/webhooks/{integration id}`. They open and close
+tickets and refresh open RMM pages (`GET /api/v1/rmm/events`, a Server-Sent Events stream for staff
+with `rmm:view`). A page only updates live for RMM clients that are linked to a PSA client.
+
+The webhook on the RMM needs these event types:
+
+- `device.created`, `device.updated`, `device.online`, `device.offline`
+- `action_run.queued`, `action_run.updated`, `action_run.finished`
+- `ticket.requested`
+
+The RMM cannot change the event types of an existing webhook. If yours was created earlier with
+fewer types, delete it, create it again with all of the above, and save the **new secret** in the
+RMM integration in the PSA. Until then, deliveries signed with the new secret are refused (401) and
+the RMM retries them.
+
 ## Not in Phase 1
 Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).
 

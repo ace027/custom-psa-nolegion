@@ -42081,6 +42081,57 @@
         ]
       }
     },
+    "/api/v1/rmm/events": {
+      "get": {
+        "operationId": "events_api_v1_rmm_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Live RMM device and action-run changes (Server-Sent Events)",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
     "/api/v1/rmm/proxy/{path}": {
       "delete": {
         "operationId": "proxy_delete_api_v1_rmm_proxy__path__delete",

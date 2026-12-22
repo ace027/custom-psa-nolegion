@@ -16,4 +16,5 @@ ENV ATTACHMENTS_DIR=/data/attachments
 USER psa
 EXPOSE 8000
 # --proxy-headers so audit-log IPs are the real client IPs as forwarded by Caddy
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# --timeout-graceful-shutdown: open event streams never end by themselves and would block a restart
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--timeout-graceful-shutdown", "5"]
