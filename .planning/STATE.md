@@ -1,8 +1,8 @@
 # Project State
 
 ## Current Position
-- **Phase**: 36 of 36 (executing)
-- **Status**: Phase 36 executing — Plan 36-02 complete
+- **Phase**: 36 of 36 (executed, pending review)
+- **Status**: Phase 36 complete — all plans executed successfully
 - **Last Activity**: Plan 36-02 execution (2026-12-22)
 
 ## Progress
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 36` to plan Phase 36: Duplicate RMM devices
+Run `/triad:review` to verify Phase 36: Duplicate RMM devices
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
