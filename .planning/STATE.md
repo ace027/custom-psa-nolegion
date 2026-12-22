@@ -2,12 +2,12 @@
 
 ## Current Position
 - **Phase**: 35 of 36 (executing)
-- **Status**: Phase 35 executing — Plan 35-01 complete
-- **Last Activity**: Plan 35-01 execution (2026-12-22)
+- **Status**: Phase 35 executing — Plan 35-02 complete
+- **Last Activity**: Plan 35-02 execution (2026-12-22)
 
 ## Progress
 ```
-[###################.] 97% — 136/139 plans complete
+[###################.] 98% — 137/139 plans complete
 ```
 
 ## Recent Decisions
@@ -203,3 +203,4 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 ## Phase 35 Results
 (build started 2026-12-22)
 - Plan 35-01 (Wave 1): Hardware keys on the profile — Complete
+- Plan 35-02 (Wave 2): Refusal reasons, SYSTEM or user shells and the recording player — Complete
