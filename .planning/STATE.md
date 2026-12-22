@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 35 of 36 (complete)
-- **Status**: Phase 35 complete — review passed (2 cycle(s))
-- **Last Activity**: Phase 35 review (2026-12-22)
+- **Phase**: 36 of 36 (executing)
+- **Status**: Phase 36 executing — Plan 36-02 complete
+- **Last Activity**: Plan 36-02 execution (2026-12-22)
 
 ## Progress
 ```
-[###################.] 98% — 137/139 plans complete
+[####################] 100% — 139/139 plans complete
 ```
 
 ## Recent Decisions
@@ -204,3 +204,8 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 (build started 2026-12-22)
 - Plan 35-01 (Wave 1): Hardware keys on the profile — Complete
 - Plan 35-02 (Wave 2): Refusal reasons, SYSTEM or user shells and the recording player — Complete
+
+## Phase 36 Results
+(build started 2026-12-22)
+- Plan 36-01 (Wave 1): Proxy routes and one asset per machine — Complete
+- Plan 36-02 (Wave 1): Merge and Remove on the device page — Complete
