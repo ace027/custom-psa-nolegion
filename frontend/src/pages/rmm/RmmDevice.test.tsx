@@ -35,6 +35,15 @@ let NEXT: string | null = null;
 let SCAN_STATUS = 202;
 let AUDIT_PAGED = false;
 
+class FakeSource {
+  static CLOSED = 2;
+  static last: FakeSource;
+  readyState = 1;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  constructor() { FakeSource.last = this; }
+  close() {}
+}
+
 function setup(deviceResponse: () => Response = () => new Response(JSON.stringify(DEVICE)), perms: string[] = ["rmm:view"], actionStatus = 204) {
   const calls: { path: string; method: string; body: string | null; query: string }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
@@ -312,5 +321,21 @@ describe("RmmDevice", () => {
     await screen.findByText("No agent");
     expect(screen.queryByRole("button", { name: "Run action" })).toBeNull();
     expect(screen.getByRole("button", { name: "Scan inventory" })).toBeTruthy();
+  });
+
+  it("updates the status from a stream event and keeps an open dialog through a failed refetch", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    let response = () => new Response(JSON.stringify(DEVICE));
+    setup(() => response(), ["rmm:view", "rmm:act"]);
+    const event = () => FakeSource.last.onmessage!({ data: JSON.stringify({ type: "device.offline", kind: "device", id: "d1" }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Run action" }));
+    response = () => new Response(JSON.stringify({ ...DEVICE, offline_since: "2026-01-03T00:00:00Z" }));
+    event();
+    expect(await screen.findByText("Offline", { selector: "span" }, { timeout: 3000 })).toBeTruthy();
+    response = () => new Response(JSON.stringify({ detail: "server restarting" }), { status: 503 });
+    event();
+    expect(await screen.findByText("server restarting", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "host-1" })).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import ActionDialog from "../../rmm/ActionDialog";
+import { useRmmLive } from "../../rmm/live";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import RmmShell from "../../rmm/RmmShell";
 import ShellDialog, { rmmStatusQuery } from "../../rmm/ShellDialog";
@@ -132,6 +133,7 @@ function MetricRow({ deviceId, metric }: { deviceId: string; metric: (typeof MET
 
 export default function RmmDevice() {
   const { id = "" } = useParams();
+  useRmmLive();
   const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const psa = useQuery({ queryKey: ["rmm", "psa", id], queryFn: () => getDevicePsa(id) });
@@ -197,7 +199,8 @@ export default function RmmDevice() {
         <EmptyState message="The RMM has no device with this id. It may have been removed." />
       </div>
     );
-  if (dev.error)
+  // A failed background refetch keeps the page: replacing it would close an open shell or dialog.
+  if (dev.error && !d)
     return (
       <div>
         <PageHeader title="Device" breadcrumb={<Link className="text-blue-700 hover:underline" to="/rmm/devices">Devices</Link>} />
@@ -237,7 +240,8 @@ export default function RmmDevice() {
           <Row label="Client">{client?.name ?? "Unlinked"}</Row>
           <Row label="Site">{site?.name ?? "Unlinked"}</Row>
         </dl>
-        <RmmErrorBanner error={act.error} />
+        <RmmErrorBanner error={dev.error ?? act.error} />
+        {dev.error && !isRmmError(dev.error) && <ErrorMsg error={dev.error} />}
         {act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
         <RmmErrorBanner error={scan.error} />
         {scan.error instanceof ApiError && scan.error.status === 429 ? (

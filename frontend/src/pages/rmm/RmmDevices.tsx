@@ -10,6 +10,7 @@ import StatusBadge, { Tone } from "../../components/StatusBadge";
 import useUrlState from "../../components/useUrlState";
 import ActionDialog from "../../rmm/ActionDialog";
 import { getRmmContext, rmmGet } from "../../rmm/api";
+import { useRmmLive } from "../../rmm/live";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import type { RmmDevice, RmmPage } from "../../rmm/types";
 import { Button, fmt, inputCls } from "../../ui";
@@ -31,6 +32,7 @@ export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since" | "ag
 };
 
 export default function RmmDevices() {
+  useRmmLive();
   const [f, set, reset] = useUrlState({ client: "", site: "", status: "" });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const clients = ctx.data?.clients ?? [];
@@ -122,7 +124,7 @@ export default function RmmDevices() {
           </select>
         </label>
       </FilterBar>
-      {q.error && !isRmmError(q.error) ? (
+      {q.error && !q.isRefetchError && !isRmmError(q.error) ? ( // a failed background refetch keeps the loaded table
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <>

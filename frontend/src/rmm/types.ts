@@ -207,8 +207,10 @@ export const SHELL_OPEN_ACTION = "shell.open";
 export const RMM_WEBHOOK_EVENTS = [
   "device.created",
   "device.updated",
+  "device.online",
   "device.offline",
   "action_run.queued",
+  "action_run.updated",
   "action_run.finished",
   "enrollment_token.used",
   "client.offboarded",

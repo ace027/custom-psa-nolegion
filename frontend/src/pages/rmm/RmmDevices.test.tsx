@@ -15,6 +15,15 @@ const dev = (id: string, over: object = {}) => ({
   offline_since: null, agent: null, updated_at: "2026-01-02T10:00:00Z", change_seq: 1, ...over,
 });
 
+class FakeSource {
+  static CLOSED = 2;
+  static last: FakeSource;
+  readyState = 1;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  constructor() { FakeSource.last = this; }
+  close() {}
+}
+
 function setup(handler: (params: URLSearchParams) => unknown, ctxResponse: () => Response = () => new Response(JSON.stringify(CTX)), perms: string[] = ["rmm:view"]) {
   const urls: string[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string) => {
@@ -147,5 +156,16 @@ describe("RmmDevices", () => {
     expect(screen.getByLabelText("Select host-d51")).toBeDisabled();
     fireEvent.click(screen.getByLabelText("Select host-d0"));
     expect(screen.getByLabelText("Select host-d50")).not.toBeDisabled();
+  });
+
+  it("updates the status from a stream event and keeps the row selected", async () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    let offline: string | null = null;
+    setup(() => ({ items: [dev("a", { offline_since: offline })], next_cursor: null }), undefined, ACT);
+    fireEvent.click(await screen.findByLabelText("Select host-a"));
+    offline = "2026-01-03T00:00:00Z";
+    FakeSource.last.onmessage!({ data: JSON.stringify({ type: "device.offline", kind: "device", id: "a" }) });
+    expect(await screen.findByText("Offline", { selector: "span" }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByLabelText("Select host-a")).toBeChecked();
   });
 });
