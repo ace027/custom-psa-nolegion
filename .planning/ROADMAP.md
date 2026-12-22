@@ -32,7 +32,7 @@
 - [x] Phase 33: Remove NinjaOne and push sites on client link
 - [x] Phase 34: Real-time RMM pages
 - [x] Phase 35: Shell and hardware keys on the profile
-- [ ] Phase 36: Duplicate RMM devices
+- [x] Phase 36: Duplicate RMM devices
 
 ## Phase Details
 
@@ -522,4 +522,4 @@
 | 33 | 3 | 3 | Complete |
 | 34 | 2 | 2 | Complete |
 | 35 | 2 | 2 | Complete |
-| 36 | 2 | 2 | Executed |
+| 36 | 2 | 2 | Complete |

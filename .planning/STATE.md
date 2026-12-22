@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 36 of 36 (executed, pending review)
-- **Status**: Phase 36 under review — cycle 1/2, 0 blocker(s) remaining
-- **Last Activity**: Phase 36 review cycle 1 (2026-12-22)
+- **Phase**: 36 of 36 (complete)
+- **Status**: Phase 36 complete — review passed (2 cycle(s))
+- **Last Activity**: Phase 36 review (2026-12-22)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:review` to verify Phase 36: Duplicate RMM devices
+All phases complete — project review finished!
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
