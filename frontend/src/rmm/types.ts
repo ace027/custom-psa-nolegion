@@ -183,6 +183,9 @@ export interface RmmStatus {
 
 export type ShellKind = "sh" | "cmd" | "powershell";
 
+/** Windows only: the account the shell runs as. */
+export type RunAs = "system" | "user";
+
 export interface ShellGrantResponse {
   grant_id_b64url: string;
   grant_cbor_b64url: string;

@@ -8,6 +8,10 @@ vi.mock("../../rmm/RmmShell", () => ({
   default: (p: { wsBase: string; wsUrl: string; sessionId: string }) => <p data-testid="shell">{p.sessionId} {p.wsBase}{p.wsUrl}</p>,
 }));
 
+vi.mock("../../rmm/RecordingPlayer", () => ({
+  default: (p: { sessionId: string; onClose: () => void }) => <button type="button" onClick={p.onClose}>player {p.sessionId}</button>,
+}));
+
 import { fmt } from "../../ui";
 import RmmDevice from "./RmmDevice";
 
@@ -288,6 +292,13 @@ describe("RmmDevice", () => {
     click.mockRestore();
   });
 
+  it("plays a recording and closes the player", async () => {
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Play recording sess1" }));
+    fireEvent.click(screen.getByRole("button", { name: "player sess1" }));
+    expect(screen.queryByRole("button", { name: "player sess1" })).toBeNull();
+  });
+
   it("loads further shell-session pages on request", async () => {
     AUDIT_PAGED = true;
     setup(undefined, ["rmm:view", "rmm:act"]);
@@ -313,7 +324,7 @@ describe("RmmDevice", () => {
     setup(undefined, ["rmm:view"]);
     await screen.findByText("Version 1.2.3, online");
     expect(screen.queryByRole("button", { name: "Open shell" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Download recording/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Download recording|Play recording/ })).toBeNull();
     cleanup();
     setup(() => new Response(JSON.stringify({ ...DEVICE, agent: null })), ["rmm:view", "rmm:act"]);
     await screen.findByText("No agent");

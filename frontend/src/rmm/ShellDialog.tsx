@@ -2,13 +2,17 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { fmtDate } from "../format";
 import { Button, ErrorMsg, Field, inputCls } from "../ui";
 import { rmmPost } from "./api";
+import { keyLabel, myKeysQuery, type RmmKey } from "./keys";
 import RmmErrorBanner, { isRmmError } from "./RmmErrorBanner";
-import type { RmmStatus, ShellGrantResponse, ShellKind, ShellOpenResponse } from "./types";
+import type { RmmStatus, RunAs, ShellGrantResponse, ShellKind, ShellOpenResponse } from "./types";
 import { signGrant } from "./webauthn";
 
-const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+const FOCUSABLE = ["a[href]", "button:not([disabled])", "input:not([disabled])", "select:not([disabled])", "textarea:not([disabled])", "[tabindex]"]
+  .map((s) => `${s}:not([tabindex="-1"])`)
+  .join(", ");
 const SHELLS: ShellKind[] = ["powershell", "cmd", "sh"];
 const HOURS = [1, 2, 3, 4]; // the RMM allows at most 14400 s
 
@@ -24,10 +28,10 @@ class ShellStepError extends Error {
 const expired = (grant: ShellGrantResponse): boolean => Date.now() / 1000 >= grant.open_by;
 
 /** Grant -> sign with the hardware key -> open. Each RMM refusal is mapped to the step it belongs to. */
-async function openShell(agentId: string, shell: ShellKind, hours: number): Promise<ShellOpenResponse> {
+async function openShell(agentId: string, shell: ShellKind, hours: number, runAs?: RunAs, credentialId?: string): Promise<ShellOpenResponse> {
   let grant: ShellGrantResponse;
   try {
-    grant = await rmmPost<ShellGrantResponse>(`agents/${encodeURIComponent(agentId)}/shell`, { shell, max_duration_secs: hours * 3600 });
+    grant = await rmmPost<ShellGrantResponse>(`agents/${encodeURIComponent(agentId)}/shell`, { shell, max_duration_secs: hours * 3600, run_as: runAs, credential_id_b64url: credentialId });
   } catch (e) {
     // shell.rs issue_grant: 403 = no registered credential (or agent outside the technician's clients), 409 = agent not active.
     if (e instanceof ApiError && e.status === 403) throw new ShellStepError("nokey");
@@ -52,35 +56,15 @@ async function openShell(agentId: string, shell: ShellKind, hours: number): Prom
   }
 }
 
-export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
-  agentId: string;
-  osFamily: string;
-  onOpened: (session: { session_id: string; ws_url: string }) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const [shell, setShell] = useState<ShellKind>(osFamily.toLowerCase() === "windows" ? "powershell" : "sh");
-  const [hours, setHours] = useState(1);
-  const status = useQuery(rmmStatusQuery);
-  const noWs = status.isSuccess && !status.data.ws_base;
-  // Set once the user dismisses the dialog: a key prompt that resolves later must not open a shell.
-  const dismissed = useRef(false);
-  const close = () => {
-    dismissed.current = true;
-    onClose();
-  };
-  const open = useMutation({
-    mutationFn: () => openShell(agentId, shell, hours),
-    onSuccess: (s) => { if (!dismissed.current) onOpened({ session_id: s.session_id, ws_url: s.ws_url }); },
-  });
-
+/** Modal behaviour: focus `initial` on open and give focus back after, Escape closes, Tab stays inside. */
+export function useDialog(ref: React.RefObject<HTMLDivElement | null>, close: () => void, initial: string) {
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("select")?.focus();
-    return () => back?.focus?.();  }, []);
+    ref.current?.querySelector<HTMLElement>(initial)?.focus();
+    return () => back?.focus?.();
+  }, []);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  return (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.stopPropagation();
       close();
@@ -97,6 +81,43 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
       first.focus();
     }
   };
+}
+
+/** Most recently used first; never-used keys last, newest first. */
+const byLastUse = (a: RmmKey, b: RmmKey): number => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? "") || b.created_at.localeCompare(a.created_at);
+
+export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
+  agentId: string;
+  osFamily: string;
+  onOpened: (session: { session_id: string; ws_url: string }) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const windows = osFamily.toLowerCase() === "windows";
+  const [shell, setShell] = useState<ShellKind>(windows ? "powershell" : "sh");
+  const [hours, setHours] = useState(1);
+  const [runAs, setRunAs] = useState<RunAs>("system");
+  const [picked, setPicked] = useState<string | null>(null);
+  const hintId = useId();
+  // The RMM wants the key named only when there is more than one; without the list the grant is sent as before.
+  const myKeys = useQuery(myKeysQuery);
+  const keys = (myKeys.data?.length ?? 0) > 1 ? [...myKeys.data!].sort(byLastUse) : [];
+  const credentialId = (keys.find((k) => k.cred_id === picked) ?? keys[0])?.cred_id;
+  const status = useQuery(rmmStatusQuery);
+  const noWs = status.isSuccess && !status.data.ws_base;
+  // Set once the user dismisses the dialog: a key prompt that resolves later must not open a shell.
+  const dismissed = useRef(false);
+  const close = () => {
+    dismissed.current = true;
+    onClose();
+  };
+  const open = useMutation({
+    mutationFn: () => openShell(agentId, shell, hours, windows ? runAs : undefined, credentialId),
+    onSuccess: (s) => { if (!dismissed.current) onOpened({ session_id: s.session_id, ws_url: s.ws_url }); },
+  });
+
+  const onKeyDown = useDialog(ref, close, "select");
 
   const err = open.error;
   const kind = err instanceof ShellStepError ? err.kind : null;
@@ -126,6 +147,24 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
               {SHELLS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </Field>
+          {windows && (
+            <div>
+              <Field label="Run as">
+                <select className={inputCls} aria-describedby={hintId} value={runAs} onChange={(e) => { setRunAs(e.target.value as RunAs); open.reset(); }}>
+                  <option value="system">SYSTEM (full access)</option>
+                  <option value="user">Signed-in user</option>
+                </select>
+              </Field>
+              <p id={hintId} className="mt-1 text-xs text-slate-500">Signed-in user needs someone signed in at the device’s console.</p>
+            </div>
+          )}
+          {credentialId && (
+            <Field label="Hardware key">
+              <select className={inputCls} value={credentialId} onChange={(e) => { setPicked(e.target.value); open.reset(); }}>
+                {keys.map((k) => <option key={k.cred_id} value={k.cred_id}>{`${keyLabel(k)}, ${k.last_used_at ? `last used ${fmtDate(k.last_used_at)}` : "never used"}`}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Longest session">
             <select className={inputCls} value={hours} onChange={(e) => { setHours(Number(e.target.value)); open.reset(); }}>
               {HOURS.map((h) => <option key={h} value={h}>{h === 1 ? "1 hour" : `${h} hours`}</option>)}

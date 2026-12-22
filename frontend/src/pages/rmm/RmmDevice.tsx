@@ -9,7 +9,9 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import ActionDialog from "../../rmm/ActionDialog";
+import { fetchRecording, saveRecording } from "../../rmm/asciicast";
 import { useRmmLive } from "../../rmm/live";
+import RecordingPlayer from "../../rmm/RecordingPlayer";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import RmmShell from "../../rmm/RmmShell";
 import ShellDialog, { rmmStatusQuery } from "../../rmm/ShellDialog";
@@ -40,29 +42,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
-}
-
-/** Fetches a shell recording through the PSA proxy and saves it as <session_id>.cast. */
-async function downloadRecording(sessionId: string): Promise<void> {
-  const res = await fetch(`/api/v1/rmm/proxy/shell-sessions/${encodeURIComponent(sessionId)}/recording`, { credentials: "same-origin", headers: { "X-Requested-With": "psa" } });
-  if (!res.ok) {
-    let message = res.statusText;
-    try {
-      const body = await res.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, message);
-  }
-  const url = URL.createObjectURL(await res.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${sessionId}.cast`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 const sessionOf = (a: RmmAuditItem): string | null => {
@@ -185,7 +164,8 @@ export default function RmmDevice() {
     queryFn: ({ pageParam }) => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, action: SHELL_OPEN_ACTION, cursor: pageParam, limit: "100" }),
     getNextPageParam: (l) => l.next_cursor ?? undefined,
   });
-  const recording = useMutation({ mutationFn: downloadRecording });
+  const recording = useMutation({ mutationFn: async (sid: string) => saveRecording(sid, await fetchRecording(sid)) });
+  const [playing, setPlaying] = useState<string | null>(null);
   const audit = useInfiniteQuery({
     queryKey: ["rmm", "audit", d?.client_id],
     enabled: !!d,
@@ -301,9 +281,14 @@ export default function RmmDevice() {
                     <span>by {a.actor}</span>
                     <span className="break-all font-mono text-xs text-slate-600">{sid}</span>
                     {canAct && (
-                      <Button type="button" variant="secondary" className="sm:ml-auto" aria-label={`Download recording ${sid}`} disabled={recording.isPending} onClick={() => recording.mutate(sid)}>
-                        Download recording
-                      </Button>
+                      <span className="flex flex-wrap gap-2 sm:ml-auto">
+                        <Button type="button" variant="secondary" aria-label={`Play recording ${sid}`} onClick={() => setPlaying(sid)}>
+                          Play recording
+                        </Button>
+                        <Button type="button" variant="secondary" aria-label={`Download recording ${sid}`} disabled={recording.isPending} onClick={() => recording.mutate(sid)}>
+                          Download recording
+                        </Button>
+                      </span>
                     )}
                   </li>
                 );
@@ -422,6 +407,7 @@ export default function RmmDevice() {
           onOpened={(s) => { setShellDialog(false); setSession(s); }}
         />
       )}
+      {playing && <RecordingPlayer sessionId={playing} onClose={() => setPlaying(null)} />}
       {acting && d.agent && (
         <ActionDialog
           mode="device"
