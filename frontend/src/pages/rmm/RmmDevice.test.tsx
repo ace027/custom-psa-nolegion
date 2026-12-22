@@ -8,6 +8,7 @@ vi.mock("../../rmm/RmmShell", () => ({
   default: (p: { wsBase: string; wsUrl: string; sessionId: string }) => <p data-testid="shell">{p.sessionId} {p.wsBase}{p.wsUrl}</p>,
 }));
 
+import { fmt } from "../../ui";
 import RmmDevice from "./RmmDevice";
 
 const DEVICE = {
@@ -321,6 +322,16 @@ describe("RmmDevice", () => {
     await screen.findByText("No agent");
     expect(screen.queryByRole("button", { name: "Run action" })).toBeNull();
     expect(screen.getByRole("button", { name: "Scan inventory" })).toBeTruthy();
+  });
+
+  it("shows a newer last seen within 10 s without a stream message", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    let seen = "2026-01-02T10:00:00Z";
+    setup(() => new Response(JSON.stringify({ ...DEVICE, agent: { ...DEVICE.agent, last_seen: seen } })));
+    expect(await screen.findByText(`Version 1.2.3, online, last seen ${fmt(seen)}`)).toBeTruthy();
+    seen = "2026-01-02T10:05:00Z";
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await screen.findByText(`Version 1.2.3, online, last seen ${fmt(seen)}`)).toBeTruthy();
   });
 
   it("updates the status from a stream event and keeps an open dialog through a failed refetch", async () => {

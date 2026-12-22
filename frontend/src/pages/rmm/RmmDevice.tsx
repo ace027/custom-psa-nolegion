@@ -134,7 +134,8 @@ function MetricRow({ deviceId, metric }: { deviceId: string; metric: (typeof MET
 export default function RmmDevice() {
   const { id = "" } = useParams();
   useRmmLive();
-  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false });
+  // Polled: a heartbeat that only moves agent.last_seen sends no webhook, so no stream event.
+  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false, refetchInterval: 10_000 });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const psa = useQuery({ queryKey: ["rmm", "psa", id], queryFn: () => getDevicePsa(id) });
   const events = useInfiniteQuery({
