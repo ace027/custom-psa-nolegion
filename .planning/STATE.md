@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 34 of 36 (planned)
-- **Status**: Phase 34 planned -- 2 plans across 1 waves
-- **Last Activity**: Phase 34 planning (2026-12-22)
+- **Phase**: 34 of 36 (executing)
+- **Status**: Phase 34 executing — Plan 34-02 complete
+- **Last Activity**: Plan 34-02 execution (2026-12-22)
 
 ## Progress
 ```
-[####################] 100% — 133/133 plans complete
+[####################] 100% — 135/135 plans complete
 ```
 
 ## Recent Decisions
@@ -194,3 +194,8 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 - Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks are done and the full suite passes (2021 passed). The `! grep -rni 'ninja' backend/tests` check still fails, because the remaining hits are in files outside this plan's list.
 - Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: The full suite passes (2021 passed), and ruff check and format are clean. I made no edits. The push-on-link code and its test were already in place. The `! grep -rni 'ninja' backend/tests` check still
 - Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks were already in place on disk, so I changed no files. Lint, the targeted suites and the ninja grep are green. The full suite is not confirmed green.
+
+## Phase 34 Results
+(build started 2026-12-22)
+- Plan 34-01 (Wave 1): Event stream backend: fan-out, scoped SSE endpoint and proxy config — Complete
+- Plan 34-02 (Wave 1): Live updates on the devices list and device page — Complete
