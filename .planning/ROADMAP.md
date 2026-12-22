@@ -520,6 +520,6 @@
 | 31 | 3 | 3 | Complete (Archived) |
 | 32 | 2 | 2 | Complete (Archived) |
 | 33 | 3 | 3 | Complete |
-| 34 | TBD | 0 | Not started |
+| 34 | 2 | 0 | Planned |
 | 35 | TBD | 0 | Not started |
 | 36 | TBD | 0 | Not started |

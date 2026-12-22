@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase**: 33 of 36 (complete)
-- **Status**: Phase 33 complete — review passed (2 cycle(s))
-- **Last Activity**: Phase 33 review (2026-12-21)
+- **Phase**: 34 of 36 (planned)
+- **Status**: Phase 34 planned -- 2 plans across 1 waves
+- **Last Activity**: Phase 34 planning (2026-12-22)
 
 ## Progress
 ```
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 34` to plan Phase 34: Real-time RMM pages
+Run `/triad:build` to execute Phase 34: Real-time RMM pages
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
