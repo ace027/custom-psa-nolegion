@@ -521,5 +521,5 @@
 | 32 | 2 | 2 | Complete (Archived) |
 | 33 | 3 | 3 | Complete |
 | 34 | 2 | 2 | Complete |
-| 35 | TBD | 0 | Not started |
-| 36 | TBD | 0 | Not started |
+| 35 | 2 | 0 | Planned |
+| 36 | 2 | 0 | Planned |
