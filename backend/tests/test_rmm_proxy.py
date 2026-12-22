@@ -357,7 +357,7 @@ SHELL_ROUTES = [
     ("POST", "technicians/me/credentials/register/finish"),
     ("GET", "technicians/me/credentials"),
     ("DELETE", "technicians/me/credentials/-Zm9vYmFyYmF6cXV4MTIzNA"),
-    ("DELETE", "technicians/me/credentials/_" + "a" * 199),
+    ("DELETE", "technicians/me/credentials/_" + "a" * 1363),
 ]
 
 
@@ -393,7 +393,7 @@ def test_only_the_exact_technicians_me_paths_are_proxied(login, rmm, path):
         ("GET", "technicians/t1/credentials"),
         ("DELETE", "technicians/t1/credentials/" + "a" * 22),
         ("DELETE", "technicians/me/credentials/" + "a" * 21),
-        ("DELETE", "technicians/me/credentials/" + "a" * 201),
+        ("DELETE", "technicians/me/credentials/" + "a" * 1365),
         ("DELETE", "technicians/me/credentials/" + "a" * 22 + ".b"),
         ("DELETE", "technicians/me/credentials/" + "a" * 22 + "%2F"),
     ],

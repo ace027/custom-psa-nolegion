@@ -139,7 +139,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (status.data?.ws_base) open.mutate();
+            if (status.data?.ws_base && !myKeys.isLoading) open.mutate();
           }}
         >
           <Field label="Shell">
@@ -187,7 +187,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
           {open.isPending && <p role="status" className="text-sm text-slate-700">Touch your hardware key when it asks…</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={!status.data?.ws_base || open.isPending}>Open shell</Button>
+            <Button type="submit" disabled={!status.data?.ws_base || myKeys.isLoading || open.isPending}>Open shell</Button>
           </div>
         </form>
       </div>

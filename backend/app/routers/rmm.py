@@ -35,7 +35,8 @@ logger = logging.getLogger(__name__)
 
 MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
-CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,200}")  # WebAuthn credential id, unpadded base64url
+# WebAuthn credential id: at most 1023 bytes, unpadded base64url
+CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,1364}")
 
 
 def _route(method: str, spec: str, permission: str) -> tuple[str, re.Pattern, str]:

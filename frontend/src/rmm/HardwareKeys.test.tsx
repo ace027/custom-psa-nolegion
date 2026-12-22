@@ -56,6 +56,16 @@ describe("HardwareKeys", () => {
     expect(calls).toContain("DELETE /api/v1/rmm/proxy/technicians/me/credentials/abcdefghijklmnopqrWXYZ");
   });
 
+  it("drops the registered message when a key is removed", async () => {
+    registerKey.mockResolvedValue(undefined);
+    setup({ lists: [[key()]] });
+    await screen.findByText("Key ending WXYZ");
+    fireEvent.click(register());
+    expect(await screen.findByText("Key registered.")).toBeTruthy();
+    await removeFirst();
+    await waitFor(() => expect(screen.queryByText("Key registered.")).toBeNull());
+  });
+
   it("refetches without an error when the key was already removed", async () => {
     setup({ lists: [[key()], []], del: () => json({ detail: "gone" }, 404) });
     await removeFirst();

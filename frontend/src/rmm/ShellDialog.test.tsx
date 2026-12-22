@@ -14,7 +14,7 @@ const grant = (over: object = {}) => ({
   open_by: Math.floor(Date.now() / 1000) + 60, ...over,
 });
 
-function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", keys = null as object[] | null } = {}) {
+function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", keys = null as object[] | Promise<object[]> | null } = {}) {
   const calls: { path: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -26,7 +26,7 @@ function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () =>
       return Promise.resolve(openStatus === 200
         ? new Response(JSON.stringify({ session_id: "s1", ws_ticket: "t", ws_url: "/api/v1/shell-sessions/s1/ws?ticket=t" }))
         : new Response(JSON.stringify({ error: "expired" }), { status: openStatus }));
-    if (path === "/rmm/proxy/technicians/me/credentials" && keys) return Promise.resolve(new Response(JSON.stringify({ items: keys })));
+    if (path === "/rmm/proxy/technicians/me/credentials" && keys) return Promise.resolve(keys).then((items) => new Response(JSON.stringify({ items })));
     return Promise.resolve(new Response("{}", { status: 404 }));
   }));
   const onOpened = vi.fn();
@@ -159,6 +159,16 @@ describe("ShellDialog", () => {
     fireEvent.change(select, { target: { value: "id-bbbb" } });
     await submit();
     expect(await grantBody(calls)).toMatchObject({ credential_id_b64url: "id-bbbb" });
+  });
+
+  it("waits for the key list before a shell can be opened", async () => {
+    let loaded!: (keys: object[]) => void;
+    const { calls } = setup({ keys: new Promise<object[]>((r) => { loaded = r; }) });
+    await waitFor(() => expect(calls.some((c) => c.path === "/auth/rmm/status")).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole("button", { name: "Open shell" })).toBeDisabled();
+    loaded([]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open shell" })).not.toBeDisabled());
   });
 
   it("shows no key choice with one active key", async () => {

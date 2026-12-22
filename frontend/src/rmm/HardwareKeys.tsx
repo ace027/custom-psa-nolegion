@@ -65,7 +65,7 @@ export default function HardwareKeys() {
                       danger
                       prompt={`Remove ${inline(k)}? A key removed here can no longer open shells. Devices learn about it within a few minutes.`}
                       confirmLabel="Remove key"
-                      onConfirm={() => { setConfirming(null); remove.mutate(k.cred_id); }}
+                      onConfirm={() => { setConfirming(null); reg.reset(); remove.mutate(k.cred_id); }}
                       onCancel={() => setConfirming(null)}
                     />
                   ) : (
