@@ -167,6 +167,14 @@ describe("RmmDevice", () => {
     await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/devices/d1/reject"]));
   });
 
+  it("offers Reject but not Approve for a flagged device", async () => {
+    const calls = setup(() => new Response(JSON.stringify({ ...DEVICE, status: "flagged" })), ["rmm:view", "rmm:act"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Reject device" }));
+    await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(["/rmm/proxy/devices/d1/reject"]));
+  });
+
   it("shows no approve or reject for an active device or without rmm:act", async () => {
     setup(undefined, ["rmm:view", "rmm:act"]);
     await screen.findByText("Version 1.2.3, online");

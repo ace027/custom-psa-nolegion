@@ -262,12 +262,8 @@ function DevicePage({ id }: { id: string }) {
         ) : !isRmmError(scan.error) && <ErrorMsg error={scan.error} />}
         {scan.isSuccess && <p role="status" className="mt-2 text-sm text-green-800">Inventory scan requested.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {d.status === "pending_review" && canAct && (
-            <>
-              <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>
-              <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
-            </>
-          )}
+          {d.status === "pending_review" && canAct && <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>}
+          {duplicate && canAct && <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>}
           {live && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
           {live && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
           {canAct && !gone && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
