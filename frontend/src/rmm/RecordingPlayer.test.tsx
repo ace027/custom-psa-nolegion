@@ -3,14 +3,18 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const term = vi.hoisted(() => ({ log: [] as string[], options: {} as Record<string, unknown>, disposed: false }));
+const term = vi.hoisted(() => ({ log: [] as string[], options: {} as Record<string, unknown>, disposed: false, held: null as (() => void)[] | null }));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     constructor(options: Record<string, unknown>) { term.options = options; term.disposed = false; }
     open() {}
     attachCustomKeyEventHandler() {}
     dispose() { term.disposed = true; }
-    write(d: string, done?: () => void) { if (d) term.log.push(d); done?.(); }
+    write(d: string, done?: () => void) {
+      if (d) term.log.push(d);
+      if (done && term.held) term.held.push(done);
+      else done?.();
+    }
     resize(c: number, r: number) { term.log.push(`resize ${c}x${r}`); }
   },
 }));
@@ -37,7 +41,7 @@ const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const slider = () => screen.getByRole("slider", { name: "Position" });
 
-beforeEach(() => { vi.useFakeTimers(); term.log = []; });
+beforeEach(() => { vi.useFakeTimers(); term.log = []; term.held = null; });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("RecordingPlayer", () => {
@@ -73,6 +77,26 @@ describe("RecordingPlayer", () => {
     fireEvent.change(slider(), { target: { value: "3" } });
     expect(term.log).toEqual(["a", ...RESET, "ab", "resize 120x40", "c"]);
     term.log = [];
+    fireEvent.change(slider(), { target: { value: "1" } });
+    expect(term.log).toEqual([...RESET, "ab"]);
+  });
+
+  it("keeps one replay in flight while the slider is dragged, then replays to the latest position", async () => {
+    await setup();
+    term.held = [];
+    term.log = [];
+    for (const value of ["1", "1.5", "3"]) fireEvent.change(slider(), { target: { value } });
+    expect(term.log).toEqual(["\x1bc", "ab"]); // only the first target; the resize waits in the queue
+    expect(screen.getByText("0:03 / 0:05")).toBeTruthy();
+    press("Play");
+    tick(1000);
+    expect(term.log).toEqual(["\x1bc", "ab"]); // playback waits too
+    press("Pause");
+    term.log = [];
+    await act(async () => { while (term.held!.length) term.held!.shift()!(); });
+    expect(term.log).toEqual(["resize 100x30", "\x1bc", "ab", "c", "resize 100x30", "resize 120x40"]);
+    term.log = [];
+    term.held = null;
     fireEvent.change(slider(), { target: { value: "1" } });
     expect(term.log).toEqual([...RESET, "ab"]);
   });

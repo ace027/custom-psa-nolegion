@@ -28,8 +28,8 @@ function follow(term: Terminal): void {
   box.scrollTop = Math.min(Math.max(box.scrollTop, bottom - box.clientHeight), bottom - row);
 }
 
-/** Writes events[from..] up to `time` and returns the next index. Resizes are queued behind the output before them. */
-function writeUpTo(term: Terminal, { events }: Cast, from: number, time: number): number {
+/** Writes events[from..] up to `time` and returns the next index. Resizes are queued behind the output before them. `done` runs once xterm has parsed it all. */
+function writeUpTo(term: Terminal, { events }: Cast, from: number, time: number, done?: () => void): number {
   let out = "";
   let i = from;
   for (; i < events.length && events[i].t <= time; i++) {
@@ -43,7 +43,10 @@ function writeUpTo(term: Terminal, { events }: Cast, from: number, time: number)
     term.write(out, () => term.resize(cols, rows));
     out = "";
   }
-  term.write(out, () => follow(term));
+  term.write(out, () => {
+    follow(term);
+    done?.();
+  });
   return i;
 }
 
@@ -52,18 +55,28 @@ function Playback({ cast }: { cast: Cast }) {
   const term = useRef<Terminal | null>(null);
   const next = useRef(0);
   const pos = useRef(0);
+  const replaying = useRef(false);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
 
-  const seek = (to: number) => {
+  // One replay in flight at a time: queueing one per slider event overflows xterm's write buffer.
+  const replay = (to: number) => {
     const t = term.current!;
+    replaying.current = true;
     // Both queued, not called directly: output still waiting in xterm's buffer must not land after the reset.
     t.write("", () => t.resize(cast.cols, cast.rows));
     t.write("\x1bc"); // full reset
-    next.current = writeUpTo(t, cast, 0, to);
+    next.current = writeUpTo(t, cast, 0, to, () => {
+      replaying.current = false;
+      if (term.current === t && pos.current !== to) replay(pos.current); // the slider moved meanwhile
+    });
+  };
+
+  const seek = (to: number) => {
     pos.current = to;
     setTime(to);
+    if (!replaying.current) replay(to);
   };
 
   useEffect(() => {
@@ -74,8 +87,12 @@ function Playback({ cast }: { cast: Cast }) {
     if (t.textarea) t.textarea.tabIndex = -1;
     term.current = t;
     pos.current = 0;
+    replaying.current = false;
     next.current = writeUpTo(t, cast, 0, 0);
-    return () => t.dispose();
+    return () => {
+      term.current = null;
+      t.dispose();
+    };
   }, [cast]);
 
   useEffect(() => {
@@ -83,6 +100,10 @@ function Playback({ cast }: { cast: Cast }) {
     let last = Date.now();
     const timer = setInterval(() => {
       const now = Date.now();
+      if (replaying.current) {
+        last = now; // playback waits for the replay
+        return;
+      }
       const to = Math.min(pos.current + ((now - last) / 1000) * speed, cast.duration);
       last = now;
       next.current = writeUpTo(term.current!, cast, next.current, to);
