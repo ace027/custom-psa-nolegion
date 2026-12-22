@@ -180,6 +180,16 @@ def test_recheck_clears_when_the_device_is_gone_and_waits_for_the_interval(hook,
     assert alerts(owner) == [("cleared", 1)]
 
 
+@pytest.mark.parametrize("status", ["merged", "archived"])
+def test_a_removed_device_still_offline_clears_its_alert_and_opens_none(hook, env, owner, status):
+    deliver(hook, env.iid)
+    env.device = {"id": DEV, "offline_since": OFFLINE, "status": status}
+    assert deliver(hook, env.iid, "evt_2").json() == {"status": "ignored"}
+    recheck(env.iid, datetime.now(UTC) + timedelta(minutes=10))
+    assert alerts(owner) == [("cleared", 1)]
+    assert len(tickets(owner)) == 1
+
+
 def test_recheck_vendor_error_leaves_the_alert_open(hook, env, owner):
     deliver(hook, env.iid)
     env.error = VendorError("RMM down")

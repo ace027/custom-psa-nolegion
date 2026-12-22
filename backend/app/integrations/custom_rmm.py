@@ -233,13 +233,25 @@ class RmmClient:
         return [RemoteClient(external_id=str(i), name=n) for i, n in self._organizations]
 
     def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
+        """The plain device list, then the merged and archived devices it hides."""
+        return [
+            ra
+            for status in (None, "merged", "archived")
+            for ra in self._list_devices(client_external_id, status)
+        ]
+
+    def _list_devices(self, client_external_id: str, status: str | None) -> list[RemoteAsset]:
         out: list[RemoteAsset] = []
         cursor: str | None = None
         for _ in range(MAX_DEVICE_PAGES):
             params = {"client_id": client_external_id, "limit": PAGE_SIZE}
+            if status:
+                params["status"] = status
             if cursor:
                 params["cursor"] = cursor
             r = self._get("/api/v1/devices", params)
+            if r.status_code == 400 and status:  # an older RMM that does not know the status
+                return []
             if r.status_code != 200:
                 raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for devices")
             try:

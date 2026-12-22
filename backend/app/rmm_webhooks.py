@@ -107,8 +107,10 @@ def secrets_for(integration: Integration, now: datetime) -> list[bytes]:
 
 
 def _offline_since(device: dict | None) -> datetime | None:
-    """When the device went offline, or None when it is gone or online."""
-    value = device.get("offline_since") if isinstance(device, dict) else None
+    """When the device went offline, or None when it is gone, merged, archived or online."""
+    if not isinstance(device, dict) or device.get("status") in ("merged", "archived"):
+        return None
+    value = device.get("offline_since")
     if not isinstance(value, str):
         return None
     try:

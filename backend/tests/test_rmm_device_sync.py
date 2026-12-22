@@ -1,5 +1,6 @@
 """Custom RMM devices sync into assets: auto client mapping, de-duplication, retirement."""
 
+import pytest
 from sqlalchemy import text
 
 from tests.test_asset_sync import RMM, assets_of
@@ -95,3 +96,123 @@ def test_an_archived_org_stops_syncing(admin, make_org, vendors, owner):  # noqa
     m = owner.execute(text("SELECT psa_organization_id FROM integration_client_maps")).one()
     assert m.psa_organization_id is None
     assert owner.execute(text("SELECT count(*) FROM asset_sources")).scalar() == 1
+
+
+def state_dev(ext, status="online", name="PC-1", serial=None):
+    return dev(
+        ext,
+        name,
+        serial=serial,
+        manufacturer=None,
+        model=None,
+        extra={"status": status, "agent_status": "online"},
+    )
+
+
+def states(owner):
+    """(asset name, retired, external ids of its sources) for every asset."""
+    q = (
+        "SELECT a.name, a.retired_at IS NOT NULL, "
+        "array_agg(s.external_id ORDER BY s.external_id) "
+        "FROM assets a LEFT JOIN asset_sources s ON s.asset_id = a.id GROUP BY a.id ORDER BY a.id"
+    )
+    return [tuple(r) for r in owner.execute(text(q))]
+
+
+@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("dup_first", [True, False])
+def test_a_removed_duplicate_sharing_the_asset_leaves_it_current(
+    admin,
+    make_org,
+    vendors,
+    owner,
+    status,
+    dup_first,  # noqa: F811
+):
+    link(owner, make_org("Acme Corp"))
+    pair = [state_dev("d1", serial="SN-ABCD-1234"), state_dev("d2", serial="SN-ABCD-1234")]
+    i = connect_rmm(admin, vendors, pair)
+    run_sync(i["id"])
+    assert states(owner) == [("PC-1", False, ["d1", "d2"])]
+    records = [state_dev("d2", status, serial="SN-ABCD-1234"), pair[0]]
+    vendors[i["id"]].assets[CID] = records if dup_first else records[::-1]
+    assert run_sync(i["id"])["status"] == "ok"
+    assert states(owner) == [("PC-1", False, ["d1"])]
+    again = run_sync(i["id"])
+    assert (again["added"], again["changed"], again["retired"]) == (0, 0, 0)
+    assert states(owner) == [("PC-1", False, ["d1"])]
+
+
+@pytest.mark.parametrize("dup_first", [True, False])
+def test_a_new_original_attaching_in_the_same_sync_keeps_the_asset(
+    admin,
+    make_org,
+    vendors,
+    owner,
+    dup_first,  # noqa: F811
+):
+    link(owner, make_org("Acme Corp"))
+    i = connect_rmm(admin, vendors, [state_dev("d2", serial="SN-ABCD-1234")])
+    run_sync(i["id"])
+    records = [
+        state_dev("d2", "merged", serial="SN-ABCD-1234"),
+        state_dev("d1", serial="SN-ABCD-1234"),
+    ]
+    vendors[i["id"]].assets[CID] = records if dup_first else records[::-1]
+    run_sync(i["id"])
+    assert states(owner) == [("PC-1", False, ["d1"])]
+
+
+@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("dup_first", [True, False])
+def test_a_removed_duplicate_with_its_own_asset_is_retired(
+    admin,
+    make_org,
+    vendors,
+    owner,
+    status,
+    dup_first,  # noqa: F811
+):
+    link(owner, make_org("Acme Corp"))
+    i = connect_rmm(admin, vendors, [state_dev("d1"), state_dev("d2")])
+    run_sync(i["id"])
+    records = [state_dev("d2", status), state_dev("d1")]
+    vendors[i["id"]].assets[CID] = records if dup_first else records[::-1]
+    run_sync(i["id"])
+    assert sorted(states(owner)) == [("PC-1", False, ["d1"]), ("PC-1", True, ["d2"])]
+
+
+@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("dup_first", [True, False])
+def test_a_never_synced_removed_device_creates_and_matches_nothing(
+    admin,
+    make_org,
+    vendors,
+    owner,
+    status,
+    dup_first,  # noqa: F811
+):
+    link(owner, make_org("Acme Corp"))
+    records = [
+        state_dev("d2", status, serial="SN-ABCD-1234"),
+        state_dev("d1", serial="SN-ABCD-1234"),
+        state_dev("d3", status, name="PC-OLD"),
+    ]
+    i = connect_rmm(admin, vendors, records if dup_first else records[::-1])
+    run = run_sync(i["id"])
+    assert run["status"] == "ok" and run["added"] == 1
+    assert states(owner) == [("PC-1", False, ["d1"])]
+
+
+def test_a_device_listed_both_live_and_merged_counts_as_merged(
+    admin,
+    make_org,
+    vendors,
+    owner,  # noqa: F811
+):
+    link(owner, make_org("Acme Corp"))
+    i = connect_rmm(admin, vendors, [state_dev("d1")])
+    run_sync(i["id"])
+    vendors[i["id"]].assets[CID] = [state_dev("d1"), state_dev("d1", "merged")]
+    run_sync(i["id"])
+    assert states(owner) == [("PC-1", True, ["d1"])]

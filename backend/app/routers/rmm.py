@@ -37,6 +37,8 @@ MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # WebAuthn credential id: at most 1023 bytes, unpadded base64url
 CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,1364}")
+# changes which devices exist, so the PSA assets are synced soon after
+DEVICE_CHANGE = re.compile(r"devices/[^/]+/(merge|archive)")
 
 
 def _route(method: str, spec: str, permission: str) -> tuple[str, re.Pattern, str]:
@@ -81,6 +83,8 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
     _route("GET", "technicians/me/credentials", P.RMM_ACT),
     _route("DELETE", "technicians/me/credentials/{cred}", P.RMM_ACT),
     _route("POST", "agents/{id}/revoke", P.RMM_ADMIN),
+    _route("POST", "devices/{id}/merge", P.RMM_ADMIN),
+    _route("POST", "devices/{id}/archive", P.RMM_ADMIN),
     _route("GET", "webhooks", P.RMM_ADMIN),
     _route("POST", "webhooks", P.RMM_ADMIN),
     _route("DELETE", "webhooks/{id}", P.RMM_ADMIN),
@@ -312,6 +316,10 @@ def _forward(
         audit.record(
             db, ctx.user, "rmm.proxy", detail={"method": method, "path": rmm_path, "status": status}
         )
+        # 503: the RMM did the change but could not notify the old agent
+        done = status is not None and (200 <= status < 300 or status == 503)
+        if done and method == "POST" and DEVICE_CHANGE.fullmatch(path):
+            integration.sync_requested_at = datetime.now(UTC)
         db.commit()
     if r is None:
         raise _err(502, "rmm_unavailable")
