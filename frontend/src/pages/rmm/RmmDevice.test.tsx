@@ -131,6 +131,14 @@ describe("RmmDevice", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "host-1" })).toBeNull());
   });
 
+  it("does not poll a device whose first load failed", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const calls = setup(() => new Response(JSON.stringify({ detail: "Not found" }), { status: 404 }));
+    expect(await screen.findByRole("heading", { name: "Device not found" })).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.filter((c) => c.path === "/rmm/proxy/devices/d1")).toHaveLength(1);
+  });
+
   it("approves a pending device with no body and refetches it", async () => {
     const calls = setup(PENDING, ["rmm:view", "rmm:act"]);
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));

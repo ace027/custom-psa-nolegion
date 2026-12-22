@@ -135,7 +135,8 @@ export default function RmmDevice() {
   const { id = "" } = useParams();
   useRmmLive();
   // Polled: a heartbeat that only moves agent.last_seen sends no webhook, so no stream event.
-  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false, refetchInterval: 10_000 });
+  // Only once loaded: a refetch with no data would flash the skeleton over the error or 404 page.
+  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false, refetchInterval: (q) => (q.state.data ? 10_000 : false) });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const psa = useQuery({ queryKey: ["rmm", "psa", id], queryFn: () => getDevicePsa(id) });
   const events = useInfiniteQuery({
