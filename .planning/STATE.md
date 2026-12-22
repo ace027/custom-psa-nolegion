@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 36 of 36 (planned)
-- **Status**: Phase 36 planned -- 2 plans across 1 waves
-- **Last Activity**: Phase 36 planning (2026-12-22)
+- **Phase**: 35 of 36 (executing)
+- **Status**: Phase 35 executing — Plan 35-01 complete
+- **Last Activity**: Plan 35-01 execution (2026-12-22)
 
 ## Progress
 ```
-[####################] 100% — 135/135 plans complete
+[###################.] 97% — 136/139 plans complete
 ```
 
 ## Recent Decisions
@@ -199,3 +199,7 @@ See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm
 (build started 2026-12-22)
 - Plan 34-01 (Wave 1): Event stream backend: fan-out, scoped SSE endpoint and proxy config — Complete
 - Plan 34-02 (Wave 1): Live updates on the devices list and device page — Complete
+
+## Phase 35 Results
+(build started 2026-12-22)
+- Plan 35-01 (Wave 1): Hardware keys on the profile — Complete
