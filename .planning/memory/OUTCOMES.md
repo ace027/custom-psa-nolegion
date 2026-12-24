@@ -527,3 +527,10 @@ agent: ship-pipeline
 result: success
 pr: N/A
 verification: 5/5 passed
+
+## Phase 36 — Shipped 2026-12-24
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 5/5 passed
