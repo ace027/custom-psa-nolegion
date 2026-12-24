@@ -4,6 +4,8 @@ Items for a future milestone. Planning reads this when a new milestone is define
 
 ## FR-1: Real-time RMM pages (PSA side)
 
+**Scheduled:** milestone 8, phase 34.
+
 **Requested:** 2026-12-20 by the owner. Cross-repo: the RMM side is FR-1 in the RMM's `.planning/BACKLOG.md`, built first (it is the event source).
 
 **Problem:** The RMM devices list and device page load once and never refresh, so status (online/offline), last seen, new devices and action-run progress are stale until a reload. The owner wants updates on these pages in real time.
@@ -21,6 +23,8 @@ Items for a future milestone. Planning reads this when a new milestone is define
 
 ## FR-2: Duplicate RMM devices (PSA side)
 
+**Scheduled:** milestone 8, phase 36.
+
 **Requested:** 2026-12-20 by the owner. The RMM side is FR-2 in the RMM's `.planning/BACKLOG.md`.
 
 **Problem:** A re-enrolled machine shows twice on the RMM devices list. The owner wants duplicates merged or removed.
@@ -28,6 +32,8 @@ Items for a future milestone. Planning reads this when a new milestone is define
 **Acceptance (draft):** the device page offers merging a held duplicate into the original, or removing a stale one, behind `rmm:admin`. Afterwards the list and the assets show one entry.
 
 ## FR-3: In-app shell recording playback
+
+**Scheduled:** milestone 8, phase 35.
 
 **Requested:** 2026-12-20 by the owner.
 
@@ -64,10 +70,9 @@ Shell as SYSTEM (RMM FR-5) only needs a shell-type choice in the Open shell dial
 
 ## Smaller items
 
-- **Remove the deprecated NinjaOne integration:** deprecated 2026-12-20; the UI no longer offers it. Removal covers the adapter (`backend/app/integrations/ninjaone.py`), the registry kinds, alert polling, URL checks, the `ninjaone_devices` billing field, the `IntegrationKind` literal, the seed data and the tests that use it as a fake vendor (`tests/vendorfakes.py`). Existing `ninjaone` rows need a migration or a cleanup step. Plan it as a phase.
+- **Scheduled: milestone 8, phase 33.** **Remove the deprecated NinjaOne integration:** deprecated 2026-12-20; the UI no longer offers it. Removal covers the adapter (`backend/app/integrations/ninjaone.py`), the registry kinds, alert polling, URL checks, the `ninjaone_devices` billing field, the `IntegrationKind` literal, the seed data and the tests that use it as a fake vendor (`tests/vendorfakes.py`). Existing `ninjaone` rows need a migration or a cleanup step. Plan it as a phase.
 
-- **Revoked device shows Active (issue #41)** and **asset not retired on revoke (issue #42).** For the next coding session.
+- **Fixed 2026-12-21 (PR #44):** issues #39, #41, #42, #43.
 
-- **Existing sites are not pushed when a client is linked:** in `backend/app/rmm_push.py`, when a client job first sets `org.rmm_client_id`, only technicians are re-queued. The client's existing sites wait for the 24 h reconcile. Queue the org's sites at that point too. Found 2026-12-20 (worked around by clearing `rmm_reconciled_at`).
-- **Shell starts at 80x24 (issue #39):** the first resize is sent before the agent listens; re-send the size on the first output frame in `RmmShell.tsx`. For the next coding session.
-- **Shell shows Connected after an agent rejection (issue #40):** surface the rejection reason (e.g. `unknown_tech`); may need the RMM relay to forward it. For the next coding session.
+- **Scheduled: milestone 8, phase 33.** **Existing sites are not pushed when a client is linked:** in `backend/app/rmm_push.py`, when a client job first sets `org.rmm_client_id`, only technicians are re-queued. The client's existing sites wait for the 24 h reconcile. Queue the org's sites at that point too. Found 2026-12-20 (worked around by clearing `rmm_reconciled_at`).
+- **Scheduled: milestone 8, phase 35 (partly fixed in PR #44).** **Shell shows Connected after an agent rejection (issue #40):** surface the rejection reason (e.g. `unknown_tech`); may need the RMM relay to forward it. For the next coding session.

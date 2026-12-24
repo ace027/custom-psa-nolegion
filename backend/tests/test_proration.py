@@ -1,4 +1,4 @@
-"""Phase 3A: calendar-day proration (docs/BILLING_PLAN.md) and NinjaOne device counts."""
+"""Phase 3A: calendar-day proration (docs/BILLING_PLAN.md) and RMM device counts."""
 
 import pytest
 from sqlalchemy import text
@@ -103,7 +103,7 @@ def test_revenue_report_nets_the_credit_into_agreement_revenue(admin, biller, or
 
 
 # ---- device counts ----
-def _asset(owner, org, name, retired=False, source="ninjaone"):
+def _asset(owner, org, name, retired=False, source="rmm"):
     aid = owner.execute(
         text(
             "INSERT INTO assets (organization_id, kind, name, retired_at) "
@@ -141,14 +141,13 @@ def test_device_count_is_a_suggestion_and_changes_nothing(biller, org, owner):
     r = biller.get(f"/api/v1/agreements/{a['id']}/device-count")
     assert r.json() == {
         "rmm_devices": 3,
-        "ninjaone_devices": 3,
         "agreement_quantity": 2,
         "differs": True,
     }
     assert biller.get(f"/api/v1/agreements/{a['id']}").json()["quantity"] == 2
     assert biller.get(f"/api/v1/agreements/{a['id']}/quantity-log").json()[0]["new_quantity"] == 2
     # the one-click update is the ordinary PATCH, which logs the change with a reason
-    biller.patch(f"/api/v1/agreements/{a['id']}", json={"quantity": 3, "reason": "NinjaOne count"})
+    biller.patch(f"/api/v1/agreements/{a['id']}", json={"quantity": 3, "reason": "RMM count"})
     log = biller.get(f"/api/v1/agreements/{a['id']}/quantity-log").json()
     assert log[0]["new_quantity"] == 3 and log[0]["old_quantity"] == 2
 

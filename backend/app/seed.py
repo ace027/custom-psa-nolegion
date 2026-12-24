@@ -312,7 +312,7 @@ def seed_invoices(db) -> None:
 
 def seed_assets(db) -> None:
     """A handful of demo devices (not from any vendor) so the warranty views have something to
-    show before NinjaOne/Hudu are connected."""
+    show before the RMM/Hudu are connected."""
     from datetime import date, timedelta
 
     from app.models import Asset

@@ -36,6 +36,7 @@ from app.routers import (
     quotes,
     reports,
     rmm,
+    rmm_events,
     rmm_webhooks,
     scheduling,
     search,
@@ -84,7 +85,7 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers["X-Request-ID"] = rid
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")  # event streams set their own
         return response
 
     # Only holds the short-lived OIDC state/nonce during the login redirect.
@@ -140,6 +141,7 @@ def create_app() -> FastAPI:
         api_keys.router,
         webhooks.router,
         rmm.router,
+        rmm_events.router,
         rmm_webhooks.router,
         automation.router,
         projects.router,

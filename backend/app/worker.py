@@ -158,32 +158,15 @@ def rmm_push_jobs() -> None:
 
 
 def alert_jobs() -> None:
-    """Poll RMMs that are polled for alerts (NinjaOne; the custom RMM pushes alerts by webhook) on
-    integrations that are due (or were asked to poll now) and turn them into tickets. A vendor
-    failure is recorded on the integration and never raises."""
+    """Re-check the custom RMM's alerts (it pushes them by webhook) so cleared ones close their
+    tickets. A failure is logged and never raises."""
     from datetime import UTC, datetime
 
     from app import db as dbmod
     from app.deps import Ctx
-    from app.rmm_alerts import due, poll
     from app.rmm_webhooks import recheck_due
     from app.scope import Scope
 
-    try:
-        with dbmod.new_session() as db:
-            dbmod.set_org_scope(db, "all")
-            ctx = Ctx(db=db, user=None, scope=Scope.all())
-            for integration in due(ctx, datetime.now(UTC)):
-                name = integration.name
-                try:
-                    result = poll(ctx, integration)
-                    db.commit()  # one commit per integration so a later failure keeps earlier polls
-                    log.info("polled alerts for %s: %s", name, result)
-                except Exception:
-                    db.rollback()
-                    log.exception("alert poll for %s failed", name)
-    except Exception:
-        log.exception("alert jobs failed")
     try:
         with dbmod.new_session() as db:
             dbmod.set_org_scope(db, "all")

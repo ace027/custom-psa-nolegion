@@ -14,11 +14,11 @@ def two_tickets(make_org_with_ticket):
     return (org_a["id"], t_a["id"]), (org_b["id"], t_b["id"])
 
 
-def add_integration(conn, name="Ninja"):
+def add_integration(conn, name="RMM"):
     return conn.execute(
         text(
             "INSERT INTO integrations (kind, name, base_url) "
-            "VALUES ('ninjaone', :n, 'https://example.test') RETURNING id"
+            "VALUES ('rmm', :n, 'https://example.test') RETURNING id"
         ),
         {"n": name},
     ).scalar_one()

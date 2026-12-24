@@ -1,6 +1,6 @@
 // Hand-written types for the RMM API fields the PSA reads (custom-rmm docs/openapi.json).
 
-export type DeviceStatus = "active" | "pending_review" | "flagged" | "rejected";
+export type DeviceStatus = "active" | "pending_review" | "flagged" | "rejected" | "merged" | "archived";
 
 export interface RmmAgent {
   id: string;
@@ -21,6 +21,9 @@ export interface RmmDevice {
   agent: RmmAgent | null;
   updated_at: string;
   change_seq: number;
+  /** Set on a held re-enrollment when the match is in the same client. */
+  possible_clone_of?: string | null;
+  merged_into?: string | null;
 }
 
 export interface RmmVolume {
@@ -183,6 +186,9 @@ export interface RmmStatus {
 
 export type ShellKind = "sh" | "cmd" | "powershell";
 
+/** Windows only: the account the shell runs as. */
+export type RunAs = "system" | "user";
+
 export interface ShellGrantResponse {
   grant_id_b64url: string;
   grant_cbor_b64url: string;
@@ -207,8 +213,10 @@ export const SHELL_OPEN_ACTION = "shell.open";
 export const RMM_WEBHOOK_EVENTS = [
   "device.created",
   "device.updated",
+  "device.online",
   "device.offline",
   "action_run.queued",
+  "action_run.updated",
   "action_run.finished",
   "enrollment_token.used",
   "client.offboarded",

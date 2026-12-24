@@ -97,11 +97,13 @@ describe("RmmShell", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("shows a readable reason when the agent rejects the session", () => {
+  it("shows the RMM's message when a session is refused before any output, and never Connected", () => {
     const ws = mount();
-    act(() => ws.onmessage!({ data: JSON.stringify({ type: "closed", reason: "unknown_tech" }) }));
+    act(() => ws.onmessage!({ data: JSON.stringify({ type: "closed", reason: "no_user_session", message: "No user session is available on the device" }) }));
+    expect(screen.getByRole("status")).not.toHaveTextContent("Connected");
     act(() => ws.onclose!({ code: 1000, reason: "" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Disconnected: the device doesn't trust you yet; techlist not updated (unknown_tech)");
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected: No user session is available on the device");
+    expect(screen.queryByText("Connected")).toBeNull();
   });
 
   it.each(["@evil.com/x", "//evil.com/x", ".evil.com/x"])("refuses %s: no socket, Invalid shell address", (wsUrl) => {

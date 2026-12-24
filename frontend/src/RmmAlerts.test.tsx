@@ -8,7 +8,7 @@ const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(
 const ADMIN = ["org:read", "org:write", "user:read", "ticket:read", "billing:read", "report:read", "integration:manage", "portal:manage"];
 const me = { id: 1, email: "u@example.com", display_name: "Una", role: "admin", permissions: ADMIN };
 const integ = (over = {}) => ({
-  id: 1, kind: "ninjaone", name: "NinjaOne", base_url: "https://app.ninjarmm.com", config: {}, credentials_set: true,
+  id: 1, kind: "rmm", name: "Custom RMM", base_url: "https://rmm.example.com", config: {}, credentials_set: true,
   credentials_set_at: "2026-10-01T12:00:00Z", enabled: true, status: "ok", last_error: null, last_sync_at: "2026-10-02T12:00:00Z",
   sync_requested: false, alerts_polled_at: null, alerts_requested: false, alerts_last_error: null, ...over,
 });
@@ -40,13 +40,13 @@ function go(path: string, h: Record<string, () => Response>) {
 beforeEach(() => { calls = []; });
 afterEach(() => vi.unstubAllGlobals());
 
-// The alerts card sits under the NinjaOne card and opens with Manage.
-const manage = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Manage" }))[0]); // NinjaOne is listed first
+// The alerts card sits under the Custom RMM card and opens with Manage.
+const manage = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Manage" }))[0]); // Custom RMM is listed first
 
 const ALERTS_OPEN = "/api/v1/integrations/1/alerts?state=open";
 
 describe("RMM alerts card", () => {
-  it("renders only for ninjaone, with defaults for an empty config", async () => {
+  it("renders only for rmm, with defaults for an empty config", async () => {
     go("/admin/integrations", {
       "/api/v1/integrations": json([integ(), integ({ id: 2, kind: "hudu", name: "Hudu" })]),
       [ALERTS_OPEN]: json([]),
@@ -90,23 +90,14 @@ describe("RMM alerts card", () => {
     expect(await screen.findByText("alert_poll_minutes must be 1-60")).toBeInTheDocument();
   });
 
-  it("Check now is disabled while alerts are off and queues a poll when on", async () => {
-    const { unmount } = go("/admin/integrations", { "/api/v1/integrations": json([integ()]), [ALERTS_OPEN]: json([]) });
-    await manage();
-    expect(await screen.findByRole("button", { name: "Check now" })).toBeDisabled();
-    unmount();
+  it("has no Check now (the RMM pushes alerts) and shows the last alert error", async () => {
     go("/admin/integrations", {
-      "/api/v1/integrations": json([integ({ config: { alerts_enabled: true }, alerts_requested: true, alerts_last_error: "NinjaOne sign-in failed" })]),
+      "/api/v1/integrations": json([integ({ config: { alerts_enabled: true }, alerts_last_error: "RMM sign-in failed" })]),
       [ALERTS_OPEN]: json([]),
-      "POST /api/v1/integrations/1/alerts/poll": json(integ(), 202),
     });
     await manage();
-    const btn = await screen.findByRole("button", { name: "Check now" });
-    expect(btn).toBeEnabled();
-    expect(screen.getByText("Check queued")).toBeInTheDocument();
-    expect(screen.getByText("NinjaOne sign-in failed")).toBeInTheDocument();
-    fireEvent.click(btn);
-    await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/integrations/1/alerts/poll"))).toBe(true));
+    expect(await screen.findByText("RMM sign-in failed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
   });
 
   it("shows a deferred or suspicious warning from the last poll", async () => {

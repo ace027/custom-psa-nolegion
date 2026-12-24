@@ -355,6 +355,9 @@ SHELL_ROUTES = [
     ("GET", "shell-sessions/s1/recording"),
     ("POST", "technicians/me/credentials/register/begin"),
     ("POST", "technicians/me/credentials/register/finish"),
+    ("GET", "technicians/me/credentials"),
+    ("DELETE", "technicians/me/credentials/-Zm9vYmFyYmF6cXV4MTIzNA"),
+    ("DELETE", "technicians/me/credentials/_" + "a" * 1363),
 ]
 
 
@@ -375,12 +378,38 @@ def test_shell_and_key_routes_are_rmm_act_and_audited(login, rmm, owner, method,
         "technicians/t1/credentials/register/begin",
         "technicians/me/credentials",
         "technicians/me/credentials/register",
+        "technicians/me/credentials/" + "a" * 22,
         "technicians/me/credentials/register/begin/x",
     ],
 )
 def test_only_the_exact_technicians_me_paths_are_proxied(login, rmm, path):
     assert login("tech").post(f"{BASE}/{path}", json={}).status_code == 404
     assert rmm.calls == []
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("GET", "technicians/t1/credentials"),
+        ("DELETE", "technicians/t1/credentials/" + "a" * 22),
+        ("DELETE", "technicians/me/credentials/" + "a" * 21),
+        ("DELETE", "technicians/me/credentials/" + "a" * 1365),
+        ("DELETE", "technicians/me/credentials/" + "a" * 22 + ".b"),
+        ("DELETE", "technicians/me/credentials/" + "a" * 22 + "%2F"),
+    ],
+)
+def test_bad_credential_paths_are_404(login, rmm, method, path):
+    assert login("tech").request(method, f"{BASE}/{path}").status_code == 404
+    assert rmm.calls == []
+
+
+def test_key_list_and_removal_use_the_users_token(login, rmm, owner):
+    rmm.answer(resp(200, b'{"items": []}'), resp(204, b""))
+    tech = login("tech")
+    assert tech.get(f"{BASE}/technicians/me/credentials").json() == {"items": []}
+    assert tech.delete(f"{BASE}/technicians/me/credentials/{'a' * 43}").status_code == 204
+    assert [c[0] for c in rmm.calls] == ["user-token", "user-token"]
+    assert json.loads(_audit(owner)[-1])["status"] == 204
 
 
 def test_shell_open_audit_detail_has_no_ticket(login, rmm, owner):
@@ -467,3 +496,47 @@ def test_request_as_user_stops_reading_at_the_cap(monkeypatch):
     monkeypatch.setattr(custom_rmm, "MAX_RESPONSE", 11)
     r = client.request_as_user("tok", "GET", "/api/v1/shell-sessions/s/recording", [], None)
     assert r.content == b"x" * 11 and r.headers["content-type"] == "text/plain"
+
+
+DEVICE_CHANGES = ["devices/dev-1/merge", "devices/dev-1/archive"]
+
+
+def _sync_requested(owner) -> bool:
+    q = "SELECT sync_requested_at IS NOT NULL FROM integrations WHERE kind = 'rmm'"
+    return owner.execute(text(q)).scalar_one()
+
+
+@pytest.mark.parametrize("path", DEVICE_CHANGES)
+def test_merge_and_archive_need_rmm_admin(login, rmm, owner, path):
+    assert login("tech").post(f"{BASE}/{path}").status_code == 403
+    assert rmm.calls == [] and not _sync_requested(owner)
+    rmm.answer(resp(204, b""))
+    assert login("admin").post(f"{BASE}/{path}").status_code == 204
+    assert rmm.calls[0][1:3] == ("POST", f"/api/v1/{path}")
+
+
+@pytest.mark.parametrize("path", DEVICE_CHANGES)
+@pytest.mark.parametrize(
+    "status, body, answer, requested",
+    [
+        (200, b'{"device_id": "d0"}', 200, True),
+        (204, b"", 204, True),
+        (503, b"", 502, True),  # done, but the old agent was not notified
+        (409, b'{"error": "the original is archived"}', 409, False),
+    ],
+)
+def test_a_done_merge_or_archive_requests_a_sync(
+    login, rmm, owner, path, status, body, answer, requested
+):
+    rmm.answer(resp(status, body))
+    r = login("admin").post(f"{BASE}/{path}")
+    assert r.status_code == answer
+    if status == 409:
+        assert r.json() == {"error": "the original is archived"}
+    assert _sync_requested(owner) is requested
+    assert len(_audit(owner)) == 1
+
+
+def test_other_device_actions_request_no_sync(login, rmm, owner):
+    assert login("tech").post(f"{BASE}/devices/dev-1/approve").status_code == 200
+    assert not _sync_requested(owner)

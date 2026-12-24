@@ -90,7 +90,7 @@ def test_migration_0032_reporting_tables_and_constraints(owner_engine, make_user
     from sqlalchemy.exc import IntegrityError
 
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0050"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0051"
     uid = make_user("admin")["id"]
 
     def schedule(**kw):
@@ -403,3 +403,87 @@ def test_migration_0050_ticket_rmm_runs_rls_grants_and_round_trip(owner_engine):
     assert state() is None
     command.upgrade(cfg, "head")
     assert state() == ((True, True), {"SELECT", "INSERT", "UPDATE"})
+
+
+def test_migration_0051_removes_ninjaone_and_round_trips(owner_engine):
+    from sqlalchemy.exc import IntegrityError
+
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "0050")
+    dependents = ("asset_sources", "integration_client_maps", "sync_runs", "rmm_alerts")
+    with owner_engine.begin() as c:
+        org = c.execute(
+            text("INSERT INTO organizations (name) VALUES ('Mig51') RETURNING id")
+        ).scalar_one()
+        for kind in ("ninjaone", "rmm"):
+            iid = c.execute(
+                text(
+                    "INSERT INTO integrations (kind, name, base_url)"
+                    " VALUES (:k, :n, 'https://x') RETURNING id"
+                ),
+                {"k": kind, "n": f"{kind}-mig51"},
+            ).scalar_one()
+            aid = c.execute(
+                text(
+                    "INSERT INTO assets (organization_id, kind, name)"
+                    " VALUES (:o, 'computer', :n) RETURNING id"
+                ),
+                {"o": org, "n": f"dev-{kind}"},
+            ).scalar_one()
+            p = {"o": org, "i": iid, "a": aid}
+            c.execute(
+                text(
+                    "INSERT INTO asset_sources (asset_id, organization_id, integration_id,"
+                    " external_id, data, data_hash)"
+                    " VALUES (:a, :o, :i, 'e1', '{}'::jsonb, 'h')"
+                ),
+                p,
+            )
+            c.execute(
+                text(
+                    "INSERT INTO integration_client_maps (integration_id, external_id,"
+                    " external_name, psa_organization_id) VALUES (:i, 'c1', 'C1', :o)"
+                ),
+                p,
+            )
+            c.execute(text("INSERT INTO sync_runs (integration_id) VALUES (:i)"), p)
+            c.execute(
+                text(
+                    "INSERT INTO rmm_alerts (organization_id, integration_id, external_id,"
+                    " condition_key, device_external_id, asset_id, severity, message)"
+                    " VALUES (:o, :i, 'x1', 'k1', 'd1', :a, 'MINOR', 'm')"
+                ),
+                p,
+            )
+    command.upgrade(cfg, "head")
+    with owner_engine.connect() as c:
+        kinds = c.execute(text("SELECT kind FROM integrations")).scalars().all()
+        assert "ninjaone" not in kinds and "rmm" in kinds
+        for table in dependents:
+            by_kind = dict(
+                c.execute(
+                    text(
+                        f"SELECT i.kind, count(*) FROM {table} t"
+                        " JOIN integrations i ON i.id = t.integration_id GROUP BY i.kind"
+                    )
+                ).all()
+            )
+            assert by_kind == {"rmm": 1}, table
+        retired = dict(
+            c.execute(
+                text("SELECT name, retired_at IS NOT NULL FROM assets WHERE organization_id = :o"),
+                {"o": org},
+            ).all()
+        )
+        assert retired == {"dev-ninjaone": True, "dev-rmm": False}
+    with pytest.raises(IntegrityError), owner_engine.begin() as c:
+        c.execute(
+            text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n2','u')")
+        )
+    command.downgrade(cfg, "0050")
+    with owner_engine.begin() as c:
+        c.execute(
+            text("INSERT INTO integrations (kind, name, base_url) VALUES ('ninjaone','n3','u')")
+        )
+        c.execute(text("DELETE FROM integrations WHERE kind = 'ninjaone'"))
+    command.upgrade(cfg, "head")

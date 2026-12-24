@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-IntegrationKind = Literal["ninjaone", "hudu", "rmm"]
+IntegrationKind = Literal["hudu", "rmm"]
 AssetSource = Literal["manual", "rmm", "import"]
 AssetKind = Literal["computer", "server", "network", "other"]
 WarrantyState = Literal[
@@ -21,8 +21,7 @@ class IntegrationIn(BaseModel):
     kind: IntegrationKind
     name: str = Field(min_length=1, max_length=100)
     base_url: str = Field(min_length=8, max_length=300, pattern=r"^https://")
-    # ninjaone: {client_id, client_secret}; hudu: {api_key};
-    # rmm: {tenant_id, client_id, client_secret}. Write-only: never returned.
+    # hudu: {api_key}; rmm: {tenant_id, client_id, client_secret}. Write-only: never returned.
     credentials: dict[str, str]
     config: dict = Field(default_factory=dict)
 

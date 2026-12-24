@@ -3991,11 +3991,6 @@
             "title": "Differs",
             "type": "boolean"
           },
-          "ninjaone_devices": {
-            "description": "Deprecated: same value as rmm_devices",
-            "title": "Ninjaone Devices",
-            "type": "integer"
-          },
           "rmm_devices": {
             "title": "Rmm Devices",
             "type": "integer"
@@ -4003,7 +3998,6 @@
         },
         "required": [
           "rmm_devices",
-          "ninjaone_devices",
           "agreement_quantity",
           "differs"
         ],
@@ -4837,7 +4831,6 @@
           },
           "kind": {
             "enum": [
-              "ninjaone",
               "hudu",
               "rmm"
             ],
@@ -42083,6 +42076,57 @@
           }
         },
         "summary": "PSA organization, asset and open tickets for an RMM device",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/events": {
+      "get": {
+        "operationId": "events_api_v1_rmm_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Live RMM device and action-run changes (Server-Sent Events)",
         "tags": [
           "rmm"
         ]

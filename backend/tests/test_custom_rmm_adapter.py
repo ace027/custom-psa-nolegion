@@ -107,6 +107,8 @@ def device_handler(calls, pages, statuses=None):
             return httpx.Response(
                 200, json={"access_token": f"tok{len(calls)}", "expires_in": 3600}
             )
+        if "status" in req.url.params:  # the merged and archived listings
+            return httpx.Response(200, json={"items": []})
         code = statuses.pop(0) if len(statuses) > 1 else statuses[0]
         return httpx.Response(code, json=pages.pop(0) if len(pages) > 1 else pages[0])
 
@@ -183,6 +185,39 @@ def test_list_assets_http_error_and_cursor_loop_guard():
     with pytest.raises(VendorError, match="too many device pages"):
         client(device_handler(calls, [loop])).list_assets("g")
     assert len(api(calls)) == custom_rmm.MAX_DEVICE_PAGES
+
+
+def status_handler(calls, answers):
+    """One device per listing; `answers` overrides the status code of a ?status= listing."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == LOGIN:
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        calls.append(req)
+        status = req.url.params.get("status")
+        item = {"id": status or "live", "hostname": "PC-1", "status": status}
+        return httpx.Response(answers.get(status, 200), json={"items": [item]})
+
+    return handler
+
+
+def test_list_assets_includes_merged_and_archived_devices_of_the_client():
+    calls = []
+    got = client(status_handler(calls, {})).list_assets("g")
+    assert [a.external_id for a in got] == ["live", "merged", "archived"]
+    assert [r.url.params.get("status") for r in calls] == [None, "merged", "archived"]
+    assert all(r.url.params["client_id"] == "g" for r in calls)
+
+
+def test_list_assets_treats_a_400_for_a_hidden_status_as_empty():
+    got = client(status_handler([], {"merged": 400, "archived": 400})).list_assets("g")
+    assert [a.external_id for a in got] == ["live"]
+
+
+@pytest.mark.parametrize("status, code", [(None, 400), ("merged", 500), ("archived", 403)])
+def test_list_assets_still_fails_on_other_errors(status, code):
+    with pytest.raises(VendorError, match=f"HTTP {code}"):
+        client(status_handler([], {status: code})).list_assets("g")
 
 
 @pytest.mark.parametrize("content", [None, ""])

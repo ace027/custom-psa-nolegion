@@ -491,3 +491,39 @@ agent: ship-pipeline
 result: success
 pr: N/A
 verification: 6/6 passed
+| O-345 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-01 | engineering-backend-architect | implementation | failed | 5 | remove-ninjaone-and-push-sites-on-client-link, engineering | Remove NinjaOne from the backend: Partial |
+| O-346 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-03 | engineering-frontend-developer | implementation | success | 2 | remove-ninjaone-and-push-sites-on-client-link, engineering | Remove NinjaOne from the frontend and docs: Complete |
+| O-347 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-01 | engineering-backend-architect | implementation | success | 2 | remove-ninjaone-and-push-sites-on-client-link, engineering | Remove NinjaOne from the backend: Complete |
+| O-348 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-02 | engineering-senior-developer | implementation | failed | 5 | remove-ninjaone-and-push-sites-on-client-link, engineering | Migrate remaining tests and push sites on client link: Partial |
+| O-349 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-02 | engineering-senior-developer | implementation | failed | 5 | remove-ninjaone-and-push-sites-on-client-link, engineering | Migrate remaining tests and push sites on client link: Partial |
+| O-350 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-02 | engineering-senior-developer | implementation | failed | 5 | remove-ninjaone-and-push-sites-on-client-link, engineering | Migrate remaining tests and push sites on client link: Partial |
+| O-351 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 33 review PASSED in 2 cycle(s), 3 finding(s) |
+| O-352 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 33 review PASSED in 2 cycle(s), 3 finding(s) |
+| O-353 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-00 | design-ui-designer | quality-review | success | 4 | review, design | Phase 33 review PASSED in 2 cycle(s), 3 finding(s) |
+| O-354 | 2026-12-21 | claude/awesome-maxwell-n2mtoa | 33 | 33-00 | engineering-frontend-developer | quality-review | success | 4 | review, engineering | Phase 33 review PASSED in 2 cycle(s), 3 finding(s) |
+| O-355 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-01 | engineering-backend-architect | implementation | success | 2 | real-time-rmm-pages, engineering | Event stream backend: fan-out, scoped SSE endpoint and proxy config: Complete |
+| O-356 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-02 | engineering-frontend-developer | implementation | success | 2 | real-time-rmm-pages, engineering | Live updates on the devices list and device page: Complete |
+| O-357 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 34 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-358 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 34 | 34-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 34 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-359 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-01 | engineering-frontend-developer | implementation | success | 2 | shell-and-hardware-keys-on-the-profile, engineering | Hardware keys on the profile: Complete |
+| O-360 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-02 | engineering-frontend-developer | implementation | success | 2 | shell-and-hardware-keys-on-the-profile, engineering | Refusal reasons, SYSTEM or user shells and the recording player: Complete |
+| O-361 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 35 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-362 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 35 | 35-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 35 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-363 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-01 | engineering-backend-architect | implementation | success | 2 | duplicate-rmm-devices, engineering | Proxy routes and one asset per machine: Complete |
+| O-364 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-02 | engineering-frontend-developer | implementation | success | 2 | duplicate-rmm-devices, engineering | Merge and Remove on the device page: Complete |
+| O-365 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 36 review PASSED in 2 cycle(s), 2 finding(s) |
+| O-366 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 36 review PASSED in 2 cycle(s), 2 finding(s) |
+
+## Phase 36 — Shipped 2026-12-24
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 5/5 passed
+
+## Phase 36 — Shipped 2026-12-24
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 5/5 passed

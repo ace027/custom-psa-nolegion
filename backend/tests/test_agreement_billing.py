@@ -296,21 +296,19 @@ def _device(owner, org, name, integration_ids, retired=False):
         )
 
 
-def test_device_count_covers_every_rmm_kind_once(biller, make_org, owner):
+def test_device_count_counts_rmm_devices_once(biller, make_org, owner):
     org = make_org("Acme")["id"]
-    a = agreement(biller, org, type="per_device", quantity=3, unit_price_cents=2500)
-    ninja, rmm, hudu = (_integration(owner, k) for k in ("ninjaone", "rmm", "hudu"))
+    a = agreement(biller, org, type="per_device", quantity=2, unit_price_cents=2500)
+    rmm, hudu = (_integration(owner, k) for k in ("rmm", "hudu"))
     owner.execute(text("UPDATE integrations SET enabled = false WHERE id = :i"), {"i": rmm})
-    _device(owner, org, "PC-NINJA", [ninja])
     _device(owner, org, "PC-RMM", [rmm])  # integration disabled: its sources still count
-    _device(owner, org, "PC-BOTH", [rmm, ninja, hudu])  # reported by both RMMs: counted once
+    _device(owner, org, "PC-BOTH", [rmm, hudu])  # reported by an RMM and Hudu: counted once
     _device(owner, org, "SW-HUDU", [hudu])  # Hudu only: not an RMM device
     _device(owner, org, "PC-OLD", [rmm], retired=True)  # retired: not counted
     r = biller.get(f"/api/v1/agreements/{a['id']}/device-count")
     assert r.status_code == 200, r.text
     assert r.json() == {
-        "rmm_devices": 3,
-        "ninjaone_devices": 3,
-        "agreement_quantity": 3,
+        "rmm_devices": 2,
+        "agreement_quantity": 2,
         "differs": False,
     }

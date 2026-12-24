@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api";
 import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -9,13 +9,16 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import ActionDialog from "../../rmm/ActionDialog";
+import { fetchRecording, saveRecording } from "../../rmm/asciicast";
+import { useRmmLive } from "../../rmm/live";
+import RecordingPlayer from "../../rmm/RecordingPlayer";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import RmmShell from "../../rmm/RmmShell";
 import ShellDialog, { rmmStatusQuery } from "../../rmm/ShellDialog";
 import Sparkline from "../../rmm/Sparkline";
 import { SHELL_OPEN_ACTION, type ActionRun, type CatalogItem, type RmmAuditItem, type RmmDeviceDetail, type RmmEvent, type RmmMetrics, type RmmPage, type RunItem, type RunStatus } from "../../rmm/types";
 import { Button, Card, ErrorMsg, fmt, fmtBytes } from "../../ui";
-import { deviceStatus } from "./RmmDevices";
+import { deviceStatus, isGone } from "./RmmDevices";
 
 // Metric names the agent reports (custom-rmm rmm-proto telemetry.rs). disk.free_bytes:<mount> and
 // uptime_s are left out: the metrics API only accepts [a-z0-9_.] names, so a mount cannot be asked for.
@@ -39,29 +42,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
-}
-
-/** Fetches a shell recording through the PSA proxy and saves it as <session_id>.cast. */
-async function downloadRecording(sessionId: string): Promise<void> {
-  const res = await fetch(`/api/v1/rmm/proxy/shell-sessions/${encodeURIComponent(sessionId)}/recording`, { credentials: "same-origin", headers: { "X-Requested-With": "psa" } });
-  if (!res.ok) {
-    let message = res.statusText;
-    try {
-      const body = await res.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, message);
-  }
-  const url = URL.createObjectURL(await res.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${sessionId}.cast`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 const sessionOf = (a: RmmAuditItem): string | null => {
@@ -130,9 +110,17 @@ function MetricRow({ deviceId, metric }: { deviceId: string; metric: (typeof MET
   );
 }
 
+// Keyed by id: merge and its links move between devices on this route, and no confirm, error or shell may follow.
 export default function RmmDevice() {
   const { id = "" } = useParams();
-  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false });
+  return <DevicePage key={id} id={id} />;
+}
+
+function DevicePage({ id }: { id: string }) {
+  useRmmLive();
+  // Polled: a heartbeat that only moves agent.last_seen sends no webhook, so no stream event.
+  // Only once loaded: a refetch with no data would flash the skeleton over the error or 404 page.
+  const dev = useQuery({ queryKey: ["rmm", "device", id], queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${id}`), retry: false, refetchInterval: (q) => (q.state.data ? 10_000 : false) });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const psa = useQuery({ queryKey: ["rmm", "psa", id], queryFn: () => getDevicePsa(id) });
   const events = useInfiniteQuery({
@@ -144,12 +132,17 @@ export default function RmmDevice() {
   const d = dev.data;
   const qc = useQueryClient();
   const { data: me } = useMe();
-  const [confirm, setConfirm] = useState<"reject" | "revoke" | null>(null);
+  const [confirm, setConfirm] = useState<"reject" | "revoke" | "merge" | "remove" | null>(null);
+  const navigate = useNavigate();
   const act = useMutation({
-    mutationFn: (path: string) => rmmPost<void>(path),
+    mutationFn: (path: string) => rmmPost<{ device_id: string } | undefined>(path),
     onSettled: () => { setConfirm(null); qc.invalidateQueries({ queryKey: ["rmm", "device", id] }); },
   });
   const canAct = can(me, "rmm:act");
+  // A held re-enrollment has an original to merge into; a merged device points at where it went.
+  const duplicate = d?.status === "pending_review" || d?.status === "flagged";
+  const otherId = (duplicate ? d?.possible_clone_of : d?.status === "merged" ? d.merged_into : null) ?? null;
+  const other = useQuery({ queryKey: ["rmm", "device", otherId], enabled: !!otherId, retry: false, queryFn: () => rmmGet<RmmDeviceDetail>(`devices/${otherId}`) });
   const [acting, setActing] = useState(false);
   const pollStart = useRef<number | null>(null);
   const runs = useInfiniteQuery({
@@ -181,7 +174,8 @@ export default function RmmDevice() {
     queryFn: ({ pageParam }) => rmmGet<RmmPage<RmmAuditItem>>("audit", { client_id: d!.client_id, action: SHELL_OPEN_ACTION, cursor: pageParam, limit: "100" }),
     getNextPageParam: (l) => l.next_cursor ?? undefined,
   });
-  const recording = useMutation({ mutationFn: downloadRecording });
+  const recording = useMutation({ mutationFn: async (sid: string) => saveRecording(sid, await fetchRecording(sid)) });
+  const [playing, setPlaying] = useState<string | null>(null);
   const audit = useInfiniteQuery({
     queryKey: ["rmm", "audit", d?.client_id],
     enabled: !!d,
@@ -197,7 +191,8 @@ export default function RmmDevice() {
         <EmptyState message="The RMM has no device with this id. It may have been removed." />
       </div>
     );
-  if (dev.error)
+  // A failed background refetch keeps the page: replacing it would close an open shell or dialog.
+  if (dev.error && !d)
     return (
       <div>
         <PageHeader title="Device" breadcrumb={<Link className="text-blue-700 hover:underline" to="/rmm/devices">Devices</Link>} />
@@ -216,7 +211,21 @@ export default function RmmDevice() {
   const client = ctx.data?.clients.find((c) => c.rmm_client_id === d.client_id);
   const site = client?.sites.find((s) => s.rmm_site_id === d.site_id);
   const st = deviceStatus(d);
-  const live = !!d.agent && d.agent.status !== "revoked"; // a revoked agent cannot be reached, so no shell, action or second revoke
+  const gone = isGone(d); // merged or removed: history only, no actions
+  const live = !gone && !!d.agent && d.agent.status !== "revoked"; // a revoked agent cannot be reached, so no shell, action or second revoke
+  const isAdmin = can(me, "rmm:admin");
+  const canMerge = isAdmin && duplicate && !!otherId;
+  const canRemove = isAdmin && d.status === "active" && (!!d.offline_since || !live);
+  const otherLink = other.data && <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${otherId}`}>{other.data.hostname}</Link>;
+  // The device leaves this page's place in the list, so refresh what names it and move on.
+  const retire = (action: "merge" | "archive") =>
+    act.mutate(`devices/${d.id}/${action}`, {
+      onSuccess: (res) => {
+        for (const queryKey of [["rmm", "devices"], ["rmm", "psa"], ...(res ? [["rmm", "device", res.device_id]] : [])]) qc.invalidateQueries({ queryKey });
+        if (res) navigate(`/rmm/devices/${res.device_id}`, { replace: true });
+        else navigate("/rmm/devices");
+      },
+    });
   const auditRows = (audit.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.target != null && ([d.id, `device:${d.id}`, d.agent?.id, d.agent && `agent:${d.agent.id}`].includes(a.target)));
   const shellRows = d.agent ? (shells.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => a.action === SHELL_OPEN_ACTION && a.target === `agent:${d.agent!.id}` && sessionOf(a)) : [];
   const eventRows = events.data?.pages.flatMap((p) => p.items) ?? [];
@@ -232,35 +241,54 @@ export default function RmmDevice() {
       <Card title="Summary">
         <dl>
           <Row label="Status"><StatusBadge tone={st.tone}>{st.label}</StatusBadge></Row>
-          <Row label="Offline since">{d.offline_since ? fmt(d.offline_since) : "Online"}</Row>
+          <Row label="Offline since">{d.offline_since ? fmt(d.offline_since) : gone ? "—" : "Online"}</Row>
           <Row label="Agent">{d.agent ? `Version ${d.agent.version}, ${d.agent.status}${d.agent.last_seen ? `, last seen ${fmt(d.agent.last_seen)}` : ""}` : "No agent"}</Row>
           <Row label="Client">{client?.name ?? "Unlinked"}</Row>
           <Row label="Site">{site?.name ?? "Unlinked"}</Row>
         </dl>
-        <RmmErrorBanner error={act.error} />
-        {act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
+        {duplicate && otherId && <p className="mt-2 text-sm text-amber-800">Possible duplicate of {otherLink ?? "another device"}</p>}
+        {d.status === "merged" && (
+          <p className="mt-2 text-sm text-slate-700">
+            {otherId ? <>Merged into {otherLink ?? <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${otherId}`}>another device</Link>}</> : "Merged into another device"}
+          </p>
+        )}
+        {d.status === "archived" && <p className="mt-2 text-sm text-slate-700">Removed</p>}
+        <RmmErrorBanner error={dev.error ?? (gone ? null : act.error)} />
+        {dev.error && !isRmmError(dev.error) && <ErrorMsg error={dev.error} />}
+        {/* The RMM can commit a merge or archive and still fail on disconnecting the old agent. */}
+        {act.error && gone ? (
+          <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">The change was made, but the RMM may not have disconnected the old agent.</p>
+        ) : act.error && !isRmmError(act.error) && <ErrorMsg error={act.error} />}
         <RmmErrorBanner error={scan.error} />
         {scan.error instanceof ApiError && scan.error.status === 429 ? (
           <p role="alert" className="text-sm text-red-700">A scan was requested recently; try again later</p>
         ) : !isRmmError(scan.error) && <ErrorMsg error={scan.error} />}
         {scan.isSuccess && <p role="status" className="mt-2 text-sm text-green-800">Inventory scan requested.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {d.status === "pending_review" && canAct && (
-            <>
-              <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>
-              <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>
-            </>
-          )}
+          {d.status === "pending_review" && canAct && <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>}
+          {duplicate && canAct && <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>}
           {live && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
           {live && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
-          {canAct && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
-          {live && can(me, "rmm:admin") && (
+          {canAct && !gone && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
+          {live && isAdmin && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
           )}
+          {canMerge && <Button type="button" disabled={act.isPending} onClick={() => setConfirm("merge")}>Merge into the original</Button>}
+          {canRemove && <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("remove")}>Remove</Button>}
         </div>
         {confirm === "reject" && (
           <div className="mt-3">
             <ConfirmInline danger prompt={`Reject ${d.hostname}? It will not be admitted to the RMM.`} confirmLabel="Reject device" onConfirm={() => act.mutate(`devices/${d.id}/reject`)} onCancel={() => setConfirm(null)} />
+          </div>
+        )}
+        {confirm === "merge" && canMerge && (
+          <div className="mt-3">
+            <ConfirmInline prompt={`Merge ${d.hostname} into ${other.data?.hostname ?? "the original"}? The original keeps its history, this enrollment becomes its agent, and this entry goes away.`} confirmLabel="Merge devices" onConfirm={() => retire("merge")} onCancel={() => setConfirm(null)} />
+          </div>
+        )}
+        {confirm === "remove" && canRemove && (
+          <div className="mt-3">
+            <ConfirmInline danger prompt={`Remove ${d.hostname}? It leaves the device list, its agent is revoked and the machine must be enrolled again to come back.`} confirmLabel="Remove device" onConfirm={() => retire("archive")} onCancel={() => setConfirm(null)} />
           </div>
         )}
         {confirm === "revoke" && d.agent && (
@@ -295,9 +323,14 @@ export default function RmmDevice() {
                     <span>by {a.actor}</span>
                     <span className="break-all font-mono text-xs text-slate-600">{sid}</span>
                     {canAct && (
-                      <Button type="button" variant="secondary" className="sm:ml-auto" aria-label={`Download recording ${sid}`} disabled={recording.isPending} onClick={() => recording.mutate(sid)}>
-                        Download recording
-                      </Button>
+                      <span className="flex flex-wrap gap-2 sm:ml-auto">
+                        <Button type="button" variant="secondary" aria-label={`Play recording ${sid}`} onClick={() => setPlaying(sid)}>
+                          Play recording
+                        </Button>
+                        <Button type="button" variant="secondary" aria-label={`Download recording ${sid}`} disabled={recording.isPending} onClick={() => recording.mutate(sid)}>
+                          Download recording
+                        </Button>
+                      </span>
                     )}
                   </li>
                 );
@@ -416,6 +449,7 @@ export default function RmmDevice() {
           onOpened={(s) => { setShellDialog(false); setSession(s); }}
         />
       )}
+      {playing && <RecordingPlayer sessionId={playing} onClose={() => setPlaying(null)} />}
       {acting && d.agent && (
         <ActionDialog
           mode="device"

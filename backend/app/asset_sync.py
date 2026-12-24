@@ -99,11 +99,14 @@ def _match(ctx: Ctx, org_id: int, ra: RemoteAsset, integration_id: int) -> Asset
     return None
 
 
+REMOVED = ("merged", "archived")  # custom-RMM statuses of a device that was merged away or removed
+
+
 def _gone(ra: RemoteAsset) -> bool:
-    """A custom-RMM device whose agent is revoked or missing, or that was rejected."""
+    """A custom-RMM device whose agent is revoked or missing, or that was rejected or removed."""
     x = ra.extra
     return "agent_status" in x and (
-        x["agent_status"] in (None, "revoked") or x.get("status") == "rejected"
+        x["agent_status"] in (None, "revoked") or x.get("status") in ("rejected", *REMOVED)
     )
 
 
@@ -116,7 +119,10 @@ def _apply_client(
 ) -> tuple[int, int]:
     added = changed = 0
     stamp = now()
-    for ra in assets:
+    # one record per device (a later listing is newer), live ones first so their sources exist
+    records = sorted({ra.external_id: ra for ra in assets}.values(), key=_gone)
+    alive = {ra.external_id for ra in records if not _gone(ra)}
+    for ra in records:
         data = ra.as_data()
         digest = _hash(data)
         source = ctx.db.scalar(
@@ -135,6 +141,8 @@ def _apply_client(
                 source.data, source.data_hash = data, digest
                 changed += 1
             source.last_seen_at = stamp
+        elif ra.extra.get("status") in REMOVED:
+            continue  # never synced before it was removed: nothing to create or match
         else:
             asset = _match(ctx, org_id, ra, integration.id)
             if asset is None:
@@ -151,21 +159,24 @@ def _apply_client(
                 added += 1
             else:
                 changed += 1
-            asset.sources.append(
-                AssetSource(
-                    organization_id=org_id,
-                    integration_id=integration.id,
-                    external_id=ra.external_id,
-                    data=data,
-                    data_hash=digest,
-                    first_seen_at=stamp,
-                    last_seen_at=stamp,
-                )
+            source = AssetSource(
+                organization_id=org_id,
+                integration_id=integration.id,
+                external_id=ra.external_id,
+                data=data,
+                data_hash=digest,
+                first_seen_at=stamp,
+                last_seen_at=stamp,
             )
-        if _gone(ra):
-            asset.retired_at = asset.retired_at or stamp
-        else:
+            asset.sources.append(source)
+        if not _gone(ra):
             asset.retired_at = None
+        elif any(
+            s.integration_id == integration.id and s.external_id in alive for s in asset.sources
+        ):
+            ctx.db.delete(source)  # a live record holds this asset: drop only the gone one
+        else:
+            asset.retired_at = asset.retired_at or stamp
         ctx.db.flush()
         ctx.db.refresh(asset)
         old_end = asset.warranty_end

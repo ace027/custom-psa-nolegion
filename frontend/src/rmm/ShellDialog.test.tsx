@@ -14,7 +14,7 @@ const grant = (over: object = {}) => ({
   open_by: Math.floor(Date.now() / 1000) + 60, ...over,
 });
 
-function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows" } = {}) {
+function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", keys = null as object[] | Promise<object[]> | null } = {}) {
   const calls: { path: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -26,6 +26,7 @@ function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () =>
       return Promise.resolve(openStatus === 200
         ? new Response(JSON.stringify({ session_id: "s1", ws_ticket: "t", ws_url: "/api/v1/shell-sessions/s1/ws?ticket=t" }))
         : new Response(JSON.stringify({ error: "expired" }), { status: openStatus }));
+    if (path === "/rmm/proxy/technicians/me/credentials" && keys) return Promise.resolve(keys).then((items) => new Response(JSON.stringify({ items })));
     return Promise.resolve(new Response("{}", { status: 404 }));
   }));
   const onOpened = vi.fn();
@@ -54,7 +55,7 @@ describe("ShellDialog", () => {
     await submit();
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith({ session_id: "s1", ws_url: "/api/v1/shell-sessions/s1/ws?ticket=t" }));
     expect(posts(calls).map((c) => [c.path, c.body])).toEqual([
-      ["/rmm/proxy/agents/ag1/shell", { shell: "powershell", max_duration_secs: 14400 }],
+      ["/rmm/proxy/agents/ag1/shell", { shell: "powershell", max_duration_secs: 14400, run_as: "system" }],
       ["/rmm/proxy/shell-sessions/g1/open", SIGNED],
     ]);
     expect(sign).toHaveBeenCalledWith(expect.objectContaining({ challenge_b64url: "chal", allow_credentials: ["cred"], rp_id: "psa.example" }));
@@ -65,10 +66,10 @@ describe("ShellDialog", () => {
     expect(screen.getByLabelText("Shell")).toHaveValue("sh");
   });
 
-  it("links to the keys page when the RMM refuses for want of a key (403) or allows no credentials", async () => {
+  it("links to the profile keys section when the RMM refuses for want of a key (403) or allows no credentials", async () => {
     setup({ grantRes: () => new Response(JSON.stringify({ detail: { code: "rmm_forbidden", rmm: null } }), { status: 403 }) });
     await submit();
-    expect(await screen.findByRole("link", { name: "Register a hardware key" })).toHaveAttribute("href", "/rmm/keys");
+    expect(await screen.findByRole("link", { name: "Register a hardware key" })).toHaveAttribute("href", "/profile#hardware-keys");
     cleanup();
     const { calls } = setup({ grantRes: () => new Response(JSON.stringify(grant({ allow_credentials: [] })), { status: 201 }) });
     await submit();
@@ -125,5 +126,57 @@ describe("ShellDialog", () => {
     expect(b).toBeDisabled();
     fireEvent.submit(b.closest("form")!);
     expect(posts(calls)).toHaveLength(0);
+  });
+
+  const key = (cred_id: string, last_used_at: string | null, revoked_at: string | null = null) => ({ cred_id, aaguid: null, created_at: "2026-01-01T00:00:00Z", revoked_at, last_used_at });
+  const grantBody = async (calls: { method: string; path: string; body: unknown }[]) => {
+    await waitFor(() => expect(posts(calls).length).toBeGreaterThan(0));
+    return posts(calls)[0].body;
+  };
+
+  it("sends the chosen account on Windows", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls } = setup();
+    fireEvent.change(screen.getByLabelText("Run as"), { target: { value: "user" } });
+    await submit();
+    expect(await grantBody(calls)).toEqual({ shell: "powershell", max_duration_secs: 3600, run_as: "user" });
+  });
+
+  it("offers no account and sends no run_as off Windows", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls } = setup({ os: "linux" });
+    expect(screen.queryByLabelText("Run as")).toBeNull();
+    await submit();
+    expect(await grantBody(calls)).toEqual({ shell: "sh", max_duration_secs: 3600 });
+  });
+
+  it("asks which key when there are several, defaulting to the most recently used", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls } = setup({ keys: [key("id-aaaa", null), key("id-bbbb", "2026-02-01T00:00:00Z"), key("id-cccc", "2026-03-01T00:00:00Z")] });
+    const select = await screen.findByLabelText("Hardware key");
+    expect(select).toHaveValue("id-cccc");
+    expect(select).toHaveTextContent("Key ending aaaa, never used");
+    fireEvent.change(select, { target: { value: "id-bbbb" } });
+    await submit();
+    expect(await grantBody(calls)).toMatchObject({ credential_id_b64url: "id-bbbb" });
+  });
+
+  it("waits for the key list before a shell can be opened", async () => {
+    let loaded!: (keys: object[]) => void;
+    const { calls } = setup({ keys: new Promise<object[]>((r) => { loaded = r; }) });
+    await waitFor(() => expect(calls.some((c) => c.path === "/auth/rmm/status")).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole("button", { name: "Open shell" })).toBeDisabled();
+    loaded([]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open shell" })).not.toBeDisabled());
+  });
+
+  it("shows no key choice with one active key", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls } = setup({ keys: [key("id-aaaa", null), key("id-bbbb", null, "2026-02-01T00:00:00Z")] });
+    await waitFor(() => expect(calls.some((c) => c.path === "/rmm/proxy/technicians/me/credentials")).toBe(true));
+    await submit();
+    expect(await grantBody(calls)).not.toHaveProperty("credential_id_b64url");
+    expect(screen.queryByLabelText("Hardware key")).toBeNull();
   });
 });

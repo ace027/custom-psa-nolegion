@@ -37,7 +37,7 @@ class FakeVendor:
 
     def test_connection(self):
         if self.fail_test:
-            raise VendorError("NinjaOne sign-in failed (HTTP 401)")
+            raise VendorError("RMM sign-in failed (HTTP 401)")
 
     def list_clients(self):
         if self.fail_clients:
@@ -51,7 +51,7 @@ class FakeVendor:
 
     def list_alerts(self):
         if self.fail_alerts:
-            raise VendorError("NinjaOne returned HTTP 500 for /v2/alerts")
+            raise VendorError("RMM returned HTTP 500 for /alerts")
         return list(self.alerts)
 
     def search_articles(self, query, company_external_id, limit=5):
@@ -106,11 +106,16 @@ def run_sync(integration_id: int, adapter=None):
         return {c.key: getattr(run, c.key) for c in type(run).__table__.columns}
 
 
-NINJA = {
-    "kind": "ninjaone",
-    "name": "NinjaOne",
-    "base_url": "https://app.ninjarmm.com",
-    "credentials": {"client_id": "cid-123", "client_secret": "super-secret-value"},
+RMM = {
+    "kind": "rmm",
+    "name": "Custom RMM",
+    "base_url": "https://rmm.example.com",
+    "credentials": {
+        "tenant_id": "11111111-2222-3333-4444-555555555555",
+        "client_id": "66666666-7777-8888-9999-000000000000",
+        "client_secret": "super-secret-value",
+    },
+    "config": {"app_id_uri": "api://custom-rmm"},
 }
 HUDU = {
     "kind": "hudu",

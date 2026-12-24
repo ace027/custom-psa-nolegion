@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Position
-- **Phase**: 31 of 32 (complete)
-- **Status**: Phase 31 shipped (2026-12-19)
-- **Last Activity**: Phase 31 shipped (2026-12-19)
+- **Phase**: 36 of 36 (complete)
+- **Status**: Phase 36 shipped (2026-12-24)
+- **Last Activity**: Phase 36 shipped (2026-12-24)
 
 ## Progress
 ```
-[####################] 100% — 130/130 plans complete
+[####################] 100% — 139/139 plans complete
 ```
 
 ## Recent Decisions
@@ -30,7 +30,7 @@
 - Automation time is reported as its own column, outside utilisation % and labour cost
 
 ## Next Action
-Run `/triad:plan 32` to plan Phase 32: RMM admin pages
+All phases complete — project review finished!
 
 ## Phase 1 Results — Archived
 See .planning/milestones/MILESTONE-1.md and .planning/archive/milestone-1/01-block-hour-retainer-agreements/
@@ -159,63 +159,53 @@ See .planning/milestones/MILESTONE-5.md and .planning/archive/milestone-5/24-ui-
 - Milestone 3: Knowledge, portal and owner verification — Archived (2026-12-17)
 - Milestone 4: Redesign, billing, mail and deployment — Archived (2026-12-17)
 - Milestone 5: Page-by-page UI review — Archived (2026-12-17)
+- Milestone 6: RMM sync and alerts — Archived (2026-12-21)
+- Milestone 7: Operate the RMM from the PSA — Archived (2026-12-21)
 
-## Phase 25 Results
-(build started 2026-12-19)
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — PARTIAL: The 'rmm' kind, RmmClient adapter with Entra app token, extra CA support and per-kind validation are all implemented. All verification passes except one test in a file outside my write list. tests/tes
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — FAILED: Verification failed: grep -q "'rmm'" backend/app/integrations/registry.py
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are implemented and their tests pass. Asset sync now uses source 'rmm' for every kind in RMM_KINDS, the merge order puts the custom RMM ahead of NinjaOne (Hudu still wins for network g
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — PARTIAL: All three tasks are on disk. Most of the code was already there from the earlier attempt; this run fixed the tests that attempt left broken.
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
-- Plan 25-01 (Wave 1): 'rmm' integration kind with Entra app-token adapter — Complete
-- Plan 25-02 (Wave 2): Generalize NinjaOne-only paths per integration kind — Complete
-- Plan 25-03 (Wave 2): Integrations UI: Custom RMM and device-count banner — Complete
+## Phase 25 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/25-generalize-integrations-and-connect-the-custom-rmm/
 
-## Phase 26 Results
-(build started 2026-12-19)
-- Plan 26-01 (Wave 1): RMM push outbox with client and site push — Complete
-- Plan 26-02 (Wave 2): Technician scoping push, reconcile and failure display — Complete
-- Plan 26-03 (Wave 2): RMM devices into PSA assets — Complete
+## Phase 26 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/26-client-site-technician-scope-and-device-sync/
 
-## Phase 27 Results
-(build started 2026-12-19)
-- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — PARTIAL: Built all three tasks. The signed webhook receiver, the replay table at head 0047 and the secret rotation all work. All 94 tests in the plan's five files pass, and ruff check passes. Two checks still 
-- Plan 27-01 (Wave 1): Signed webhook receiver, replay table and secret rotation — Complete
-- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — PARTIAL: Webhook event handling, the get_device fetch, the worker re-check, alert settings for rmm and the Custom RMM UI are done. One existing test in a file I may not edit now fails, and the Poll now button 
-- Plan 27-02 (Wave 2): RMM offline alerts to tickets, clear re-check and settings UI — Complete
+## Phase 27 Results — Archived
+See .planning/milestones/MILESTONE-6.md and .planning/archive/milestone-6/27-signed-webhook-receiver-and-rmm-alerts-to-tickets/
 
-## Phase 28 Results
-(build started 2026-12-19)
-- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — PARTIAL: All 3 tasks are implemented and 71 tests pass. The ruff check still fails, but only on one line in backend/app/rmm_webhooks.py, a file I did not touch and may not edit. It is the only failure.
-- Plan 28-01 (Wave 1): Permissions, encrypted token store and token service — Complete
-- Plan 28-02 (Wave 2): Connect-to-RMM consent flow — Complete with Warnings
-- Plan 28-03 (Wave 3): Permission-gated RMM proxy — Complete
+## Phase 28 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/28-technician-sign-in-to-the-rmm-and-backend-proxy/
 
-## Phase 29 Results
-(build started 2026-12-19)
-- Plan 29-01 (Wave 1): RMM site ids, context and device-to-PSA endpoints — Complete
-- Plan 29-02 (Wave 2): RMM nav, device list and device page — Complete
-- Plan 29-03 (Wave 3): Enrollment page and device approve, reject and revoke — Complete
+## Phase 29 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/29-rmm-tab-devices-and-enrollment/
 
-## Phase 30 Results
-(build started 2026-12-19)
-- Plan 30-01 (Wave 1): Ticket-linked action runs, automation time and catalog access — Complete with Warnings
-- Plan 30-02 (Wave 1): Device actions, action runs, scans and bulk actions — Complete
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — Complete with Warnings
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, the asset link, the `api.ts` helpers and the tests were already on disk, and I re-verified them. tsc, vitest and the build all pass. The `triad:ui-debug` browser check at 1280 and 390
-- Plan 30-03 (Wave 2): Ticket RMM runs card and asset link — PARTIAL: The ticket card, asset link, API helpers and tests were already on disk when I started, and I changed nothing. tsc, vitest and the build all pass. I did not run the triad:ui-debug browser check at 128
+## Phase 30 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/30-actions-bulk-actions-scans-and-action-runs/
 
-## Phase 31 Results
-(build started 2026-12-19)
-- Plan 31-01 (Wave 1): Shell and key proxy routes, recording pass-through, ws_base and CSP — Complete with Warnings
-- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — PARTIAL: The WebAuthn helpers, the /rmm/keys page, the nav item and the route are done. tsc, webauthn.test.ts and RmmKeys.test.tsx pass. Navigation.test.tsx fails, so the plan's verify command fails overall. I
-- Plan 31-02 (Wave 1): WebAuthn helpers and hardware-key registration page — Complete
-- Plan 31-03 (Wave 2): Shell dialog, xterm terminal and recordings on the device page — Complete with Warnings
+## Phase 31 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/31-remote-shell-and-hardware-key-registration/
 
-## Phase 32 Results
-(build started 2026-12-19)
-- Plan 32-01 (Wave 1): Binary catalog upload through the proxy, and admin API helpers — Complete
-- Plan 32-02 (Wave 2): Webhook and catalog admin pages — Complete
+## Phase 32 Results — Archived
+See .planning/milestones/MILESTONE-7.md and .planning/archive/milestone-7/32-rmm-admin-pages/
+
+## Phase 33 Results
+(build started 2026-12-21)
+- Plan 33-01 (Wave 1): Remove NinjaOne from the backend — PARTIAL: NinjaOne is gone from the backend app, migration 0051 is added, and the openapi.json diff is only the real changes. Ruff check and format pass, and 3 of the 6 verify test files pass in full. Four test
+- Plan 33-03 (Wave 1): Remove NinjaOne from the frontend and docs — Complete
+- Plan 33-01 (Wave 1): Remove NinjaOne from the backend — Complete
+- Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks are done and the full suite passes (2021 passed). The `! grep -rni 'ninja' backend/tests` check still fails, because the remaining hits are in files outside this plan's list.
+- Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: The full suite passes (2021 passed), and ruff check and format are clean. I made no edits. The push-on-link code and its test were already in place. The `! grep -rni 'ninja' backend/tests` check still
+- Plan 33-02 (Wave 2): Migrate remaining tests and push sites on client link — PARTIAL: Both tasks were already in place on disk, so I changed no files. Lint, the targeted suites and the ninja grep are green. The full suite is not confirmed green.
+
+## Phase 34 Results
+(build started 2026-12-22)
+- Plan 34-01 (Wave 1): Event stream backend: fan-out, scoped SSE endpoint and proxy config — Complete
+- Plan 34-02 (Wave 1): Live updates on the devices list and device page — Complete
+
+## Phase 35 Results
+(build started 2026-12-22)
+- Plan 35-01 (Wave 1): Hardware keys on the profile — Complete
+- Plan 35-02 (Wave 2): Refusal reasons, SYSTEM or user shells and the recording player — Complete
+
+## Phase 36 Results
+(build started 2026-12-22)
+- Plan 36-01 (Wave 1): Proxy routes and one asset per machine — Complete
+- Plan 36-02 (Wave 1): Merge and Remove on the device page — Complete

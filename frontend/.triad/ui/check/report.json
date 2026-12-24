@@ -2,7 +2,7 @@
   "version": 1,
   "status": "ran",
   "routes": [
-    "/rmm/webhooks"
+    "/integrations"
   ],
   "widths": [
     1280,
@@ -10,9 +10,9 @@
   ],
   "pages": [
     {
-      "route": "/rmm/webhooks",
+      "route": "/integrations",
       "width": 1280,
-      "screenshot": ".triad/ui/check/rmm-webhooks-1280.png",
+      "screenshot": ".triad/ui/check/integrations-1280.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -35,9 +35,9 @@
       }
     },
     {
-      "route": "/rmm/webhooks",
+      "route": "/integrations",
       "width": 390,
-      "screenshot": ".triad/ui/check/rmm-webhooks-390.png",
+      "screenshot": ".triad/ui/check/integrations-390.png",
       "steps": [],
       "problems": {
         "consoleErrors": [
@@ -63,5 +63,5 @@
   "url": "http://127.0.0.1:4173",
   "installedPlaywright": false,
   "issues": 4,
-  "createdAt": 1797714888247
+  "createdAt": 1797884684822
 }

@@ -1,6 +1,8 @@
 # SITE_ADDRESS: e.g. psa.example.com (automatic HTTPS) or ":80" behind your own proxy/TLS terminator.
 {$SITE_ADDRESS::80} {
-	encode gzip
+	# The live event stream must not be compressed: gzip would hold events back.
+	@compressible not path /api/v1/rmm/events
+	encode @compressible gzip
 
 	header {
 		Strict-Transport-Security "max-age=31536000"

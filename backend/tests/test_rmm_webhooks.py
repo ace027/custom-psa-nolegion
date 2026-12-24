@@ -5,14 +5,17 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db as dbmod
-from app import rmm_webhooks
+from app import live, rmm_webhooks
+from app.config import get_settings
 from app.integrations import registry
 from app.integrations.base import VendorError
 from app.main import app
@@ -36,8 +39,9 @@ def sign(secret: str, msg_id: str, ts: int, body: bytes) -> str:
     return "v1," + base64.b64encode(mac).decode()
 
 
-def event(msg_id="evt_1", type_="device.updated") -> bytes:
-    return json.dumps({"id": msg_id, "type": type_, "data": {"id": "d1", "url": "/x"}}).encode()
+def event(msg_id="evt_1", type_="device.updated", id_="d1", client_id=None) -> bytes:
+    data = {"id": id_, "url": "/x", "client_id": client_id}
+    return json.dumps({"id": msg_id, "type": type_, "data": data}).encode()
 
 
 def signed(secret=SECRET, msg_id="evt_1", body=None, ts=None) -> tuple[dict, bytes]:
@@ -326,18 +330,16 @@ def test_secret_endpoint_permissions_format_and_no_leak(admin, login, rmm_id, ow
         ).status_code
         == 404
     )
-    ninja = admin.post(
+    hudu = admin.post(
         "/api/v1/integrations",
         json={
-            "kind": "ninjaone",
-            "name": "Ninja",
-            "base_url": "https://app.ninjarmm.com",
-            "credentials": {"client_id": "a", "client_secret": "b"},
+            "kind": "hudu",
+            "name": "Hudu",
+            "base_url": "https://hudu.example.com",
+            "credentials": {"api_key": "k"},
         },
     ).json()
-    r = admin.post(
-        f"/api/v1/integrations/{ninja['id']}/rmm-webhook-secret", json={"secret": SECRET}
-    )
+    r = admin.post(f"/api/v1/integrations/{hudu['id']}/rmm-webhook-secret", json={"secret": SECRET})
     assert r.status_code == 409
     r = admin.post(url, json={"secret": SECRET_B})
     assert (r.status_code, r.content) == (204, b"")
@@ -345,10 +347,90 @@ def test_secret_endpoint_permissions_format_and_no_leak(admin, login, rmm_id, ow
     view = next(v for v in views.json() if v["id"] == rmm_id)
     assert view["webhook_secret_set"] is True
     assert view["webhook_path"] == f"/api/v1/rmm/webhooks/{rmm_id}"
-    assert next(v for v in views.json() if v["id"] == ninja["id"])["webhook_secret_set"] is None
+    assert next(v for v in views.json() if v["id"] == hudu["id"])["webhook_secret_set"] is None
     audit = str(owner.execute(text("SELECT * FROM audit_log")).all())
     assert "integration.rmm_webhook_secret_set" in audit
     for secret in (SECRET, SECRET_B):
         key = secret.removeprefix("whsec_")
         assert key not in views.text
         assert key not in audit
+
+
+# ---- live events (NOTIFY) ----
+
+CLIENT, DEVICE = str(uuid.uuid4()), str(uuid.uuid4())
+
+
+@pytest.fixture
+def linked_org(admin, make_org) -> int:
+    org_id = make_org()["id"]
+    r = admin.patch(f"/api/v1/organizations/{org_id}", json={"rmm_client_id": CLIENT})
+    assert r.status_code == 200, r.text
+    return org_id
+
+
+@pytest.fixture
+def published(owner):
+    """Returns the payloads notified so far; a marker sent last proves nothing else is coming."""
+    conninfo = get_settings().database_url.replace("+psycopg", "")
+    with psycopg.connect(conninfo, autocommit=True) as c:
+        c.execute(f"LISTEN {live.CHANNEL}")
+
+        def read() -> list[dict]:
+            owner.execute(text("SELECT pg_notify(:c, 'end')"), {"c": live.CHANNEL})
+            out = []
+            for n in c.notifies(timeout=5):
+                if n.payload == "end":
+                    return out
+                out.append(json.loads(n.payload))
+            raise AssertionError("no notification arrived")
+
+        yield read
+
+
+def test_device_and_run_events_are_published_once(hook, rmm_id, linked_org, published):
+    types = ("device.offline", "action_run.updated", "action_run.finished")
+    for type_ in types:
+        for _ in range(2):  # the second delivery is a duplicate
+            r = post(hook, rmm_id, *signed(msg_id=type_, body=event(type_, type_, DEVICE, CLIENT)))
+            assert r.status_code == 200, r.text
+    assert published() == [
+        {"type": t, "kind": t.split(".")[0], "id": DEVICE, "org_id": linked_org} for t in types
+    ]
+
+
+@pytest.mark.parametrize(
+    ("type_", "id_", "client_id"),
+    [
+        ("device.offline", DEVICE, str(uuid.uuid4())),  # linked to no organization
+        ("device.offline", DEVICE, None),
+        ("device.offline", DEVICE, "nope"),
+        ("device.offline", None, CLIENT),
+        ("device.offline", "d1", CLIENT),
+        ("device.offline", {"a": 1}, CLIENT),
+        ("device." + "x" * 9000, DEVICE, CLIENT),  # over the NOTIFY payload limit
+        ("client.offboarded", DEVICE, CLIENT),
+    ],
+)
+def test_unusable_events_publish_nothing(
+    hook, rmm_id, linked_org, published, type_, id_, client_id
+):
+    r = post(hook, rmm_id, *signed(body=event("evt_1", type_, id_, client_id)))
+    assert (r.status_code, r.json()) == (200, {"status": "ignored"})
+    assert published() == []
+
+
+def test_a_rolled_back_delivery_publishes_nothing(hook, rmm_id, linked_org, published, monkeypatch):
+    body = event("evt_1", "device.offline", DEVICE, CLIENT)
+    publish = live.publish
+
+    def publish_then_fail(*args):
+        publish(*args)
+        raise VendorError("down")
+
+    monkeypatch.setattr(live, "publish", publish_then_fail)
+    assert post(hook, rmm_id, *signed(body=body)).status_code == 503
+    assert published() == []
+    monkeypatch.setattr(live, "publish", publish)
+    assert post(hook, rmm_id, *signed(body=body)).status_code == 200  # the RMM's retry
+    assert len(published()) == 1

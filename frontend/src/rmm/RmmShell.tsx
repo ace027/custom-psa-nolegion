@@ -4,8 +4,6 @@ import "@xterm/xterm/css/xterm.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui";
 
-const CLOSE_REASON: Record<string, string> = { unknown_tech: "the device doesn't trust you yet; techlist not updated" };
-
 const SLOW_MS = 20_000;
 
 type Status ={ state: "connecting" } | { state: "connected" } | { state: "disconnected"; reason: string };
@@ -13,7 +11,7 @@ type Status ={ state: "connecting" } | { state: "connected" } | { state: "discon
 /**
  * Terminal on the RMM shell relay (custom-rmm rmm-api relay.rs): binary frames carry terminal bytes both
  * ways; text frames are JSON control, {"type":"resize","cols","rows"} from us and {"type":"exit","code"} or
- * {"type":"closed","reason"} from the RMM. The ticket in wsUrl is the only credential; no auth header.
+ * {"type":"closed","reason","message"?} from the RMM. The ticket in wsUrl is the only credential; no auth header.
  */
 export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase: string; wsUrl: string; sessionId: string; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -67,9 +65,9 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
       }
       if (typeof e.data === "string") {
         try {
-          const m = JSON.parse(e.data) as { type?: string; code?: number; reason?: string };
+          const m = JSON.parse(e.data) as { type?: string; code?: number; reason?: string; message?: string };
           if (m.type === "exit") reason = `shell exited with code ${m.code}`;
-          else if (m.type === "closed") reason = m.reason ? (CLOSE_REASON[m.reason] ? `${CLOSE_REASON[m.reason]} (${m.reason})` : m.reason) : "closed";
+          else if (m.type === "closed") reason = m.message || m.reason || "closed"; // older servers send no message
         } catch {
           /* unknown control frame: ignored, as the relay does */
         }

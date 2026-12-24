@@ -10,14 +10,18 @@ import StatusBadge, { Tone } from "../../components/StatusBadge";
 import useUrlState from "../../components/useUrlState";
 import ActionDialog from "../../rmm/ActionDialog";
 import { getRmmContext, rmmGet } from "../../rmm/api";
+import { useRmmLive } from "../../rmm/live";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import type { RmmDevice, RmmPage } from "../../rmm/types";
 import { Button, fmt, inputCls } from "../../ui";
 
 const LIMIT = 100;
 const BULK_CAP = 50; // the cap the RMM enforces on a bulk action
-const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged", rejected: "Rejected" };
-const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger", rejected: "danger" };
+const STATUS_LABEL: Record<string, string> = { active: "Active", pending_review: "Pending review", flagged: "Flagged", rejected: "Rejected", merged: "Merged", archived: "Removed" };
+const STATUS_TONE: Record<string, Tone> = { active: "success", pending_review: "warning", flagged: "danger", rejected: "danger", merged: "neutral", archived: "neutral" };
+
+/** Merged and removed devices are history: nothing can be run on them. */
+export const isGone = (d: Pick<RmmDevice, "status">) => d.status === "merged" || d.status === "archived";
 
 /** Status chip text: an active device whose agent is revoked or a suspect clone shows that; else an offline one shows Offline; other statuses keep theirs (the list adds an Offline chip). */
 export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since" | "agent">) => {
@@ -31,6 +35,7 @@ export const deviceStatus = (d: Pick<RmmDevice, "status" | "offline_since" | "ag
 };
 
 export default function RmmDevices() {
+  useRmmLive();
   const [f, set, reset] = useUrlState({ client: "", site: "", status: "" });
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const clients = ctx.data?.clients ?? [];
@@ -58,8 +63,9 @@ export default function RmmDevices() {
   const blocked = (d: RmmDevice) => !picked.has(d.id) && (picked.size >= BULK_CAP || (pickedClient !== undefined && pickedClient !== d.client_id));
   const toggle = (d: RmmDevice) =>
     setPicked((m) => { const n = new Map(m); if (n.has(d.id)) n.delete(d.id); else n.set(d.id, d.client_id); return n; });
-  const pageClient = pickedClient ?? rows[0]?.client_id;
-  const pageRows = rows.filter((d) => d.client_id === pageClient); // the rows the page toggle can select
+  const selectable = rows.filter((d) => !isGone(d));
+  const pageClient = pickedClient ?? selectable[0]?.client_id;
+  const pageRows = selectable.filter((d) => d.client_id === pageClient); // the rows the page toggle can select
   const allPicked = pageRows.length > 0 && pageRows.every((d) => picked.has(d.id));
   const togglePage = () =>
     setPicked((m) => {
@@ -71,7 +77,7 @@ export default function RmmDevices() {
 
   const columns: Column<RmmDevice>[] = [
     ...(canAct
-      ? [{ key: "select", header: "Select", cell: (d: RmmDevice) => (
+      ? [{ key: "select", header: "Select", cell: (d: RmmDevice) => !isGone(d) && (
           <input type="checkbox" aria-label={`Select ${d.hostname}`} checked={picked.has(d.id)} disabled={blocked(d)} onChange={() => toggle(d)} />
         ) }]
       : []),
@@ -84,7 +90,7 @@ export default function RmmDevices() {
       return (
         <span className="inline-flex flex-wrap gap-1">
           <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-          {d.offline_since && d.status !== "active" && <StatusBadge tone="neutral">Offline</StatusBadge>}
+          {d.offline_since && d.status !== "active" && !isGone(d) && <StatusBadge tone="neutral">Offline</StatusBadge>}
         </span>
       );
     } },
@@ -118,11 +124,12 @@ export default function RmmDevices() {
             <option value="pending_review">Pending review</option>
             <option value="flagged">Flagged</option>
             <option value="rejected">Rejected</option>
+            <option value="archived">Removed</option>
             <option value="offline">Offline</option>
           </select>
         </label>
       </FilterBar>
-      {q.error && !isRmmError(q.error) ? (
+      {q.error && !q.isRefetchError && !isRmmError(q.error) ? ( // a failed background refetch keeps the loaded table
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <>

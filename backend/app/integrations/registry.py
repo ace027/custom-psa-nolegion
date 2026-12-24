@@ -4,18 +4,16 @@ from app import crypto
 from app.integrations.base import Adapter, VendorError
 from app.integrations.custom_rmm import RmmClient
 from app.integrations.hudu import HuduClient
-from app.integrations.ninjaone import NinjaOneClient
 from app.models import Integration
 
 CREDENTIAL_FIELDS = {
-    "ninjaone": ("client_id", "client_secret"),
     "hudu": ("api_key",),
     "rmm": ("tenant_id", "client_id", "client_secret"),
 }
-RMM_KINDS = ("ninjaone", "rmm")
-SYNC_KINDS = ("ninjaone", "hudu", "rmm")
-ALERT_POLL_KINDS = ("ninjaone",)
-ALERT_KINDS = ("ninjaone", "rmm")  # kinds with alert settings; rmm alerts arrive by webhook
+RMM_KINDS = ("rmm",)
+SYNC_KINDS = ("hudu", "rmm")
+ALERT_POLL_KINDS = ()  # no kind is polled for alerts; rmm alerts arrive by webhook
+ALERT_KINDS = ("rmm",)  # kinds with alert settings
 
 
 def build_adapter(integration: Integration) -> Adapter:
@@ -25,8 +23,6 @@ def build_adapter(integration: Integration) -> Adapter:
         creds = crypto.decrypt_credentials(integration.credentials)
     except crypto.CredentialsKeyError as exc:
         raise VendorError(str(exc)) from exc
-    if integration.kind == "ninjaone":
-        return NinjaOneClient(integration.base_url, creds["client_id"], creds["client_secret"])
     if integration.kind == "rmm":
         try:
             return RmmClient(

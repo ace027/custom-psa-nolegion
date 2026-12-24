@@ -9,7 +9,7 @@ const ADMIN = ["org:read", "org:write", "user:read", "ticket:read", "billing:rea
 const TECH = ["org:read", "org:write", "user:read", "ticket:read", "billing:read"];
 const me = (role: string, permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "Una", role, permissions });
 const integ = (over = {}) => ({
-  id: 1, kind: "ninjaone", name: "NinjaOne", base_url: "https://app.ninjarmm.com", config: {}, credentials_set: true,
+  id: 1, kind: "rmm", name: "Custom RMM", base_url: "https://rmm.example.com", config: {}, credentials_set: true,
   credentials_set_at: "2026-10-01T12:00:00Z", enabled: true, status: "ok", last_error: null, last_sync_at: "2026-10-02T12:00:00Z", sync_requested: false, ...over,
 });
 const asset = (over = {}) => ({
@@ -34,12 +34,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("integrations", () => {
   it("shows one card per system with a status, and tests the connection", async () => {
     go("/integrations", "admin", ADMIN, {
-      "/api/v1/integrations": json([integ({ status: "error", last_error: "NinjaOne sign-in failed (HTTP 401)" })]),
-      "POST /api/v1/integrations/1/test": json({ ok: false, error: "NinjaOne sign-in failed (HTTP 401)" }),
+      "/api/v1/integrations": json([integ({ status: "error", last_error: "RMM sign-in failed (HTTP 401)" })]),
+      "POST /api/v1/integrations/1/test": json({ ok: false, error: "RMM sign-in failed (HTTP 401)" }),
     });
     expect(await screen.findByText("Error")).toBeInTheDocument();
-    expect(screen.getAllByText("Not connected")).toHaveLength(2); // Custom RMM and Hudu
-    expect(screen.getByText("NinjaOne (deprecated): NinjaOne")).toBeInTheDocument(); // an existing connection stays visible
+    expect(screen.getAllByText("Not connected")).toHaveLength(1); // Hudu
     expect(screen.queryByText(/vendor/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
     expect(screen.getByText(/set /)).toBeInTheDocument();
@@ -48,11 +47,11 @@ describe("integrations", () => {
     expect(await screen.findByText(/Connection failed/)).toBeInTheDocument();
   });
 
-  it("does not offer the deprecated NinjaOne when none is connected", async () => {
-    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([]) });
+  it("shows no retired vendor, and a leftover row of a removed kind does not crash the page", async () => {
+    go("/integrations", "admin", ADMIN, { "/api/v1/integrations": json([integ({ kind: "removed_vendor", name: "Old" })]) });
     expect(await screen.findByText("Custom RMM")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(2); // Custom RMM and Hudu
-    expect(screen.queryByText(/NinjaOne/)).toBeNull();
+    expect(screen.queryByText(/Old|removed/i)).toBeNull();
   });
 
   it("secret input is masked until Show, and sent only when connecting", async () => {
@@ -127,7 +126,7 @@ describe("integrations", () => {
 
   it("lists clients that still need mapping and maps one", async () => {
     go("/integrations", "admin", ADMIN, {
-      "/api/v1/integrations": json([integ()]),
+      "/api/v1/integrations": json([integ({ kind: "hudu", name: "Hudu" })]),
       "/api/v1/integrations/1/clients": json([{ id: 9, external_id: "7", external_name: "Acme", organization_id: null, ignored: false, needs_mapping: true, suggested_organization_id: 3 }]),
       "/api/v1/integrations/1/runs": json([]),
       "/api/v1/organizations?limit=200": json({ items: [{ id: 3, name: "Acme Corp", status: "active" }], total: 1, limit: 200, offset: 0 }),

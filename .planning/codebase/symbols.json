@@ -1,10 +1,10 @@
 {
   "metadata": {
     "map_schema_version": "2.0",
-    "generated_at": "2026-12-20T12:07:31Z",
-    "analyzed_commit": "b8dbd4e",
-    "source_file_count": 559,
-    "source_fingerprint": "49487501824a70c3",
+    "generated_at": "2026-12-21T12:23:43Z",
+    "analyzed_commit": "0a94e0f",
+    "source_file_count": 560,
+    "source_fingerprint": "06695553f1572413",
     "scope": "project-root"
   },
   "entry_points": [
@@ -9654,7 +9654,7 @@
       "name": "sync_integration",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 197,
+      "line": 208,
       "summary": "def sync_integration",
       "related_chunks": [
         "map:backend-app-asset-sync:002"
@@ -9664,7 +9664,7 @@
       "name": "safe_error",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 243,
+      "line": 254,
       "summary": "def safe_error",
       "related_chunks": [
         "map:backend-app-asset-sync:002"
@@ -9674,7 +9674,7 @@
       "name": "due",
       "path": "backend/app/asset_sync.py",
       "kind": "def",
-      "line": 269,
+      "line": 280,
       "summary": "def due",
       "related_chunks": [
         "map:backend-app-asset-sync:003"
@@ -14904,7 +14904,7 @@
       "name": "enqueue",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 30,
+      "line": 33,
       "summary": "def enqueue",
       "related_chunks": [
         "map:backend-app-rmm-push:001"
@@ -14914,50 +14914,50 @@
       "name": "enqueue_all_technicians",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 59,
+      "line": 62,
       "summary": "def enqueue_all_technicians",
       "related_chunks": [
-        "map:backend-app-rmm-push:001"
+        "map:backend-app-rmm-push:002"
       ]
     },
     {
       "name": "deliver_due",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 125,
+      "line": 128,
       "summary": "def deliver_due",
       "related_chunks": [
-        "map:backend-app-rmm-push:002"
+        "map:backend-app-rmm-push:003"
       ]
     },
     {
       "name": "status",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 184,
+      "line": 187,
       "summary": "def status",
       "related_chunks": [
-        "map:backend-app-rmm-push:002"
+        "map:backend-app-rmm-push:003"
       ]
     },
     {
       "name": "reconcile_due",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 205,
+      "line": 208,
       "summary": "def reconcile_due",
       "related_chunks": [
-        "map:backend-app-rmm-push:003"
+        "map:backend-app-rmm-push:004"
       ]
     },
     {
       "name": "run",
       "path": "backend/app/rmm_push.py",
       "kind": "def",
-      "line": 239,
+      "line": 242,
       "summary": "def run",
       "related_chunks": [
-        "map:backend-app-rmm-push:003"
+        "map:backend-app-rmm-push:004"
       ]
     },
     {
@@ -14994,7 +14994,7 @@
       "name": "app_id_uri",
       "path": "backend/app/rmm_tokens.py",
       "kind": "def",
-      "line": 40,
+      "line": 41,
       "summary": "def app_id_uri",
       "related_chunks": [
         "map:backend-app-rmm-tokens:001"
@@ -15004,7 +15004,7 @@
       "name": "store",
       "path": "backend/app/rmm_tokens.py",
       "kind": "def",
-      "line": 47,
+      "line": 48,
       "summary": "def store",
       "related_chunks": [
         "map:backend-app-rmm-tokens:001"
@@ -15014,7 +15014,7 @@
       "name": "clear",
       "path": "backend/app/rmm_tokens.py",
       "kind": "def",
-      "line": 68,
+      "line": 69,
       "summary": "def clear",
       "related_chunks": [
         "map:backend-app-rmm-tokens:002"
@@ -15024,7 +15024,7 @@
       "name": "has_token",
       "path": "backend/app/rmm_tokens.py",
       "kind": "def",
-      "line": 72,
+      "line": 73,
       "summary": "def has_token",
       "related_chunks": [
         "map:backend-app-rmm-tokens:002"
@@ -15034,7 +15034,7 @@
       "name": "access_token",
       "path": "backend/app/rmm_tokens.py",
       "kind": "def",
-      "line": 82,
+      "line": 83,
       "summary": "def access_token",
       "related_chunks": [
         "map:backend-app-rmm-tokens:002"
@@ -19144,7 +19144,7 @@
       "name": "create_site",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 129,
+      "line": 131,
       "summary": "def create_site",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -19154,7 +19154,7 @@
       "name": "update_site",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 142,
+      "line": 144,
       "summary": "def update_site",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -19164,7 +19164,7 @@
       "name": "set_site_archived",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 163,
+      "line": 165,
       "summary": "def set_site_archived",
       "related_chunks": [
         "map:backend-app-services:002"
@@ -19174,7 +19174,7 @@
       "name": "create_contact",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 211,
+      "line": 213,
       "summary": "def create_contact",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -19184,7 +19184,7 @@
       "name": "update_contact",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 239,
+      "line": 241,
       "summary": "def update_contact",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -19194,7 +19194,7 @@
       "name": "set_contact_archived",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 270,
+      "line": 272,
       "summary": "def set_contact_archived",
       "related_chunks": [
         "map:backend-app-services:003"
@@ -19204,7 +19204,7 @@
       "name": "create_user",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 294,
+      "line": 296,
       "summary": "def create_user",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -19214,7 +19214,7 @@
       "name": "update_user",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 305,
+      "line": 307,
       "summary": "def update_user",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -19224,7 +19224,7 @@
       "name": "touch_login",
       "path": "backend/app/services.py",
       "kind": "def",
-      "line": 337,
+      "line": 339,
       "summary": "def touch_login",
       "related_chunks": [
         "map:backend-app-services:004"
@@ -20604,7 +20604,7 @@
       "name": "Integrations",
       "path": "frontend/src/pages/Integrations.tsx",
       "kind": "function",
-      "line": 25,
+      "line": 27,
       "summary": "function Integrations",
       "related_chunks": [
         "map:frontend-src-pages-integrations:001"
@@ -21814,7 +21814,7 @@
       "name": "RmmDevices",
       "path": "frontend/src/pages/rmm/RmmDevices.tsx",
       "kind": "function",
-      "line": 31,
+      "line": 33,
       "summary": "function RmmDevices",
       "related_chunks": [
         "map:frontend-src-pages-rmm-rmmdevices:001"
@@ -22124,7 +22124,7 @@
       "name": "RmmShell",
       "path": "frontend/src/rmm/RmmShell.tsx",
       "kind": "function",
-      "line": 14,
+      "line": 18,
       "summary": "function RmmShell",
       "related_chunks": [
         "map:frontend-src-rmm-rmmshell:001"
@@ -22224,7 +22224,7 @@
       "name": "signGrant",
       "path": "frontend/src/rmm/webauthn.ts",
       "kind": "function",
-      "line": 71,
+      "line": 72,
       "summary": "function signGrant",
       "related_chunks": [
         "map:frontend-src-rmm-webauthn:002"
@@ -23182,7 +23182,7 @@
       "name": "asset_sync.py",
       "path": "backend/app/asset_sync.py",
       "kind": "module",
-      "summary": "Python module, 294 lines",
+      "summary": "Python module, 305 lines",
       "related_chunks": [
         "map:backend-app-asset-sync:001",
         "map:backend-app-asset-sync:002",
@@ -23581,7 +23581,7 @@
       "name": "custom_rmm.py",
       "path": "backend/app/integrations/custom_rmm.py",
       "kind": "module",
-      "summary": "Python module, 282 lines",
+      "summary": "Python module, 286 lines",
       "related_chunks": [
         "map:backend-app-integrations-custom-rmm:001",
         "map:backend-app-integrations-custom-rmm:002"
@@ -24111,11 +24111,12 @@
       "name": "rmm_push.py",
       "path": "backend/app/rmm_push.py",
       "kind": "module",
-      "summary": "Python module, 242 lines",
+      "summary": "Python module, 245 lines",
       "related_chunks": [
         "map:backend-app-rmm-push:001",
         "map:backend-app-rmm-push:002",
-        "map:backend-app-rmm-push:003"
+        "map:backend-app-rmm-push:003",
+        "map:backend-app-rmm-push:004"
       ]
     },
     {
@@ -24133,7 +24134,7 @@
       "name": "rmm_tokens.py",
       "path": "backend/app/rmm_tokens.py",
       "kind": "module",
-      "summary": "Python module, 141 lines",
+      "summary": "Python module, 142 lines",
       "related_chunks": [
         "map:backend-app-rmm-tokens:001",
         "map:backend-app-rmm-tokens:002"
@@ -24664,7 +24665,7 @@
       "name": "services.py",
       "path": "backend/app/services.py",
       "kind": "module",
-      "summary": "Python module, 339 lines",
+      "summary": "Python module, 341 lines",
       "related_chunks": [
         "map:backend-app-services:001",
         "map:backend-app-services:002",
@@ -24815,6 +24816,15 @@
       "summary": "TypeScript module, 13 lines",
       "related_chunks": [
         "map:frontend-playwright-config:001"
+      ]
+    },
+    {
+      "name": "theme-init.js",
+      "path": "frontend/public/theme-init.js",
+      "kind": "module",
+      "summary": "JavaScript module, 7 lines",
+      "related_chunks": [
+        "map:frontend-public-theme-init:001"
       ]
     },
     {
@@ -25111,7 +25121,7 @@
       "name": "AllPages.tsx",
       "path": "frontend/src/nav/AllPages.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 89 lines",
+      "summary": "TypeScript module, 104 lines",
       "related_chunks": [
         "map:frontend-src-nav-allpages:001"
       ]
@@ -25232,7 +25242,7 @@
       "name": "Integrations.tsx",
       "path": "frontend/src/pages/Integrations.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 318 lines",
+      "summary": "TypeScript module, 321 lines",
       "related_chunks": [
         "map:frontend-src-pages-integrations:001",
         "map:frontend-src-pages-integrations:002",
@@ -25998,7 +26008,7 @@
       "name": "RmmDevice.tsx",
       "path": "frontend/src/pages/rmm/RmmDevice.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 427 lines",
+      "summary": "TypeScript module, 430 lines",
       "related_chunks": [
         "map:frontend-src-pages-rmm-rmmdevice:001",
         "map:frontend-src-pages-rmm-rmmdevice:002",
@@ -26009,7 +26019,7 @@
       "name": "RmmDevices.tsx",
       "path": "frontend/src/pages/rmm/RmmDevices.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 179 lines",
+      "summary": "TypeScript module, 182 lines",
       "related_chunks": [
         "map:frontend-src-pages-rmm-rmmdevices:001",
         "map:frontend-src-pages-rmm-rmmdevices:002"
@@ -26214,7 +26224,7 @@
       "name": "RmmShell.tsx",
       "path": "frontend/src/rmm/RmmShell.tsx",
       "kind": "module",
-      "summary": "TypeScript module, 107 lines",
+      "summary": "TypeScript module, 131 lines",
       "related_chunks": [
         "map:frontend-src-rmm-rmmshell:001"
       ]
@@ -26264,7 +26274,7 @@
       "name": "webauthn.ts",
       "path": "frontend/src/rmm/webauthn.ts",
       "kind": "module",
-      "summary": "TypeScript module, 89 lines",
+      "summary": "TypeScript module, 90 lines",
       "related_chunks": [
         "map:frontend-src-rmm-webauthn:001",
         "map:frontend-src-rmm-webauthn:002"
@@ -27565,7 +27575,8 @@
       "related_chunks": [
         "map:backend-tests-test-rmm-push:001",
         "map:backend-tests-test-rmm-push:002",
-        "map:backend-tests-test-rmm-push:003"
+        "map:backend-tests-test-rmm-push:003",
+        "map:backend-tests-test-rmm-push:004"
       ]
     },
     {
@@ -28146,7 +28157,8 @@
       "summary": "test file",
       "related_chunks": [
         "map:frontend-src-navigation-test:001",
-        "map:frontend-src-navigation-test:002"
+        "map:frontend-src-navigation-test:002",
+        "map:frontend-src-navigation-test:003"
       ]
     },
     {
@@ -28553,7 +28565,8 @@
       "kind": "test",
       "summary": "test file",
       "related_chunks": [
-        "map:frontend-src-pages-rmm-rmmdevices-test:001"
+        "map:frontend-src-pages-rmm-rmmdevices-test:001",
+        "map:frontend-src-pages-rmm-rmmdevices-test:002"
       ]
     },
     {
@@ -28599,7 +28612,8 @@
       "kind": "test",
       "summary": "test file",
       "related_chunks": [
-        "map:frontend-src-rmm-rmmshell-test:001"
+        "map:frontend-src-rmm-rmmshell-test:001",
+        "map:frontend-src-rmm-rmmshell-test:002"
       ]
     },
     {
@@ -29270,6 +29284,13 @@
       "path": "backend/app",
       "kind": "area",
       "summary": "pages code",
+      "related_chunks": []
+    },
+    {
+      "name": "assets",
+      "path": "frontend/public",
+      "kind": "area",
+      "summary": "assets code",
       "related_chunks": []
     },
     {
@@ -32029,7 +32050,7 @@
       "name": "RmmConsentRequired",
       "path": "backend/app/rmm_tokens.py",
       "kind": "class",
-      "line": 31,
+      "line": 32,
       "summary": "class RmmConsentRequired",
       "related_chunks": [
         "map:backend-app-rmm-tokens:001"
@@ -36939,7 +36960,7 @@
       "name": "ShellGrant",
       "path": "frontend/src/rmm/webauthn.ts",
       "kind": "interface",
-      "line": 62,
+      "line": 63,
       "summary": "interface ShellGrant",
       "related_chunks": [
         "map:frontend-src-rmm-webauthn:002"
@@ -36949,7 +36970,7 @@
       "name": "SignedGrant",
       "path": "frontend/src/rmm/webauthn.ts",
       "kind": "interface",
-      "line": 63,
+      "line": 64,
       "summary": "interface SignedGrant",
       "related_chunks": [
         "map:frontend-src-rmm-webauthn:002"
