@@ -41,7 +41,9 @@ jobs:
       - run: ruff check app tests
       - run: ruff format --check app tests
       - run: pytest -q
-      - run: pip-audit
+      # pillow: a crash in ImageMath, which nothing here uses (pillow comes with reportlab). No fixed
+      # release as of 2026-12-24; drop the flag and bump pillow in constraints.txt once there is one.
+      - run: pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend:
     runs-on: ubuntu-latest
