@@ -14,7 +14,7 @@ const grant = (over: object = {}) => ({
   open_by: Math.floor(Date.now() / 1000) + 60, ...over,
 });
 
-function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", keys = null as object[] | Promise<object[]> | null } = {}) {
+function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", canSystem = true, keys = null as object[] | Promise<object[]> | null } = {}) {
   const calls: { path: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -32,7 +32,7 @@ function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () =>
   const onOpened = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><ShellDialog agentId="ag1" osFamily={os} onOpened={onOpened} onClose={vi.fn()} /></MemoryRouter>
+      <MemoryRouter><ShellDialog agentId="ag1" osFamily={os} canSystem={canSystem} onOpened={onOpened} onClose={vi.fn()} /></MemoryRouter>
     </QueryClientProvider>,
   );
   return { calls, onOpened };
@@ -138,6 +138,15 @@ describe("ShellDialog", () => {
     sign.mockResolvedValue(SIGNED);
     const { calls } = setup();
     fireEvent.change(screen.getByLabelText("Run as"), { target: { value: "user" } });
+    await submit();
+    expect(await grantBody(calls)).toEqual({ shell: "powershell", max_duration_secs: 3600, run_as: "user" });
+  });
+
+  it("offers only the signed-in user without the SYSTEM permission", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls } = setup({ canSystem: false });
+    expect(screen.getByLabelText("Run as")).toHaveValue("user");
+    expect(screen.queryByRole("option", { name: /SYSTEM/ })).toBeNull();
     await submit();
     expect(await grantBody(calls)).toEqual({ shell: "powershell", max_duration_secs: 3600, run_as: "user" });
   });

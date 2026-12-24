@@ -86,9 +86,11 @@ export function useDialog(ref: React.RefObject<HTMLDivElement | null>, close: ()
 /** Most recently used first; never-used keys last, newest first. */
 const byLastUse = (a: RmmKey, b: RmmKey): number => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? "") || b.created_at.localeCompare(a.created_at);
 
-export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
+export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, onClose }: {
   agentId: string;
   osFamily: string;
+  /** `rmm:shell_system`; without it only the signed-in user is offered, and the server refuses the rest. */
+  canSystem: boolean;
   onOpened: (session: { session_id: string; ws_url: string }) => void;
   onClose: () => void;
 }) {
@@ -97,7 +99,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
   const windows = osFamily.toLowerCase() === "windows";
   const [shell, setShell] = useState<ShellKind>(windows ? "powershell" : "sh");
   const [hours, setHours] = useState(1);
-  const [runAs, setRunAs] = useState<RunAs>("system");
+  const [runAs, setRunAs] = useState<RunAs>(canSystem ? "system" : "user");
   const [picked, setPicked] = useState<string | null>(null);
   const hintId = useId();
   // The RMM wants the key named only when there is more than one; without the list the grant is sent as before.
@@ -151,7 +153,7 @@ export default function ShellDialog({ agentId, osFamily, onOpened, onClose }: {
             <div>
               <Field label="Run as">
                 <select className={inputCls} aria-describedby={hintId} value={runAs} onChange={(e) => { setRunAs(e.target.value as RunAs); open.reset(); }}>
-                  <option value="system">SYSTEM (full access)</option>
+                  {canSystem && <option value="system">SYSTEM (full access)</option>}
                   <option value="user">Signed-in user</option>
                 </select>
               </Field>

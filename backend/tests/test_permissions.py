@@ -81,15 +81,17 @@ def test_procurement_permissions():
 
 def test_rmm_permissions():
     assert (P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN) == ("rmm:view", "rmm:act", "rmm:admin")
+    assert P.RMM_SHELL_SYSTEM == "rmm:shell_system"
+    rmm = (P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN, P.RMM_SHELL_SYSTEM)
     expected = {
-        "admin": {P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN},
+        "admin": set(rmm),
         "manager": {P.RMM_VIEW, P.RMM_ACT},
-        "tech": {P.RMM_VIEW, P.RMM_ACT},
+        "tech": {P.RMM_VIEW, P.RMM_ACT, P.RMM_SHELL_SYSTEM},
         "billing": set(),
         "read_only": set(),
     }
     for role in P.ROLES:
-        granted = {p for p in (P.RMM_VIEW, P.RMM_ACT, P.RMM_ADMIN) if P.has_permission(role, p)}
+        granted = {p for p in rmm if P.has_permission(role, p)}
         assert granted == expected[role], role
     assert P.KEY_FORBIDDEN == {
         P.USER_MANAGE,
@@ -100,6 +102,7 @@ def test_rmm_permissions():
         P.RMM_VIEW,
         P.RMM_ACT,
         P.RMM_ADMIN,
+        P.RMM_SHELL_SYSTEM,
     }
 
 

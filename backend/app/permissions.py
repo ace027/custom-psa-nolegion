@@ -45,6 +45,8 @@ PROCUREMENT_WRITE = "procurement:write"  # edit those, receive stock, deliver to
 RMM_VIEW = "rmm:view"  # read RMM devices, runs and audit through the proxy (own delegated token)
 RMM_ACT = "rmm:act"  # run actions, approve devices, enrollment tokens in the RMM
 RMM_ADMIN = "rmm:admin"  # RMM webhooks, catalog, agent revocation and rollout (admins)
+# remote shell as SYSTEM or root; without it only as the signed-in Windows user (admin, tech)
+RMM_SHELL_SYSTEM = "rmm:shell_system"
 
 # API keys can never carry these, whatever the owner's role (the RMM proxy always acts with a
 # person's own delegated token)
@@ -58,6 +60,7 @@ KEY_FORBIDDEN = frozenset(
         RMM_VIEW,
         RMM_ACT,
         RMM_ADMIN,
+        RMM_SHELL_SYSTEM,
     }
 )
 
@@ -115,6 +118,7 @@ MATRIX: dict[str, frozenset[str]] = {
             RMM_VIEW,
             RMM_ACT,
             RMM_ADMIN,
+            RMM_SHELL_SYSTEM,
         }
         | {BILLING_WRITE, BILLING_FINALIZE, CHARGE_WRITE, PAYMENT_WRITE, REPORT_READ}
     ),
@@ -133,7 +137,7 @@ MATRIX: dict[str, frozenset[str]] = {
             RMM_ACT,
         }
     ),
-    "tech": frozenset(_TECH | {RMM_VIEW, RMM_ACT}),
+    "tech": frozenset(_TECH | {RMM_VIEW, RMM_ACT, RMM_SHELL_SYSTEM}),
     "billing": frozenset(
         _READ
         | {

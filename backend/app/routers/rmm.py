@@ -37,6 +37,7 @@ MAX_BODY = 1024 * 1024
 SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # WebAuthn credential id: at most 1023 bytes, unpadded base64url
 CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,1364}")
+SHELL_GRANT = re.compile(r"agents/[^/]+/shell")
 # changes which devices exist, so the PSA assets are synced soon after
 DEVICE_CHANGE = re.compile(r"devices/[^/]+/(merge|archive)")
 
@@ -356,17 +357,39 @@ def _map(r: httpx.Response) -> Response:
     return Response(r.content, status_code=r.status_code, media_type="application/json")
 
 
+def _user_shell_body(body: bytes | None) -> bytes | None:
+    """The grant body if it asks for a shell as the signed-in user, else None (the RMM's default
+    is SYSTEM). Rebuilt from what was checked, so a repeated key cannot say something else."""
+    try:
+        grant = json.loads(body or b"null")
+    except ValueError:
+        return None
+    if not isinstance(grant, dict) or grant.get("run_as") != "user":
+        return None
+    return json.dumps(grant).encode()
+
+
 async def _proxy(request: Request, path: str, ctx: Ctx) -> Response:
     method = request.method
-    permission = _find_permission(request, method, path)
-    if not has_permission(ctx.user.role, permission):
+
+    def check(permission: str) -> None:
+        if has_permission(ctx.user.role, permission):
+            return
         audit.record_auth_event(
             "auth.denied",
             user_id=ctx.user.id,
             detail={"permission": permission, "path": request.url.path, "method": method},
         )
         raise HTTPException(403, "Not permitted")
+
+    permission = _find_permission(request, method, path)
+    check(permission)
     body, content_type = await _read_body(request, method, path)
+    if method == "POST" and SHELL_GRANT.fullmatch(path):
+        if not has_permission(ctx.user.role, P.RMM_SHELL_SYSTEM):
+            body = _user_shell_body(body)
+            if body is None:
+                check(P.RMM_SHELL_SYSTEM)
     return await run_in_threadpool(
         _forward, ctx, request, method, path, permission, body, content_type
     )
