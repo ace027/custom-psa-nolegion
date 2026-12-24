@@ -513,3 +513,10 @@ verification: 6/6 passed
 | O-364 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-02 | engineering-frontend-developer | implementation | success | 2 | duplicate-rmm-devices, engineering | Merge and Remove on the device page: Complete |
 | O-365 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-00 | testing-qa-verification-specialist | quality-review | success | 3 | review, testing | Phase 36 review PASSED in 2 cycle(s), 2 finding(s) |
 | O-366 | 2026-12-22 | claude/awesome-maxwell-n2mtoa | 36 | 36-00 | engineering-senior-developer | quality-review | success | 4 | review, engineering | Phase 36 review PASSED in 2 cycle(s), 2 finding(s) |
+
+## Phase 36 — Shipped 2026-12-24
+task_type: ship
+agent: ship-pipeline
+result: success
+pr: N/A
+verification: 5/5 passed
