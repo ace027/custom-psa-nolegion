@@ -142,6 +142,7 @@ def test_list_assets_paginates_and_maps_devices():
                 "os_version": "11",
                 "status": "online",
                 "site_id": "s1",
+                "merged_into": None,
                 "agent": {"last_seen": "2026-01-02T03:04:05Z", "status": "revoked"},
                 "updated_at": "2025-01-01T00:00:00Z",
             },
@@ -163,6 +164,7 @@ def test_list_assets_paginates_and_maps_devices():
         "os_version": "11",
         "status": "online",
         "site_id": "s1",
+        "merged_into": None,
         "agent_status": "revoked",
     }
     reqs = api(calls)

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import text
 
 from tests.conftest import biz_today
@@ -452,3 +453,137 @@ def test_non_rmm_devices_without_agent_status_are_never_retired_by_it(admin, mak
     org, i, _ = setup_rmm(admin, make_org, vendors, [dev("n1", "PC-N", "SN-RMM-0001")])
     run_sync(i["id"])
     assert len(assets_of(admin, org)) == 1
+
+
+# ---- the RMM and Hudu both report a device that the RMM merged or removed (issue 48) ----
+
+
+def rmm_and_hudu(admin, make_org, vendors, rmm_devices, hudu_devices):  # noqa: F811
+    org = make_org("Acme Corp")
+    rmm = map_client(admin, vendors, org, RMM, rmm_devices)
+    hudu = map_client(admin, vendors, org, HUDU, hudu_devices)
+    run_sync(rmm["id"])
+    run_sync(hudu["id"])
+    return org, rmm, hudu
+
+
+def rmm_dev(id_, name, status="active", agent="active", **extra):
+    return dev(id_, name, None, extra={"status": status, "agent_status": agent, **extra})
+
+
+def states(admin, org):
+    return {
+        a["name"]: (a["retired_at"] is not None, a["warranty_end"])
+        for a in assets_of(admin, org, include_retired=True)
+    }
+
+
+@pytest.mark.parametrize("hudu_first", [False, True])
+@pytest.mark.parametrize(
+    ("status", "agent"), [("archived", None), ("active", "revoked"), ("rejected", None)]
+)
+def test_an_asset_the_rmm_removed_stays_retired_while_hudu_lists_it(
+    admin,
+    make_org,
+    vendors,  # noqa: F811
+    status,
+    agent,
+    hudu_first,
+):
+    org, rmm, hudu = rmm_and_hudu(
+        admin, make_org, vendors, [rmm_dev("r1", "PC-1")], [dev("h1", "PC-1", end=iso(90))]
+    )
+    assert states(admin, org) == {"PC-1": (False, iso(90))}
+    vendors[rmm["id"]].assets = {"R1": [rmm_dev("r1", "PC-1", status, agent)]}
+    if hudu_first:
+        run_sync(hudu["id"])
+    run_sync(rmm["id"])
+    for i in (hudu, rmm, hudu):
+        assert states(admin, org) == {"PC-1": (True, iso(90))}
+        run_sync(i["id"])
+    assert states(admin, org) == {"PC-1": (True, iso(90))}
+    # live again in the RMM: the asset comes back, and Hudu's sync leaves it so
+    vendors[rmm["id"]].assets = {"R1": [rmm_dev("r1", "PC-1")]}
+    run_sync(rmm["id"])
+    run_sync(hudu["id"])
+    assert states(admin, org) == {"PC-1": (False, iso(90))}
+
+
+@pytest.mark.parametrize("hudu_first", [False, True])
+def test_a_merged_duplicate_gives_its_hudu_record_to_the_original(
+    admin,
+    make_org,
+    vendors,  # noqa: F811
+    owner,
+    hudu_first,
+):
+    org, rmm, hudu = rmm_and_hudu(
+        admin,
+        make_org,
+        vendors,
+        [rmm_dev("r1", "PC-NEW"), rmm_dev("r2", "PC-MID"), rmm_dev("r3", "PC-OLD")],
+        [dev("h1", "PC-OLD", end=iso(90))],
+    )
+    # r3 was merged into r2, which was then merged into r1
+    vendors[rmm["id"]].assets = {
+        "R1": [
+            rmm_dev("r1", "PC-NEW"),
+            rmm_dev("r3", "PC-OLD", "merged", None, merged_into="r2"),
+            rmm_dev("r2", "PC-MID", "merged", None, merged_into="r1"),
+        ]
+    }
+    want = {"PC-NEW": (False, iso(90)), "PC-MID": (True, None), "PC-OLD": (True, None)}
+    if hudu_first:
+        run_sync(hudu["id"])
+    run_sync(rmm["id"])
+    for i in (hudu, rmm, hudu):
+        assert states(admin, org) == want
+        run_sync(i["id"])
+    assert states(admin, org) == want
+    assert owner.execute(text("SELECT count(*) FROM asset_sources")).scalar() == 4
+
+
+def test_a_merge_leaves_the_originals_own_hudu_record_alone(admin, make_org, vendors, owner):  # noqa: F811
+    org, rmm, hudu = rmm_and_hudu(
+        admin,
+        make_org,
+        vendors,
+        [rmm_dev("r1", "PC-NEW"), rmm_dev("r2", "PC-OLD")],
+        [
+            dev("h1", "PC-NEW", "SN-NEW-0001", end=iso(400)),
+            dev("h2", "PC-OLD", "SN-OLD-0001", end=iso(90)),
+        ],
+    )
+    vendors[rmm["id"]].assets = {
+        "R1": [
+            rmm_dev("r1", "PC-NEW"),
+            rmm_dev("r2", "PC-OLD", "merged", None, merged_into="r1"),
+        ]
+    }
+    for i in (rmm, hudu, rmm):
+        run_sync(i["id"])
+        assert states(admin, org) == {"PC-NEW": (False, iso(400)), "PC-OLD": (True, iso(90))}
+
+
+def test_a_merge_into_an_unknown_device_or_a_loop_only_retires(admin, make_org, vendors):  # noqa: F811
+    org, rmm, hudu = rmm_and_hudu(
+        admin,
+        make_org,
+        vendors,
+        [rmm_dev(f"r{n}", f"PC-{n}") for n in (1, 2, 3)],
+        [dev("h1", "PC-1", end=iso(90))],
+    )
+    vendors[rmm["id"]].assets = {
+        "R1": [
+            rmm_dev("r1", "PC-1", "merged", None, merged_into="gone"),
+            rmm_dev("r2", "PC-2", "merged", None, merged_into="r3"),
+            rmm_dev("r3", "PC-3", "merged", None, merged_into="r2"),
+        ]
+    }
+    for i in (rmm, hudu):
+        assert run_sync(i["id"])["status"] == "ok"
+        assert states(admin, org) == {
+            "PC-1": (True, iso(90)),
+            "PC-2": (True, None),
+            "PC-3": (True, None),
+        }

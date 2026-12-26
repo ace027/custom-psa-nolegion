@@ -291,7 +291,10 @@ def _device(item: object) -> RemoteAsset | None:
         kind="computer",
         last_seen=seen,
         extra={
-            **{k: item.get(k) for k in ("os_family", "os_version", "status", "site_id")},
+            **{
+                k: item.get(k)
+                for k in ("os_family", "os_version", "status", "site_id", "merged_into")
+            },
             "agent_status": agent.get("status") if isinstance(agent, dict) else None,
         },
     )
