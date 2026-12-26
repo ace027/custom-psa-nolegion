@@ -110,6 +110,62 @@ def _gone(ra: RemoteAsset) -> bool:
     )
 
 
+def _remerge(ctx: Ctx, integration: Integration, asset: Asset, kinds: dict[int, str]) -> None:
+    ctx.db.flush()
+    ctx.db.refresh(asset)
+    old_end = asset.warranty_end
+    asvc.merge(asset, kinds)
+    new_end = asset.warranty_end
+    if old_end != new_end and old_end is not None:
+        audit.record(
+            ctx.db,
+            None,
+            "asset.warranty_changed",
+            asset,
+            organization_id=asset.organization_id,
+            before={"warranty_end": old_end.isoformat()},
+            after={
+                "warranty_end": new_end.isoformat() if new_end else None,
+                "source": integration.name,
+            },
+        )
+
+
+def _move_to_original(
+    ctx: Ctx,
+    integration: Integration,
+    duplicate: Asset,
+    ra: RemoteAsset,
+    merged_into: dict[str, str],
+    kinds: dict[int, str],
+) -> None:
+    """Give the original device's asset the other vendors' records of a merged duplicate.
+
+    A vendor that already has a record on the original keeps it, and nothing moves for it."""
+    original, seen = ra.external_id, set()
+    while original in merged_into and original not in seen:  # the original may be merged too
+        seen.add(original)
+        original = merged_into[original]
+    target = ctx.db.scalar(
+        select(Asset)
+        .join(AssetSource, AssetSource.asset_id == Asset.id)
+        .where(
+            AssetSource.integration_id == integration.id,
+            AssetSource.external_id == original,
+            AssetSource.organization_id == duplicate.organization_id,
+        )
+    )
+    if target is None or target.id == duplicate.id:
+        return
+    taken = {s.integration_id for s in target.sources}  # always holds the RMM itself
+    moved = [s for s in duplicate.sources if s.integration_id not in taken]
+    if not moved:
+        return
+    for s in moved:
+        s.asset_id = target.id
+    _remerge(ctx, integration, target, kinds)
+
+
 def _apply_client(
     ctx: Ctx,
     integration: Integration,
@@ -122,8 +178,15 @@ def _apply_client(
     # one record per device (a later listing is newer), live ones first so their sources exist
     records = sorted({ra.external_id: ra for ra in assets}.values(), key=_gone)
     alive = {ra.external_id for ra in records if not _gone(ra)}
+    merged_into = {
+        ra.external_id: str(ra.extra["merged_into"])
+        for ra in records
+        if ra.extra.get("status") == "merged" and ra.extra.get("merged_into")
+    }
     for ra in records:
         data = ra.as_data()
+        if _gone(ra):
+            data["gone"] = True  # kept, so another vendor's sync knows the RMM retired the asset
         digest = _hash(data)
         source = ctx.db.scalar(
             select(AssetSource).where(
@@ -170,31 +233,18 @@ def _apply_client(
             )
             asset.sources.append(source)
         if not _gone(ra):
-            asset.retired_at = None
+            # the RMM decides: another vendor still listing the device does not bring it back
+            if "agent_status" in ra.extra or not any(s.data.get("gone") for s in asset.sources):
+                asset.retired_at = None
         elif any(
             s.integration_id == integration.id and s.external_id in alive for s in asset.sources
         ):
             ctx.db.delete(source)  # a live record holds this asset: drop only the gone one
         else:
             asset.retired_at = asset.retired_at or stamp
-        ctx.db.flush()
-        ctx.db.refresh(asset)
-        old_end = asset.warranty_end
-        asvc.merge(asset, kinds)
-        new_end = asset.warranty_end
-        if old_end != new_end and old_end is not None:
-            audit.record(
-                ctx.db,
-                None,
-                "asset.warranty_changed",
-                asset,
-                organization_id=org_id,
-                before={"warranty_end": old_end.isoformat()},
-                after={
-                    "warranty_end": new_end.isoformat() if new_end else None,
-                    "source": integration.name,
-                },
-            )
+            if ra.external_id in merged_into:
+                _move_to_original(ctx, integration, asset, ra, merged_into, kinds)
+        _remerge(ctx, integration, asset, kinds)
     return added, changed
 
 

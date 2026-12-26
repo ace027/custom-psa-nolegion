@@ -11,6 +11,7 @@
 ```
 
 ## Recent Decisions
+- 2026-12-26: Quick (issue #48): the RMM decides whether an asset is retired; a merged duplicate's Hudu record moves to the original's asset (user's choices).
 - Technician RMM tokens: one-time consent plus refresh-token redemption instead of a jwt-bearer on-behalf-of exchange (owner, 2026-12-19)
 - RMM integration follows approach B (design 2026-12-18): backend proxy, on-behalf-of tokens, Milestones 6-7
 - Keep NinjaOne; generalize integrations per kind

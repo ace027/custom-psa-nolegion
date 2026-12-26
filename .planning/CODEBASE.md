@@ -1,21 +1,21 @@
 # Codebase Map
 
-**Analyzed:** 2026-12-21
-**Generated At:** 2026-12-21T12:23:43Z
+**Analyzed:** 2026-12-26
+**Generated At:** 2026-12-26T22:13:31Z
 **Map Schema Version:** 2.0
-**Analyzed Commit:** 0a94e0f
-**Source File Count:** 560
-**Source Fingerprint:** 06695553f1572413
+**Analyzed Commit:** 1ec880d
+**Source File Count:** 571
+**Source Fingerprint:** 0d3426c83f1cb3b9
 **Scope:** project-root
 **Root:** /home/user/custom-psa-nolegion
 **Confidence:** MEDIUM
 
 ```yaml
 map_schema_version: "2.0"
-generated_at: "2026-12-21T12:23:43Z"
-analyzed_commit: "0a94e0f"
-source_file_count: 560
-source_fingerprint: "06695553f1572413"
+generated_at: "2026-12-26T22:13:31Z"
+analyzed_commit: "1ec880d"
+source_file_count: 571
+source_fingerprint: "0d3426c83f1cb3b9"
 source_fingerprint_kind: content
 scope: project-root
 ```
@@ -32,14 +32,14 @@ scope: project-root
 ## Language Distribution
 | Extension | File Count | % of Codebase |
 |-----------|------------|---------------|
-| .py | 315 | 56% |
-| .tsx | 202 | 36% |
-| .ts | 42 | 8% |
+| .py | 318 | 56% |
+| .tsx | 206 | 36% |
+| .ts | 46 | 8% |
 
 ## Detected Stack
 | Layer | Technology | Evidence |
 |-------|------------|----------|
-| Language | Python | 315 .py files |
+| Language | Python | 318 .py files |
 | Framework | fastapi | import or requirement |
 | Testing | pytest | test_*.py / pytest reference |
 
@@ -47,7 +47,7 @@ scope: project-root
 - **File naming**: snake_case
 - **Module structure**: Monorepo
 - **Config location**: .env files, *.config files
-- **Test approach**: separate test directories (202 test files)
+- **Test approach**: separate test directories (207 test files)
 - **Import style**: relative
 - **Linting/formatting**: none detected
 
@@ -113,7 +113,7 @@ _None detected_
 | File | Lines | Level |
 |------|-------|-------|
 | `backend/app/models.py` | 2180 | HIGH |
-| `backend/app/schemas.py` | 2121 | HIGH |
+| `backend/app/schemas.py` | 2120 | HIGH |
 | `frontend/src/api.ts` | 1785 | HIGH |
 | `backend/app/billing.py` | 1486 | HIGH |
 | `backend/app/notices.py` | 905 | HIGH |
@@ -137,25 +137,25 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 - Secret-exposure warnings in the computed map are literal-match hits (test and config files); values were not read and must not be quoted.
 
 ## Dependency Graph
-**Files analyzed**: 560 | **Internal edges**: 1145 | **External deps**: 73
+**Files analyzed**: 571 | **Internal edges**: 1168 | **External deps**: 75
 
 ### Fan-out (most imports)
 | File | Imports |
 |------|---------|
-| `frontend/src/App.tsx` | 82 |
+| `frontend/src/App.tsx` | 81 |
 | `frontend/src/pages/OrganizationDetail.tsx` | 19 |
 | `frontend/src/pages/billing/Invoices.tsx` | 18 |
+| `frontend/src/pages/rmm/RmmDevice.tsx` | 18 |
 | `frontend/src/pages/procurement/Inventory.tsx` | 17 |
-| `frontend/src/pages/ProjectDetail.tsx` | 16 |
 
 ### Fan-in (most imported)
 | File | Imported by |
 |------|-------------|
-| `frontend/src/api.ts` | 118 |
-| `frontend/src/ui.tsx` | 113 |
-| `frontend/src/auth.tsx` | 60 |
-| `frontend/src/components/PageHeader.tsx` | 60 |
-| `frontend/src/components/States.tsx` | 52 |
+| `frontend/src/api.ts` | 120 |
+| `frontend/src/ui.tsx` | 115 |
+| `frontend/src/auth.tsx` | 59 |
+| `frontend/src/components/PageHeader.tsx` | 59 |
+| `frontend/src/components/States.tsx` | 54 |
 
 ### Key Dependency Chains
 - frontend/src/App.tsx → frontend/src/api.ts → frontend/src/auth.tsx
@@ -170,14 +170,14 @@ No package manifest detected (package.json, requirements.txt, Gemfile, Cargo.tom
 ### Critical Untested Files
 | File | Lines | Fan-in | Risk Score | Risk Level |
 |------|-------|--------|------------|------------|
-| `frontend/src/components/PageHeader.tsx` | 73 | 60 | 600.7 | CRITICAL |
+| `frontend/src/components/PageHeader.tsx` | 73 | 59 | 590.7 | CRITICAL |
 | `frontend/src/components/StatusBadge.tsx` | 66 | 41 | 410.7 | CRITICAL |
 | `frontend/src/components/DataTable.tsx` | 127 | 37 | 371.3 | CRITICAL |
-| `frontend/src/components/ConfirmInline.tsx` | 64 | 31 | 310.6 | CRITICAL |
+| `frontend/src/components/ConfirmInline.tsx` | 64 | 32 | 320.6 | CRITICAL |
 | `frontend/src/clientScope.ts` | 48 | 23 | 230.5 | CRITICAL |
 
 ## API Surface
-**Framework**: fastapi | **Routes detected**: 712 | **Resources**: 99
+**Framework**: fastapi | **Routes detected**: 714 | **Resources**: 99
 
 | Method | Path | File |
 |--------|------|------|
