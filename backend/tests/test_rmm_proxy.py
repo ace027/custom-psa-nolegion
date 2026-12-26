@@ -412,6 +412,45 @@ def test_key_list_and_removal_use_the_users_token(login, rmm, owner):
     assert json.loads(_audit(owner)[-1])["status"] == 204
 
 
+@pytest.mark.parametrize("role", ["admin", "tech"])
+@pytest.mark.parametrize("run_as", [{"run_as": "system"}, {"run_as": "user"}, {}])
+def test_admins_and_techs_may_open_any_shell(login, rmm, role, run_as):
+    r = login(role).post(f"{BASE}/agents/a1/shell", json={"shell": "cmd", **run_as})
+    assert r.status_code == 200 and len(rmm.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"shell": "cmd", "run_as": "system"}',
+        b'{"shell": "cmd"}',  # the RMM's default is SYSTEM
+        b'{"shell": "cmd", "run_as": null}',
+        b'{"shell": "cmd", "run_as": "User"}',
+        b'{"shell": "cmd", "run_as": "user", "run_as": "system"}',
+        b'["user"]',
+        b"not json",
+        b"",
+    ],
+)
+def test_a_manager_cannot_open_a_system_shell(login, rmm, body):
+    r = login("manager").post(
+        f"{BASE}/agents/a1/shell", content=body, headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 403 and rmm.calls == []
+
+
+def test_a_manager_may_open_a_shell_as_the_signed_in_user(login, rmm):
+    # a repeated key reaches the RMM only as the value that was checked
+    r = login("manager").post(
+        f"{BASE}/agents/a1/shell",
+        content=b'{"shell": "cmd", "run_as": "system", "run_as": "user"}',
+        headers={"content-type": "application/json"},
+    )
+    assert r.status_code == 200
+    [call] = rmm.calls
+    assert call[4] == b'{"shell": "cmd", "run_as": "user"}'
+
+
 def test_shell_open_audit_detail_has_no_ticket(login, rmm, owner):
     rmm.answer(resp(200, b'{"session_id": "s1", "ws_ticket": "t-secret"}'))
     login("tech").post(f"{BASE}/shell-sessions/g1/open", json={"signature_b64url": "c2ln"})

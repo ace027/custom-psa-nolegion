@@ -338,6 +338,19 @@ describe("RmmDevice", () => {
     });
   });
 
+  it("needs rmm:shell_system for a shell off Windows", async () => {
+    const linux = () => new Response(JSON.stringify({ ...DEVICE, os_family: "linux" }));
+    setup(linux, ["rmm:view", "rmm:act"]);
+    await screen.findByText("Version 1.2.3, online");
+    expect(screen.queryByRole("button", { name: "Open shell" })).toBeNull();
+    cleanup();
+    setup(linux, ["rmm:view", "rmm:act", "rmm:shell_system"]);
+    expect(await screen.findByRole("button", { name: "Open shell" })).toBeTruthy();
+    cleanup();
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    expect(await screen.findByRole("button", { name: "Open shell" })).toBeTruthy();
+  });
+
   it("hides Open shell without rmm:act or an agent", async () => {
     setup(undefined, ["rmm:view"]);
     await screen.findByText("Version 1.2.3, online");

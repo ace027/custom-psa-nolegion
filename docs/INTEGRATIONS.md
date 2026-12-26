@@ -137,6 +137,11 @@ RMM calls through the PSA proxy answer with these codes in the JSON body:
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
 hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.
 
+A shell with full access (SYSTEM on Windows, and every shell on other systems) needs
+`rmm:shell_system`, which only admins and techs hold. Managers can open a Windows shell as the
+signed-in user only. The PSA proxy enforces this. The RMM doesn't know PSA roles: it accepts either
+account from anyone holding `RMM.Technician` or `RMM.Admin`.
+
 What goes through the PSA proxy (all `rmm:act`, each call audited as `rmm.proxy`, never with
 bodies or tokens): `POST agents/{id}/shell` (grant), `POST shell-sessions/{id}/open` (signed
 open), `GET shell-sessions/{id}/recording` (asciicast, passed through as a download, 50 MiB cap),

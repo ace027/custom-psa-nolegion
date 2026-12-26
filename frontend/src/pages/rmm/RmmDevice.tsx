@@ -214,6 +214,8 @@ function DevicePage({ id }: { id: string }) {
   const gone = isGone(d); // merged or removed: history only, no actions
   const live = !gone && !!d.agent && d.agent.status !== "revoked"; // a revoked agent cannot be reached, so no shell, action or second revoke
   const isAdmin = can(me, "rmm:admin");
+  const canSystem = can(me, "rmm:shell_system");
+  const canShell = live && canAct && (canSystem || d.os_family.toLowerCase() === "windows"); // elsewhere every shell has full access
   const canMerge = isAdmin && duplicate && !!otherId;
   const canRemove = isAdmin && d.status === "active" && (!!d.offline_since || !live);
   const otherLink = other.data && <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${otherId}`}>{other.data.hostname}</Link>;
@@ -268,7 +270,7 @@ function DevicePage({ id }: { id: string }) {
           {d.status === "pending_review" && canAct && <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>}
           {duplicate && canAct && <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>}
           {live && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
-          {live && canAct && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
+          {canShell && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
           {canAct && !gone && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
           {live && isAdmin && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
@@ -445,6 +447,7 @@ function DevicePage({ id }: { id: string }) {
         <ShellDialog
           agentId={d.agent.id}
           osFamily={d.os_family}
+          canSystem={canSystem}
           onClose={() => setShellDialog(false)}
           onOpened={(s) => { setShellDialog(false); setSession(s); }}
         />

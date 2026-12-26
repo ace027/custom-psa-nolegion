@@ -174,7 +174,7 @@ def test_every_authentication_failure_looks_the_same(hook, admin, rmm_id, owner)
     failures = [
         (rmm_id, signed(secret=SECRET_B)),  # wrong secret
         (rmm_id, signed(ts=now - 301)),
-        (rmm_id, signed(ts=now + 301)),
+        (rmm_id, signed(ts=now + 330)),  # the exact limit is in test_verify_rejects: no clock there
         (rmm_id, ({"content-type": "application/json"}, body)),  # no signature headers
         (rmm_id + 999, (headers, body)),  # unknown integration
         (2**70, (headers, body)),  # beyond BIGINT
