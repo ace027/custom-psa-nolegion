@@ -183,6 +183,11 @@ whole feature off under Settings. Nothing is queued while the mailbox is not con
 no backlog to flush when you enable it. Unassigned tickets notify nobody (see BACKLOG for a
 queue-wide alert).
 
+**Timesheet reminders** are off until an admin turns them on under Settings > Mail and calendar > Staff
+email. From the start of business hours on Monday, each active person who logs time and has not submitted
+last week's timesheet gets one email with a link to it. A returned week counts as not submitted. Turning
+reminders on later in the week sends last week's right away. Each person can opt out on their profile.
+
 Two more staff emails are set up under Settings > Mail and calendar > Staff alerts. Each goes to one
 address and is off while that address is empty; neither is ever sent to a client.
 - **Low rating:** when a customer rates a ticket 1 or 2. It has the ticket, client, technician and a

@@ -8210,6 +8210,10 @@
             "title": "Notify Sla",
             "type": "boolean"
           },
+          "notify_timesheet": {
+            "title": "Notify Timesheet",
+            "type": "boolean"
+          },
           "onboarding_enabled": {
             "title": "Onboarding Enabled",
             "type": "boolean"
@@ -8241,6 +8245,7 @@
           "notify_assigned",
           "notify_sla",
           "notify_reply",
+          "notify_timesheet",
           "onboarding_enabled",
           "staff_emails_enabled"
         ],
@@ -8848,6 +8853,17 @@
               }
             ],
             "title": "Notify Sla"
+          },
+          "notify_timesheet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Timesheet"
           }
         },
         "title": "NotificationPrefsPatch",
@@ -18563,6 +18579,10 @@
             ],
             "title": "Support Phone"
           },
+          "timesheet_reminders_enabled": {
+            "title": "Timesheet Reminders Enabled",
+            "type": "boolean"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
@@ -18604,6 +18624,7 @@
           "mileage_rate_cents",
           "portal_enabled",
           "notify_staff",
+          "timesheet_reminders_enabled",
           "statement_subject",
           "statement_body",
           "invoice_email_subject",
@@ -19125,6 +19146,17 @@
               }
             ],
             "title": "Support Phone"
+          },
+          "timesheet_reminders_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Reminders Enabled"
           },
           "timezone": {
             "anyOf": [
@@ -27443,7 +27475,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Choose which ticket emails you receive (your own preferences only)",
+        "summary": "Choose which staff emails you receive (your own preferences only)",
         "tags": [
           "auth"
         ]

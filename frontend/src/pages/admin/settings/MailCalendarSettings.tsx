@@ -193,8 +193,13 @@ function StaffEmailCard() {
           <input type="checkbox" role="switch" checked={!!q.data.notify_staff} disabled={save.isPending} onChange={(e) => save.mutate({ notify_staff: e.target.checked })} />
           Email staff about their tickets (assigned, SLA, customer reply)
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" role="switch" checked={!!q.data.timesheet_reminders_enabled} disabled={save.isPending} onChange={(e) => save.mutate({ timesheet_reminders_enabled: e.target.checked })} />
+          Remind staff who have not submitted last week's timesheet
+        </label>
         <SaveStatus state={saveState(save)} error={save.error} />
       </div>
+      <p className="mt-2 text-xs text-slate-500">Timesheet reminders go out once a week, from the start of business hours on Monday. Turning them on later in the week sends last week's reminders right away. Each person can opt out in their profile.</p>
       <ErrorMsg error={save.error} />
     </Card>
   );
