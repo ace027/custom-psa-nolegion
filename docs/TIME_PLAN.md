@@ -59,4 +59,6 @@ Status: **decisions made (section 4); building in slices A to C.** Part of [PARI
 
 **Payroll CSV.** The existing hours export gains a second file: reimbursable expenses (cost amount, category, description, mileage) for **approved** weeks in a date range. Billable-only expenses are not reimbursed and are not in it.
 
-**Not building (BACKLOG):** marking expenses "reimbursed"/paid, per-category GL codes, receipt OCR.
+**Marking expenses reimbursed.** *My timesheet* > *Expense reimbursements* (admins and managers) lists what people are owed. After paying them outside the PSA, tick the expenses and record the date and an optional reference; no money moves. A recorded expense leaves the owed list and the payroll CSV (`include_reimbursed=true` on the API adds it back with its date), and is locked even if its week is returned. *Show: Reimbursed* > *Undo* fixes a mistake. All changes are in the audit log. Expenses paid back before this existed start as owed: mark them once with the date they were paid.
+
+**Not building (BACKLOG):** per-category GL codes, receipt OCR.

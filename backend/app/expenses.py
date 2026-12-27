@@ -4,7 +4,8 @@ Amounts are integer cents. `amount_cents` is what it COST (and what the person i
 a billable expense is charged at cost plus markup (money.marked_up) by the normal invoice
 generation (billing._pull_expenses). Mileage amount = round_half_up(miles x rate), the rate copied
 from Settings when the trip is entered. Approval of the timesheet does not gate billing; a
-submitted or approved week locks the expense like it locks time. Nothing is deleted: void."""
+submitted or approved week locks the expense like it locks time, and so does having been paid back
+(app/reimbursements.py). Nothing is deleted: void."""
 
 import hashlib
 import uuid
@@ -84,6 +85,9 @@ def _get(ctx: Ctx, expense_id: int) -> Expense:
 
 
 def _mutable(ctx: Ctx, e: Expense) -> None:
+    ctx.db.refresh(e, with_for_update=True)  # so it cannot be marked reimbursed while we edit it
+    if e.reimbursed_on is not None:
+        raise Conflict("This expense was reimbursed and is locked. An admin can undo that first")
     if e.voided_at:
         raise Conflict("Voided expenses cannot be changed")
     if e.invoice_line_id is not None:
@@ -119,6 +123,8 @@ def view(ctx: Ctx, e: Expense) -> dict:
         ticket_id=e.ticket_id,
         invoiced=e.invoice_line_id is not None,
         voided_at=e.voided_at,
+        reimbursed_on=e.reimbursed_on,
+        reimbursement_reference=e.reimbursement_reference,
         receipts=list(receipts),
     )
 
@@ -343,46 +349,3 @@ def get_receipt(ctx: Ctx, receipt_id: int) -> tuple[ExpenseReceipt, Path]:
     if base not in path.parents or not path.is_file():  # path-traversal guard
         raise NotFound("Receipt file is missing")
     return r, path
-
-
-# ---- payroll export ---------------------------------------------------------------------------
-def reimbursement_rows(ctx: Ctx, start: date, end: date) -> list[list]:
-    """Reimbursable expenses in APPROVED weeks: the cost amount (never the marked-up price)."""
-    from sqlalchemy import and_
-
-    from app.models import Timesheet
-
-    if end < start:
-        raise Conflict("The end date is before the start date")
-    q = (
-        select(Expense)
-        .join(
-            Timesheet,
-            and_(
-                Timesheet.user_id == Expense.user_id,
-                Expense.expense_date >= Timesheet.week_start,
-                Expense.expense_date <= Timesheet.week_start + 6,
-            ),
-        )
-        .where(
-            Timesheet.status == "approved",
-            Expense.reimbursable.is_(True),
-            Expense.voided_at.is_(None),
-            Expense.expense_date.between(start, end),
-        )
-    )
-    expenses = list(ctx.db.execute(q).scalars())
-    users = {x.user_id: repo.get_user(ctx.db, x.user_id) for x in expenses}
-    expenses.sort(key=lambda x: (users[x.user_id].display_name.lower(), x.expense_date, x.id))
-    return [
-        [
-            users[x.user_id].display_name,
-            users[x.user_id].email,
-            x.expense_date,
-            "Mileage" if x.kind == "mileage" else (x.category.name if x.category else ""),
-            x.description,
-            f"{x.miles}" if x.miles is not None else "",
-            x.amount_cents,
-        ]
-        for x in expenses
-    ]

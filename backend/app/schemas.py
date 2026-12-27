@@ -1923,7 +1923,30 @@ class ExpenseOut(BaseModel):
     ticket_id: int | None
     invoiced: bool
     voided_at: datetime | None
+    reimbursed_on: date | None
+    reimbursement_reference: str | None
     receipts: list[ReceiptOut]
+
+
+class ReimbursementIn(BaseModel):
+    expense_ids: list[int] = Field(min_length=1, max_length=500)
+    reimbursed_on: date | None = None  # defaults to today
+    reference: str | None = Field(default=None, max_length=100)
+
+
+class ReimbursementUndoIn(BaseModel):
+    expense_ids: list[int] = Field(min_length=1, max_length=500)
+
+
+class ReimbursementListOut(BaseModel):
+    items: list[ExpenseOut]
+    count: int  # everything that matches, even when `items` is cut at 500
+    total_cents: int
+
+
+class ReimbursementResultOut(BaseModel):
+    count: int
+    total_cents: int
 
 
 # ---- api keys ----

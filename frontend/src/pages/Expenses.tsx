@@ -78,6 +78,7 @@ export default function Expenses() {
   );
   const voidButton = (e: Expense, cls = "") => <Button variant="danger" className={cls} onClick={() => { voidIt.reset(); setConfirming(e.id); }}>Void</Button>;
   const billed = (e: Expense) => (e.billable ? <>{money(e.client_price_cents)}{e.markup_bp > 0 && <span className="text-xs text-slate-500"> (+{percent(e.markup_bp)})</span>}{e.invoiced && " · invoiced"}</> : "—");
+  const repaid = (e: Expense) => (e.reimbursed_on ? `reimbursed ${fmtDate(`${e.reimbursed_on}T00:00:00`)}` : "reimburse");
   const receipts = (e: Expense) => e.receipts.map((r) => <a key={r.id} className="mr-2 text-blue-700 hover:underline" href={`/api/v1/expense-receipts/${r.id}/download`}>{r.filename}</a>);
 
   return (
@@ -143,8 +144,8 @@ export default function Expenses() {
             {list.data.map((e) => (
               <li key={e.id} className="rounded-lg border border-slate-200 p-3 text-sm">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium">{fmtDate(`${e.expense_date}T00:00:00`)} · {what(e)}{e.organization_name && ` · ${e.organization_name}`} · <span className="tabular-nums">{money(e.amount_cents)}</span>{e.billable && <> · billed <span className="tabular-nums">{billed(e)}</span></>}</p>
-                  {!e.invoiced && confirming !== e.id && voidButton(e, "min-h-11 shrink-0")}
+                  <p className="font-medium">{fmtDate(`${e.expense_date}T00:00:00`)} · {what(e)}{e.organization_name && ` · ${e.organization_name}`} · <span className="tabular-nums">{money(e.amount_cents)}</span>{e.billable && <> · billed <span className="tabular-nums">{billed(e)}</span></>}{e.reimbursed_on && ` · ${repaid(e)}`}</p>
+                  {!e.invoiced && !e.reimbursed_on && confirming !== e.id && voidButton(e, "min-h-11 shrink-0")}
                 </div>
                 {e.receipts.length > 0 && <p className="mt-1">{receipts(e)}</p>}
                 {confirming === e.id && <div className="mt-2">{confirm(e)}</div>}
@@ -160,12 +161,12 @@ export default function Expenses() {
                 <Fragment key={e.id}>
                   <tr className="border-t border-slate-100">
                     <td>{fmtDate(`${e.expense_date}T00:00:00`)}</td>
-                    <td>{e.kind === "mileage" ? `Mileage: ${e.miles} mi` : e.category_name}: {e.description}{e.reimbursable && <span className="ml-1 text-xs text-slate-500">(reimburse)</span>}</td>
+                    <td>{e.kind === "mileage" ? `Mileage: ${e.miles} mi` : e.category_name}: {e.description}{e.reimbursable && <span className="ml-1 text-xs text-slate-500">({repaid(e)})</span>}</td>
                     <td>{e.organization_name ?? "—"}</td>
                     <td className="text-right tabular-nums">{money(e.amount_cents)}</td>
                     <td className="text-right tabular-nums">{billed(e)}</td>
                     <td>{receipts(e)}</td>
-                    <td>{!e.invoiced && confirming !== e.id && voidButton(e)}</td>
+                    <td>{!e.invoiced && !e.reimbursed_on && confirming !== e.id && voidButton(e)}</td>
                   </tr>
                   {confirming === e.id && <tr><td colSpan={7} className="pb-2">{confirm(e)}</td></tr>}
                 </Fragment>
