@@ -293,6 +293,13 @@
       { "vendor": "Microsoft", "product": "Windows CNG Key Isolation Service" },
       { "vendor": "Microsoft", "product": "Windows COM+ Event System Service" },
       { "vendor": "Microsoft", "product": "WordPad" }
+    ],
+    "still_open": [
+      { "cve": "CVE-2021-34527", "reason": "PrintNightmare: after the update, the registry settings for installing printers must be checked too" },
+      { "cve": "CVE-2021-36934", "reason": "After the update, old shadow copies must be deleted by hand" },
+      { "cve": "CVE-2014-1812", "reason": "Passwords already stored in Group Policy must be removed by hand" },
+      { "cve": "CVE-2021-36942", "reason": "Certificate servers also need settings against relayed sign-ins" },
+      { "cve": "CVE-2022-26925", "reason": "Certificate servers also need settings against relayed sign-ins" }
     ]
   },
   {
