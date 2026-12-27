@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app import db as dbmod
 from app import rmm_runs, rmm_tokens, worker
@@ -126,6 +126,36 @@ def test_start_stores_a_queued_row_and_a_note_with_the_users_token(login, env, o
     listed = tech.get(f"/api/v1/tickets/{env.ticket}/rmm-runs")
     assert listed.status_code == 200 and [x["cmd_id"] for x in listed.json()] == [CMD]
     assert env.reads == []  # younger than 30 s: no refresh
+
+
+@pytest.mark.parametrize("refreshes", [False, True])
+def test_the_device_is_locked_until_the_run_is_saved(login, env, monkeypatch, refreshes):
+    free = []
+
+    def request(token, method, path, params, body):
+        if method != "POST":
+            return FakeRmm.request_as_user(env, token, method, path, params, body)
+        with dbmod.new_session() as db:
+            key = func.hashtextextended(f"rmm-run:{DEV}", 0)
+            free.append(db.scalar(select(func.pg_try_advisory_xact_lock(key))))
+        if refreshes and len(free) == 1:
+            return httpx.Response(401, content=b"")  # the token refresh commits
+        return httpx.Response(202, json={"cmd_id": CMD})
+
+    monkeypatch.setattr(env, "request_as_user", request)
+    assert start(login("tech"), env.ticket).status_code == 201
+    assert free == [False] * (2 if refreshes else 1)
+
+
+def test_an_rmm_refusal_keeps_its_message(login, env, monkeypatch):
+    def request(token, method, path, params, body):
+        if method == "POST":
+            return httpx.Response(422, json={"error": "name: required but missing"})
+        return FakeRmm.request_as_user(env, token, method, path, params, body)
+
+    monkeypatch.setattr(env, "request_as_user", request)
+    r = start(login("tech"), env.ticket)
+    assert r.status_code == 422 and r.json() == {"detail": "name: required but missing"}
 
 
 def test_ticket_without_rmm_asset_is_409(login, env, owner):
