@@ -958,6 +958,12 @@ export interface SurveyApp {
   legacy: boolean;
   notes: string | null;
 }
+export interface SurveyPhoto {
+  id: number;
+  caption: string | null;
+  width: number;
+  height: number;
+}
 export interface Survey {
   id: number;
   organization_id: number;
@@ -971,6 +977,11 @@ export interface Survey {
   completed_at: string | null;
   devices: SurveyDevice[];
   apps: SurveyApp[];
+  email_platform?: string | null;
+  printer_count?: number | null;
+  phone_system?: string | null;
+  compliance_needs?: string | null;
+  photos?: SurveyPhoto[];
 }
 export interface QuoteFactor {
   key: string;

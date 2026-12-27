@@ -21076,6 +21076,17 @@
             ],
             "title": "Completed At"
           },
+          "compliance_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance Needs"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -21087,6 +21098,17 @@
             },
             "title": "Devices",
             "type": "array"
+          },
+          "email_platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Platform"
           },
           "id": {
             "title": "Id",
@@ -21111,6 +21133,35 @@
             "default": "",
             "title": "Organization Name",
             "type": "string"
+          },
+          "phone_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone System"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyPhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "printer_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printer Count"
           },
           "scheduled_for": {
             "anyOf": [
@@ -21161,13 +21212,80 @@
           "tech_id",
           "user_count",
           "site_count",
+          "email_platform",
+          "printer_count",
+          "phone_system",
+          "compliance_needs",
           "notes",
           "completed_at",
           "created_at",
           "devices",
-          "apps"
+          "apps",
+          "photos"
         ],
         "title": "SurveyOut",
+        "type": "object"
+      },
+      "SurveyPhotoOut": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "caption",
+          "width",
+          "height",
+          "created_at"
+        ],
+        "title": "SurveyPhotoOut",
+        "type": "object"
+      },
+      "SurveyPhotoPatch": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          }
+        },
+        "required": [
+          "caption"
+        ],
+        "title": "SurveyPhotoPatch",
         "type": "object"
       },
       "SurveySave": {
@@ -21180,6 +21298,18 @@
             "title": "Apps",
             "type": "array"
           },
+          "compliance_needs": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance Needs"
+          },
           "devices": {
             "items": {
               "$ref": "#/components/schemas/SurveyDeviceIn"
@@ -21187,6 +21317,18 @@
             "maxItems": 2000,
             "title": "Devices",
             "type": "array"
+          },
+          "email_platform": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Platform"
           },
           "notes": {
             "anyOf": [
@@ -21199,6 +21341,31 @@
               }
             ],
             "title": "Notes"
+          },
+          "phone_system": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone System"
+          },
+          "printer_count": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printer Count"
           },
           "scheduled_for": {
             "anyOf": [
@@ -49157,6 +49324,184 @@
         ]
       }
     },
+    "/api/v1/survey-photos/{photo_id}": {
+      "delete": {
+        "operationId": "delete_photo_api_v1_survey_photos__photo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a photo while its survey is open",
+        "tags": [
+          "quotes"
+        ]
+      },
+      "get": {
+        "operationId": "get_photo_api_v1_survey_photos__photo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A survey photo as a JPEG",
+        "tags": [
+          "quotes"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_photo_api_v1_survey_photos__photo_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyPhotoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyPhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Caption a photo while its survey is open",
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
     "/api/v1/surveys": {
       "get": {
         "operationId": "list_surveys_api_v1_surveys_get",
@@ -49415,6 +49760,95 @@
           }
         },
         "summary": "Mark the survey completed (it can no longer be edited)",
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/api/v1/surveys/{survey_id}/photos": {
+      "post": {
+        "operationId": "add_photo_api_v1_surveys__survey_id__photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "survey_id",
+            "required": true,
+            "schema": {
+              "title": "Survey Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyPhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a photo to an open survey: send a JPEG or PNG (up to 15 MB) as the body",
         "tags": [
           "quotes"
         ]

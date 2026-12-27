@@ -85,11 +85,27 @@ class SurveyAppOut(SurveyAppIn, ORM):
 class SurveySave(BaseModel):
     user_count: int = Field(ge=0, le=100_000)
     site_count: int = Field(default=1, ge=0, le=10_000)
+    email_platform: str | None = Field(default=None, max_length=100)
+    printer_count: int | None = Field(default=None, ge=0, le=100_000)
+    phone_system: str | None = Field(default=None, max_length=200)
+    compliance_needs: str | None = Field(default=None, max_length=4000)
     notes: str | None = Field(default=None, max_length=10000)
     scheduled_for: datetime | None = None
     tech_id: int | None = None
     devices: list[SurveyDeviceIn] = Field(default_factory=list, max_length=2000)
     apps: list[SurveyAppIn] = Field(default_factory=list, max_length=200)
+
+
+class SurveyPhotoOut(ORM):
+    id: int
+    caption: str | None
+    width: int
+    height: int
+    created_at: datetime
+
+
+class SurveyPhotoPatch(BaseModel):
+    caption: str | None = Field(max_length=200)
 
 
 class SurveyOut(ORM):
@@ -101,11 +117,16 @@ class SurveyOut(ORM):
     tech_id: int | None
     user_count: int
     site_count: int
+    email_platform: str | None
+    printer_count: int | None
+    phone_system: str | None
+    compliance_needs: str | None
     notes: str | None
     completed_at: datetime | None
     created_at: datetime
     devices: list[SurveyDeviceOut]
     apps: list[SurveyAppOut]
+    photos: list[SurveyPhotoOut]
 
 
 # ---- quotes ----

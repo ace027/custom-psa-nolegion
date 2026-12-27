@@ -8,12 +8,17 @@ import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 import PageHeader from "../../components/PageHeader";
 import usePhone from "../../components/usePhone";
 import { Badge, RateCardWarning } from "./QuotesList";
+import SurveyPhotos from "./SurveyPhotos";
 import { clientApiPath } from "../../clientScope";
 
 interface Form {
   user_count: string;
   site_count: string;
   notes: string;
+  email_platform: string;
+  printer_count: string;
+  phone_system: string;
+  compliance_needs: string;
   devices: SurveyDevice[];
   apps: SurveyApp[];
 }
@@ -35,16 +40,17 @@ export default function SurveyPage() {
   const id = useParams().id as string;
   const qc = useQueryClient();
   const phone = usePhone();
+  const { data: me } = useMe();
   const survey = useQuery({ queryKey: ["survey", id], queryFn: () => api<Survey>(`/surveys/${id}`) });
   const [form, setForm] = useState<Form | null>(null);
   const [restored, setRestored] = useState(false);
   const s = survey.data;
   useEffect(() => {
     if (!s || form) return;
-    const server: Form = { user_count: String(s.user_count), site_count: String(s.site_count), notes: s.notes ?? "", devices: s.devices, apps: s.apps };
+    const server: Form = { user_count: String(s.user_count), site_count: String(s.site_count), notes: s.notes ?? "", email_platform: s.email_platform ?? "", printer_count: s.printer_count == null ? "" : String(s.printer_count), phone_system: s.phone_system ?? "", compliance_needs: s.compliance_needs ?? "", devices: s.devices, apps: s.apps };
     const draft = s.status === "completed" ? null : readDraft(id);
     setRestored(!!draft);
-    setForm(draft ?? server);
+    setForm(draft ? { ...server, ...draft } : server); // a draft from before an update may lack newer answers
   }, [s, form, id]);
   const locked = s?.status === "completed";
   const update = (next: Form) => { setForm(next); writeDraft(id, next); };
@@ -52,6 +58,10 @@ export default function SurveyPage() {
     user_count: Number(f.user_count) || 0,
     site_count: Number(f.site_count) || 0,
     notes: f.notes || null,
+    email_platform: f.email_platform.trim() || null,
+    printer_count: /^\d+$/.test(f.printer_count.trim()) ? Number(f.printer_count) : null,
+    phone_system: f.phone_system.trim() || null,
+    compliance_needs: f.compliance_needs.trim() || null,
     devices: f.devices.map(({ id: _i, ...d }) => ({ ...d, warranty_end: d.warranty_end || null })),
     apps: f.apps.map(({ id: _i, ...a }) => a),
   });
@@ -81,7 +91,16 @@ export default function SurveyPage() {
             <Field label="Users"><input className={inputCls} inputMode="numeric" value={form.user_count} onChange={(e) => update({ ...form, user_count: e.target.value })} /></Field>
             <Field label="Sites"><input className={inputCls} inputMode="numeric" value={form.site_count} onChange={(e) => update({ ...form, site_count: e.target.value })} /></Field>
           </div>
-          <div className="mt-3"><Field label="Notes (Microsoft 365, backups, security, anything unusual)"><textarea className={inputCls} rows={4} value={form.notes} onChange={(e) => update({ ...form, notes: e.target.value })} /></Field></div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Email platform">
+              <input className={inputCls} maxLength={100} list="email-platforms" value={form.email_platform} onChange={(e) => update({ ...form, email_platform: e.target.value })} />
+            </Field>
+            <datalist id="email-platforms"><option value="Microsoft 365" /><option value="Google Workspace" /><option value="Exchange Server" /><option value="Web host email" /></datalist>
+            <Field label="Printers"><input className={inputCls} inputMode="numeric" value={form.printer_count} onChange={(e) => update({ ...form, printer_count: e.target.value })} /></Field>
+            <Field label="Phone system"><input className={inputCls} maxLength={200} value={form.phone_system} onChange={(e) => update({ ...form, phone_system: e.target.value })} /></Field>
+            <Field label="Compliance needs (HIPAA, PCI, insurance)"><input className={inputCls} maxLength={4000} value={form.compliance_needs} onChange={(e) => update({ ...form, compliance_needs: e.target.value })} /></Field>
+          </div>
+          <div className="mt-3"><Field label="Notes (backups, security, anything unusual)"><textarea className={inputCls} rows={4} value={form.notes} onChange={(e) => update({ ...form, notes: e.target.value })} /></Field></div>
         </Card>
         <Card title={`Devices (${priced.length} priced, ${out} out of warranty or unknown)`}>
           <div className="space-y-3">
@@ -142,6 +161,7 @@ export default function SurveyPage() {
         </Card>
       </fieldset>
       )}
+      <SurveyPhotos survey={s} canEdit={!locked && can(me, "quote:write")} />
       <ErrorMsg error={save.error ?? complete.error} />
       {!locked && (
         <div className="sticky bottom-0 flex gap-2 border-t border-slate-200 bg-surface/95 py-3">
@@ -207,6 +227,10 @@ function Summary({ survey, phone }: { survey: Survey; phone: boolean }) {
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-slate-500">Users</dt><dd>{survey.user_count}</dd></div>
           <div><dt className="text-slate-500">Sites</dt><dd>{survey.site_count}</dd></div>
+          <div><dt className="text-slate-500">Email platform</dt><dd>{survey.email_platform || "—"}</dd></div>
+          <div><dt className="text-slate-500">Printers</dt><dd>{survey.printer_count ?? "—"}</dd></div>
+          <div><dt className="text-slate-500">Phone system</dt><dd>{survey.phone_system || "—"}</dd></div>
+          <div><dt className="text-slate-500">Compliance needs</dt><dd className="break-words">{survey.compliance_needs || "—"}</dd></div>
           <div className="col-span-2"><dt className="text-slate-500">Notes</dt><dd className="whitespace-pre-wrap">{survey.notes || "None"}</dd></div>
         </dl>
       </Card>

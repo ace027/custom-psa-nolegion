@@ -22,3 +22,5 @@ Prep: as admin open **Quotes > Rate card**, set per-user $100, workstation $20, 
 - [ ] Sign it: the page shows who signed; the PDF ends with *Signed electronically*. In the PSA the quote shows **Signed**, the client is still a prospect and no agreement exists until **Client accepted**
 - [ ] Decline another one with a reason: the reason shows on the quote
 - [ ] A billing contact without the permission has no Proposals tab
+- [ ] On a phone, open a survey and add a photo with the camera: it appears upright. Caption it, fill in email platform, printers, phone system and compliance needs, then **Save and complete**: all of it shows and nothing can be changed
+- [ ] A survey scheduled for a date keeps that date after **Save**

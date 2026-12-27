@@ -45,6 +45,8 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 
 ## Surveys
 - Phone-friendly form: users, sites, notes, devices (class, name, make/model, serial, warranty date or status, covered yes/no), legacy apps. **Save** stores the whole survey; **Save and complete** freezes it (database trigger): it is the evidence behind the quote.
+- Also recorded, all optional and never part of the price: email platform, printers, phone system, compliance needs.
+- **Photos** (JPEG or PNG, up to 15 MB each, 40 per survey) save as you add them and can be captioned. They are scaled to 1600 pixels, and location data is removed. They freeze with the survey and stay staff-only: they are not on the proposal.
 - Unsaved answers are kept **in the browser** and restored after a dropped connection or closed tab; this is not an offline app, you need signal to save.
 - Prospects are organizations with status **prospect** (same isolation and audit as clients; they hold no billing until accepted).
 
@@ -54,4 +56,4 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 - The hardware test counts **all priced devices** (workstations, servers, network, other), as you decided.
 
 ## Not built (see BACKLOG.md)
-Photos on surveys, true offline mode, drawn signatures, scheduling the visit as a ticket/calendar entry, extra custom uplift factors, importing the survey from NinjaOne/Hudu once vCISO Phase 1 exists.
+True offline mode, drawn signatures, scheduling the visit as a ticket/calendar entry, extra custom uplift factors, importing the survey from NinjaOne/Hudu once vCISO Phase 1 exists.

@@ -219,14 +219,14 @@ def _check_open(survey: SiteSurvey) -> None:
 
 
 def save_survey(ctx: Ctx, survey_id: int, data: dict) -> SiteSurvey:
-    """Full replace of the survey's answers: the phone form autosaves the whole thing."""
+    """Replace the devices, applications and whichever answers were sent."""
     survey = get_survey(ctx, survey_id)
     _check_open(survey)
     on = today(ctx)
     before = audit.snapshot(survey)
-    for key in ("user_count", "site_count", "notes", "scheduled_for", "tech_id"):
-        if key in data:
-            setattr(survey, key, data[key])
+    for key, value in data.items():
+        if key not in ("devices", "apps"):
+            setattr(survey, key, value)
     survey.status = "in_progress"
     survey.devices.clear()
     survey.apps.clear()

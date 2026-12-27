@@ -1,9 +1,10 @@
 """New-client quoting: rate card, onsite surveys, quotes (docs/QUOTING.md)."""
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 
 from app import permissions as P
 from app import quoting as svc
+from app import survey_photos as photos
 from app.deps import Ctx, require
 from app.quote_schemas import (
     NoteIn,
@@ -17,6 +18,8 @@ from app.quote_schemas import (
     QuoteSettingsPatch,
     SurveyCreate,
     SurveyOut,
+    SurveyPhotoOut,
+    SurveyPhotoPatch,
     SurveySave,
 )
 from app.schemas import ErrorOut
@@ -91,7 +94,9 @@ def get_survey(survey_id: int, ctx: Ctx = require(P.QUOTE_READ)):
     summary="Save the survey answers (replaces devices and applications); autosave-friendly",
 )
 def save_survey(survey_id: int, body: SurveySave, ctx: Ctx = require(P.QUOTE_WRITE)):
-    return _survey_out(svc.save_survey(ctx, survey_id, body.model_dump()))
+    # an answer that was not sent keeps its value, such as the visit date the form does not show
+    sent = body.model_fields_set | {"devices", "apps"}
+    return _survey_out(svc.save_survey(ctx, survey_id, body.model_dump(include=sent)))
 
 
 @router.post(
@@ -113,6 +118,64 @@ def complete_survey(survey_id: int, ctx: Ctx = require(P.QUOTE_WRITE)):
 )
 def create_quote(survey_id: int, body: QuoteCreate, ctx: Ctx = require(P.QUOTE_WRITE)):
     return _quote_out(ctx, svc.create_quote(ctx, survey_id, body.model_dump()))
+
+
+# ---- survey photos ----
+_PICTURE = {"schema": {"type": "string", "format": "binary"}}
+
+
+@router.post(
+    "/surveys/{survey_id}/photos",
+    response_model=SurveyPhotoOut,
+    status_code=201,
+    responses={**ERR, 413: {"model": ErrorOut}},
+    summary="Add a photo to an open survey: send a JPEG or PNG (up to 15 MB) as the body",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"image/jpeg": _PICTURE, "image/png": _PICTURE},
+        }
+    },
+)
+def add_photo(
+    survey_id: int, ctx: Ctx = require(P.QUOTE_WRITE), data: bytes = Depends(photos.read_body)
+):
+    return photos.add(ctx, survey_id, data)
+
+
+@router.get(
+    "/survey-photos/{photo_id}",
+    response_class=Response,
+    responses=ERR,
+    summary="A survey photo as a JPEG",
+)
+def get_photo(photo_id: int, ctx: Ctx = require(P.QUOTE_READ)):
+    return Response(
+        photos.get(ctx, photo_id).data,
+        media_type="image/jpeg",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"},
+    )
+
+
+@router.patch(
+    "/survey-photos/{photo_id}",
+    response_model=SurveyPhotoOut,
+    responses=ERR,
+    summary="Caption a photo while its survey is open",
+)
+def patch_photo(photo_id: int, body: SurveyPhotoPatch, ctx: Ctx = require(P.QUOTE_WRITE)):
+    return photos.set_caption(ctx, photo_id, body.caption)
+
+
+@router.delete(
+    "/survey-photos/{photo_id}",
+    status_code=204,
+    responses=ERR,
+    summary="Remove a photo while its survey is open",
+)
+def delete_photo(photo_id: int, ctx: Ctx = require(P.QUOTE_WRITE)):
+    photos.remove(ctx, photo_id)
+    return Response(status_code=204)
 
 
 # ---- quotes ----
