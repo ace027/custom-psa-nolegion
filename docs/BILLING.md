@@ -184,7 +184,7 @@ The invoice PDF is the document you issued and does not change when payments arr
 running balance); a *statement* (below) shows the current position.
 
 ## Statements and payment reminders
-**Nothing is ever emailed without a person approving it.** The worker only *prepares* notices; you read,
+**Nothing is emailed without a person approving it, unless you opt a client in to automatic sending (below).** The worker only *prepares* notices; you read,
 edit if you like, and approve them on Billing > Reminders. Approved notices go through the normal outbox
 (sent by the worker from the support mailbox, so a client's reply arrives as a ticket).
 
@@ -208,7 +208,14 @@ edit if you like, and approve them on Billing > Reminders. Approved notices go t
 - **Invoice emails.** On any finalized invoice, *Prepare email to client* queues an email with the invoice
   PDF for review (same recipients rule; one waiting email per invoice, enforced by the database; a voided
   invoice cannot be sent). Optionally (Settings, off by default) one is prepared automatically whenever an
-  invoice is finalized, including every invoice in a billing run; it is still only sent when you approve it.
+  invoice is finalized, including every invoice in a billing run; it is still only sent when you approve it, or by automatic sending.
+- **Automatic sending** is off by default and needs two switches: Settings > Billing > *Automatic sending*, and the client's
+  own *Send billing emails to this client automatically* (needs billing:finalize to turn on). Emails prepared after both are
+  on go out once the wait has passed (24 hours by default, 1 to 168). Until then you can edit, send or dismiss them.
+  Editing or refreshing one restarts its wait, so new text is never sent before there was time to read it.
+  These always wait for a person: emails prepared before the switches were on, reminders and invoice emails you prepare by
+  hand for one client, notices with no recipient or whose balance changed (an invoice paid while its email waits included; refresh or send it yourself), and anything more than 7 days past its sending time.
+  Each email shows its sending time, and later *sent automatically*; the audit log has no user on it.
 - **Templates.** Placeholders in `{braces}` are checked when saved (unknown ones are refused).
 - **Permissions.** billing:write prepares/edits/refreshes; billing:finalize approves (sends) or dismisses
   (with a reason). Everything is audited (`notice.*`, `statement.create`, `reminder_stage.update`).
@@ -265,6 +272,6 @@ Hardware and other goods you buy for a client are tracked in Procurement (see `d
 - Items marked "used internally" and non-billable lines never create a charge.
 
 ## Not built (by design or deferred)
-No automatic sending (every reminder/statement is approved by a person), no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments
+Automatic sending only for opted-in clients, no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments
 are *recorded by hand*, nothing is charged or reconciled with a bank), one tax rate per
 client (no per-state/jurisdiction tax), no credit memo PDF or portal view, fixed invoice number format. See `docs/BACKLOG.md`.

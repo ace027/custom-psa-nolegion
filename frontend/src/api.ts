@@ -429,6 +429,8 @@ export interface AppSettings {
   auto_prepare_invoice_emails: boolean;
   auto_prepare_reminders: boolean;
   auto_prepare_statements: boolean;
+  auto_send_billing_emails: boolean;
+  auto_send_delay_hours: number;
   reminder_min_gap_days: number;
   late_fee_percent_bp: number;
   late_fee_flat_cents: number;
@@ -600,6 +602,7 @@ export interface OrgBilling {
   tax_rate_bp: number;
   do_not_remind: boolean;
   late_fees_enabled: boolean;
+  auto_send_billing_emails: boolean;
   rates: { work_type_id: number; rate_cents: number }[];
 }
 
@@ -737,6 +740,8 @@ export interface Notice {
   decided_at: string | null;
   dismiss_reason: string | null;
   email_status: string | null;
+  auto_send_at?: string | null;
+  auto_sent?: boolean;
   invoices: NoticeInvoice[];
 }
 export interface SendResult {

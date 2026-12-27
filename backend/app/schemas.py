@@ -853,6 +853,8 @@ class SettingsOut(ORM):
     auto_prepare_invoice_emails: bool
     auto_prepare_reminders: bool
     auto_prepare_statements: bool
+    auto_send_billing_emails: bool
+    auto_send_delay_hours: int
     reminder_min_gap_days: int
     late_fee_percent_bp: int
     late_fee_flat_cents: int
@@ -905,6 +907,11 @@ class SettingsPatch(BaseModel):
     auto_prepare_invoice_emails: bool | None = None
     auto_prepare_reminders: bool | None = None
     auto_prepare_statements: bool | None = None
+    auto_send_billing_emails: bool | None = Field(
+        default=None,
+        description="true = send prepared billing emails to opted-in clients after the delay",
+    )
+    auto_send_delay_hours: int | None = Field(default=None, ge=1, le=168)
     reminder_min_gap_days: int | None = Field(default=None, ge=0, le=90)
     late_fee_percent_bp: int | None = Field(default=None, ge=0, le=10_000, description="150 = 1.5%")
     late_fee_flat_cents: int | None = Field(default=None, ge=0, le=1_000_000_00)
@@ -1048,6 +1055,7 @@ class OrgBillingOut(BaseModel):
     tax_rate_bp: int
     do_not_remind: bool
     late_fees_enabled: bool
+    auto_send_billing_emails: bool
     rates: list[OrgRateOut]
 
 
@@ -1059,6 +1067,11 @@ class OrgBillingPatch(BaseModel):
     )
     late_fees_enabled: bool | None = Field(
         default=None, description="true = this client may be proposed late fees (off by default)"
+    )
+    auto_send_billing_emails: bool | None = Field(
+        default=None,
+        description="true = prepared emails to this client go out by themselves after the delay in "
+        "Settings, if it is on there too (off by default; turning on needs billing:finalize)",
     )
 
 
@@ -1629,6 +1642,8 @@ class NoticeOut(BaseModel):
     decided_at: datetime | None
     dismiss_reason: str | None
     email_status: str | None  # pending | sent | failed once approved
+    auto_send_at: datetime | None  # when it goes out by itself; null = waits for a person
+    auto_sent: bool  # went out by itself, with nobody approving it
     invoices: list[NoticeInvoiceOut]
 
 

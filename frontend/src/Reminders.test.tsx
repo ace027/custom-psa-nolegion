@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import RemindersCard from "./pages/RemindersCard";
+import { ClientScopeProvider } from "./clientScope";
+import OrgBillingCard from "./pages/OrgBillingCard";
+import RemindersCard, { AutoSendCard } from "./pages/RemindersCard";
 
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const me = (role: string, permissions: string[]) => ({ id: 1, email: "u@example.com", display_name: "Una User", role, permissions });
@@ -148,5 +150,55 @@ describe("payment reminders settings card", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RemindersCard /></QueryClientProvider>);
     expect(await screen.findByText("Stage 1 · 1 day past due")).toBeInTheDocument();
     expect(screen.getByText("Stage 2 · 30 days past due")).toBeInTheDocument();
+  });
+});
+
+describe("automatic sending", () => {
+  it("shows when an email sends by itself, and which ones did", async () => {
+    const at = "2026-10-01T12:00:00Z";
+    go("/billing/reminders", {
+      "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/receivables": json({ as_of: "2026-09-30", rows: [], totals: {} }),
+      [PENDING]: json(page([notice({ auto_send_at: at }), notice({ id: 8, organization_name: "Beta LLC", auto_send_at: null })])),
+      "/api/v1/billing-notices?status=sent&limit=200": json(page([notice({ status: "sent", decided_at: at, auto_sent: true })])),
+    });
+    expect(await screen.findAllByText(/Sends automatically/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sent" }));
+    expect(await screen.findByText(/sent automatically/)).toBeInTheDocument();
+  });
+
+  it("asks before turning on the master switch", async () => {
+    const calls = vi.fn((url: string, _init?: RequestInit) => Promise.resolve(new Response(JSON.stringify(
+      url === "/api/v1/settings" ? { auto_send_billing_emails: false, auto_send_delay_hours: 24 } : [],
+    ))));
+    vi.stubGlobal("fetch", calls);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AutoSendCard /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("switch"));
+    expect(calls.mock.calls.some(([, i]) => i?.method === "PATCH")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(calls.mock.calls.find(([, i]) => i?.method === "PATCH")?.[1]?.body).toBe(JSON.stringify({ auto_send_billing_emails: true })));
+  });
+
+  it("opts a client in only after a confirmation naming it", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") calls.push({ url, body: init.body });
+      return Promise.resolve(new Response(JSON.stringify(
+        url === "/api/v1/auth/me" ? me("billing", BILL)
+          : url.endsWith("/billing") ? { payment_terms_days: 30, tax_rate_bp: 0, do_not_remind: false, late_fees_enabled: false, auto_send_billing_emails: false, rates: [] }
+          : url.includes("receivables") ? { as_of: "2026-09-30", rows: [], totals: {} } : [],
+      )));
+    }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><ClientScopeProvider value={1}><OrgBillingCard orgName="Acme Corp" /></ClientScopeProvider></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const box = await screen.findByRole("checkbox", { name: "Send billing emails to this client automatically" });
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.click(box);
+    expect(screen.getByRole("group", { name: "Confirm" })).toHaveTextContent("to Acme Corp without approving each one?");
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(calls).toEqual([{ url: "/api/v1/organizations/1/billing", body: JSON.stringify({ auto_send_billing_emails: true }) }]));
   });
 });
