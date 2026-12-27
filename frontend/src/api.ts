@@ -421,6 +421,9 @@ export interface AppSettings {
   late_fee_max_per_invoice: number;
   renewal_reminder_days: number[];
   renewal_email: string | null;
+  csat_alert_email: string | null;
+  warranty_alert_email: string | null;
+  warranty_alert_days: number[];
 }
 export interface Dashboard {
   my_open: Ticket[];

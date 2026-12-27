@@ -806,6 +806,9 @@ class SettingsOut(ORM):
     escalation_bump_priority: bool
     renewal_reminder_days: list[int]
     renewal_email: str | None
+    csat_alert_email: str | None
+    warranty_alert_email: str | None
+    warranty_alert_days: list[int]
     support_email: str | None
     support_phone: str | None
     csat_enabled: bool
@@ -851,6 +854,12 @@ class SettingsPatch(BaseModel):
     renewal_reminder_days: list[int] | None = None
     # An empty string clears the address.
     renewal_email: str | None = Field(default=None, max_length=320)
+    # Staff address told about a rating of 1 or 2. An empty string turns the alert off.
+    csat_alert_email: str | None = Field(default=None, max_length=320)
+    # Staff address told about warranties ending soon. An empty string turns the alert off.
+    warranty_alert_email: str | None = Field(default=None, max_length=320)
+    # Days before a warranty ends to alert (1..365 each, 1..5 unique values).
+    warranty_alert_days: list[int] | None = None
     # Shown to clients on the portal. An empty string clears either.
     support_email: str | None = Field(default=None, max_length=254)
     support_phone: str | None = Field(default=None, max_length=50)
@@ -883,9 +892,9 @@ class SettingsPatch(BaseModel):
     sla_at_risk_percent: int | None = Field(default=None, ge=0, le=100)
     default_markup_bp: int | None = Field(default=None, ge=0, le=100_000, description="1500 = 15%")
 
-    @field_validator("renewal_reminder_days")
+    @field_validator("renewal_reminder_days", "warranty_alert_days")
     @classmethod
-    def _renewal_days(cls, v: list[int] | None) -> list[int] | None:
+    def _lead_days(cls, v: list[int] | None) -> list[int] | None:
         if v is None:
             return v
         if not 1 <= len(v) <= 5:
@@ -896,7 +905,13 @@ class SettingsPatch(BaseModel):
             raise ValueError("Reminder times must be different")
         return sorted(v, reverse=True)
 
-    @field_validator("escalation_email", "renewal_email", "support_email")
+    @field_validator(
+        "escalation_email",
+        "renewal_email",
+        "support_email",
+        "csat_alert_email",
+        "warranty_alert_email",
+    )
     @classmethod
     def _email(cls, v: str | None) -> str | None:
         if v is None or v == "":
