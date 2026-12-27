@@ -1,6 +1,6 @@
 """Copy of the public list of weaknesses that attackers are known to use
 
-Revision ID: 0060
+Revision ID: 0061
 Revises: 0057
 
 One row per entry of the CISA Known Exploited Vulnerabilities catalogue. Public reference data,
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0060"
+revision = "0061"
 down_revision = "0057"
 APP_ROLE = "psa_app"
 
