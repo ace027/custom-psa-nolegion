@@ -174,14 +174,14 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [reason, setReason] = useState("");
   const done = (message: string) => { setConfirm(null); setReason(""); toast({ message }); refresh(); };
-  const [refundForm, setRefundForm] = useState({ amount: "", method: "check" as PaymentMethod, reference: "", reason: "" });
+  const [refundForm, setRefundForm] = useState({ amount: "", method: "check" as PaymentMethod, reference: "", reason: "", from: "" });
   const refund = useMutation({
     mutationFn: () => {
       const c = parseMoney(refundForm.amount);
       if (!c) throw new Error("Enter the amount refunded");
-      return api(`/payments/${p.id}/refunds`, { method: "POST", json: { amount_cents: c, method: refundForm.method, reference: refundForm.reference || null, reason: refundForm.reason } });
+      return api(`/payments/${p.id}/refunds`, { method: "POST", json: { amount_cents: c, method: refundForm.method, reference: refundForm.reference || null, reason: refundForm.reason, application_id: from?.id ?? null } });
     },
-    onSuccess: () => { setRefundForm({ amount: "", method: "check", reference: "", reason: "" }); toast({ message: "Refund recorded." }); refresh(); },
+    onSuccess: () => { setRefundForm({ amount: "", method: "check", reference: "", reason: "", from: "" }); toast({ message: "Refund recorded." }); refresh(); },
   });
   const voidRefund = useMutation({ mutationFn: (v: { id: number; reason: string }) => api(`/refunds/${v.id}/void`, { method: "POST", json: { reason: v.reason } }), onSuccess: () => done("Refund voided.") });
   const voidIt = useMutation({ mutationFn: (why: string) => api(`/payments/${p.id}/void`, { method: "POST", json: { reason: why } }), onSuccess: () => done("Payment voided.") });
@@ -190,13 +190,14 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
     onSuccess: () => { setTarget({ invoice_id: "", amount: "" }); toast({ message: "Credit applied." }); refresh(); },
   });
   const finalize = can(me, "billing:finalize");
+  const from = detail.data?.applications.find((a) => String(a.id) === refundForm.from && !a.voided_at);
   const what = `${money(p.amount_cents)} payment from ${p.organization_name} (${fmtDate(p.received_on, "UTC")})`;
   return (
     <Panel title={`Payment from ${p.organization_name}`} onClose={onClose}>
       <div className="space-y-2 text-sm">
         <p>{what}{p.reference ? `, ${methodLabel(p.method)} ${p.reference}` : `, ${methodLabel(p.method)}`} {p.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
         {p.status === "void" && <p>Voided: {p.void_reason}</p>}
-        {detail.data?.applications.map((a) => <div key={a.id} className={a.voided_at ? "text-slate-500 line-through" : ""}>{money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}</div>)}
+        {detail.data?.applications.map((a) => <div key={a.id} className={a.voided_at ? "text-slate-500 line-through" : ""}>{money(a.amount_cents)} applied to invoice #{a.invoice_id}{a.voided_at ? ` (undone: ${a.void_reason})` : ""}{!a.voided_at && p.status === "active" && finalize && <button type="button" className="ml-2 text-blue-700 hover:underline" aria-label={`Refund the ${money(a.amount_cents)} applied to invoice #${a.invoice_id}`} onClick={() => setRefundForm({ ...refundForm, from: String(a.id), amount: (a.amount_cents / 100).toFixed(2) })}>Refund</button>}</div>)}
         {p.notes && <div>Notes: {p.notes}</div>}
         {p.status === "active" && can(me, "payment:write") && p.unapplied_cents > 0 && (
           <div className="flex flex-wrap items-end gap-2">
@@ -215,16 +216,17 @@ function PaymentPanel({ p, onClose }: { p: Payment; onClose: () => void }) {
             {!r.voided_at && finalize && <button type="button" className="ml-2 text-red-700 hover:underline" onClick={() => { setReason(""); setConfirm({ kind: "refund", id: r.id, amount: r.amount_cents }); }}>Void refund</button>}
           </div>
         ))}
-        {p.status === "active" && finalize && p.unapplied_cents > 0 && (
+        {p.status === "active" && finalize && (p.unapplied_cents > 0 || from) && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); refund.mutate(); }}>
-            <MoneyInput label={`Refund (up to ${money(p.unapplied_cents)})`} value={refundForm.amount} onChange={(v) => setRefundForm({ ...refundForm, amount: v })} />
+            <MoneyInput label={`Refund (up to ${money(from ? from.amount_cents : p.unapplied_cents)})`} value={refundForm.amount} onChange={(v) => setRefundForm({ ...refundForm, amount: v })} />
             <Field label="Method"><MethodSelect value={refundForm.method} onChange={(method) => setRefundForm({ ...refundForm, method })} /></Field>
             <Field label="Reference"><input className={inputCls} value={refundForm.reference} onChange={(e) => setRefundForm({ ...refundForm, reference: e.target.value })} /></Field>
             <Field label="Reason"><input className={inputCls} required value={refundForm.reason} onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })} /></Field>
-            <Button type="submit" variant="secondary">Record refund</Button>
+            <Button type="submit" variant="secondary" disabled={refund.isPending}>Record refund</Button>
+            {from && <Button type="button" variant="secondary" onClick={() => setRefundForm({ ...refundForm, from: "", amount: "" })}>Cancel</Button>}
+            {from && <p className="basis-full text-slate-600">Invoice #{from.invoice_id} will owe the refunded amount again. If the client should not owe it, issue a credit memo too.</p>}
           </form>
         )}
-        {p.status === "active" && p.applied_cents > 0 && <p className="text-xs text-slate-500">Money already applied to an invoice cannot be refunded; undo that application first.</p>}
         <ErrorMsg error={apply.error ?? voidIt.error ?? refund.error ?? voidRefund.error} />
         {confirm?.kind === "void" && (
           <ConfirmInline

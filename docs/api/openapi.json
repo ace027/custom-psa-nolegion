@@ -15086,6 +15086,18 @@
             "title": "Amount Cents",
             "type": "integer"
           },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Refund money that paid an invoice: the invoice owes this amount again",
+            "title": "Application Id"
+          },
           "method": {
             "enum": [
               "check",

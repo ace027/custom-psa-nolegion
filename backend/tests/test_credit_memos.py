@@ -381,6 +381,50 @@ def test_applied_money_must_be_unapplied_before_it_can_be_refunded(biller, org, 
     assert r.status_code == 409
 
 
+def test_refunding_money_that_paid_an_invoice_reopens_it_by_that_amount(biller, org, company):
+    inv, second = final_invoice(biller, org, 10000), final_invoice(biller, org, 3000)
+    p = pay(
+        biller,
+        org,
+        13000,
+        [
+            {"invoice_id": inv["id"], "amount_cents": 10000},
+            {"invoice_id": second["id"], "amount_cents": 3000},
+        ],
+    ).json()
+    app_id = next(a["id"] for a in p["applications"] if a["invoice_id"] == inv["id"])
+    # more than that application is refused, and nothing changes
+    assert refund(biller, p["id"], 10001, application_id=app_id).status_code == 409
+    assert refund(biller, p["id"], 10, application_id=999999).status_code == 404
+    other = pay(biller, org, 100).json()
+    assert refund(biller, other["id"], 10, application_id=app_id).status_code == 404
+    assert invoice(biller, inv["id"])["balance_cents"] == 0
+
+    r = refund(biller, p["id"], 4000, application_id=app_id)
+    assert r.status_code == 201, r.text
+    assert invoice(biller, inv["id"])["balance_cents"] == 4000
+    assert invoice(biller, second["id"])["balance_cents"] == 0
+    d = biller.get(f"/api/v1/payments/{p['id']}").json()
+    assert (d["applied_cents"], d["refunded_cents"], d["unapplied_cents"]) == (9000, 4000, 0)
+    assert refund(biller, p["id"], 100, application_id=app_id).status_code == 409  # replaced
+    live = next(
+        a["id"]
+        for a in d["applications"]
+        if a["invoice_id"] == inv["id"] and a["voided_at"] is None
+    )
+    assert refund(biller, p["id"], 6000, application_id=live).status_code == 201
+    assert invoice(biller, inv["id"])["balance_cents"] == 10000
+
+
+def test_a_refused_refund_leaves_the_invoice_paid(biller, org, company):
+    inv = final_invoice(biller, org, 5000)
+    p = pay(biller, org, 5000, [{"invoice_id": inv["id"], "amount_cents": 5000}]).json()
+    app_id = p["applications"][0]["id"]
+    r = refund(biller, p["id"], 5000, application_id=app_id, refunded_on="2999-01-01")
+    assert r.status_code == 409
+    assert invoice(biller, inv["id"])["balance_cents"] == 0
+
+
 def test_refunds_reduce_client_credit_and_voiding_one_restores_it(biller, org, company):
     p = pay(biller, org, 7000).json()
 

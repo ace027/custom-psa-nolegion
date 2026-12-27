@@ -5,8 +5,8 @@
 * A memo reduces what a client owes by being APPLIED to finalized invoices. Whatever is not
   applied stays as client credit. Voiding a memo (reason required) undoes its applications.
 * A refund records money paid back against a payment. It can only come out of the part of the
-  payment that is not applied to an invoice; to refund applied money, undo that application first
-  (which reopens the invoice), then refund.
+  payment that is not applied to an invoice. Refunding money that paid an invoice therefore undoes
+  that application first (`application_id`), which reopens the invoice by the refunded amount.
 * Nothing here is edited or deleted, only voided with a reason. The database enforces the caps.
 """
 
@@ -24,7 +24,8 @@ from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.models import CreditMemo, CreditMemoApplication, CreditMemoLine, Refund
 from app.money import line_amounts, to_qty
-from app.payments import _balance, _final_invoice, _flush, _require_reason
+from app.payments import _apply as _apply_payment
+from app.payments import _balance, _final_invoice, _flush, _require_reason, void_application
 from app.ticket_services import now
 
 
@@ -255,8 +256,29 @@ def payment_refundable(ctx: Ctx, payment) -> int:
     )
 
 
+def _release_applied(ctx: Ctx, payment_id: int, application_id: int, amount: int, reason: str):
+    """Take `amount` back off the invoice this application paid. Applications are never edited, so
+    the old one is undone and what is not being refunded is applied again."""
+    peek = prepo.get_application(ctx.db, ctx.scope, application_id)
+    if peek is None or peek.payment_id != payment_id:
+        raise NotFound("Payment application not found")
+    inv = _final_invoice(ctx, peek.invoice_id)  # invoice lock first, then the payment
+    payment = prepo.get_payment(ctx.db, ctx.scope, payment_id, lock=True)
+    application = prepo.get_application(ctx.db, ctx.scope, application_id, lock=True)
+    if application.voided_at:
+        raise Conflict("That money was already taken off the invoice")
+    keep = application.amount_cents - amount
+    if keep < 0:
+        raise Conflict(f"Only {application.amount_cents} cents were applied to {inv.number}")
+    void_application(ctx, application.id, f"Refunded: {reason}")
+    if keep:
+        _apply_payment(ctx, payment, inv, keep)
+
+
 def create_refund(ctx: Ctx, payment_id: int, data: dict) -> Refund:
     reason = _require_reason(data.get("reason"))
+    if data.get("application_id") is not None:
+        _release_applied(ctx, payment_id, data["application_id"], data["amount_cents"], reason)
     payment = prepo.get_payment(ctx.db, ctx.scope, payment_id, lock=True)
     if payment is None:
         raise NotFound("Payment not found")
