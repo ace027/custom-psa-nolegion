@@ -13,11 +13,15 @@ import { fmtDate, fmtDateTime, fmtRelative } from "../format";
 import { useAllOrgs } from "../lookups";
 import { Card, Field, inputCls } from "../ui";
 
-const CHECKS: SecurityCheck[] = ["alerts", "silent", "unmanaged", "warranty"];
-const NOT_MEASURED = ["Disk encryption", "Antivirus", "Firewall", "Missing updates", "Unsupported Windows versions", "Local administrators", "Software vulnerabilities"];
+const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
+const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"];
+const NOT_MEASURED = ["Disk encryption", "Antivirus", "Firewall", "Missing updates", "Local administrators", "Software vulnerabilities"];
 const SEVERITY_TONE: Record<string, Tone> = { CRITICAL: "danger", MAJOR: "danger", MODERATE: "warning" };
 const notice = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800";
 const link = "text-blue-700 hover:underline";
+
+/** Devices the check could not look at, for checks that can miss some of a client's devices. */
+const unknown = (c: PostureCounts, k: SecurityCheck) => (k === "os" ? c.os_unknown : k === "silent" ? c.silent_unknown : k === "warranty" ? c.warranty_unknown : 0);
 
 type Client = SecurityOverview["clients"][number];
 
@@ -26,7 +30,7 @@ export default function SecurityPage() {
   const [f, set, reset] = useUrlState({ org: "", check: "" });
   const orgs = useAllOrgs();
   const orgQs = f.org ? `organization_id=${f.org}` : "";
-  const check = CHECKS.find((c) => c === f.check);
+  const check = FILTERS.find((c) => c === f.check);
   const q = useQuery({ queryKey: ["security", "overview", f.org], queryFn: () => api<SecurityOverview>(`/security/overview${orgQs && `?${orgQs}`}`) });
   const listing = !!(f.org || check);
   const qs = [orgQs, check && `check=${check}`].filter(Boolean).join("&");
@@ -37,7 +41,7 @@ export default function SecurityPage() {
     c[k] === null ? (
       <span className="text-slate-500">Not measured</span>
     ) : c[k] === 0 ? (
-      "0"
+      <>0{!!unknown(c, k) && <span className="ml-1 text-xs text-slate-500">{unknown(c, k)} not measured</span>}</>
     ) : (
       <button type="button" className={link} aria-label={`${c[k]} ${SECURITY_CHECK_LABEL[k].toLowerCase()} at ${org.organization_name}`} onClick={() => set({ org: String(org.organization_id), check: k })}>
         {c[k]}
@@ -60,6 +64,8 @@ export default function SecurityPage() {
           {r.ticket_id && can(me, "ticket:read") && <> <Link className={link} to={`/tickets/${r.ticket_id}`}>Open ticket</Link></>}
         </span>
       );
+    if (r.check === "os") return `${r.os_version}: support ended ${fmtDate(r.os_ends, "UTC")}`;
+    if (r.check === "os_ending") return `${r.os_version}: support ends ${fmtDate(r.os_ends, "UTC")}`;
     if (r.check === "silent") return <span title={fmtDateTime(r.since)}>Last checked in {fmtRelative(r.since)}</span>;
     if (r.check === "unmanaged") return `Documented since ${fmtDate(r.since)}, no agent`;
     return `Ended ${fmtDate(r.warranty_end, "UTC")}`;
@@ -92,7 +98,7 @@ export default function SecurityPage() {
         <Field label="Problem">
           <select className={inputCls} value={check ?? ""} onChange={(e) => set({ check: e.target.value })}>
             <option value="">Any</option>
-            {CHECKS.map((c) => <option key={c} value={c}>{SECURITY_CHECK_LABEL[c]}</option>)}
+            {FILTERS.map((c) => <option key={c} value={c}>{SECURITY_CHECK_LABEL[c]}</option>)}
           </select>
         </Field>
       </FilterBar>
@@ -102,7 +108,7 @@ export default function SecurityPage() {
         <Skeleton lines={5} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {CHECKS.map((c) => (
               <button
                 key={c}
@@ -118,6 +124,10 @@ export default function SecurityPage() {
           </div>
           <p className="text-sm text-slate-500">
             Not checking in means no contact for over {d.silent_after_days} days.
+            {!!d.totals.os_ending && <> <button type="button" className={link} onClick={() => set({ check: "os_ending" })}>{d.totals.os_ending} {d.totals.os_ending === 1 ? "device loses" : "devices lose"} Windows support within {d.os_ending_days} days.</button></>}
+            {!!d.totals.os_unknown && ` Windows support is not measured on ${d.totals.os_unknown} ${d.totals.os_unknown === 1 ? "device" : "devices"} (unknown version or not Windows).`}
+            {d.os_dates_stale && ` Microsoft's support dates were last reviewed ${fmtDate(d.os_dates_reviewed_on, "UTC")} and may be out of date.`}
+            {(d.totals.os ?? 0) + (d.totals.os_ending ?? 0) > 0 && " Paid extended updates are not taken into account."}
             {!!d.totals.silent_unknown && ` ${d.totals.silent_unknown} ${d.totals.silent_unknown === 1 ? "device has" : "devices have"} never checked in, so that is not measured for them.`}
             {d.alerts_on && d.alert_min_severity && d.alert_min_severity !== "NONE" && ` Alerts below ${ALERT_SEVERITY_LABEL[d.alert_min_severity].toLowerCase()} are not counted.`}
             {d.totals.warranty_unknown > 0 && ` ${d.totals.warranty_unknown} ${d.totals.warranty_unknown === 1 ? "device has" : "devices have"} no warranty date.`}
@@ -139,7 +149,7 @@ export default function SecurityPage() {
             <DataTable caption="Security problems by client" columns={clientCols} rows={d.clients} rowKey={(c) => c.organization_id} empty="No active clients." />
           )}
           <Card title="Not measured yet">
-            <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ").toLowerCase().replace("windows", "Windows")}.</p>
+            <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ").toLowerCase()}.</p>
           </Card>
         </>
       )}

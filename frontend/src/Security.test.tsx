@@ -5,14 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 const me = { id: 1, email: "u@example.com", display_name: "Una", role: "tech", permissions: ["org:read", "ticket:read", "rmm:view"] };
-const counts = { devices: 3, managed: 2, alerts: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2 };
+const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2 };
 const overview = (over = {}, c = {}) => ({
-  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14,
+  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false,
   totals: { ...counts, ...c }, clients: [{ organization_id: 3, organization_name: "Acme", rmm_stale: false, ...counts, ...c }], ...over,
 });
 const finding = (over = {}) => ({
   check: "alerts", organization_id: 3, organization_name: "Acme", asset_id: 8, asset_name: "PC-1", asset_kind: "computer",
-  rmm_device_id: "d-1", severity: "CRITICAL", message: "Disk failing", ticket_id: 42, since: "2026-10-02T12:00:00Z", warranty_end: null, ...over,
+  rmm_device_id: "d-1", severity: "CRITICAL", message: "Disk failing", ticket_id: 42, since: "2026-10-02T12:00:00Z", warranty_end: null, os_version: null, os_ends: null, ...over,
 });
 
 function go(path: string, handlers: Record<string, unknown>) {
@@ -38,11 +38,26 @@ describe("security page", () => {
   });
 
   it("says not measured instead of zero when no RMM is connected", async () => {
-    const none = { managed: null, alerts: null, silent: null, unmanaged: null };
+    const none = { managed: null, os: null, os_ending: null, os_unknown: null, alerts: null, silent: null, unmanaged: null };
     go("/security", { "/api/v1/security/overview": overview({ rmm_connected: false, rmm_measured: false, rmm_synced_at: null }, none) });
     expect(await screen.findByText(/No RMM is connected/)).toBeInTheDocument();
-    expect(screen.getAllByText("Not measured")).toHaveLength(3);
+    expect(screen.getAllByText("Not measured")).toHaveLength(4);
     expect(screen.getByRole("button", { name: /Open alerts \(not measured\)/ })).toHaveTextContent("—");
+  });
+
+  it("does not show a bare zero when some of a client's devices were not measured", async () => {
+    go("/security", { "/api/v1/security/overview": overview({}, { os: 0, os_unknown: 4 }) });
+    expect(await screen.findByText("4 not measured")).toBeInTheDocument();
+  });
+
+  it("lists devices whose Windows support ends soon", async () => {
+    go("/security", {
+      "/api/v1/security/overview": overview(),
+      "/api/v1/security/findings?check=os_ending": [finding({ check: "os_ending", os_version: "Windows Server 2016 Standard  (build 14393)", os_ends: "2027-01-12" })],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /2 devices lose Windows support within 90 days/ }));
+    expect(await screen.findByText(/build 14393\): support ends .*12 Jan 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/not measured on 1 device/)).toBeInTheDocument();
   });
 
   it("says why alerts are not measured, and names clients with old data", async () => {
@@ -63,7 +78,7 @@ describe("security page", () => {
   });
 
   it("does not call a first sync that never finished a successful one", async () => {
-    const none = { managed: null, alerts: null, silent: null, silent_unknown: null, unmanaged: null };
+    const none = { managed: null, os: null, os_ending: null, os_unknown: null, alerts: null, silent: null, silent_unknown: null, unmanaged: null };
     go("/security", { "/api/v1/security/overview": overview({ rmm_measured: false, rmm_synced_at: null }, none) });
     expect(await screen.findByText(/has not finished a sync yet/)).toBeInTheDocument();
     expect(screen.queryByText(/last successful sync/)).toBeNull();

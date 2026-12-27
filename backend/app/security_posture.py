@@ -4,12 +4,12 @@ is stored, and no outside service is called.
 A check that could not be measured is reported as None, never as zero problems: no RMM, an RMM that
 has never finished a sync, alerts turned off, or a client with no device the check applies to."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
 from app import assets as asvc
-from app import rmm_alerts
+from app import os_support, rmm_alerts
 from app.billing import today
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
@@ -18,7 +18,7 @@ from app.models import Asset, AssetSource, Integration, Organization, RmmAlert
 
 SILENT_AFTER_DAYS = 14
 STALE_AFTER_HOURS = 24
-CHECKS = ("alerts", "silent", "unmanaged", "warranty")
+CHECKS = ("alerts", "os", "os_ending", "silent", "unmanaged", "warranty")
 AGENT_KINDS = ("computer", "server")  # network gear is not expected to run our agent
 
 
@@ -82,6 +82,23 @@ def _silent_since(sources: list[AssetSource]) -> datetime | None:
     return last if synced - last > timedelta(days=SILENT_AFTER_DAYS) else None
 
 
+def _os(sources: list[AssetSource]) -> tuple[str | None, date | None]:
+    """The OS the newest RMM record reports, and the last day Microsoft supports it."""
+    if not sources:
+        return None, None
+    data = max(sources, key=lambda s: s.last_seen_at).data
+    version = data.get("os_version")
+    return version, os_support.support_ends(data.get("os_family"), version)
+
+
+def _os_status(ends: date | None, on: date) -> str:
+    if ends is None:
+        return "unknown"
+    if ends < on:
+        return "ended"
+    return "ending" if (ends - on).days <= os_support.ENDING_SOON_DAYS else "supported"
+
+
 def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], list[dict], dict]:
     orgs_q = (
         select(Organization)
@@ -117,6 +134,7 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
     for a in ctx.db.scalars(ctx.scope.apply(assets_q, Asset.organization_id)):
         sources = [s for s in a.sources if s.integration_id in rmm_ids and not s.data.get("gone")]
         end, _ = asvc.effective(a, "warranty_end")
+        os = _os(sources)
         devices.append(
             {
                 "asset": a,
@@ -127,6 +145,9 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
                 "checked_in": any(_last_checkin(s) for s in sources),
                 "silent_since": _silent_since(sources),
                 "alerts": alerts.get(a.id, []),
+                "os_version": os[0],
+                "os_ends": os[1],
+                "os": _os_status(os[1], on),
                 "warranty_end": end,
                 "warranty": asvc.warranty_status(end, on),
             }
@@ -143,6 +164,7 @@ def _counts(devices: list[dict], status: dict) -> dict:
         """n problems, or None when there are devices but the check could look at none of them."""
         return n if looked_at or not devices else None
 
+    os_known = sum(d["os"] != "unknown" for d in managed)
     rmm = status["rmm_measured"]
     return {
         "devices": len(devices),
@@ -150,6 +172,9 @@ def _counts(devices: list[dict], status: dict) -> dict:
         "alerts": of(sum(len(d["alerts"]) for d in managed), len(managed))
         if rmm and status["alerts_on"]
         else None,
+        "os": of(sum(d["os"] == "ended" for d in managed), os_known) if rmm else None,
+        "os_ending": of(sum(d["os"] == "ending" for d in managed), os_known) if rmm else None,
+        "os_unknown": len(managed) - os_known if rmm else None,
         "silent": of(sum(d["silent_since"] is not None for d in managed), checked_in)
         if rmm
         else None,
@@ -175,6 +200,9 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
     return {
         **status,
         "silent_after_days": SILENT_AFTER_DAYS,
+        "os_ending_days": os_support.ENDING_SOON_DAYS,
+        "os_dates_reviewed_on": os_support.REVIEWED_ON,
+        "os_dates_stale": os_support.table_is_stale(today(ctx)),
         "totals": _counts(devices, status),
         "clients": [
             {
@@ -212,6 +240,8 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                     "ticket_id": None,
                     "since": None,
                     "warranty_end": None,
+                    "os_version": None,
+                    "os_ends": None,
                     **kw,
                 }
             )
@@ -225,6 +255,12 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                     ticket_id=al.ticket_id,
                     since=al.first_seen_at,
                 )
+            if d["os"] in ("ended", "ending"):
+                add(
+                    "os" if d["os"] == "ended" else "os_ending",
+                    os_version=d["os_version"],
+                    os_ends=d["os_ends"],
+                )
             if d["silent_since"]:
                 add("silent", since=d["silent_since"])
             if d["unmanaged"]:
@@ -235,7 +271,9 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
         rows = [r for r in rows if r["check"] == check]
 
     def age(r: dict) -> float:
-        return r["since"].timestamp() if r["since"] else r["warranty_end"].toordinal()
+        if r["since"]:
+            return r["since"].timestamp()
+        return (r["warranty_end"] or r["os_ends"]).toordinal()
 
     rows.sort(
         key=lambda r: (CHECKS.index(r["check"]), age(r), r["organization_name"], r["asset_name"])

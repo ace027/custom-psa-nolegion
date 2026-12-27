@@ -5,13 +5,16 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-SecurityCheck = Literal["alerts", "silent", "unmanaged", "warranty"]
+SecurityCheck = Literal["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"]
 
 
 class PostureCounts(BaseModel):
     devices: int
     managed: int | None
     alerts: int | None
+    os: int | None
+    os_ending: int | None
+    os_unknown: int | None
     silent: int | None
     unmanaged: int | None
     silent_unknown: int | None
@@ -33,6 +36,9 @@ class SecurityOverviewOut(BaseModel):
     rmm_synced_at: datetime | None
     rmm_stale: bool
     silent_after_days: int
+    os_ending_days: int
+    os_dates_reviewed_on: date
+    os_dates_stale: bool
     totals: PostureCounts
     clients: list[ClientPostureOut]
 
@@ -50,3 +56,5 @@ class SecurityFindingOut(BaseModel):
     ticket_id: int | None
     since: datetime | None
     warranty_end: date | None
+    os_version: str | None
+    os_ends: date | None

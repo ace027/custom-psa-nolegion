@@ -2637,6 +2637,39 @@
             "title": "Organization Name",
             "type": "string"
           },
+          "os": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "os_ending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Ending"
+          },
+          "os_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Unknown"
+          },
           "rmm_stale": {
             "title": "Rmm Stale",
             "type": "boolean"
@@ -2694,6 +2727,9 @@
           "devices",
           "managed",
           "alerts",
+          "os",
+          "os_ending",
+          "os_unknown",
           "silent",
           "unmanaged",
           "silent_unknown",
@@ -11086,6 +11122,39 @@
             ],
             "title": "Managed"
           },
+          "os": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "os_ending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Ending"
+          },
+          "os_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Unknown"
+          },
           "silent": {
             "anyOf": [
               {
@@ -11139,6 +11208,9 @@
           "devices",
           "managed",
           "alerts",
+          "os",
+          "os_ending",
+          "os_unknown",
           "silent",
           "unmanaged",
           "silent_unknown",
@@ -16040,6 +16112,8 @@
           "check": {
             "enum": [
               "alerts",
+              "os",
+              "os_ending",
               "silent",
               "unmanaged",
               "warranty"
@@ -16065,6 +16139,29 @@
           "organization_name": {
             "title": "Organization Name",
             "type": "string"
+          },
+          "os_ends": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Ends"
+          },
+          "os_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Version"
           },
           "rmm_device_id": {
             "anyOf": [
@@ -16136,7 +16233,9 @@
           "message",
           "ticket_id",
           "since",
-          "warranty_end"
+          "warranty_end",
+          "os_version",
+          "os_ends"
         ],
         "title": "SecurityFindingOut",
         "type": "object"
@@ -16164,6 +16263,19 @@
             },
             "title": "Clients",
             "type": "array"
+          },
+          "os_dates_reviewed_on": {
+            "format": "date",
+            "title": "Os Dates Reviewed On",
+            "type": "string"
+          },
+          "os_dates_stale": {
+            "title": "Os Dates Stale",
+            "type": "boolean"
+          },
+          "os_ending_days": {
+            "title": "Os Ending Days",
+            "type": "integer"
           },
           "rmm_connected": {
             "title": "Rmm Connected",
@@ -16205,6 +16317,9 @@
           "rmm_synced_at",
           "rmm_stale",
           "silent_after_days",
+          "os_ending_days",
+          "os_dates_reviewed_on",
+          "os_dates_stale",
           "totals",
           "clients"
         ],
