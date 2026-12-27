@@ -18,7 +18,7 @@ export default function SecurityScore({ overview: d }: { overview: SecurityOverv
       <details className="mt-2 text-sm text-slate-600">
         <summary className="cursor-pointer">How the score works</summary>
         <p className="mt-2">
-          It is the share of measured checks that pass, counted by weight and rounded down. What was not measured lowers the measured share, not the score. An accepted risk still counts as a problem here. Computers and servers without our agent count as not measured.
+          It is the share of measured checks that pass, counted by weight and rounded down. What was not measured lowers the measured share, not the score. An accepted risk still counts as a problem here. Computers and servers without our agent count as not measured. Devices without our agent whose type is network gear or not known are left out.
         </p>
         <ul className="mt-2 list-disc pl-5">
           {weights.map(([k, w]) => <li key={k}>{SECURITY_CHECK_LABEL[k]}: weight {w}</li>)}

@@ -124,10 +124,11 @@ describe("security page", () => {
     go("/security?org=3", {
       "/api/v1/security/overview?organization_id=3": overview(),
       "/api/v1/security/findings?organization_id=3": [],
-      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 4, alerts: null }), day("2026-12-02", { silent: 2 })],
+      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 4, alerts: null, coverage: 90 }), day("2026-12-02", { silent: 2 })],
     });
     const table = await screen.findByRole("table", { name: "Security history" });
     expect(within(table).getByRole("columnheader", { name: "Tue 1 Dec 2026" })).toBeInTheDocument();
+    expect(within(table).getByRole("img", { name: "Share of checks measured (%): 90 on Tue 1 Dec 2026, 74 on Wed 2 Dec 2026" })).toBeInTheDocument();
     expect(within(table).getByText("Not measured")).toBeInTheDocument();
     expect(within(table).getByRole("img", { name: "Not checking in: 4 on Tue 1 Dec 2026, 2 on Wed 2 Dec 2026" })).toBeInTheDocument();
     expect(within(table).queryByRole("img", { name: /Open alerts/ })).toBeNull();
