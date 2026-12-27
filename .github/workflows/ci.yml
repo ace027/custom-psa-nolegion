@@ -60,6 +60,22 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev
 
+  production:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The server kit, which installs and updates the PSA, lives with the RMM.
+      - uses: actions/checkout@v4
+        with: { repository: ace027/custom-rmm, path: rmm }
+      - name: Build the images
+        run: |
+          docker build -t psa-api:test backend
+          docker build -t psa-web:test frontend
+      - name: Install, update, broken update, restore and undo a production server
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q age
+          sudo KIT_DIR=rmm/server-kit python3 -I deploy/tests/test_psa_server.py
+
   secrets:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,135 @@
+# Production stack, run by the server kit (docs/DEPLOYMENT.md) together with app.json, which says how
+# each setting is made or asked for. A missing value stops compose before anything starts.
+# The dev server and local use have ../docker-compose.yml.
+# Images from others are pinned by digest: they change only with a release that was tested with them.
+name: psa
+
+networks:
+  # No way out. The database and the way from the proxy to the API.
+  backend:
+    internal: true
+  egress:
+  # Shared with the kit's HTTPS server, the only part that listens on the internet.
+  edge:
+    name: msp-edge-psa
+    external: true
+
+volumes:
+  pgdata:
+  attachments:
+  clamav_db:
+
+x-api: &api
+  image: psa-api:${MSP_RELEASE:?set by mspctl}
+  pull_policy: never
+  restart: unless-stopped
+  volumes:
+    - attachments:/data/attachments
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+  networks: [backend, egress]
+
+services:
+  db:
+    image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: psa
+      POSTGRES_USER: psa_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP: during the first start PostgreSQL answers on its socket before it is ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U psa_owner -d psa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      # Look every second at first, to keep an update short.
+      start_period: 15s
+      start_interval: 1s
+    networks: [backend]
+
+  migrate:
+    image: psa-api:${MSP_RELEASE:?set by mspctl}
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      ENVIRONMENT: production
+      MIGRATION_DATABASE_URL: postgresql+psycopg://psa_owner:${OWNER_DB_PASSWORD:?}@db:5432/psa
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?} # used once, by the first install
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    networks: [backend]
+
+  api:
+    <<: *api
+    environment: &settings
+      ENVIRONMENT: production
+      DEV_LOGIN_ENABLED: "false"
+      DATABASE_URL: postgresql+psycopg://psa_app:${APP_DB_PASSWORD:?}@db:5432/psa
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY:?}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:?}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:?}
+      PORTAL_ENTRA_CLIENT_ID: ${PORTAL_ENTRA_CLIENT_ID:-}
+      PORTAL_ENTRA_CLIENT_SECRET: ${PORTAL_ENTRA_CLIENT_SECRET:-}
+      # Without these the PSA neither reads nor sends email.
+      GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+      GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+      GRAPH_CLIENT_SECRET: ${GRAPH_CLIENT_SECRET:-}
+      MAIL_MAILBOX: ${MAIL_MAILBOX:-}
+      ATTACHMENTS_DIR: /data/attachments
+      CLAMAV_HOST: clamav
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+      start_interval: 1s
+
+  # Reads the mailbox and sends queued email, so it starts only after an update has passed its test.
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.worker"]
+    environment: *settings
+
+  clamav:
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_ConcurrentDatabaseReload: "no" # half the memory during a signature update
+    volumes:
+      - clamav_db:/var/lib/clamav
+    mem_limit: 3g
+    networks: [backend, egress]
+
+  proxy:
+    image: psa-web:${MSP_RELEASE:?set by mspctl}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ":80"
+      RMM_WS_ORIGIN: ${RMM_WS_ORIGIN:-}
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/site.caddy:ro
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+      start_interval: 1s
+    networks:
+      backend:
+      edge:
+        aliases: [psa-web]

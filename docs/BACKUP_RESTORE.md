@@ -1,5 +1,7 @@
 # Backups and restore
 
+> A server installed as in [DEPLOYMENT.md](DEPLOYMENT.md) does all of this by itself. This page is for a stack that you run by hand from `docker-compose.yml`.
+
 **What must be backed up:** the PostgreSQL database, **and** the `attachments` volume (files received by
 email; the database only stores their names). `.env` holds secrets: store it separately in your
 password manager / secret store, *not* alongside the database backups.

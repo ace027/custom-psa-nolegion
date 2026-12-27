@@ -74,6 +74,9 @@ cd ../frontend && npm ci && npm run dev  # UI on :5173, dev login enabled
 ```
 
 ## Deploy (production)
+**[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: one script installs the server, which then backs itself up and updates itself.
+
+By hand instead, with updates and backups up to you:
 1. Register the Entra app: [docs/ENTRA_SETUP.md](docs/ENTRA_SETUP.md)
 2. `cp .env.example .env` and fill it in (never commit `.env`)
 3. `docker compose up -d --build`
