@@ -19,7 +19,7 @@ const POLICY = {
   updated_by: "oid-1", updated_at: "2026-12-20T10:00:00Z", window_starts_at: "2026-12-29T22:00:00Z", window_ends_at: "2026-12-30T00:00:00Z",
 };
 
-function setup(tab: PatchingTab, { query = "?client=c1", role = ["rmm:view", "rmm:act", "rmm:admin"], updates = [update("a"), update("b", { decision: "declined", note: "Breaks printing" })], devices = [] as object[], policies = [] as object[], putStatus = 200 } = {}) {
+function setup(tab: PatchingTab, { query = "?client=c1", role = ["rmm:view", "rmm:act", "rmm:admin"], updates = [update("a"), update("b", { decision: "declined", note: "Breaks printing" })], devices = [] as object[], policies = [] as object[], ready = {} as object, runs = [] as object[], detail = null as object | null, putStatus = 200 } = {}) {
   const sent: { key: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "").replace("/rmm/proxy/", "");
@@ -29,7 +29,8 @@ function setup(tab: PatchingTab, { query = "?client=c1", role = ["rmm:view", "rm
       return Promise.resolve(new Response(putStatus === 200 ? "{}" : JSON.stringify({ error: "unknown update" }), { status: putStatus }));
     }
     const out = path === "/auth/me" ? { id: 1, permissions: role } : path === "/rmm/context" ? CTX : path === "/rmm/technicians" ? [{ id: "oid-1", name: "Pat Admin" }]
-      : path.startsWith("patch-status") ? { items: devices, next_cursor: null } : path.startsWith("clients/c1/updates") ? updates : path === "clients/c1/patch-policies" ? { items: policies } : null;
+      : path.startsWith("patch-status") ? { items: devices, next_cursor: null } : path.startsWith("clients/c1/updates") ? updates : path === "clients/c1/patch-policies" ? { items: policies, ...ready }
+      : path.startsWith("clients/c1/patch-runs") ? { items: runs, next_cursor: null } : path === "patch-runs/r1" ? detail : null;
     return Promise.resolve(new Response(JSON.stringify(out ?? { error: "x" }), { status: out ? 200 : 404 }));
   }));
   render(
@@ -51,7 +52,7 @@ describe("RmmPatching devices", () => {
     expect((await cells("new")).slice(2, 8)).toEqual(["Not scanned", "—", "—", "—", "—", "—"]);
     expect((await cells("half"))[2]).toBe("Partly scanned");
     expect((await cells("bad")).slice(2, 4)).toEqual(["Updates missing", "2"]);
-    screen.getByText(/Installing isn't available yet/);
+    await screen.findByText(/Installing isn't available yet/);
   });
 });
 
@@ -159,6 +160,79 @@ describe("RmmPatching schedules", () => {
     expect(screen.queryByText(/^Next:/)).toBeNull();
   });
 
+  const READY = { install_ready: true, install_blocked: null };
+  const NEW = { ...POLICY, winget_enabled: true, needs_confirmation: true, install_confirmed_at: null, install_confirmed_by: null };
+
+  it("starts installing only after a confirmation, on the schedule as it is", async () => {
+    const sent = setup("schedules", { policies: [NEW], ready: READY });
+    fireEvent.click(await screen.findByRole("button", { name: "Start installing on this schedule" }));
+    screen.getByText(/^Are you sure\? Approved updates will be installed on Acme's devices/);
+    expect(screen.queryByText(/Installing isn't available/)).toBeNull();
+    expect(sent).toEqual([]);
+    press("Start installing");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const { updated_by: _a, updated_at: _b, window_starts_at: _c, window_ends_at: _d, ...input } = POLICY;
+    expect(sent[0]).toEqual({ key: "PUT clients/c1/patch-policies", body: { ...input, winget_enabled: true, confirm_install: true } });
+  });
+
+  it("does not start a schedule that someone changed in the meantime", async () => {
+    const policies = [NEW];
+    const sent = setup("schedules", { policies, ready: READY });
+    fireEvent.click(await screen.findByRole("button", { name: "Start installing on this schedule" }));
+    policies[0] = { ...NEW, restart: "if_needed", updated_at: "2026-12-21T10:00:00Z" };
+    press("Start installing");
+    await screen.findByText(/Someone changed this schedule/);
+    await screen.findByText(/Devices restart if an update needs it/);
+    expect(sent).toEqual([]);
+  });
+
+  it("shows why the RMM refuses to start", async () => {
+    setup("schedules", { policies: [NEW], ready: READY, putStatus: 422 });
+    fireEvent.click(await screen.findByRole("button", { name: "Start installing on this schedule" }));
+    press("Start installing");
+    await screen.findByText("unknown update");
+  });
+
+  it("offers no start to technicians, for a confirmed schedule or while the RMM cannot install", async () => {
+    const start = () => screen.queryByRole("button", { name: "Start installing on this schedule" });
+    setup("schedules", { policies: [NEW], ready: READY, role: ["rmm:view", "rmm:act"] });
+    await screen.findByText(/until an admin starts it/);
+    expect(start()).toBeNull();
+    cleanup();
+    setup("schedules", { policies: [{ ...NEW, needs_confirmation: false, install_confirmed_at: "2026-12-21T10:00:00Z", install_confirmed_by: "oid-1" }], ready: READY });
+    await screen.findByText(/^Installing since .* started by Pat Admin/);
+    expect(start()).toBeNull();
+    cleanup();
+    setup("schedules", { policies: [NEW], ready: { install_ready: false, install_blocked: "the signed action patching.install is missing" } });
+    await screen.findByText(/The RMM says: the signed action patching.install is missing\./);
+    await screen.findByText(/Once installing is available, an admin has to start it/);
+    expect(start()).toBeNull();
+  });
+
+  it("keeps the app switch on a save and never confirms with it", async () => {
+    const sent = setup("schedules", { policies: [NEW], ready: READY });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText(/^App updates \(unproven\)/)).toHaveValue("true");
+    press("Save schedule");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toMatchObject({ winget_enabled: true });
+    expect(sent[0].body).not.toHaveProperty("confirm_install");
+  });
+
+  it("starts with app updates off, and leaves the switch out for an RMM without it", async () => {
+    const save = async (ready: object) => {
+      const sent = setup("schedules", { ready });
+      fireEvent.click(await screen.findByRole("button", { name: "Add a schedule for all of Acme" }));
+      fireEvent.click(screen.getByLabelText("Sunday"));
+      press("Save schedule");
+      await waitFor(() => expect(sent).toHaveLength(1));
+      cleanup();
+      return sent[0].body;
+    };
+    expect(await save(READY)).toMatchObject({ winget_enabled: false });
+    expect(await save({})).not.toHaveProperty("winget_enabled");
+  });
+
   it("removes a site's schedule after a confirmation", async () => {
     const sent = setup("schedules", { policies: [{ ...POLICY, site_id: "s1" }, POLICY] });
     const site = within(await screen.findByRole("region", { name: "Schedule for HQ" }));
@@ -173,5 +247,28 @@ describe("RmmPatching schedules", () => {
     setup("schedules", { policies: [POLICY], role: ["rmm:view", "rmm:act"] });
     await screen.findByText(/^Tue and Sat/);
     for (const name of ["Edit", "Remove", "Add site schedule"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+});
+
+describe("RmmPatching history", () => {
+  const RUN = {
+    id: "r1", client_id: "c1", device_id: "d1", hostname: "PC-1", cmd_id: "x", status: "partial", window_starts_at: "2026-12-26T22:00:00Z", window_ends_at: "2026-12-27T00:00:00Z",
+    restart_allowed: false, restart: "pending", error: null, created_at: "2026-12-26T22:00:10Z", finished_at: "2026-12-26T22:40:00Z", update_count: 3, installed_count: 1, failed_count: 1,
+  };
+
+  it("lists installations and shows what became of each update", async () => {
+    const line = (key: string, outcome: string | null, error: string | null = null) => ({ source: "windows", key, title: `Update ${key}`, outcome, error });
+    setup("history", { runs: [RUN], detail: { run: RUN, updates: [line("a", "installed"), line("b", "failed", "0x80240022"), line("c", null)] } });
+    expect((await cells("PC-1")).slice(1, 5)).toEqual(["Partly installed", "1 of 3", "1", "Still needed"]);
+    press(/^Show updates on PC-1/);
+    await screen.findByText("0x80240022");
+    screen.getByText("Not reported");
+    press("Close");
+    expect(screen.queryByText("0x80240022")).toBeNull();
+  });
+
+  it("says so when nothing was installed", async () => {
+    setup("history");
+    await screen.findByText("Nothing has been installed at Acme yet.");
   });
 });

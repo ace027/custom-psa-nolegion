@@ -222,6 +222,7 @@ export const RMM_WEBHOOK_EVENTS = [
   "action_run.queued",
   "action_run.updated",
   "action_run.finished",
+  "patch_run.finished",
   "enrollment_token.used",
   "client.offboarded",
   "ticket.requested",
