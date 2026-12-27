@@ -47,7 +47,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - Online card/ACH payments or any payment-processor integration (payments stay recorded by hand)
 - Multiple tax rates per client (one rate per client stays until a real case appears)
 - Data import from Autotask/HaloPSA/ConnectWise
-- vCISO phases 2-5 (blocked on ConnectSecure and Compliance Scorecard details)
+- Third-party security vendors (ConnectSecure, Compliance Scorecard). vCISO phases 2-5 are hand built from RMM and PSA data: docs/VCISO_PLAN.md
 - Outlook inbound sync, Graph change notifications/webhooks, recurring appointments
 - Paid calendar libraries (e.g. FullCalendar Premium)
 - New RMM capabilities in the PSA integration (patching, monitors/policies, script library, script.run); a separate RMM web UI; replacing the RMM's hardware-key co-signature
@@ -59,7 +59,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - Applied Alembic revisions are never edited; schema changes add a new revision
 - Money in USD integer cents; billing math, auth/permissions, RLS/migrations, quoting rules and security review stay on the main model (CLAUDE.md)
 - Only the worker holds the Microsoft Graph secret; Graph is app-only and scoped with Exchange RBAC for Applications
-- Tests run against real PostgreSQL (never SQLite); each phase ends with working, tested software, docs, seed data and a manual checklist (docs/verify/). The owner does no manual testing during phases 1-13: phases write the checklist and add it to .planning/VERIFY.md, and no phase's success may wait on an owner's manual check. All manual testing happens in Phase 15: Verify
+- Tests run against real PostgreSQL (never SQLite); each phase ends with working, tested software, docs, seed data and a manual checklist (docs/verify/). The owner does no manual testing during phases 1-13: phases write the checklist and add it to docs/verify/RUNBOOK.md, and no phase's success may wait on an owner's manual check. All manual testing happens in Phase 15: Verify
 - MIT/free libraries only unless the owner approves otherwise
 
 ## Key Decisions
@@ -74,7 +74,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 | Scheduling supports per-tech timezones | Owner chose per-tech timezone over a single org timezone. | Pending |
 | Calendar board uses an MIT library (react-big-calendar after a spike) | Owner chose free/MIT only; FullCalendar resource views are paid. | Pending |
 | Appointments link to tickets only (no SLA or billing effect) | Owner chose link-only integration; can start the existing timer. | Pending |
-| Owner manual testing deferred to a final Phase 15: Verify | Owner asked to batch all manual checks (real tenant, vendors, checklists) at the end instead of between phases; phases record them in .planning/VERIFY.md. | Pending |
+| Owner manual testing deferred to a final Phase 15: Verify | Owner asked to batch all manual checks (real tenant, vendors, checklists) at the end instead of between phases; phases record them in docs/verify/RUNBOOK.md. | Pending |
 | RMM integration follows approach B from .planning/explorations/2026-12-18-rmm-tab-integration-design.md | PSA backend proxies the RMM with app-only and on-behalf-of tokens; the browser only gets the 60 s shell ticket; delivered as Milestones 6 and 7. | Pending |
 | Keep NinjaOne and generalize integrations | Owner keeps both RMMs; NinjaOne-only code paths become per-kind. | Pending |
 | RMM events arrive by signed webhook | Owner chose a receiver over polling; thin events are fetched with the app token. | Pending |
@@ -82,7 +82,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 | Technician refresh tokens are stored encrypted | Owner accepted Fernet-encrypted storage so RMM actions work without signing in again. | Pending |
 
 ## Architecture Influences
-Layered FastAPI app: routers -> services.py (business rules, audit) -> repositories.py (Scope-filtered queries) over PostgreSQL with forced RLS. A worker process (app.worker) runs mail, billing, notification and integration jobs and alone talks to Microsoft Graph. React SPA with staff app, client portal and public CSAT shells, gated by permissions. Caddy serves the frontend and proxies /api. See .planning/CODEBASE.md.
+Layered FastAPI app: routers -> services.py (business rules, audit) -> repositories.py (Scope-filtered queries) over PostgreSQL with forced RLS. A worker process (app.worker) runs mail, billing, notification and integration jobs and alone talks to Microsoft Graph. React SPA with staff app, client portal and public CSAT shells, gated by permissions. Caddy serves the frontend and proxies /api. Finished build plans were removed; what they left open is in .planning/CARRIED_OVER.md.
 
 ---
 *Last updated: 2026-10-09 after initialization*

@@ -137,7 +137,7 @@ failed state follow the mail pattern. The worker polls `getSchedule` about every
 | # | Question | Resolution path |
 |---|---|---|
 | 1 | Approve RBAC-scoped `Application Calendars.ReadWrite` for tech mailboxes? | Owner decision before 4C; confirm in the 4C spike on a real tenant; if refused, use approach A's `.ics` invites |
-| 2 | Should on-call notify on SLA breach escalation, or display only in v1? | Owner decision at `/triad:plan` for 4D; default display only |
+| 2 | Should on-call notify on SLA breach escalation, or display only in v1? | Owner decision when 4D is planned; default display only |
 | 3 | What may an Outlook event show (client, subject, site address)? Mark events private? | Owner decision before 4C; default ticket number + link, marked private |
 | 4 | Client confirmation: notify only or accept/decline in the portal? Which contact? | Owner decision before 4D; default notify-only to the ticket contact |
 | 5 | Can techs book or move other techs' appointments? What do billing/read_only see? | Owner decision in the 4A permissions plan (main model) |

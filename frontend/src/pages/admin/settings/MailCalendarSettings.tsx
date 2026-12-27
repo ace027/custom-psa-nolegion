@@ -132,7 +132,7 @@ function SetAsideCard() {
             </div>
             {dismissing === m.id && (
               <ConfirmInline
-                prompt="Take this email off the list? No ticket will be created. It stays in the mailbox."
+                prompt={`Take "${m.subject || "(no subject)"}" off the list? No ticket will be created. The email stays in the mailbox.`}
                 confirmLabel="Dismiss email"
                 onConfirm={() => act.mutate({ id: m.id, action: "dismiss" })}
                 onCancel={() => setDismissing(null)}

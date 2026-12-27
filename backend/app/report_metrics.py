@@ -3,7 +3,7 @@
 Read-only. Money is integer cents, percentages are integer basis points (bp), durations are
 whole minutes. Dates are business time zone dates (Settings.timezone).
 
-METRIC DICTIONARY (the definitions agreed in the Phase 11 CONTEXT)
+METRIC DICTIONARY (the agreed definitions)
 
 Percentages: bp = round_half_up(numerator * 10000 / denominator); null when the denominator is 0.
 Durations: p50 / p90 by nearest rank on the sorted list (rank = ceil(q * n), 1-based); null when
