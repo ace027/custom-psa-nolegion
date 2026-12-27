@@ -4,9 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from types import SimpleNamespace
 
-import anyio
 import pytest
-from fastapi import HTTPException, Request
 from PIL import Image, ImageCms
 
 from app import invoice_numbers, logos
@@ -213,19 +211,8 @@ def test_logo_is_shrunk_and_bad_files_are_refused(admin, monkeypatch):
     assert Image.open(BytesIO(admin.get(LOGO).content)).size == (1200, 300)  # still the good one
 
 
-def test_an_oversized_logo_is_refused_without_reading_it_all(admin):
+def test_an_oversized_logo_is_refused(admin):
     assert admin.put(LOGO, content=b"x" * (logos.MAX_BYTES + 1)).status_code == 413
-    sent = 0
-
-    async def receive():
-        nonlocal sent
-        sent += 1
-        return {"type": "http.request", "body": b"x" * 1024 * 1024, "more_body": sent < 50}
-
-    request = Request({"type": "http", "headers": []}, receive)  # no Content-Length
-    with pytest.raises(HTTPException) as refused:
-        anyio.run(logos.read_upload, request)
-    assert refused.value.status_code == 413 and sent == 3
 
 
 @pytest.mark.parametrize("mode,fmt", [("RGB", "JPEG"), ("CMYK", "JPEG"), ("RGB", "PNG")])

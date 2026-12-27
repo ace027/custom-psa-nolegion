@@ -6,7 +6,6 @@ deleted: a finalized invoice points at the one it was issued with."""
 
 from io import BytesIO
 
-from fastapi import HTTPException, Request
 from PIL import Image, ImageOps
 
 from app import audit
@@ -15,22 +14,9 @@ from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.models import CompanyLogo
 
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 2 * 1024 * 1024  # the route stops reading there
 MAX_PIXELS = 20_000_000  # refused before decoding, so a tiny file cannot fill the memory
 BOX = (1200, 480)  # stored size limit: 300 dpi at the largest size it is printed
-
-
-async def read_upload(request: Request) -> bytes:
-    """The request body, refused as soon as it is known to be over the limit."""
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-        raise HTTPException(413, "The logo can be at most 2 MB")
-    body = bytearray()
-    async for chunk in request.stream():  # chunked bodies may omit Content-Length
-        body += chunk
-        if len(body) > MAX_BYTES:
-            raise HTTPException(413, "The logo can be at most 2 MB")
-    return bytes(body)
 
 
 def _normalise(data: bytes) -> Image.Image:

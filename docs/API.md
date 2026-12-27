@@ -31,6 +31,9 @@ export PSA=https://<your PSA host>/api/v1
 export KEY=psa_xxxxxxxx
 ```
 
+## Request size
+A request over 16 MB is refused with 413 while it is being read, before sign-in is checked. Uploads have a lower limit of their own: 10 MB for an expense receipt, 2 MB for the logo. A new route that takes a raw file reads it with `app/uploads.read_upload`, never `request.body()`.
+
 ## Examples for the integration fields
 
 Organization `uuid` and `rmm_client_id` (the uuid is read-only; set the RMM client id with a patch):
