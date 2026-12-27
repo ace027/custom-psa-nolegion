@@ -225,7 +225,7 @@ def test_receipts_upload_download_and_limits(tech, admin, travel, login, tmp_pat
     assert up(b"not a png", "image/png").status_code == 409  # content must match the type
     assert up(b"GIF89a", "image/gif").status_code == 409
     assert up(b"", "image/png").status_code == 409
-    assert up(b"\x89PNG\r\n\x1a\n" + b"0" * (10 * 1024 * 1024), "image/png").status_code == 409
+    assert up(b"\x89PNG\r\n\x1a\n" + b"0" * (10 * 1024 * 1024), "image/png").status_code == 413
     assert up(PNG, name="../../etc/passwd.png").json()["filename"] == "../../etc/passwd.png"
     assert tech.get("/api/v1/expense-receipts/99999/download").status_code == 404
     tech.post(f"/api/v1/expenses/{e['id']}/void")

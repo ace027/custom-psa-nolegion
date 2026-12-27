@@ -48,6 +48,7 @@ from app.routers import (
     users,
     webhooks,
 )
+from app.uploads import BodyLimitMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -66,6 +67,8 @@ def create_app() -> FastAPI:
         openapi_url="/api/v1/openapi.json",
         redoc_url=None,
     )
+
+    app.add_middleware(BodyLimitMiddleware)  # first, so its refusal reaches the route as a 413
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

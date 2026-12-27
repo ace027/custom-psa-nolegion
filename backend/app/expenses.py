@@ -24,7 +24,7 @@ from app.errors import Conflict, Forbidden, NotFound
 from app.models import Expense, ExpenseCategory, ExpenseReceipt, Organization
 from app.money import marked_up, round_cents
 
-MAX_RECEIPT_BYTES = 10 * 1024 * 1024
+MAX_RECEIPT_BYTES = 10 * 1024 * 1024  # the route stops reading there
 RECEIPT_TYPES = {
     "application/pdf": (b"%PDF-",),
     "image/png": (b"\x89PNG\r\n\x1a\n",),
@@ -305,8 +305,6 @@ def add_receipt(ctx: Ctx, expense_id: int, filename: str, content_type: str, dat
         raise Conflict("Receipts must be a PDF, PNG, JPEG or WebP file")
     if not data:
         raise Conflict("The file is empty")
-    if len(data) > MAX_RECEIPT_BYTES:
-        raise Conflict("Receipts can be at most 10 MB")
     if not any(data.startswith(sig) for sig in RECEIPT_TYPES[ctype]) or (
         ctype == "image/webp" and data[8:12] != b"WEBP"
     ):
