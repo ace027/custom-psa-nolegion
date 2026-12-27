@@ -25,5 +25,7 @@ The staff app and the client portal share one design: a light theme (indigo acce
   (backlog).
 
 ## Adding to the UI
+The agreed page patterns (headers, tables, filters, forms, money) are in [UI_CONVENTIONS.md](UI_CONVENTIONS.md).
+
 Reuse `Card`, `Button`, `StatTile`, `WarrantyBadge`, `inputCls` from `src/ui.tsx`. Status colours should
 always be paired with text (never colour alone), as the badges are.

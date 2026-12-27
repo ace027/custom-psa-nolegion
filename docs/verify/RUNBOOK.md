@@ -1,6 +1,6 @@
 # Owner verification runbook
 
-One ordered pass through every deferred owner check (source: [.planning/VERIFY.md](../../.planning/VERIFY.md)) and every checklist in this folder. Fill in the Result column of each row with `pass`, `fail` or `deferred`, and put anything worth remembering in Notes.
+One ordered pass through every deferred owner check and every checklist in this folder. Fill in the Result column of each row with `pass`, `fail` or `deferred`, and put anything worth remembering in Notes.
 
 ## Before you start
 
@@ -36,10 +36,10 @@ Load seed data: `cd backend && alembic upgrade head && python -m app.seed` (the 
 - [x] Register the multi-tenant portal app per docs/PORTAL_SSO.md (Phase 14)
 - [x] `kb:write` is limited to admin and tech (assumed default, Phase 13)
 - [x] Portal uploads are limited to 10 MB and the extension allowlist (assumed default, Phase 14)
-- [x] Update the staff Entra redirect URI to `<public_url>/api/v1/auth/callback`; the API has no `/api` alias (Phase 12, STATE.md decisions)
-- [ ] (deferred) Block-hour unused hours expire at month end with no rollover (STATE.md decisions). Make this configurable. Deferred by owner to Phase 17 (2026-11-02), where per-agreement rollover is a success criterion.
-- [x] One tax rate per client (STATE.md decisions)
-- [x] No payment processor; portal payments stay manual (STATE.md decisions)
+- [x] Update the staff Entra redirect URI to `<public_url>/api/v1/auth/callback`; the API has no `/api` alias (Phase 12)
+- [ ] (deferred) Block-hour unused hours expire at month end with no rollover. Make this configurable. Deferred by owner to Phase 17 (2026-11-02), where per-agreement rollover is a success criterion.
+- [x] One tax rate per client
+- [x] No payment processor; portal payments stay manual
 - [x] Default markup stays 0% until you set it (Phase 10)
 
 ## Real-tenant Outlook spike
@@ -52,7 +52,7 @@ docker compose run --rm worker python dev/graph_calendar_spike.py --mailbox tech
 docker compose run --rm worker python dev/graph_calendar_spike.py --mailbox tech@example.com --write --outside other@example.com   # RBAC boundary check
 ```
 
-These container commands replace the host command `cd backend && python dev/graph_calendar_spike.py` in VERIFY.md Phase 4, which fails on the host. Per VERIFY.md Phase 4, the third run is `--write --outside <someone outside the group>`; the outside call must be refused.
+These container commands replace the host command `cd backend && python dev/graph_calendar_spike.py` for Phase 4, which fails on the host. The third run is `--write --outside <someone outside the group>`; the outside call must be refused.
 
 What a pass looks like: every line printed starts with `PASS` and the exit code is 0 (any `FAIL` gives exit code 1). Expected steps: `getSchedule read`; with `--write`: `create_event`, `idempotent create`, `update_event`, `delete_event`, `delete again tolerated (404)`; with `--outside`: `RBAC boundary` PASS with "denied with <status>". A `WARN` on `RBAC boundary` means the outside mailbox was readable, so the scope is not enforced; treat that as a fail. Paste the final PASS/FAIL block into the Notes of P04-02 and P04-03.
 
@@ -239,7 +239,7 @@ These files are not tied to a single phase above. Walk through any that still ap
 
 For each `fail`:
 
-1. Open a fix with `/triad:quick "<ID>: <what failed>"`, for example `/triad:quick "P06-04: repeating alert made a second ticket"`.
+1. Ask for a fix, giving the ID and what failed, for example "P06-04: repeating alert made a second ticket".
 2. Re-run the check.
 3. Change the Result to `pass`.
 

@@ -1,6 +1,6 @@
 # Phase 16 navigation: owner decisions (2026-11-02)
 
-Mockups and comparison: README.md, mockup-a.html, mockup-b.html, mockup-c.html in this folder.
+The mockups were removed after the navigation shipped; see git commit bd10fb7.
 
 | # | Question | Decision |
 |---|----------|----------|

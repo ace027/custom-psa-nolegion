@@ -11,7 +11,7 @@ PSA (this repo):
 - NinjaOne is hard-coded in several places: `asset_schemas.py:8` (kind Literal), `asset_sync.py:123`, `rmm_alerts.py:84` (alert polling only for ninjaone), `integration_services.py:55,200`, `billing_repo.py:509-520`, `frontend/src/pages/Integrations.tsx:46,216`.
 - RMM hooks from Phase 12 exist but are unused: `organizations.rmm_client_id` (`models.py:54`), `assets.source`/`external_id`, ticket source `rmm` + `external_ref`, `entry_type` automation, `author_type` system, rule triggers `rmm_alert.opened/cleared` (`events.py:16-28`).
 - No inbound webhook receiver (`routers/webhooks.py` is outbound only). No on-behalf-of code; staff login scope is `openid profile email` (`auth/oidc.py:28`); app-only tokens exist for Graph (`mail/graph.py:180-200`).
-- Bridge report (`.planning/codebase/integration-rmm.md`): the PSA calls 0 of the RMM's 42 endpoints.
+- Bridge report (generated 2026-12-18, since removed): the PSA calls 0 of the RMM's 42 endpoints.
 
 RMM (`/home/user/custom-rmm`):
 - PSA app tokens need `RMM.Integration` + an allowlisted `azp` (`crates/rmm-api/src/auth.rs:380-409`). Client/site PUT and offboard are Integration-only, keyed by PSA ids (`integration.rs:187,268,350`).
@@ -84,7 +84,7 @@ RMM (`/home/user/custom-rmm`):
 - **PSA backend:** a new adapter `integrations/rmm.py` (implements the Adapter/AlertAdapter contract plus write calls), `routers/rmm.py` (proxy, permission-gated), `routers/rmm_webhooks.py` (public, signature-verified), and a token service for OBO with an encrypted cache. Worker jobs for sync and scoping push.
 - **PSA frontend:** `frontend/src/pages/rmm/` with an xterm-based shell component and WebAuthn registration and signing.
 - **RMM:** phase-0 changes only (action-run read, scoping endpoint, Entra test, manifest origins, CORS/WS origin for the shell). No new features.
-- **Contract:** RMM `docs/openapi.json` is the source; re-run `/triad:map --bridge rmm --repo psa` after each milestone to confirm coverage.
+- **Contract:** RMM `docs/openapi.json` is the source; compare it with the PSA's calls after each change to confirm coverage.
 - **Constraints:** reversible migrations; PSA tests on real PostgreSQL including `test_isolation` and `test_zz_api_contract`; RMM rules (no server signing key, OpenAPI drift check, `.sqlx` prepare).
 
 ## Open Questions
