@@ -22,8 +22,15 @@ from app.billing import today
 from app.credit_memo_pdf import render_credit_memo_pdf
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
-from app.models import CreditMemo, CreditMemoApplication, CreditMemoLine, Organization, Refund
-from app.money import line_amounts, to_qty
+from app.models import (
+    CreditMemo,
+    CreditMemoApplication,
+    CreditMemoLine,
+    Invoice,
+    Organization,
+    Refund,
+)
+from app.money import format_money, line_amounts, to_qty
 from app.payments import _apply as _apply_payment
 from app.payments import _balance, _final_invoice, _flush, _require_reason, void_application
 from app.ticket_services import now
@@ -86,6 +93,45 @@ def _apply(ctx: Ctx, memo: CreditMemo, inv, amount: int) -> CreditMemoApplicatio
     return application
 
 
+class _Creditable:
+    """What credits that name an invoice can still give back: per tax rate, the taxed amount and
+    its tax. Together they never pass what the invoice charged. Its lock must be held."""
+
+    def __init__(self, ctx: Ctx, invoice: Invoice):
+        self.number = invoice.number
+        self.amount: dict[int, int] = {}
+        self.tax: dict[int, int] = {}
+        for ln in brepo.invoice_lines(ctx.db, ctx.scope, invoice.id):
+            if ln.tax_rate_bp:
+                rate = ln.tax_rate_bp
+                self.amount[rate] = self.amount.get(rate, 0) + ln.amount_cents
+                self.tax[rate] = self.tax.get(rate, 0) + ln.tax_cents
+        self.rates = sorted(self.amount)
+        self.total_tax = invoice.tax_cents
+        for rate, (amount, tax) in prepo.credited_by_rate(ctx.db, ctx.scope, invoice.id).items():
+            self._use(rate, amount, tax)
+
+    def _use(self, rate: int, amount: int, tax: int) -> None:
+        self.total_tax -= tax  # also of an older memo, at a rate the invoice never charged
+        if rate in self.amount:
+            self.amount[rate] -= amount
+            self.tax[rate] -= tax
+
+    def take(self, rate: int, amount: int, tax: int) -> int:
+        """Use up a taxable line's share. Returns its tax: at most what is left, and all of it for
+        the line that credits the last of the amount, so parts add up to the invoice to the cent."""
+        left = max(self.amount[rate], 0)
+        if amount > left:
+            raise Conflict(
+                f"Only {format_money(left)} of what {self.number} charged at {rate / 100:g}% tax "
+                "is left to credit. For a goodwill credit beyond that, do not name the invoice"
+            )
+        tax_left = max(min(self.tax[rate], self.total_tax), 0)
+        tax = tax_left if amount == left else min(tax, tax_left)
+        self._use(rate, amount, tax)
+        return tax
+
+
 def _line_rate(ln: dict, org: Organization, invoice_rates: list[int] | None) -> int:
     """The tax rate of a credit line: one the corrected invoice charged, whatever the client's
     rates are today. Without an invoice, one of the client's rates."""
@@ -106,6 +152,15 @@ def _line_rate(ln: dict, org: Organization, invoice_rates: list[int] | None) -> 
     return picked
 
 
+def _corrected_invoice(ctx: Ctx, invoice_id: int, org_id: int) -> Invoice:
+    inv = brepo.get_invoice(ctx.db, ctx.scope, invoice_id, lock=True)
+    if inv is None or inv.organization_id != org_id or inv.status == "draft":
+        raise Conflict("The invoice this corrects must be an issued invoice of the same client")
+    if inv.status == "void":
+        raise Conflict(f"{inv.number} is void, so there is nothing on it to correct")
+    return inv
+
+
 def create_memo(ctx: Ctx, data: dict) -> CreditMemo:
     org = repo.get_organization(ctx.db, ctx.scope, data["organization_id"])
     if org is None:
@@ -114,40 +169,39 @@ def create_memo(ctx: Ctx, data: dict) -> CreditMemo:
     memo_date = data.get("memo_date") or today(ctx)
     if memo_date > today(ctx):
         raise Conflict("A credit memo cannot be dated in the future")
-    related = None
-    if data.get("invoice_id") is not None:
-        related = brepo.get_invoice(ctx.db, ctx.scope, data["invoice_id"])
-        if related is None or related.organization_id != org.id or related.status == "draft":
-            raise Conflict("The invoice this corrects must be an issued invoice of the same client")
     lines = data.get("lines") or []
     if not lines:
         raise Conflict("A credit memo needs at least one line")
-    invoice_rates = None
-    if related is not None:
-        charged = brepo.invoice_lines(ctx.db, ctx.scope, related.id)
-        invoice_rates = sorted({ln.tax_rate_bp for ln in charged if ln.tax_rate_bp})
+    applications = data.get("applications") or []
+    if len({a["invoice_id"] for a in applications}) != len(applications):
+        raise Conflict("List each invoice only once")
+    # Lock the invoice it corrects and the ones it is applied to, always in the same order, before
+    # reading what is left on them.
+    related, locked = None, {}
+    named, applied_to = data.get("invoice_id"), {a["invoice_id"] for a in applications}
+    for invoice_id in sorted(applied_to | ({named} if named is not None else set())):
+        if invoice_id == named:
+            related = _corrected_invoice(ctx, invoice_id, org.id)
+        if invoice_id in applied_to:
+            locked[invoice_id] = _final_invoice(ctx, invoice_id, org.id)
+    creditable = _Creditable(ctx, related) if related else None
     computed = []
     for i, ln in enumerate(lines, start=1):
         qty = to_qty(ln["quantity"])
-        rate = _line_rate(ln, org, invoice_rates)
+        rate = _line_rate(ln, org, creditable.rates if creditable else None)
         amount, tax = line_amounts(qty, ln["unit_price_cents"], rate)
         if qty <= 0 or amount <= 0:
             raise Conflict(f"Line {i} rounds to zero; enter a positive quantity and price")
+        if creditable and rate:
+            tax = creditable.take(rate, amount, tax)
         computed.append(
             (i, ln["description"].strip(), qty, ln["unit_price_cents"], amount, rate, tax)
         )
     subtotal = sum(c[4] for c in computed)
     tax_total = sum(c[6] for c in computed)
     total = subtotal + tax_total
-    applications = data.get("applications") or []
-    if len({a["invoice_id"] for a in applications}) != len(applications):
-        raise Conflict("List each invoice only once")
     if sum(a["amount_cents"] for a in applications) > total:
         raise Conflict("The amounts applied to invoices exceed the credit memo")
-    locked = {
-        a["invoice_id"]: _final_invoice(ctx, a["invoice_id"], org.id)
-        for a in sorted(applications, key=lambda a: a["invoice_id"])
-    }
     for a in applications:
         inv = locked[a["invoice_id"]]
         if a["amount_cents"] > _balance(ctx, inv):

@@ -251,6 +251,31 @@ def get_memo(db: Session, scope: Scope, memo_id: int, lock: bool = False):
     return db.execute(stmt).unique().scalar_one_or_none()
 
 
+def credited_by_rate(db: Session, scope: Scope, invoice_id: int) -> dict[int, tuple[int, int]]:
+    """Tax rate -> (amount, tax) on the lines of active memos that correct this invoice."""
+    stmt = (
+        select(
+            CreditMemoLine.tax_rate_bp,
+            func.sum(CreditMemoLine.amount_cents),
+            func.sum(CreditMemoLine.tax_cents),
+        )
+        .join(CreditMemo, CreditMemo.id == CreditMemoLine.memo_id)
+        .where(CreditMemo.invoice_id == invoice_id, CreditMemo.status == "active")
+        .group_by(CreditMemoLine.tax_rate_bp)
+    )
+    rows = db.execute(scope.apply(stmt, CreditMemo.organization_id))
+    return {rate: (int(amount), int(tax)) for rate, amount, tax in rows}
+
+
+def active_memo_numbers(db: Session, scope: Scope, invoice_id: int) -> list[str]:
+    """Active memos that name this invoice as the one they correct."""
+    stmt = select(CreditMemo.number).where(
+        CreditMemo.invoice_id == invoice_id, CreditMemo.status == "active"
+    )
+    stmt = scope.apply(stmt, CreditMemo.organization_id).order_by(CreditMemo.number)
+    return list(db.execute(stmt).scalars())
+
+
 def list_memos(db: Session, scope: Scope, *, org_id, status, limit, offset):
     stmt = scope.apply(select(CreditMemo), CreditMemo.organization_id)
     if org_id is not None:

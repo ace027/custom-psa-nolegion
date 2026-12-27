@@ -1,6 +1,8 @@
 """Phase 3B: credit memos and refunds (docs/BILLING_PLAN.md). The plan's worked example is the
 first test; the database guards are tested against the runtime role, bypassing the API."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -639,3 +641,115 @@ def test_an_invoice_with_two_rates_needs_a_choice(biller, org, company):
     assert "6%, 8.25%" in credit().text
     assert credit(tax_rate_bp=600).json()["tax_cents"] == 600
     assert credit(tax_rate_bp=825).json()["tax_cents"] == 825
+
+
+# ---- credits naming an invoice never give back more than it charged ----
+def part(client, org, inv, cents, **line):
+    ln = {"description": "x", "unit_price_cents": cents, "taxable": True, **line}
+    return memo(client, org, lines=[ln], invoice_id=inv["id"])
+
+
+def test_an_invoice_cannot_be_credited_twice(biller, org, company):
+    inv = invoice_with_tax(biller, org, 10000)
+    first = part(biller, org, inv, 10000)
+    assert first.json()["tax_cents"] == 825
+    again = part(biller, org, inv, 1)
+    assert again.status_code == 409
+    assert "Only $0.00" in again.json()["detail"] and "goodwill" in again.json()["detail"]
+    # goodwill: untaxed on this invoice, or naming none
+    assert part(biller, org, inv, 500, taxable=False).status_code == 201
+    assert memo(biller, org, 500, taxable=True).status_code == 201
+    # a voided memo gives its share back
+    void = f"/api/v1/credit-memos/{first.json()['id']}/void"
+    assert biller.post(void, json={"reason": "wrong"}).status_code == 200
+    over = part(biller, org, inv, 10001)
+    assert over.status_code == 409 and "Only $100.00" in over.json()["detail"]
+    assert part(biller, org, inv, 10000).json()["tax_cents"] == 825
+
+
+@pytest.mark.parametrize(
+    "cents, parts",
+    [(1000, [250, 250, 250, 250]), (10000, [3333, 1, 4444, 2222]), (14197, [1, 7, 14189])],
+)
+def test_partial_credits_add_up_to_the_tax_charged(biller, org, company, cents, parts):
+    inv = invoice_with_tax(biller, org, cents)
+    taxes = [part(biller, org, inv, p).json()["tax_cents"] for p in parts]
+    assert sum(parts) == cents and sum(taxes) == inv["tax_cents"]
+    assert part(biller, org, inv, 1).status_code == 409
+
+
+def test_lines_of_one_memo_share_the_limit(biller, org, company):
+    inv = invoice_with_tax(biller, org, 1000)
+    ln = {"description": "x", "unit_price_cents": 250, "taxable": True}
+    r = memo(biller, org, lines=[ln] * 4, invoice_id=inv["id"])
+    assert [x["tax_cents"] for x in r.json()["lines"]] == [21, 21, 21, 20]
+    assert memo(biller, org, lines=[ln] * 5, invoice_id=inv["id"]).status_code == 409
+
+
+def mixed_invoice(biller, org, *lines):
+    """Lines of (cents, "services" 8.25% | "products" 6%)."""
+    rates = {"tax_rate_bp": 825, "product_tax_rate_bp": 600}
+    biller.patch(f"/api/v1/organizations/{org}/billing", json=rates)
+    body = {"organization_id": org, "include_unbilled": False}
+    inv = biller.post("/api/v1/invoices", json=body).json()
+    for cents, tax_as in lines:
+        line = {"description": "x", "unit_price_cents": cents, "taxable": True, "tax_as": tax_as}
+        assert biller.post(f"/api/v1/invoices/{inv['id']}/lines", json=line).status_code == 201
+    return biller.post(f"/api/v1/invoices/{inv['id']}/finalize", json={}).json()
+
+
+def test_each_rate_has_its_own_limit(biller, org, company):
+    inv = mixed_invoice(biller, org, (10000, "services"), (5000, "products"))
+    assert part(biller, org, inv, 5000, tax_rate_bp=600).json()["tax_cents"] == 300
+    used_up = part(biller, org, inv, 100, tax_rate_bp=600)
+    assert used_up.status_code == 409 and "at 6% tax" in used_up.json()["detail"]
+    assert part(biller, org, inv, 10000, tax_rate_bp=825).json()["tax_cents"] == 825
+
+
+def test_a_negative_invoice_line_lowers_the_limit(biller, org, company):
+    inv = mixed_invoice(biller, org, (10000, "services"), (-4000, "services"))
+    over = part(biller, org, inv, 6001)
+    assert over.status_code == 409 and "Only $60.00" in over.json()["detail"]
+    assert part(biller, org, inv, 6000).json()["tax_cents"] == inv["tax_cents"] == 495
+
+
+def test_an_older_memo_at_another_rate_counts_too(biller, org, company, owner_engine):
+    inv = invoice_with_tax(biller, org, 10000)  # $8.25 of tax
+    with owner_engine.begin() as c:  # issued when a memo used the client's rate of the day
+        memo_id = c.execute(
+            text(
+                "INSERT INTO credit_memos (organization_id, number, memo_date, reason, invoice_id, "
+                "subtotal_cents, tax_cents, total_cents) VALUES "
+                "(:o, 'CM-2020-0001', '2020-01-01', 'old', :i, 5000, 450, 5450) RETURNING id"
+            ),
+            {"o": org, "i": inv["id"]},
+        ).scalar_one()
+        c.execute(
+            text(
+                "INSERT INTO credit_memo_lines (memo_id, organization_id, position, description, "
+                "quantity, unit_price_cents, amount_cents, tax_rate_bp, tax_cents) VALUES "
+                "(:m, :o, 1, 'old', 1, 5000, 5000, 900, 450)"
+            ),
+            {"m": memo_id, "o": org},
+        )
+    assert part(biller, org, inv, 10000).json()["tax_cents"] == 825 - 450
+
+
+def test_a_void_invoice_cannot_be_corrected_nor_a_corrected_one_voided(biller, org, company):
+    inv = invoice_with_tax(biller, org, 10000)
+    m = part(biller, org, inv, 5000).json()
+    void = f"/api/v1/invoices/{inv['id']}/void"
+    r = biller.post(void, json={"reason": "wrong client"})
+    assert r.status_code == 409 and m["number"] in r.json()["detail"]
+    biller.post(f"/api/v1/credit-memos/{m['id']}/void", json={"reason": "wrong"})
+    assert biller.post(void, json={"reason": "wrong client"}).status_code == 200
+    r = part(biller, org, inv, 5000)
+    assert r.status_code == 409 and "is void" in r.json()["detail"]
+
+
+def test_memos_issued_at_the_same_moment_share_the_limit(biller, org, company):
+    inv = invoice_with_tax(biller, org, 10000)
+    with ThreadPoolExecutor(6) as pool:
+        done = list(pool.map(lambda _: part(biller, org, inv, 4000), range(6)))
+    assert sorted(r.status_code for r in done) == [201, 201, 409, 409, 409, 409]
+    assert part(biller, org, inv, 2000).json()["tax_cents"] == 825 - 330 - 330

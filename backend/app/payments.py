@@ -298,6 +298,11 @@ def ensure_can_void_invoice(ctx: Ctx, inv: Invoice) -> None:
             "This invoice has payments, write-offs or credit memos applied; "
             "void those first, then void the invoice"
         )
+    if numbers := prepo.active_memo_numbers(ctx.db, ctx.scope, inv.id):
+        raise Conflict(
+            f"Credit memo {', '.join(numbers)} corrects this invoice; void it first, then void "
+            "the invoice"
+        )
 
 
 # ---- receivables / aging ----
