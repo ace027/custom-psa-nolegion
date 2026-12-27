@@ -39,6 +39,7 @@ CASES = [
     ("late fees", "GET", "/late-fees/applied", FINANCE),
     ("aging report", "GET", "/reports/aging", FINANCE),
     ("profitability report", "GET", "/reports/profitability", FINANCE),
+    ("quotes report", "GET", "/reports/quotes", FINANCE),
     ("vendors", "GET", "/procurement/vendors", PROCUREMENT),
     ("vendors", "POST", "/procurement/vendors", PROCUREMENT),
     ("purchase orders", "GET", "/procurement/purchase-orders", PROCUREMENT),

@@ -14716,6 +14716,107 @@
         "title": "QuotePatch",
         "type": "object"
       },
+      "QuoteReportOut": {
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/RangeOut"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteReportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/QuoteReportRow"
+          }
+        },
+        "required": [
+          "range",
+          "rows",
+          "totals"
+        ],
+        "title": "QuoteReportOut",
+        "type": "object"
+      },
+      "QuoteReportRow": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "accepted_cents": {
+            "title": "Accepted Cents",
+            "type": "integer"
+          },
+          "declined": {
+            "title": "Declined",
+            "type": "integer"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "integer"
+          },
+          "median_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "open_cents": {
+            "title": "Open Cents",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "win_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Bp"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "sent",
+          "open",
+          "accepted",
+          "declined",
+          "expired",
+          "withdrawn",
+          "open_cents",
+          "accepted_cents",
+          "win_bp",
+          "median_days"
+        ],
+        "title": "QuoteReportRow",
+        "type": "object"
+      },
       "QuoteSend": {
         "properties": {
           "send_email": {
@@ -44733,6 +44834,166 @@
           }
         },
         "summary": "Client profitability as CSV (dollars)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/quotes": {
+      "get": {
+        "operationId": "quote_pipeline_api_v1_reports_quotes_get",
+        "parameters": [
+          {
+            "description": "Start date (default: 12 months ago)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (default: 12 months ago)",
+              "title": "From"
+            }
+          },
+          {
+            "description": "End date (default: today, business time zone)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (default: today, business time zone)",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quotes sent in the range by month: outcomes, win rate and monthly value",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/quotes.csv": {
+      "get": {
+        "operationId": "quote_pipeline_csv_api_v1_reports_quotes_csv_get",
+        "parameters": [
+          {
+            "description": "Start date (default: 12 months ago)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (default: 12 months ago)",
+              "title": "From"
+            }
+          },
+          {
+            "description": "End date (default: today, business time zone)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (default: today, business time zone)",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quote pipeline as CSV (dollars)",
         "tags": [
           "reports"
         ]

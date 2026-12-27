@@ -1913,7 +1913,27 @@ export interface ScheduleRun {
   detail: string | null;
   created_at: string;
 }
+export interface QuoteReportRow {
+  month: string;
+  sent: number;
+  open: number;
+  accepted: number;
+  declined: number;
+  expired: number;
+  withdrawn: number;
+  open_cents: number;
+  accepted_cents: number;
+  win_bp: number | null;
+  median_days: number | null;
+}
+export interface QuoteReport {
+  range: { start: string; end: string };
+  rows: QuoteReportRow[];
+  totals: QuoteReportRow;
+}
 export const reportsApi = {
+  quotes: (q: { from?: string; to?: string }) => api<QuoteReport>(`/reports/quotes${enc(q)}`),
+  quotesCsv: (q: { from?: string; to?: string }) => `/api/v1/reports/quotes.csv${enc(q)}`,
   sla: (q: { from?: string; to?: string; group?: SlaGroup }) => api<SlaReport>(`/reports/sla${enc(q)}`),
   utilisation: (q: { from?: string; to?: string }) => api<UtilisationReport>(`/reports/utilisation${enc(q)}`),
   aging: () => api<AgingReport>("/reports/aging"),

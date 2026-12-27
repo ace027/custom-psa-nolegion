@@ -8,6 +8,7 @@ export const reportTabs: PageTab[] = [
   { label: "Aging", to: "/reports/aging" },
   { label: "Profitability", to: "/reports/profitability" },
   { label: "Satisfaction", to: "/reports/satisfaction" },
+  { label: "Quotes", to: "/reports/quotes" },
   { label: "Schedules", to: "/reports/schedules" },
 ];
 
