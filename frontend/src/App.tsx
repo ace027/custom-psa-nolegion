@@ -87,6 +87,7 @@ const Dispatch = lazy(() => import("./pages/Dispatch"));
 const RmmWebhooks = lazy(() => import("./pages/rmm/RmmWebhooks"));
 const RmmCatalog = lazy(() => import("./pages/rmm/RmmCatalog"));
 const RmmDraft = lazy(() => import("./pages/rmm/RmmDraft"));
+const RmmPatching = lazy(() => import("./pages/rmm/RmmPatching"));
 const RmmDrafts = lazy(() => import("./pages/rmm/RmmDrafts"));
 
 function Layout() {
@@ -296,6 +297,9 @@ function StaffApp() {
         <Route path="/oncall" element={can(me, "schedule:read") ? <OnCall /> : <Navigate to="/" replace />} />
         <Route path="/rmm/devices" element={can(me, "rmm:view") ? <RmmDevices /> : <Navigate to="/" replace />} />
         <Route path="/rmm/devices/:id" element={can(me, "rmm:view") ? <RmmDevice /> : <Navigate to="/" replace />} />
+        <Route path="/rmm/patching" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="devices" /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/patching/approvals" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="updates" /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/patching/schedules" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="schedules" /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/rmm/enrollment" element={can(me, "rmm:view") ? <RmmEnrollment /> : <Navigate to="/" replace />} />
         <Route path="/rmm/keys" element={<Navigate to="/profile#hardware-keys" replace />} />
         <Route path="/rmm/admin/webhooks" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmWebhooks /></Suspense> : <Navigate to="/" replace />} />

@@ -58,10 +58,11 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
   const [result, setResult] = useState<ExecuteResponse | null>(null);
 
   const catalog = useQuery({ queryKey: ["rmm", "catalog"], queryFn: () => rmmGet<CatalogItem[]>("catalog") });
+  // The RMM runs "patch" actions only from a schedule and refuses them here.
   // A script runs with full rights, so it takes the permission of a full-access shell. The server checks it too.
   const { data: me } = useMe();
   const scripts = can(me, "rmm:shell_system");
-  const items = useMemo(() => (catalog.data ?? []).filter((c) => scripts || c.capability !== "script"), [catalog.data, scripts]);
+  const items = useMemo(() => (catalog.data ?? []).filter((c) => c.capability !== "patch" && (scripts || c.capability !== "script")), [catalog.data, scripts]);
   const item = items.find((c) => c.content_id === contentId);
   const groups = useMemo(() => {
     const m = new Map<string, CatalogItem[]>();

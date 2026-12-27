@@ -49,9 +49,10 @@ export type ToolsStatus = { state: "connecting" } | { state: "ready" } | { state
 
 const MAX_WAITING = 16; // the RMM refuses more
 
-/** One tools session on the relay. `call` resolves with `result` (reads) or undefined (changes). */
-export function useToolsSession(wsBase: string, wsUrl: string): { status: ToolsStatus; call: ToolCall; close: () => void } {
+/** One tools session on the relay. `call` resolves with `result` (reads) or undefined (changes); `changing`: a change waits for its answer. */
+export function useToolsSession(wsBase: string, wsUrl: string): { status: ToolsStatus; changing: boolean; call: ToolCall; close: () => void } {
   const [status, setStatus] = useState<ToolsStatus>({ state: "connecting" });
+  const [changes, setChanges] = useState(0);
   const sock = useRef<WebSocket | null>(null);
   const waiting = useRef(new Map<number, { change: boolean; resolve: (v: unknown) => void; reject: (e: Error) => void }>());
   const lastId = useRef(0);
@@ -107,11 +108,17 @@ export function useToolsSession(wsBase: string, wsUrl: string): { status: ToolsS
     if (!ws || ws.readyState !== WebSocket.OPEN) return reject(new ToolError("closed", "The session is not open."));
     if (waiting.current.size >= MAX_WAITING) return reject(new ToolError("busy", "Too many requests are waiting for the device. Try again in a moment."));
     const id = ++lastId.current;
-    waiting.current.set(id, { change: !/\.(list|get_value)$/.test(op), resolve: resolve as (v: unknown) => void, reject });
+    const change = !/\.(list|get_value)$/.test(op);
+    const settle = <A,>(then: (a: A) => void) => (a: A) => {
+      if (change) setChanges((n) => n - 1);
+      then(a);
+    };
+    if (change) setChanges((n) => n + 1);
+    waiting.current.set(id, { change, resolve: settle(resolve as (v: unknown) => void), reject: settle(reject) });
     ws.send(JSON.stringify({ id, op, params }));
   }), []);
   const close = useCallback(() => sock.current?.close(), []);
-  return { status, call, close };
+  return { status, changing: changes > 0, call, close };
 }
 
 // ---- registry values ----

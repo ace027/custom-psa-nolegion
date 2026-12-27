@@ -7,14 +7,15 @@ export type PageTab = { label: string; to: string };
 
 // A tab matches its own path exactly when another tab lives under it (/procurement vs /procurement/vendors),
 // otherwise it also matches sub-pages (/crm/opportunities/3 stays under its list tab).
-const isEnd = (t: PageTab, tabs: PageTab[]) => tabs.some((o) => o !== t && o.to.startsWith(`${t.to}/`));
+const pathOf = (t: PageTab) => t.to.split("?")[0]; // a tab may carry filters in its query
+const isEnd = (t: PageTab, tabs: PageTab[]) => tabs.some((o) => o !== t && pathOf(o).startsWith(`${pathOf(t)}/`));
 
 // S1: one flat row of URL tabs; a labelled select on phones. Separate component so a header without tabs needs no router.
 function PageTabs({ tabs }: { tabs: PageTab[] }) {
   const phone = usePhone();
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const current = tabs.find((t) => pathname === t.to || (!isEnd(t, tabs) && pathname.startsWith(`${t.to}/`)));
+  const current = tabs.find((t) => pathname === pathOf(t) || (!isEnd(t, tabs) && pathname.startsWith(`${pathOf(t)}/`)));
   if (phone)
     return (
       <label className="mb-4 block text-sm">

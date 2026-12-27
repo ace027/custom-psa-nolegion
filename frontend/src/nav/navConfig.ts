@@ -122,6 +122,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "report-schedules", section: "reports", label: "Report schedules", short: "Schedules", route: "/reports/schedules", permission: REP, keywords: ["email reports"], icon: "mail" },
   // RMM
   { id: "rmm-devices", section: "rmm", label: "Devices", short: "Devices", route: "/rmm/devices", permission: "rmm:view", keywords: ["rmm", "agents", "computers", "endpoints", "monitoring"], icon: "monitor" },
+  { id: "rmm-patching", section: "rmm", label: "Updates", short: "Updates", route: "/rmm/patching", permission: "rmm:view", keywords: ["rmm", "patching", "patches", "windows update", "winget", "approve", "maintenance window"], icon: "list" },
   { id: "rmm-enrollment", section: "rmm", label: "Enrollment", short: "Enrollment", route: "/rmm/enrollment", permission: "rmm:view", keywords: ["rmm", "tokens", "agents", "install"], icon: "key" },
   { id: "rmm-webhooks", section: "rmm", label: "Webhooks", short: "Webhooks", route: "/rmm/admin/webhooks", permission: "rmm:admin", keywords: ["rmm", "events", "outbound", "dead letters", "replay"], icon: "plug" },
   { id: "rmm-catalog", section: "rmm", label: "Action catalog", short: "Catalog", route: "/rmm/admin/catalog", permission: "rmm:admin", keywords: ["rmm", "actions", "definitions", "upload", "signed"], icon: "list" },
