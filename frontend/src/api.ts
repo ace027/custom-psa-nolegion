@@ -985,6 +985,39 @@ export interface WarrantyReport {
   counts: Record<WarrantyState, number>;
   rows: Asset[];
 }
+export type SecurityCheck = "alerts" | "silent" | "unmanaged" | "warranty";
+/** null = not measured, which is not the same as no problems. */
+export interface PostureCounts {
+  devices: number;
+  managed: number | null;
+  alerts: number | null;
+  silent: number | null;
+  unmanaged: number | null;
+  warranty: number;
+  warranty_unknown: number;
+}
+export interface SecurityOverview {
+  rmm_connected: boolean;
+  rmm_synced_at: string | null;
+  rmm_stale: boolean;
+  silent_after_days: number;
+  totals: PostureCounts;
+  clients: (PostureCounts & { organization_id: number; organization_name: string })[];
+}
+export interface SecurityFinding {
+  check: SecurityCheck;
+  organization_id: number;
+  organization_name: string;
+  asset_id: number;
+  asset_name: string;
+  asset_kind: string;
+  rmm_device_id: string | null;
+  severity: string | null;
+  message: string | null;
+  ticket_id: number | null;
+  since: string | null;
+  warranty_end: string | null;
+}
 export interface PortalAssets {
   as_of: string;
   total: number;

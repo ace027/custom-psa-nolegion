@@ -93,6 +93,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Clients & sales
   { id: "organizations", section: "clients", label: "Clients", short: "Clients", route: "/organizations", permission: "org:read", keywords: ["organizations", "customers", "companies", "contacts"], icon: "building" },
   { id: "warranty", section: "clients", label: "Warranty", short: "Warranty", route: "/warranty", permission: REP, keywords: ["devices", "expiring"], icon: "shield" },
+  { id: "security", section: "clients", label: "Security", short: "Security", route: "/security", permission: "org:read", keywords: ["posture", "vciso", "risk", "alerts", "offline", "unmanaged"], icon: "shield" },
   { id: "pipeline", section: "clients", label: "Pipeline", short: "Pipeline", route: "/crm/pipeline", permission: "crm:read", keywords: ["sales", "crm", "opportunities", "deals"], icon: "trend" },
   { id: "leads", section: "clients", label: "Leads", short: "Leads", route: "/crm/leads", permission: "crm:read", keywords: ["sales", "crm", "prospects"], icon: "trend" },
   { id: "forecast", section: "clients", label: "Forecast", short: "Forecast", route: "/crm/forecast", permission: "crm:read", keywords: ["sales", "crm"], icon: "trend" },
