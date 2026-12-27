@@ -66,6 +66,11 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "devices/{id}",
             "devices/{id}/events",
             "devices/{id}/metrics",
+            # missing updates, approvals and schedules
+            "devices/{id}/updates",
+            "clients/{id}/updates",
+            "clients/{id}/patch-policies",
+            "patch-status",
             "action-runs",
             "action-runs/{id}",
             "audit",
@@ -79,6 +84,7 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "bulk-actions/preview",
             "bulk-actions",
             "devices/{id}/inventory-scan",
+            "devices/{id}/update-scan",
             "devices/{id}/approve",
             "devices/{id}/reject",
             "enrollment-tokens",
@@ -90,6 +96,9 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "technicians/me/credentials/register/finish",
         )
     ),
+    _route("PUT", "clients/{id}/update-decisions", P.RMM_ACT),
+    _route("PUT", "clients/{id}/patch-policies", P.RMM_ADMIN),
+    _route("DELETE", "clients/{id}/patch-policies", P.RMM_ADMIN),
     _route("GET", "shell-sessions/{id}/recording", P.RMM_ACT),  # asciicast, audited
     _route("GET", "technicians/me/credentials", P.RMM_ACT),
     _route("DELETE", "technicians/me/credentials/{cred}", P.RMM_ACT),

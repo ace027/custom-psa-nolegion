@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge, { Tone } from "../../components/StatusBadge";
 import { getDevicePsa, getRmmContext, rmmGet, rmmPost } from "../../rmm/api";
 import ActionDialog from "../../rmm/ActionDialog";
+import DeviceUpdatesCard from "../../rmm/DeviceUpdatesCard";
 import { fetchRecording, saveRecording } from "../../rmm/asciicast";
 import { useRmmLive } from "../../rmm/live";
 import RecordingPlayer from "../../rmm/RecordingPlayer";
@@ -399,6 +400,8 @@ function DevicePage({ id }: { id: string }) {
           </ul>
         )}
       </Card>
+
+      {!gone && d.os_family.toLowerCase() === "windows" && <DeviceUpdatesCard deviceId={d.id} canScan={live && canAct} />}
 
       <Card title="Metrics (last 24 hours)">
         <ul className="divide-y divide-slate-100">

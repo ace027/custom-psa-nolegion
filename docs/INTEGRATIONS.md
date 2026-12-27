@@ -162,6 +162,20 @@ someone without it, the PSA first looks the action up in the RMM catalog and ref
 unknown action, or any run while the catalog can't be read. One check (`rmm_runs.allowed_item`)
 covers single runs, bulk previews, bulk runs and runs from a ticket.
 
+### Windows updates
+RMM > Updates shows which Windows and app updates devices are missing, what is approved and when it
+may be installed. The RMM keeps all of it; the PSA stores nothing.
+
+- **Devices** (`GET patch-status`, `rmm:view`): counts per device. A device without a scan is shown as
+  not scanned, never as up to date. The device page lists the updates and can ask for a new check.
+- **Approvals** (`GET clients/{id}/updates`, `rmm:view`; `PUT clients/{id}/update-decisions`,
+  `rmm:act`): approve, decline or defer for a whole client, up to 200 updates at once.
+- **Schedules** (`clients/{id}/patch-policies`, read `rmm:view`, change `rmm:admin`): days, time,
+  restarts and what is approved without a person. A site's schedule replaces the client's there.
+
+Installing isn't available yet, and the page says so. Actions in the RMM's `patch` group are left out
+of the run dialogs, because the RMM only runs them from a schedule.
+
 ### Remote shell and hardware keys (Phase 31)
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
 hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.

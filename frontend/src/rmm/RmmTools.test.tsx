@@ -63,6 +63,19 @@ describe("RmmTools", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps the tool in view until the device has answered a change", async () => {
+    await open();
+    await answer("services.list", { result: [{ ...SPOOLER, status: "stopped" }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Spooler" }));
+    expect(screen.getByRole("button", { name: "Registry" })).toBeEnabled();
+    press("Start");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registry" })).toBeDisabled());
+    await answer("services.start", { ok: false, error: { code: "refused", message: "Not that one" } });
+    await answer("services.list", { result: [SPOOLER] });
+    await screen.findByText("Not that one");
+    expect(screen.getByRole("button", { name: "Registry" })).toBeEnabled();
+  });
+
   it("stops a service only after a confirmation, then asks for the list again", async () => {
     await open();
     await answer("services.list", { result: [SPOOLER] });
