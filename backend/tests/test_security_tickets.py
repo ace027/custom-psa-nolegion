@@ -130,8 +130,11 @@ def test_the_portal_shows_them_only_to_the_ticket_s_own_contact(
 
 
 @pytest.mark.parametrize("project", [False, True])
-def test_time_on_one_has_a_plain_invoice_line(
-    admin, biller, org_ctx, make_ticket, log, wt, owner, project
+@pytest.mark.parametrize(
+    ("source", "title"), [("security", "Security work"), ("rmm", "Monitoring alert")]
+)
+def test_time_on_a_ticket_made_by_software_has_a_plain_invoice_line(
+    admin, biller, org_ctx, make_ticket, log, wt, owner, project, source, title
 ):
     org, day = org_ctx["org"], "2026-07-10"
     if project:
@@ -140,9 +143,8 @@ def test_time_on_one_has_a_plain_invoice_line(
     else:
         tickets = [make_ticket()["id"]]
     owner.execute(
-        text(
-            "UPDATE tickets SET source = 'security', subject = '[Security] PC-QUIET: Firewall off'"
-        )
+        text("UPDATE tickets SET source = :s, subject = '[X] PC-QUIET: Firewall off'"),
+        {"s": source},
     )
     for t in tickets:
         log(t, wt["Remote"], 300, work_date=day)
@@ -151,5 +153,6 @@ def test_time_on_one_has_a_plain_invoice_line(
     else:
         inv = biller.post("/api/v1/invoices", json={"organization_id": org}).json()
     said = [ln["description"] for ln in inv["lines"]]
-    assert len(said) == len(tickets) and all(": Security work (Remote, hours)" in s for s in said)
+    assert len(said) == len(tickets) and all(f": {title} (Remote, hours)" in s for s in said)
+    assert all(s.startswith("Ticket #") for s in said)
     assert "PC-QUIET" not in str(said) and "Firewall" not in str(said)
