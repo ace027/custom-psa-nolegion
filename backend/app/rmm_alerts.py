@@ -252,7 +252,8 @@ def _apply_alert(
     res.created += 1
 
 
-def _untouched(ctx: Ctx, ticket: Ticket) -> bool:
+def untouched(ctx: Ctx, ticket: Ticket) -> bool:
+    """Nobody is assigned, and no person wrote a note or logged time."""
     if ticket.assignee_id is not None:
         return False
     human_note = ctx.db.scalar(
@@ -279,7 +280,7 @@ def _clear(ctx: Ctx, row: RmmAlert, rule: str, now: datetime, res: PollResult) -
         row.resolution = "none"
     else:
         resolve = rule == "always_resolve" or (
-            rule == "resolve_if_untouched" and _untouched(ctx, ticket)
+            rule == "resolve_if_untouched" and untouched(ctx, ticket)
         )
         if resolve:
             tsvc.system_note(

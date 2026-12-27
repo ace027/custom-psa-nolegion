@@ -130,6 +130,16 @@ class SecurityFindingOut(BaseModel):
     accepted: RiskAcceptanceOut | None
 
 
+class SecurityTicketIn(BaseModel):
+    asset_id: int
+    check: SecurityCheck
+
+
+class SecurityTicketOut(BaseModel):
+    ticket_id: int
+    ticket_number: int
+
+
 class SecurityReportIn(BaseModel):
     organization_id: int
 

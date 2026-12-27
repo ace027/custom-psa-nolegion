@@ -35,7 +35,7 @@ describe("security page", () => {
     const table = await screen.findByRole("table", { name: "Problems found" });
     expect(await within(table).findByRole("link", { name: "PC-1" })).toHaveAttribute("href", "/rmm/devices/d-1");
     expect(within(table).getByText("Critical")).toBeInTheDocument();
-    expect(within(table).getByRole("link", { name: "Open ticket" })).toHaveAttribute("href", "/tickets/42");
+    expect(within(table).getByRole("link", { name: "Open ticket: open alerts on PC-1" })).toHaveAttribute("href", "/tickets/42");
   });
 
   it("says not measured instead of zero when no RMM is connected", async () => {
@@ -116,6 +116,21 @@ describe("security page", () => {
     const rules = { rules: 2, listed: 1867, not_looked_at: 1800, list_copied_at: "2026-12-20T12:00:00Z", list_stale: true };
     go("/security", { "/api/v1/security/overview": overview({ software_rules: rules }) });
     expect(await screen.findByText(/last copied Sun 20 Dec 2026, so newer entries are missing/)).toBeInTheDocument();
+  });
+
+  it("makes a ticket for a problem that has none, and links the one it has", async () => {
+    go("/security?check=silent", {
+      "/api/v1/auth/me": { ...me, permissions: [...me.permissions, "ticket:write"] },
+      "/api/v1/security/overview": overview(),
+      "/api/v1/security/findings?check=silent": [finding({ check: "silent", ticket_id: null }), finding({ check: "silent", asset_id: 9, asset_name: "PC-2" })],
+      "/api/v1/security/tickets": { ticket_id: 50, ticket_number: 1050 },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Make ticket: not checking in on PC-1" }));
+    const posts = () => vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === "POST");
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0][1]!.body as string)).toEqual({ asset_id: 8, check: "silent" });
+    expect(screen.getByRole("link", { name: "Open ticket: not checking in on PC-2" })).toHaveAttribute("href", "/tickets/42");
+    expect(screen.queryByRole("button", { name: "Make ticket: not checking in on PC-2" })).toBeNull();
   });
 
   it("asks for a reason before accepting a risk, then sends it", async () => {

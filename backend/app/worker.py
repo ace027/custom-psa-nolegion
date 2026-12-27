@@ -329,15 +329,16 @@ def retention_jobs() -> None:
 
 
 def security_jobs() -> None:
-    """Save today's security counts per client and make the reports that are due, at most once
-    every SECURITY_EVERY seconds, so the day ends with its latest numbers. A failure never
-    raises."""
+    """Save today's security counts per client, make the reports that are due and follow up on
+    tickets, at most once every SECURITY_EVERY seconds, so the day ends with its latest numbers. A
+    failure never raises."""
     global _last_security
     from app import db as dbmod
     from app.deps import Ctx
     from app.scope import Scope
     from app.security_records import record_day
     from app.security_report import make_quarterly
+    from app.security_tickets import follow_up
 
     mono = time.monotonic()
     if _last_security is not None and mono - _last_security < SECURITY_EVERY:
@@ -358,6 +359,13 @@ def security_jobs() -> None:
             db.commit()
     except Exception:
         log.exception("quarterly security reports failed")
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            follow_up(Ctx(db=db, user=None, scope=Scope.all()))
+            db.commit()
+    except Exception:
+        log.exception("following up on security tickets failed")
 
 
 def weakness_jobs() -> None:

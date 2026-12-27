@@ -58,6 +58,13 @@ export default function SecurityPage() {
       return qc.invalidateQueries({ queryKey: ["security"] });
     },
   });
+  const ticket = useMutation({
+    mutationFn: (r: SecurityFinding) => api<{ ticket_id: number; ticket_number: number }>("/security/tickets", { method: "POST", json: { asset_id: r.asset_id, check: r.check } }),
+    onSuccess: (t) => {
+      toast({ message: `Ticket #${t.ticket_number} made` });
+      return qc.invalidateQueries({ queryKey: ["security", "findings"] });
+    },
+  });
 
   const count = (c: PostureCounts, k: SecurityCheck, org: Client) =>
     c[k] === null ? (
@@ -85,7 +92,6 @@ export default function SecurityPage() {
       return (
         <span title={r.message ?? undefined}>
           <StatusBadge tone={SEVERITY_TONE[r.severity ?? ""] ?? "neutral"}>{ALERT_SEVERITY_LABEL[r.severity ?? ""] ?? r.severity}</StatusBadge> {r.message}
-          {r.ticket_id && can(me, "ticket:read") && <> <Link className={link} to={`/tickets/${r.ticket_id}`}>Open ticket</Link></>}
         </span>
       );
     if (r.check === "os") return `${r.os_version}: support ended ${fmtDate(r.os_ends, "UTC")}`;
@@ -105,6 +111,18 @@ export default function SecurityPage() {
       header: "Accepted risk",
       cell: (r) => r.accepted && <span title={`${r.accepted.reason} (${r.accepted.accepted_by}, ${fmtDate(r.accepted.accepted_at)})`}><StatusBadge tone="neutral">Until {fmtDate(r.accepted.expires_on, "UTC")}</StatusBadge> {r.accepted.reason}</span>,
     },
+    ...(can(me, "ticket:read")
+      ? [{
+          key: "ticket",
+          header: "Ticket",
+          cell: (r: SecurityFinding) =>
+            r.ticket_id ? (
+              <Link className={link} aria-label={`Open ticket: ${what(r)}`} to={`/tickets/${r.ticket_id}`}>Open ticket</Link>
+            ) : r.check === "alerts" || r.accepted || !can(me, "ticket:write") ? null : (
+              <Button variant="secondary" disabled={ticket.isPending} aria-label={`Make ticket: ${what(r)}`} onClick={() => ticket.mutate(r)}>Make ticket</Button>
+            ),
+        }]
+      : []),
     ...(mayAccept
       ? [{
           key: "actions",
@@ -188,6 +206,7 @@ export default function SecurityPage() {
             />
           )}
           {withdraw.error && <ErrorMsg error={withdraw.error} />}
+          {ticket.error && <ErrorMsg error={ticket.error} />}
           {listing &&
             (rows.error ? (
               <ErrorState error={rows.error} onRetry={() => rows.refetch()} />

@@ -77,6 +77,7 @@ export default function TicketDetail() {
               </>
             )}
             {t.source === "rmm" && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-700">From RMM alert</span>}
+            {t.source === "security" && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-700">From security problem</span>}
             {t.asset_id != null && (
               <>
                 {" · "}Device:{" "}

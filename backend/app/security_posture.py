@@ -25,6 +25,8 @@ from app.models import (
     Organization,
     RiskAcceptance,
     RmmAlert,
+    SecurityTicket,
+    Ticket,
 )
 
 SILENT_AFTER_DAYS = 14
@@ -352,12 +354,26 @@ def unmeasured(ctx: Ctx, check: str, organization_id: int | None = None) -> list
     return sorted(rows, key=lambda r: (r["organization_name"], r["asset_name"]))
 
 
+def _open_tickets(ctx: Ctx, organization_id: int | None) -> dict[tuple[int, str], int]:
+    """The ticket staff made for a device's problem and that is still open, by device and check."""
+    q = (
+        select(SecurityTicket)
+        .join(Ticket, Ticket.id == SecurityTicket.ticket_id)
+        .where(Ticket.status.not_in(rmm_alerts.DONE))
+    )
+    if organization_id is not None:
+        q = q.where(SecurityTicket.organization_id == organization_id)
+    rows = ctx.db.scalars(ctx.scope.apply(q, SecurityTicket.organization_id))
+    return {(r.asset_id, r.check_key): r.ticket_id for r in rows}
+
+
 def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = None) -> list[dict]:
     """The devices behind the counts: one row per problem, grouped by check, oldest
     first. Accepted risks are listed last."""
     if check is not None and check not in CHECKS:
         raise Conflict(f"check must be one of {', '.join(CHECKS)}")
     _, devices, status = _load(ctx, organization_id)
+    tickets = _open_tickets(ctx, organization_id)
     rows = []
     for d in devices:
         a = d["asset"]
@@ -374,7 +390,7 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                     "rmm_device_id": d["rmm_device_id"],
                     "severity": None,
                     "message": None,
-                    "ticket_id": None,
+                    "ticket_id": tickets.get((a.id, kind)),
                     "since": None,
                     "warranty_end": None,
                     "os_version": None,

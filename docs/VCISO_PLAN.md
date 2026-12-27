@@ -148,7 +148,8 @@ Each step is one or more small PRs.
      - If a version can't be installed this way, there is no rule for now. Its catalogue entry stays among those that nobody has looked at. Values supplied by a named person can come later, with their own check. A rule without all of its values is not used.
   3. **Review.** The reviewer checks the source and merges. No AI runs in the product, and the page works without it.
 - **5D. Matching and findings (PSA, built, not scored yet).** Program lists stay in the RMM; the PSA asks for them per client, matches them and keeps only the findings, with the device record as in 2D. A program whose version can't be compared, or that shows no publisher, is *not measured*, and so is a device whose list is missing, incomplete or was matched with older rules. A weak program can't be accepted as a risk, because that would hide later ones on the device too. The page says how many catalogue entries nobody has looked at yet, so "no findings" is never read as "nothing wrong".
-- Finding to ticket (one open ticket per finding, like RMM alerts), risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
+- Finding to ticket (built): staff press Make ticket on a finding, and it has at most one open ticket. When a new measurement shows the problem is gone, the ticket gets a note, and is resolved if nobody worked on it. "Not measured" never closes one. In the portal only the ticket's own contact sees it, because it names the weak device.
+- Risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
 
 ### 6.6 What the vendors would have supplied that we cannot collect yet
 | Gap | Closest we get | When |
