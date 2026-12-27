@@ -77,9 +77,14 @@ appointments scheduled".
 - **Invoice payments:** `GET /portal/invoices/{id}` lists `payments` (`received_on`, `amount_cents`), oldest
   first; voided payments and voided applications are left out.
 
+- **Type of request:** `GET /portal/ticket-types` lists the ticket types a client may choose on a new ticket: active
+  types with at least one field marked *Show to client*, by name, with only those fields. `POST /portal/tickets` takes
+  `type_id` and `custom_values`; required client fields are enforced. A required field that is not shown to clients
+  does not block them: staff are asked for it when they next save the ticket's type and fields.
+
 ## Decisions worth a second look
 - Tickets opened in the portal appear in your normal unassigned queue (source *portal*); nobody is emailed
-  about them yet (backlog: new-ticket alert).
+  about them unless an automation rule on `ticket.created` notifies someone (docs/AUTOMATION.md).
 - A client's reply reopens a waiting/resolved/closed ticket, exactly like an emailed reply.
 - No online payment (payments are still recorded by hand). Contacts can edit only their own name, phone and title; email and access flags stay staff-only.
 - Someone who controls the mailbox of a portal contact can sign in as them. That is the same trust

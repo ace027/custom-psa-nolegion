@@ -108,8 +108,8 @@ Connect NinjaOne and Hudu with read-only accounts, map clients, and see a correc
 ### 6.2 Phase 2: posture dashboard (staff)
 Each step is one or more small PRs.
 
-- **2A. First dashboard, PSA only, no migration.** A **Security** page across clients and one per client: devices that stopped checking in, devices without our agent, open RMM alerts, and expired warranties. Every number opens the list of devices behind it.
-- **2B. Unsupported operating systems, no migration.** Keep the OS and agent fields in the RMM sync and compare OS versions with a table of Microsoft end-of-support dates kept in this repo, each with its source link. An OS we do not recognise shows as *not measured*.
+- **2A. First dashboard, PSA only, no migration (built).** A **Security** page (`/security`) across clients, or for one client: devices that stopped checking in, devices without our agent, open RMM alerts, and expired warranties. Every number opens the list of devices behind it. The page shows when the RMM last synced. Check-ins are measured against that sync, so a broken sync shows a warning instead of a list of silent devices. With no RMM connected, those checks read *not measured*.
+- **2B. Unsupported operating systems, no migration.** Keep the OS and agent fields in the RMM sync and compare OS versions with a table of Microsoft end-of-support dates kept in this repo, each with its source link. Windows dates differ by edition, so a match needs both edition and build; if either is missing or unknown the device shows as *not measured*.
 - **2C. Security checks in the RMM agent.** Read-only collection on Windows, sent as its own telemetry kind and stored per device (one RMM migration):
   - BitLocker state of the system drive; TPM and Secure Boot
   - antivirus registered and running, definitions age; firewall state per profile

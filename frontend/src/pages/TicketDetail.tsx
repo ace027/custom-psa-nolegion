@@ -7,6 +7,7 @@ import {
 import { can, useMe } from "../auth";
 import { useLookups } from "../lookups";
 import { money } from "../money";
+import { CustomFieldInput } from "../components/CustomFields";
 import ConfirmInline from "../components/ConfirmInline";
 import PageHeader from "../components/PageHeader";
 import { Skeleton } from "../components/States";
@@ -261,28 +262,6 @@ function CustomFieldsCard({ ticket: t, canWrite, onDone }: { ticket: Ticket; can
   });
   const types = lk.ticketTypes.filter((x) => !x.archived_at || x.id === t.type_id);
   if (types.length === 0 && !t.type_id) return null;
-  const input = (d: CustomFieldDef) => {
-    const v = current(d.id);
-    const set = (x: unknown) => setVals({ ...vals, [String(d.id)]: x });
-    if (d.field_type === "checkbox") return <input type="checkbox" disabled={!canWrite} checked={v === true} onChange={(e) => set(e.target.checked)} />;
-    if (d.field_type === "dropdown")
-      return (
-        <select className={inputCls} disabled={!canWrite} value={String(v ?? "")} onChange={(e) => set(e.target.value)}>
-          <option value="">—</option>
-          {d.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
-      );
-    return (
-      <input
-        className={inputCls}
-        disabled={!canWrite}
-        type={d.field_type === "number" ? "number" : d.field_type === "date" ? "date" : "text"}
-        step="any"
-        value={String(v ?? "")}
-        onChange={(e) => set(d.field_type === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value)}
-      />
-    );
-  };
   return (
     <Card title="Type and custom fields">
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
@@ -293,7 +272,9 @@ function CustomFieldsCard({ ticket: t, canWrite, onDone }: { ticket: Ticket; can
           </select>
         </Field>
         {defs.data?.map((d) => (
-          <Field key={d.id} label={`${d.name}${d.required ? " *" : ""}`}>{input(d)}</Field>
+          <Field key={d.id} label={`${d.name}${d.required ? " *" : ""}`}>
+            <CustomFieldInput def={d} disabled={!canWrite} value={current(d.id)} onChange={(x) => setVals({ ...vals, [String(d.id)]: x })} />
+          </Field>
         ))}
       </div>
       {canWrite && (

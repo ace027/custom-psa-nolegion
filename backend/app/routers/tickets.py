@@ -9,7 +9,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import InstrumentedAttribute
 
-from app import hudu_articles
+from app import custom_fields, hudu_articles, ticket_links
 from app import permissions as P
 from app import repositories as repo
 from app import ticket_services as svc
@@ -27,6 +27,7 @@ from app.schemas import (
     NoteOut,
     Page,
     TicketIn,
+    TicketListOut,
     TicketOut,
     TicketPatch,
     TimeIn,
@@ -58,11 +59,22 @@ def _ticket_or_404(ctx: Ctx, ticket_id: int):
     return t
 
 
-@router.get("/tickets", response_model=Page[TicketOut], summary="List and filter tickets")
+@router.get(
+    "/tickets",
+    response_model=Page[TicketListOut],
+    responses={409: {"model": ErrorOut}},
+    summary="List and filter tickets",
+)
 def list_tickets(
     status: str | None = Query(None, description="Comma-separated statuses"),
     status_id: int | None = Query(None, description="A specific named status"),
     type_id: int | None = Query(None, description="A ticket type"),
+    custom_field: list[str] = Query(
+        [],
+        max_length=20,
+        description="`<field id>:<value>`; repeat to combine. Text matches part of the value,"
+        " checkboxes take true or false, other types match exactly",
+    ),
     open_only: bool = False,
     queue_id: int | None = None,
     assignee_id: int | None = None,
@@ -91,6 +103,7 @@ def list_tickets(
         statuses=statuses,
         status_id=status_id,
         type_id=type_id,
+        conditions=[custom_fields.list_filter(ctx, raw) for raw in custom_field],
         open_only=open_only or unscheduled,
         queue_id=queue_id,
         assignee_id=assignee_id,
@@ -105,7 +118,9 @@ def list_tickets(
         descending=descending,
     )
     view = _view(ctx)
-    return Page(items=[view(t) for t in items], total=total, limit=limit, offset=offset)
+    links = ticket_links.links_for(ctx, [t.id for t in items])
+    rows = [TicketListOut(**view(t).model_dump(), links=links.get(t.id, [])) for t in items]
+    return Page(items=rows, total=total, limit=limit, offset=offset)
 
 
 @dataclass(frozen=True)

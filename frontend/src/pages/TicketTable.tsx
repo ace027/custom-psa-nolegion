@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { STATUS_LABEL, Ticket } from "../api";
+import { STATUS_LABEL, Ticket, TicketListLink } from "../api";
 import DataTable, { Column, Sort } from "../components/DataTable";
 import { EmptyState, Skeleton } from "../components/States";
 import StatusBadge, { ticketStatusTone } from "../components/StatusBadge";
@@ -34,6 +34,43 @@ function Client({ t }: { t: Ticket }) {
   );
 }
 
+const isOpen = (l: TicketListLink) => l.status !== "resolved" && l.status !== "closed";
+const LINK_LABEL: Record<Exclude<TicketListLink["relation"], "child">, string> = {
+  parent: "Child of", duplicate_of: "Duplicate of", has_duplicate: "Has duplicate", related: "Related to",
+};
+
+/** The ticket's links in one line: each other ticket by number, and children rolled up to a count.
+ * `plain` leaves out the links, which are too small to tap on a phone. */
+function Links({ t, plain }: { t: Ticket; plain?: boolean }) {
+  const links = t.links ?? [];
+  if (links.length === 0) return null;
+  const children = links.filter((l) => l.relation === "child");
+  const open = children.filter(isOpen).length;
+  const groups = (Object.keys(LINK_LABEL) as (keyof typeof LINK_LABEL)[])
+    .map((relation) => ({ relation, items: links.filter((l) => l.relation === relation) }))
+    .filter((g) => g.items.length > 0);
+  return (
+    <span className={`flex gap-x-3 text-slate-500 ${plain ? "flex-wrap text-xs" : "whitespace-nowrap"}`}>
+      {groups.map((g) => (
+        <span key={g.relation}>
+          {LINK_LABEL[g.relation]}{" "}
+          {g.items.map((l, i) => (
+            <span key={l.ticket_id}>
+              {i > 0 && ", "}
+              {plain ? `#${l.number}` : <Link to={`/tickets/${l.ticket_id}`} title={`${l.subject} (${l.status_name})`} className="text-blue-700 hover:underline">#{l.number}</Link>}
+            </span>
+          ))}
+        </span>
+      ))}
+      {children.length > 0 && (
+        <span title={children.map((l) => `#${l.number} ${l.subject} (${l.status_name})`).join("\n")}>
+          {children.length} {children.length === 1 ? "child ticket" : "child tickets"}, {open === 0 ? "all done" : `${open} open`}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function TicketTable({
   tickets, empty = "No tickets.", loading, sort, onSort, selected, onToggle, onToggleAll, selectable, hideAssignee,
 }: Props) {
@@ -60,6 +97,7 @@ export default function TicketTable({
     { key: "priority", header: "Priority", sortable: true, cell: (t) => t.priority_name },
     { key: "status", header: "Status", cell: statusBadge },
     ...(hideAssignee ? [] : [{ key: "assignee", header: "Assignee", cell: (t: Ticket) => t.assignee_name ?? <span className="text-slate-500">unassigned</span> }]),
+    ...(tickets.some((t) => t.links?.length) ? [{ key: "links", header: "Linked tickets", cell: (t: Ticket) => <Links t={t} /> }] : []),
     { key: "due", header: "SLA due", sortable: true, cell: (t) => <SlaBadge state={t.sla_state} /> },
   ];
 
@@ -101,6 +139,7 @@ export default function TicketTable({
               <p className="flex flex-wrap items-center gap-x-1 text-sm text-slate-500">
                 <Client t={t} /> · {t.priority_name} · {statusBadge(t)}
               </p>
+              <Links t={t} plain />
             </div>
             <SlaBadge state={t.sla_state} />
           </li>

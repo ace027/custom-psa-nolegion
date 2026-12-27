@@ -181,7 +181,12 @@ def create_ticket(
     type_id = data.get("type_id")
     _active(ctx, TicketType, type_id, "ticket type")
     custom_values = custom_fields.merge_values(
-        ctx, type_id, {}, data.get("custom_values"), enforce_required=type_id is not None
+        ctx,
+        type_id,
+        {},
+        data.get("custom_values"),
+        enforce_required=type_id is not None,
+        client_only=source == "portal",
     )
 
     fields = {
