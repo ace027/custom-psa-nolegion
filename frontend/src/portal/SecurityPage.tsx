@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { PortalMe, PortalSecurity, api } from "../api";
+import { PortalMe, PortalSecurity, PortalSecurityReport, api } from "../api";
 import DataTable, { Column } from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import { ErrorState, Skeleton } from "../components/States";
 import StatusBadge from "../components/StatusBadge";
 import usePhone from "../components/usePhone";
 import { Card, StatTile } from "../ui";
+import DownloadButton from "./DownloadButton";
 import { SupportLine } from "./InvoicesPage";
 import { pDate } from "./portalFormat";
 
@@ -19,6 +20,30 @@ const columns: Column<Check>[] = [
   { key: "accepted", header: "Accepted for now", numeric: true, cell: (c) => c.accepted },
   { key: "unknown", header: "Could not be checked", numeric: true, cell: (c) => c.not_measured ?? "—" },
 ];
+
+function Reports({ zone }: { zone: string }) {
+  const q = useQuery({ queryKey: ["portal", "security", "reports"], queryFn: () => api<PortalSecurityReport[]>("/portal/security/reports") });
+  return (
+    <Card title="Reports">
+      {q.error ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data ? (
+        <Skeleton lines={2} />
+      ) : q.data.length ? (
+        <ul className="divide-y divide-slate-100">
+          {q.data.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>{pDate(r.created_at, zone)}{r.score !== null && <span className="ml-2 text-slate-500">Score {r.score}</span>}</span>
+              <DownloadButton url={`/api/v1/portal/security/reports/${r.id}/pdf`} filename="Security-report.pdf" label="Download PDF" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-slate-500">No reports yet.</p>
+      )}
+    </Card>
+  );
+}
 
 export default function Security({ me }: { me: PortalMe }) {
   const q = useQuery({ queryKey: ["portal", "security"], queryFn: () => api<PortalSecurity>("/portal/security") });
@@ -61,6 +86,7 @@ export default function Security({ me }: { me: PortalMe }) {
               {d.not_measured.map((x) => <li key={x}>{x}</li>)}
             </ul>
           </Card>
+          <Reports zone={me.timezone} />
           <SupportLine lead="Questions about these results?" tail=" and we will go through them with you" />
         </>
       )}

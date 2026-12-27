@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { ToastProvider } from "./components/Toast";
+import SecurityReports from "./pages/SecurityReports";
 import SecuritySharing from "./pages/SecuritySharing";
 
 const me = (over = {}) => ({ contact_name: "Pat", email: "pat@acme.com", organization_name: "Acme", company_name: "MSP", can_see_billing: false, can_see_all_tickets: false, can_see_devices: false, can_see_security: true, timezone: "America/Denver", support_email: null, support_phone: null, ...over });
@@ -19,7 +20,7 @@ function setup(ui: React.ReactNode, path: string, answers: Record<string, unknow
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter></ToastProvider></QueryClientProvider>);
 }
-const portal = (m: unknown, s: unknown) => setup(<App />, "/portal/security", { "/api/v1/portal/me": m, "/api/v1/portal/security": s, "/api/v1/portal/tickets": [] });
+const portal = (m: unknown, s: unknown) => setup(<App />, "/portal/security", { "/api/v1/portal/me": m, "/api/v1/portal/security": s, "/api/v1/portal/security/reports": [{ id: 4, created_at: "2026-10-02T15:00:00Z", score: 71 }], "/api/v1/portal/tickets": [] });
 beforeEach(() => { sent = []; });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,6 +33,8 @@ describe("portal security page", () => {
     expect(screen.getByText("Leaked passwords")).toBeInTheDocument();
     expect(screen.getByText(/not an independent audit/)).toBeInTheDocument();
     expect(screen.queryByText(/numbers are old/)).toBeNull();
+    expect(await screen.findByText("Score 71")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
   });
 
   it("never shows a zero for what was not measured", async () => {
@@ -46,6 +49,16 @@ describe("portal security page", () => {
     portal(me({ can_see_security: false }), body());
     expect(await screen.findByText(/do not have access to security results/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Security" })).toBeNull();
+  });
+});
+
+describe("security reports", () => {
+  it("lists them for staff and says which were made on their own", async () => {
+    const report = (over = {}) => ({ id: 4, created_at: "2026-10-02T15:00:00Z", score: null, quarter: null, created_by_name: "Una", ...over });
+    setup(<SecurityReports orgId={3} />, "/", { "/api/v1/auth/me": { id: 1, permissions: ["org:read"] }, "/api/v1/security/reports?organization_id=3": [report({ id: 5, quarter: "2026-10-01", created_by_name: null }), report()] });
+    expect(await screen.findByText("Quarterly report")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Download the report/ })[1]).toHaveAttribute("href", "/api/v1/security/reports/4/pdf");
+    expect(screen.queryByRole("button", { name: "Make report" })).toBeNull(); // reading is not making
   });
 });
 

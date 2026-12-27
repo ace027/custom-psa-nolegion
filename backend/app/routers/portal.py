@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from app import audit, credits
+from app import audit, credits, security_report
 from app import billing_repo as brepo
 from app import portal as svc
 from app import portal_files as pfiles
@@ -44,6 +44,7 @@ from app.portal_schemas import (
     PortalQuoteOut,
     PortalQuoteSignIn,
     PortalSecurityOut,
+    PortalSecurityReportOut,
 )
 from app.scheduling_schemas import PortalAppointmentOut
 from app.schemas import (
@@ -517,6 +518,44 @@ def devices(ctx: PortalCtx = portal_required()):
 def security(ctx: PortalCtx = portal_required()):
     security_only(ctx)
     return svc.security_summary(ctx)
+
+
+@router.get(
+    "/security/reports",
+    response_model=list[PortalSecurityReportOut],
+    responses={403: {"model": ErrorOut}},
+    summary="Your security reports, newest first (designated contacts only)",
+)
+def security_reports(ctx: PortalCtx = portal_required()):
+    security_only(ctx)
+    return security_report.reports(ctx, ctx.contact.organization_id)
+
+
+@router.get(
+    "/security/reports/{report_id}/pdf",
+    responses={
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        200: {"content": {"application/pdf": {}}},
+    },
+    summary="Download one of your security reports (designated contacts only)",
+)
+def security_report_pdf(report_id: int, ctx: PortalCtx = portal_required()):
+    security_only(ctx)
+    row = security_report.report(ctx, report_id)
+    audit.record(
+        ctx.db,
+        None,
+        "portal.security_report_downloaded",
+        row,
+        organization_id=row.organization_id,
+        detail={"contact_id": ctx.contact.id},
+    )
+    return Response(
+        row.document,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{security_report.filename(row)}"'},
+    )
 
 
 # ---- appointments ----

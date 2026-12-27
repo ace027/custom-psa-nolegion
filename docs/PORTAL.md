@@ -20,7 +20,8 @@ on** (Settings > Client portal) and needs the mailbox configured, because sign-i
 - **Security** (`GET /portal/security`) needs two switches, both off at first and both for admins only: published
   for the client (Security page, filtered to that client) and allowed for the contact (`portal_security`). It shows
   how many devices have each problem and how many could not be checked, the score, and what we do not measure. It
-  never names a device. Every view is in the audit log.
+  never names a device. Every view is in the audit log. The same contacts can download the client's security
+  reports (`GET /portal/security/reports`), and every download is logged.
 
 ## Appointments page
 Signed-in contacts get an **Appointments** tab (`/portal/appointments`, backed by `GET /api/v1/portal/appointments`).

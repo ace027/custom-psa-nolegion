@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 DeviceSetting = Literal[
     "updates",
@@ -128,3 +128,17 @@ class SecurityFindingOut(BaseModel):
     os_version: str | None
     os_ends: date | None
     accepted: RiskAcceptanceOut | None
+
+
+class SecurityReportIn(BaseModel):
+    organization_id: int
+
+
+class SecurityReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    quarter: date | None  # the quarter it was made for on its own; None = a person asked for it
+    created_by_name: str | None
+    score: int | None

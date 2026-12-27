@@ -1858,6 +1858,32 @@ class QuoteSignature(Base):
     signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SecurityReport(Base):
+    """A client's security summary on one day, with its PDF. Append-only (no UPDATE grant)."""
+
+    __tablename__ = "security_reports"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    # First day of the quarter the worker made it for; NULL = a person asked for it
+    quarter: Mapped[date | None] = mapped_column(Date)
+    snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    document: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    author: Mapped["User | None"] = relationship(lazy="selectin")
+
+    @property
+    def score(self) -> int | None:
+        return self.snapshot["score"]
+
+    @property
+    def created_by_name(self) -> str | None:
+        return self.author.display_name if self.author else None
+
+
 class Integration(TimestampMixin, Base):
     """A connected vendor (MSP-level). `credentials` is ciphertext; see app/crypto.py."""
 

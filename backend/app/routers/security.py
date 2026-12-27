@@ -1,11 +1,12 @@
 """Security posture: problem counts per client, the devices behind them, accepted risks and
 history."""
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app import permissions as P
 from app import security_posture as svc
 from app import security_records as records
+from app import security_report
 from app.deps import Ctx, require
 from app.schemas import ErrorOut
 from app.security_schemas import (
@@ -14,6 +15,8 @@ from app.security_schemas import (
     SecurityDayOut,
     SecurityFindingOut,
     SecurityOverviewOut,
+    SecurityReportIn,
+    SecurityReportOut,
     SecurityUnmeasuredOut,
 )
 
@@ -84,3 +87,39 @@ def accept_risk(body: RiskAcceptanceIn, ctx: Ctx = require(P.RISK_ACCEPT)):
 )
 def withdraw_risk(acceptance_id: int, ctx: Ctx = require(P.RISK_ACCEPT)):
     records.withdraw(ctx, acceptance_id)
+
+
+# ---- reports ----
+@router.get(
+    "/reports",
+    response_model=list[SecurityReportOut],
+    responses=ERR,
+    summary="One client's security reports, newest first",
+)
+def reports(organization_id: int, ctx: Ctx = require(P.ORG_READ)):
+    return security_report.reports(ctx, organization_id)
+
+
+@router.post(
+    "/reports",
+    response_model=SecurityReportOut,
+    status_code=201,
+    responses=ERR,
+    summary="Make a security report from today's numbers and keep its PDF",
+)
+def make_report(body: SecurityReportIn, ctx: Ctx = require(P.ORG_WRITE)):
+    return security_report.make(ctx, body.organization_id)
+
+
+@router.get(
+    "/reports/{report_id}/pdf",
+    responses={**ERR, 200: {"content": {"application/pdf": {}}}},
+    summary="Download a security report as it was made",
+)
+def report_pdf(report_id: int, ctx: Ctx = require(P.ORG_READ)):
+    row = security_report.report(ctx, report_id)
+    return Response(
+        row.document,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{security_report.filename(row)}"'},
+    )
