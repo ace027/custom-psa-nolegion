@@ -17,6 +17,7 @@ import Rates from "./pages/billing/Rates";
 import Receivables from "./pages/billing/Receivables";
 import AgingReport from "./pages/reports/AgingReport";
 import ProfitabilityReport from "./pages/reports/ProfitabilityReport";
+import QuoteReport from "./pages/reports/QuoteReport";
 import ReportSchedules from "./pages/reports/ReportSchedules";
 import SatisfactionReport from "./pages/reports/SatisfactionReport";
 import SlaReport from "./pages/reports/SlaReport";
@@ -370,6 +371,7 @@ function StaffApp() {
             <Route path="/reports/aging" element={<AgingReport />} />
             <Route path="/reports/profitability" element={<ProfitabilityReport />} />
             <Route path="/reports/satisfaction" element={<SatisfactionReport />} />
+            <Route path="/reports/quotes" element={<QuoteReport />} />
             <Route path="/reports/schedules" element={<ReportSchedules />} />
           </>
         )}

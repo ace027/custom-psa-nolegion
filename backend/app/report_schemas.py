@@ -286,3 +286,23 @@ class UtilisationAgreementRowOut(AgreementRowFields):
 class UtilisationByReportOut(UtilisationReportOut):
     group: ReportGroup = "client"
     agreements: list[UtilisationAgreementRowOut] | None = None
+
+
+class QuoteReportRow(BaseModel):
+    month: str  # YYYY-MM the quotes were sent, or "Total"
+    sent: int
+    open: int
+    accepted: int
+    declined: int
+    expired: int
+    withdrawn: int
+    open_cents: int
+    accepted_cents: int
+    win_bp: int | None
+    median_days: int | None
+
+
+class QuoteReportOut(BaseModel):
+    range: RangeOut
+    rows: list[QuoteReportRow]
+    totals: QuoteReportRow

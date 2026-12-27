@@ -37,6 +37,14 @@ Every rule here is an **assumption** until the owner confirms it in Phase 15 (se
 - **Grain**: one row per client plus a total.
 - **Reconciliation proved**: the total equals the sum of all open invoice balances (the same figure as Billing > Receivables).
 
+## Quote pipeline
+- **Definition**: what happened to the quotes sent in a period. Reports > Quotes.
+- **Population and date basis**: quotes sent in the range, one row per month sent plus a total.
+- **Outcomes**: accepted; declined; expired (past its valid-until date with no answer); open (sent and still valid); withdrawn (cancelled after sending, including quotes replaced by a revision, which is counted on its own when sent).
+- **Formula**: win % = accepted / (accepted + declined + expired). Open and withdrawn quotes are left out.
+- **Money**: the quoted monthly price. Days to answer is the median from sending to accepted or declined.
+- **Not in scheduled reports yet**: the schedules table only accepts SLA, utilisation, aging and profitability.
+
 ## Client profitability
 - **Definition**: revenue less the cost of serving each client.
 - **Revenue**: exactly the revenue report for the same range: finalized, non-void invoices and non-voided lines, excluding tax, by invoice date.

@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
-from app import csat, dashboards
+from app import csat, dashboards, quote_report
 from app import permissions as P
 from app import report_metrics as metrics
 from app import report_schedules as schedules
@@ -17,6 +17,7 @@ from app.report_schemas import (
     AgingReportOut,
     ManagerDashboardOut,
     ProfitabilityByReportOut,
+    QuoteReportOut,
     SatisfactionReportOut,
     ScheduleIn,
     ScheduleOut,
@@ -349,6 +350,25 @@ def satisfaction_csv(
     params = {"from": lo, "to": hi, "group": group}
     svc.record_export(ctx, "satisfaction", params, len(d["rows"]))
     return _csv(f"satisfaction-by-{group}-{lo}-{hi}.csv", csat.report_csv(d))
+
+
+@router.get(
+    "/quotes",
+    response_model=QuoteReportOut,
+    responses=ERR,
+    summary="Quotes sent in the range by month: outcomes, win rate and monthly value",
+)
+def quote_pipeline(
+    start: date | None = FROM, end: date | None = TO, ctx: Ctx = require(P.REPORT_READ)
+):
+    return quote_report.quotes(ctx, start, end)
+
+
+@router.get("/quotes.csv", responses=ERR, summary="Quote pipeline as CSV (dollars)")
+def quote_pipeline_csv(
+    start: date | None = FROM, end: date | None = TO, ctx: Ctx = require(P.REPORT_READ)
+):
+    return _csv(*quote_report.quotes_csv(ctx, start, end))
 
 
 # ---- manager dashboard and scheduled emails ------------------------------------------------

@@ -119,6 +119,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "aging", section: "reports", label: "Aging report", short: "Aging", route: "/reports/aging", permission: REP, keywords: ["ageing", "overdue", "receivables"], icon: "chart" },
   { id: "profitability", section: "reports", label: "Profitability report", short: "Profitability", route: "/reports/profitability", permission: REP, keywords: ["margin", "profit"], icon: "chart" },
   { id: "satisfaction", section: "reports", label: "Satisfaction report", short: "Satisfaction", route: "/reports/satisfaction", permission: REP, keywords: ["csat", "survey", "ratings", "feedback"], icon: "chart" },
+  { id: "quote-report", section: "reports", label: "Quote report", short: "Quotes", route: "/reports/quotes", permission: REP, keywords: ["win rate", "pipeline", "proposals"], icon: "chart" },
   { id: "report-schedules", section: "reports", label: "Report schedules", short: "Schedules", route: "/reports/schedules", permission: REP, keywords: ["email reports"], icon: "mail" },
   // RMM
   { id: "rmm-devices", section: "rmm", label: "Devices", short: "Devices", route: "/rmm/devices", permission: "rmm:view", keywords: ["rmm", "agents", "computers", "endpoints", "monitoring"], icon: "monitor" },
