@@ -50,10 +50,11 @@ export default function Dashboard() {
 
 function CsatCard() {
   const q = useQuery({ queryKey: ["csat-summary"], queryFn: () => api<CsatSummary>("/csat/summary?days=90") });
+  const { data: me } = useMe();
   const s = q.data;
   if (!s || s.requested === 0) return null;
   return (
-    <Card title="Customer satisfaction (last 90 days)">
+    <Card title="Customer satisfaction (last 90 days)" actions={can(me, "report:read") && <Link className="text-sm text-blue-700 hover:underline" to="/reports/satisfaction">Full report</Link>}>
       <p className="text-sm">
         <b className="text-2xl">{s.average === null ? "–" : s.average.toFixed(2)}</b>
         <span className="text-slate-500"> / 5 average · {s.responses} of {s.requested} surveys answered</span>

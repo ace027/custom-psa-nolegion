@@ -122,6 +122,7 @@ export const GROUPS: Record<string, Group> = {
       { slug: "reports-sla", label: "SLA report", path: "/reports/sla" },
       { slug: "reports-utilisation", label: "Utilisation report", path: "/reports/utilisation" },
       { slug: "reports-aging", label: "Aging report", path: "/reports/aging" },
+      { slug: "reports-satisfaction", label: "Satisfaction report", path: "/reports/satisfaction" },
       { slug: "reports-profitability", label: "Profitability report", path: "/reports/profitability" },
       { slug: "reports-schedules", label: "Report schedules", path: "/reports/schedules" },
       { slug: "audit", label: "Audit log", path: "/admin/audit" },
