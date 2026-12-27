@@ -37,3 +37,27 @@ export default function TaxChoice({ value, onChange, rates, label, bare }: { val
     </select>
   );
 }
+
+/** The same choice on a credit for one invoice: only the rates that invoice charged. */
+export function InvoiceTaxChoice({ taxable, rate, onChange, rates, label }: { taxable: boolean; rate: number | null; onChange: (t: { taxable: boolean; tax_rate_bp: number | null }) => void; rates: number[]; label: string }) {
+  if (rates.length === 0) return <span className="text-sm text-slate-500">No tax</span>;
+  if (rates.length === 1)
+    return (
+      <label className="flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm">
+        <input type="checkbox" aria-label={label} checked={taxable} onChange={(e) => onChange({ taxable: e.target.checked, tax_rate_bp: null })} />
+      </label>
+    );
+  const known = rate !== null && rates.includes(rate);
+  return (
+    <select
+      aria-label={label}
+      className={`${inputCls} !w-auto`}
+      value={!taxable ? "" : known ? rate : "choose"}
+      onChange={(e) => onChange(e.target.value ? { taxable: true, tax_rate_bp: Number(e.target.value) } : { taxable: false, tax_rate_bp: null })}
+    >
+      {taxable && !known && <option value="choose" disabled>Choose a rate</option>}
+      <option value="">No tax</option>
+      {rates.map((bp) => <option key={bp} value={bp}>{percent(bp)}</option>)}
+    </select>
+  );
+}

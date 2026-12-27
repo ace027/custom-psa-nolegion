@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
-import { CreditMemo, CreditMemoDetail, Invoice, Organization, Page, api } from "../../api";
+import { CreditMemo, CreditMemoDetail, Invoice, InvoiceDetail, Organization, Page, api } from "../../api";
 import { can, useMe } from "../../auth";
 import ConfirmInline from "../../components/ConfirmInline";
 import DataTable, { Column } from "../../components/DataTable";
@@ -14,9 +14,9 @@ import { useToast } from "../../components/Toast";
 import { fmtDate } from "../../format";
 import { money, parseMoney, percent } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
-import TaxChoice, { NO_TAX, useTaxRates } from "./TaxChoice";
+import TaxChoice, { InvoiceTaxChoice, NO_TAX, useTaxRates } from "./TaxChoice";
 
-const blankLine = { description: "", quantity: "1", price: "", ...NO_TAX };
+const blankLine = { description: "", quantity: "1", price: "", ...NO_TAX, tax_rate_bp: null as number | null };
 
 export default function CreditMemos() {
   const { data: me } = useMe();
@@ -69,18 +69,32 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
   });
   // The tax rate is only quoted to the user; the server works out the tax and returns the total.
   const rates = useTaxRates(orgId ? Number(orgId) : null);
+  // A credit for one invoice uses the rates that invoice charged, not the client's rates of today.
+  const corrected = useQuery({ queryKey: ["invoice", Number(invoiceId)], enabled: !!invoiceId, queryFn: () => api<InvoiceDetail>(`/invoices/${invoiceId}`) });
+  const invoiceRates = invoiceId && corrected.data ? [...new Set(corrected.data.lines.map((l) => l.tax_rate_bp).filter((bp) => bp > 0))].sort((a, b) => a - b) : null;
   const setLine = (i: number, patch: Partial<typeof blankLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const entered = lines.reduce((s, l) => s + Math.round((parseMoney(l.price) ?? 0) * (Number(l.quantity) || 0)), 0);
   const productBp = rates?.product_tax_rate_bp ?? null;
   const bp = productBp === null || productBp === rates?.tax_rate_bp ? rates?.tax_rate_bp : undefined; // undefined = no single rate to quote
-  const creditNote = bp === 0
+  const creditNote = invoiceId
+    ? invoiceRates?.length === 0
+      ? `Credit ${money(entered)}. The invoice it corrects charged no tax, so no tax applies`
+      : `Credit ${money(entered)} plus tax at the invoice's rate${invoiceRates?.length === 1 ? ` (${percent(invoiceRates[0])})` : ""} where lines are taxable`
+    : bp === 0
     ? `Credit ${money(entered)}. This client's tax rate is 0%, so no tax applies`
     : `Credit ${money(entered)} plus tax at the client's rate${bp ? ` (${percent(bp)})` : ""} where lines are taxable`;
   const who = orgs.data?.items.find((o) => String(o.id) === orgId)?.name ?? "the client";
-  const parsed = () => lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), taxable: l.taxable, tax_as: l.tax_as }));
+  const lineTax = (l: typeof blankLine) => {
+    if (!invoiceId) return { taxable: l.taxable, tax_as: l.tax_as };
+    const taxable = l.taxable && !!invoiceRates?.length;
+    return { taxable, tax_rate_bp: taxable && invoiceRates!.length > 1 ? l.tax_rate_bp : null };
+  };
+  const parsed = () => lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), ...lineTax(l) }));
   const check = () => {
     if (!orgId) return "Choose a client";
     if (parsed().some((l) => !l.description || !l.unit_price_cents || l.unit_price_cents <= 0)) return "Every line needs a description and a positive price";
+    if (invoiceId && !invoiceRates) return "The invoice it corrects has not loaded yet";
+    if (invoiceRates && invoiceRates.length > 1 && lines.some((l) => l.taxable && !invoiceRates.includes(l.tax_rate_bp ?? 0))) return "Choose a tax rate for every taxable line";
     return null;
   };
   const issue = useMutation({
@@ -101,7 +115,7 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Client"><select className={inputCls} required value={orgId} onChange={(e) => { setOrgId(e.target.value); setInvoiceId(""); setConfirming(false); }}><option value="">Select…</option>{orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
           <Field label="Reason (staff only)"><input className={inputCls} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-          <Field label="Corrects invoice (optional)"><select className={inputCls} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}><option value="">None</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></Field>
+          <Field label="Corrects invoice (optional)"><select className={inputCls} value={invoiceId} onChange={(e) => { setInvoiceId(e.target.value); setConfirming(false); }}><option value="">None</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></Field>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -111,8 +125,12 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
                 <tr key={i} className="border-t border-slate-100">
                   <td className="py-1 pr-2"><input aria-label={`Line ${i + 1} description`} className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
                   <td className="pr-2"><input aria-label={`Line ${i + 1} quantity`} className={`${inputCls} text-right tabular-nums`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
-                  <td className="pr-2"><input aria-label={`Line ${i + 1} unit price ($)`} inputMode="decimal" className={`${inputCls} text-right tabular-nums`} value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></td>
-                  <td><TaxChoice bare label={`Line ${i + 1} taxable`} value={l} onChange={({ taxable, tax_as }) => setLine(i, { taxable, tax_as })} rates={rates} /></td>
+                  <td className="pr-2"><input aria-label={`Line ${i + 1} unit price ($)`} inputMode="decimal" className={`${inputCls} min-w-24 text-right tabular-nums`} value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></td>
+                  <td>
+                    {invoiceRates
+                      ? <InvoiceTaxChoice label={`Line ${i + 1} taxable`} taxable={l.taxable} rate={l.tax_rate_bp} onChange={(t) => setLine(i, t)} rates={invoiceRates} />
+                      : <TaxChoice bare label={`Line ${i + 1} taxable`} value={l} onChange={({ taxable, tax_as }) => setLine(i, { taxable, tax_as })} rates={rates} />}
+                  </td>
                   <td>{lines.length > 1 && <button type="button" aria-label={`Remove line ${i + 1}`} className="min-h-11 px-2 text-slate-500 hover:text-red-700 sm:min-h-0" onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button>}</td>
                 </tr>
               ))}
@@ -121,7 +139,7 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => { setLines([...lines, { ...blankLine }]); setConfirming(false); }}>Add line</Button></div>
         <p className="text-xs text-slate-500">Amounts are positive; the memo reduces what the client owes. {creditNote}.</p>
-        <ErrorMsg error={issue.error} />
+        <ErrorMsg error={corrected.error ?? issue.error} />
         {confirming ? (
           <ConfirmInline
             prompt={`Issue a credit memo to ${who}?`}
