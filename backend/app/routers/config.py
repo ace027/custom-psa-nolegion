@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 
 from app import config_services as svc
+from app import malware
 from app import permissions as P
 from app import repositories as repo
 from app.deps import Ctx, require
@@ -192,6 +193,9 @@ def mail_status(ctx: Ctx = require(P.CONFIG_MANAGE)):
             .select_from(Ticket)
             .where(Ticket.organization_id.is_(None), Ticket.status.in_(repo.OPEN_STATUSES))
         ),
+        scanner_enabled=malware.enabled(),
+        scanner_checked_at=st.scanner_checked_at,
+        scanner_error=st.scanner_error,
         inbound_set_aside=quarantine.count_set_aside(ctx.db),
     )
 

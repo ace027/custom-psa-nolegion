@@ -62,7 +62,7 @@ def test_upload_list_download_round_trip(admin, sign_in, world, files_dir):
     r = upload(p, world["ticket"]["id"], data=b"hello world")
     assert r.status_code == 201, r.text
     body = r.json()
-    assert set(body) == {"id", "filename", "size_bytes", "created_at"}
+    assert set(body) == {"id", "filename", "size_bytes", "created_at", "scan_status"}
     assert body["filename"] == "notes.txt" and body["size_bytes"] == 11
     assert len([f for f in files_dir.rglob("*") if f.is_file()]) == 1
     listed = p.get(f"{API}/tickets/{world['ticket']['id']}/attachments").json()

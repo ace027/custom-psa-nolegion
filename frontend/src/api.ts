@@ -344,7 +344,10 @@ export interface Attachment {
   size_bytes: number;
   source?: string;
   uploaded_by_name?: string | null;
+  scan_status?: ScanStatus;
+  scan_signature?: string | null;
 }
+export type ScanStatus = "not_scanned" | "pending" | "clean" | "infected" | "failed";
 export interface Lookup {
   id: number;
   name: string;
@@ -439,6 +442,9 @@ export interface MailStatus {
   outbound_failed: number;
   tickets_needing_triage: number;
   inbound_set_aside: number;
+  scanner_enabled: boolean;
+  scanner_checked_at: string | null;
+  scanner_error: string | null;
 }
 export interface SetAsideMail {
   id: number;
@@ -777,6 +783,7 @@ export interface PortalAttachment {
   filename: string;
   size_bytes: number;
   created_at: string;
+  scan_status?: ScanStatus;
 }
 export const PORTAL_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PORTAL_UPLOAD_EXTENSIONS = ["txt", "log", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "eml", "msg"];

@@ -25,6 +25,7 @@ class PortalAttachmentOut(BaseModel):
     filename: str
     size_bytes: int
     created_at: datetime
+    scan_status: str  # not_scanned | pending | clean | infected | failed
 
 
 class PortalContactPatch(BaseModel):

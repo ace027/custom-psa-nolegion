@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, malware
 from app import db as dbmod
 from app import repositories as repo
 from app import ticket_services as tsvc
@@ -161,6 +161,7 @@ def _store_attachments(ctx: Ctx, client: MailClient, msg, email, ticket) -> list
                 size_bytes=att.size,
                 sha256=hashlib.sha256(att.content).hexdigest(),
                 storage_key=key,
+                scan_status=malware.initial_status(),
             )
         )
     return written

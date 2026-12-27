@@ -14,7 +14,7 @@ from fastapi import HTTPException, Request
 from fastapi.routing import APIRoute
 from sqlalchemy import event, func, select
 
-from app import audit
+from app import audit, malware
 from app import portal as svc
 from app import ticket_services as tsvc
 from app.config import get_settings
@@ -106,7 +106,13 @@ def _decode(content_base64: str, max_bytes: int) -> bytes:
 
 
 def _out(a: Attachment) -> dict:
-    return dict(id=a.id, filename=a.filename, size_bytes=a.size_bytes, created_at=a.created_at)
+    return dict(
+        id=a.id,
+        filename=a.filename,
+        size_bytes=a.size_bytes,
+        created_at=a.created_at,
+        scan_status=malware.effective_status(a),
+    )
 
 
 def _unlink_on_rollback(db, path: Path) -> None:
@@ -179,6 +185,7 @@ def upload(ctx: PortalCtx, ticket_id: int, filename: str, content_base64: str) -
         size_bytes=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
         storage_key=key,
+        scan_status=malware.initial_status(),
     )
     ctx.db.add(att)
     # A file from the client is customer activity, like a portal reply: it reopens a waiting or
@@ -232,6 +239,7 @@ def get_for_download(ctx: PortalCtx, attachment_id: int) -> tuple[Path, str]:
     if att is None:
         raise NotFound("Attachment not found")
     svc._get_ticket(ctx, att.ticket_id)  # must be a ticket this contact may see
+    malware.ensure_downloadable(att)
     base = Path(get_settings().attachments_dir).resolve()
     path = (base / att.storage_key).resolve()
     if base not in path.parents or not path.is_file():  # path-traversal guard
