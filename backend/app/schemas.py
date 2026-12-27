@@ -1717,6 +1717,22 @@ class PortalInvoiceDetail(PortalInvoiceOut):
     payments: list[PortalPaymentOut]
 
 
+class PortalCreditUse(BaseModel):
+    invoice_id: int
+    invoice_number: str
+    amount_cents: int
+
+
+class PortalCreditMemoOut(BaseModel):
+    id: int
+    number: str
+    memo_date: date
+    reason: str
+    total_cents: int
+    remaining_cents: int  # credit not yet applied to an invoice
+    applied_to: list[PortalCreditUse]
+
+
 class PortalTicketOut(BaseModel):
     id: int
     number: int

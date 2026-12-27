@@ -34,7 +34,6 @@ Ideas that are not in scope for the current phase. Nothing here gets built witho
 - Refunds as a first-class record (currently: void the payment)
 - "Paid" stamp / running balance on a re-issued copy of the invoice PDF
 - Payment terms exceptions (per-invoice due date override)
-- Credit memos as a first-class document (currently: negative manual lines)
 - Proration of mid-month agreement start/end and quantity changes
 - Sales tax by jurisdiction / multiple tax rates per client
 - Late fees
@@ -50,7 +49,5 @@ Ideas that are not in scope for the current phase. Nothing here gets built witho
 - Show linked tickets (and parent/child roll-ups) on the ticket list; merge-style combined view of a duplicate's notes
 - Expenses: mark expenses "reimbursed" (paid) so a payroll export cannot repay one; removing a wrongly uploaded receipt (receipts are append-only today); per-category GL codes; receipt OCR; a billing user's view of billable expenses
 - Timesheets: an admin's page to view and fix another person's week; reminders for unsubmitted weeks; overtime / pay-period rules (the CSV gives actual hours per day only)
-
-- Credit memo PDF and a client-portal view of credit memos (slice B left these out).
 
 - Late fees: no automatic apply, no fee on a schedule other than the per-invoice cap, no per-client override of the rule, no late-fee tax option (fees are non-taxable). Add only if asked.

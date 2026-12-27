@@ -19,6 +19,7 @@ from app.errors import Conflict, NotFound
 from app.models import (
     Appointment,
     Asset,
+    CreditMemo,
     EmailMessage,
     Invoice,
     Payment,
@@ -375,6 +376,43 @@ def invoice_detail(ctx: PortalCtx, invoice_id: int) -> dict:
         ],
         "payments": [dict(received_on=d, amount_cents=amt) for d, amt in payments],
     }
+
+
+# ---- credit memos (billing contacts) ---------------------------------------------------
+def list_credit_memos(ctx: PortalCtx) -> list[dict]:
+    memos = list(
+        ctx.db.execute(
+            ctx.scope.apply(
+                select(CreditMemo).where(CreditMemo.status == "active"), CreditMemo.organization_id
+            ).order_by(CreditMemo.memo_date.desc(), CreditMemo.id.desc())
+        )
+        .unique()
+        .scalars()
+    )
+    uses: dict[int, list[dict]] = {m.id: [] for m in memos}
+    for memo_id, invoice_id, number, cents in prepo.memo_applied_invoices(
+        ctx.db, ctx.scope, list(uses)
+    ):
+        uses[memo_id].append(dict(invoice_id=invoice_id, invoice_number=number, amount_cents=cents))
+    return [
+        dict(
+            id=m.id,
+            number=m.number,
+            memo_date=m.memo_date,
+            reason=m.reason,
+            total_cents=m.total_cents,
+            remaining_cents=m.total_cents - sum(u["amount_cents"] for u in uses[m.id]),
+            applied_to=uses[m.id],
+        )
+        for m in memos
+    ]
+
+
+def get_active_memo(ctx: PortalCtx, memo_id: int) -> CreditMemo:
+    memo = prepo.get_memo(ctx.db, ctx.scope, memo_id)
+    if memo is None or memo.status != "active":  # voided memos are internal, like invoices
+        raise NotFound("Credit memo not found")
+    return memo
 
 
 # ---- tickets ---------------------------------------------------------------------------

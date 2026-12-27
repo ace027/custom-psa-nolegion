@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.db import new_session, set_org_scope
 from app.main import app
 from tests.conftest import RouteRecorder
+from tests.test_credit_memos import memo
 from tests.test_payments import final_invoice, pay
 
 GENERIC = "If that address has portal access, a sign-in link is on its way. It works once."
@@ -379,6 +380,45 @@ def test_billing_is_for_billing_contacts_only_and_shows_only_final_invoices(
     assert other["number"].encode() not in st.content
 
 
+def test_credit_memos_are_for_billing_contacts_and_hide_voided_and_other_clients(
+    admin, biller, sign_in, two_clients
+):
+    a, b = two_clients
+    add_contact(admin, a, "Pat", "pat@acme.com")
+    add_contact(admin, a, "Bill", "bill@acme.com", billing=True)
+    inv = final_invoice(biller, a, 10000)
+    used = memo(
+        biller, a, 4000, applications=[{"invoice_id": inv["id"], "amount_cents": 3000}]
+    ).json()
+    voided = memo(biller, a, 700).json()
+    biller.post(f"/api/v1/credit-memos/{voided['id']}/void", json={"reason": "mistake"})
+    other = memo(biller, b, 99900).json()
+
+    pat = sign_in("pat@acme.com")
+    for path in ("/api/v1/portal/credit-memos", f"/api/v1/portal/credit-memos/{used['id']}/pdf"):
+        assert pat.get(path).status_code == 403, path
+
+    bill = sign_in("bill@acme.com")
+    assert bill.get("/api/v1/portal/credit-memos").json() == [
+        {
+            "id": used["id"],
+            "number": used["number"],
+            "memo_date": used["memo_date"],
+            "reason": "Billed in error",
+            "total_cents": 4000,
+            "remaining_cents": 1000,
+            "applied_to": [
+                {"invoice_id": inv["id"], "invoice_number": inv["number"], "amount_cents": 3000}
+            ],
+        }
+    ]
+    pdf = bill.get(f"/api/v1/portal/credit-memos/{used['id']}/pdf")
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert used["number"].encode() in pdf.content and inv["number"].encode() in pdf.content
+    for hidden in (voided, other):
+        assert bill.get(f"/api/v1/portal/credit-memos/{hidden['id']}/pdf").status_code == 404
+
+
 def test_postgres_row_level_security_backs_up_the_scope(admin, two_clients):
     a, b = two_clients
     admin.post("/api/v1/tickets", json={"organization_id": a, "subject": "A"})
@@ -407,6 +447,7 @@ def test_anonymous_requests_get_401_on_every_signed_in_endpoint(anon):
         ("GET", "/api/v1/portal/me"),
         ("POST", "/api/v1/portal/logout"),
         ("GET", "/api/v1/portal/invoices"),
+        ("GET", "/api/v1/portal/credit-memos"),
         ("GET", "/api/v1/portal/tickets"),
         ("POST", "/api/v1/portal/tickets"),
         ("GET", "/api/v1/portal/statement/pdf"),

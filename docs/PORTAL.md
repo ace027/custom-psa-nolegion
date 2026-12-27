@@ -11,8 +11,8 @@ on** (Settings > Client portal) and needs the mailbox configured, because sign-i
   time** (the sign-in link names no organization, so the database enforces this).
 - Contacts see **their own tickets**. Tick *See all company tickets* (admin) for a manager who should see
   every ticket their company has opened.
-- **Invoices, invoice PDFs and the statement are for contacts marked as billing contacts only.** Drafts and
-  voided invoices are never shown.
+- **Invoices, credit memos, their PDFs and the statement are for contacts marked as billing contacts only.** Drafts and
+  voided invoices or memos are never shown.
 
 ## Appointments page
 Signed-in contacts get an **Appointments** tab (`/portal/appointments`, backed by `GET /api/v1/portal/appointments`).

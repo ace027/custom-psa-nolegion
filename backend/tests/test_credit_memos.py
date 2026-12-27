@@ -530,3 +530,27 @@ def test_triggers_hold_even_for_the_table_owner(world, owner):
     ):
         with pytest.raises(Exception, match=message):
             owner.execute(text(sql))
+
+
+# ---- PDF ----
+def test_pdf_shows_lines_the_corrected_invoice_and_live_applications_only(biller, org, company):
+    inv = invoice_with_tax(biller, org)
+    apps = [{"invoice_id": inv["id"], "amount_cents": 5000}]
+    m = memo(biller, org, 14197, taxable=True, invoice_id=inv["id"], applications=apps).json()
+    url = f"/api/v1/credit-memos/{m['id']}/pdf"
+    r = biller.get(url)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert m["number"] in r.headers["content-disposition"]
+    for part in (m["number"], inv["number"], "Billed in error", "$153.68", "$50.00", "$103.68"):
+        assert part.encode() in r.content, part
+
+    app_id = m["applications"][0]["id"]
+    biller.post(f"/api/v1/credit-memo-applications/{app_id}/void", json={"reason": "wrong one"})
+    r = biller.get(url)
+    assert b"$50.00" not in r.content and b"$103.68" not in r.content
+
+    assert b"VOID" not in r.content
+    biller.post(f"/api/v1/credit-memos/{m['id']}/void", json={"reason": "issued twice"})
+    r = biller.get(url)
+    assert b"VOID" in r.content and b"issued twice" in r.content
+    assert biller.get("/api/v1/credit-memos/999999/pdf").status_code == 404

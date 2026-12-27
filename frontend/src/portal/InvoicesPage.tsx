@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from "../components/States";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import usePhone from "../components/usePhone";
 import { money } from "../money";
+import CreditMemosSection from "./CreditMemosSection";
 import DownloadButton from "./DownloadButton";
 import { pDate } from "./portalFormat";
 
@@ -128,6 +129,7 @@ export default function Invoices() {
           )}
         </div>
       )}
+      <CreditMemosSection />
     </>
   );
 }

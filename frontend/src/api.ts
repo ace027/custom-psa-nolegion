@@ -780,6 +780,15 @@ export interface PortalInvoiceDetail extends PortalInvoice {
   lines: { description: string; quantity: string; unit_price_cents: number; amount_cents: number; tax_cents: number }[];
   payments: { received_on: string; amount_cents: number }[];
 }
+export interface PortalCreditMemo {
+  id: number;
+  number: string;
+  memo_date: string;
+  reason: string;
+  total_cents: number;
+  remaining_cents: number;
+  applied_to: { invoice_id: number; invoice_number: string; amount_cents: number }[];
+}
 export interface PortalTicket {
   id: number;
   number: number;

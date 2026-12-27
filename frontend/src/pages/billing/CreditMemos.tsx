@@ -165,6 +165,7 @@ function MemoPanel({ m, onClose }: { m: CreditMemo; onClose: () => void }) {
       <div className="space-y-2 text-sm">
         <p>{money(m.total_cents)} to {m.organization_name} on {fmtDate(m.memo_date, "UTC")}: {m.reason} {m.status === "void" && <StatusBadge tone="neutral">Void</StatusBadge>}</p>
         {m.status === "void" && <p>Voided: {m.void_reason}</p>}
+        <p><a className="font-medium text-blue-700 hover:underline" href={`/api/v1/credit-memos/${m.id}/pdf`}>Download PDF</a></p>
         {detail.data?.lines.map((l) => <div key={l.position}>{l.description}: {l.quantity} × {money(l.unit_price_cents)} = {money(l.amount_cents)}{l.tax_cents ? ` + tax ${money(l.tax_cents)}` : ""}</div>)}
         {detail.data?.applications.map((a) => (
           <div key={a.id} className={a.voided_at ? "text-slate-500 line-through" : ""}>
