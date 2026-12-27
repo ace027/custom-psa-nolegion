@@ -10,6 +10,7 @@ import StatusBadge, { Tone } from "../components/StatusBadge";
 import { fmtDate, fmtDuration } from "../format";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import usePhone, { NARROW } from "../components/usePhone";
+import Reimbursements from "./Reimbursements";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function mondayOf(d: Date) {
@@ -154,7 +155,7 @@ export default function Timesheet() {
           </Card>
         </>
       )}
-      {me && can(me, "timesheet:approve") && <Approvals />}
+      {me && can(me, "timesheet:approve") && <><Approvals /><Reimbursements today={iso(new Date())} /></>}
       <Card title="Internal time">
         <p className="mb-2 text-sm text-slate-600">For work that is not for a client: administration, training, meetings, paid time off. Time on a ticket is logged from the ticket.</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
@@ -226,7 +227,7 @@ function Approvals() {
         <Field label="Payroll export from"><input className={inputCls} type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
         <Field label="to"><input className={inputCls} type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
         <a className="pb-2 text-blue-700 hover:underline" href={`/api/v1/timesheets/export.csv?from=${range.from}&to=${range.to}`}>Download hours CSV (approved weeks)</a>
-        <a className="pb-2 text-blue-700 hover:underline" href={`/api/v1/timesheets/expenses.csv?from=${range.from}&to=${range.to}`}>Download reimbursable expenses CSV</a>
+        <a className="pb-2 text-blue-700 hover:underline" href={`/api/v1/timesheets/expenses.csv?from=${range.from}&to=${range.to}`}>Download unpaid expenses CSV</a>
       </div>
     </Card>
   );
