@@ -1934,6 +1934,361 @@
         "title": "AvailabilityOut",
         "type": "object"
       },
+      "BankClientOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BankClientOut",
+        "type": "object"
+      },
+      "BankCsvIn": {
+        "properties": {
+          "csv_text": {
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Csv Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv_text"
+        ],
+        "title": "BankCsvIn",
+        "type": "object"
+      },
+      "BankDepositOut": {
+        "properties": {
+          "already_recorded": {
+            "title": "Already Recorded",
+            "type": "boolean"
+          },
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "match": {
+            "enum": [
+              "invoice_number",
+              "name_and_amount",
+              "amount",
+              "name",
+              "none"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "check",
+              "ach",
+              "card",
+              "cash",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "same_recorded": {
+            "title": "Same Recorded",
+            "type": "integer"
+          },
+          "similar_payment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar Payment"
+          }
+        },
+        "required": [
+          "line",
+          "received_on",
+          "amount_cents",
+          "method",
+          "reference",
+          "description",
+          "match",
+          "organization_id",
+          "invoice_id",
+          "already_recorded",
+          "similar_payment",
+          "same_recorded"
+        ],
+        "title": "BankDepositOut",
+        "type": "object"
+      },
+      "BankImportIn": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRowIn"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "BankImportIn",
+        "type": "object"
+      },
+      "BankImportOut": {
+        "properties": {
+          "applied_cents": {
+            "title": "Applied Cents",
+            "type": "integer"
+          },
+          "payment_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Payment Ids",
+            "type": "array"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_ids",
+          "total_cents",
+          "applied_cents"
+        ],
+        "title": "BankImportOut",
+        "type": "object"
+      },
+      "BankInvoiceOut": {
+        "properties": {
+          "balance_cents": {
+            "title": "Balance Cents",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "organization_id",
+          "due_date",
+          "balance_cents"
+        ],
+        "title": "BankInvoiceOut",
+        "type": "object"
+      },
+      "BankPreviewOut": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/BankClientOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "deposits": {
+            "items": {
+              "$ref": "#/components/schemas/BankDepositOut"
+            },
+            "title": "Deposits",
+            "type": "array"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/BankInvoiceOut"
+            },
+            "title": "Invoices",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/BankSkippedOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "withdrawals": {
+            "title": "Withdrawals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deposits",
+          "skipped",
+          "withdrawals",
+          "clients",
+          "invoices"
+        ],
+        "title": "BankPreviewOut",
+        "type": "object"
+      },
+      "BankRowIn": {
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000000.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "apply_to": {
+            "enum": [
+              "invoice",
+              "oldest",
+              "credit"
+            ],
+            "title": "Apply To",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "method": {
+            "enum": [
+              "check",
+              "ach",
+              "card",
+              "cash",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 200,
+            "title": "Reference",
+            "type": "string"
+          },
+          "same_recorded": {
+            "minimum": 0.0,
+            "title": "Same Recorded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "organization_id",
+          "amount_cents",
+          "received_on",
+          "method",
+          "reference",
+          "apply_to",
+          "same_recorded"
+        ],
+        "title": "BankRowIn",
+        "type": "object"
+      },
+      "BankSkippedOut": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "reason"
+        ],
+        "title": "BankSkippedOut",
+        "type": "object"
+      },
       "BookmarksIn": {
         "description": "The ordered page ids pinned on the signed-in user's rail (ids come from the front end's\nnav config; the server only checks their shape).",
         "properties": {
@@ -36476,6 +36831,118 @@
           }
         },
         "summary": "Record a payment, optionally applying it to invoices; any remainder is credit",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/bank-import": {
+      "post": {
+        "operationId": "import_bank_rows_api_v1_payments_bank_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record the checked deposits as payments, all or nothing",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/bank-import/preview": {
+      "post": {
+        "operationId": "preview_bank_csv_api_v1_payments_bank_import_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankCsvIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read a bank CSV and suggest a client and invoice per deposit (records nothing)",
         "tags": [
           "payments"
         ]
