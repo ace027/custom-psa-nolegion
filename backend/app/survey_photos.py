@@ -17,7 +17,9 @@ from app.quoting import _check_open, get_survey
 from app.uploads import read_upload
 
 MAX_BYTES = 15 * 1024 * 1024
-MAX_PIXELS = {"JPEG": 60_000_000, "PNG": 20_000_000}  # a JPEG is scaled down while decoding
+# A JPEG is scaled down while decoding. MPO is a JPEG with a second picture in it, such as a depth
+# map or preview, which some phones save; only the first picture is kept.
+MAX_PIXELS = {"JPEG": 60_000_000, "MPO": 60_000_000, "PNG": 20_000_000}
 BOX = (1600, 1600)
 MAX_PHOTOS = 40
 

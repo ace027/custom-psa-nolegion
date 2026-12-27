@@ -62,6 +62,16 @@ def test_a_photo_is_scaled_turned_upright_and_stripped(tech, open_survey):  # no
     assert upload(tech, open_survey, picture((40, 30), "PNG")).status_code == 201
 
 
+def test_a_phone_jpeg_with_a_second_picture_keeps_only_the_first(tech, open_survey):  # noqa: F811
+    extra = Image.new("RGB", (300, 200), "blue")
+    two = picture(fmt="MPO", save_all=True, append_images=[extra])
+    assert Image.open(BytesIO(two)).n_frames == 2
+    r = upload(tech, open_survey, two)
+    assert r.status_code == 201, r.text
+    kept = Image.open(BytesIO(tech.get(f"/api/v1/survey-photos/{r.json()['id']}").content))
+    assert (kept.format, getattr(kept, "n_frames", 1), kept.size) == ("JPEG", 1, (1600, 1067))
+
+
 def test_bad_uploads_are_refused(tech, open_survey, monkeypatch):  # noqa: F811
     assert upload(tech, open_survey, b"%PDF-1.4 not a picture").status_code == 409
     assert upload(tech, open_survey, picture((10, 10), "GIF")).status_code == 409
