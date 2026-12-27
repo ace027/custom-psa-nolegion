@@ -1,5 +1,5 @@
-"""Setup wizard: Microsoft admin consent (plan 19-02), then create, connect and verify the app
-registrations and revoke the consent (plan 19-03). Admin role only, every step audited.
+"""Setup wizard: Microsoft admin consent, then create, connect and verify the app
+registrations and revoke the consent. Admin role only, every step audited.
 
 Always mounted; every route answers 404 unless ONBOARDING_ENABLED is set."""
 

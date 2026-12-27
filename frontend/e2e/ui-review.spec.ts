@@ -1,6 +1,6 @@
 // UI review capture. Skipped unless UI_REVIEW_GROUP is set.
 // Usage: UI_REVIEW_GROUP=service-desk CHROMIUM_PATH=/opt/pw-browsers/chromium scripts/e2e.sh e2e/ui-review.spec.ts
-// Output: <repo>/.triad/ui/review/<group>/<slug>-<width>.png, findings.json and findings.md
+// Output: frontend/ui-review/<group>/<slug>-<width>.png, findings.json and findings.md
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -91,7 +91,7 @@ test.describe("ui review capture", () => {
     test.setTimeout(600_000);
     const group = GROUPS[groupName ?? ""];
     expect(group, `unknown group ${groupName}; known: ${Object.keys(GROUPS).join(", ")}`).toBeTruthy();
-    const dir = path.join(root, ".triad/ui/review", groupName!);
+    const dir = path.join(root, "frontend/ui-review", groupName!);
     fs.mkdirSync(dir, { recursive: true });
     for (const f of fs.readdirSync(dir)) if (/\.(png|json|md)$/.test(f)) fs.rmSync(path.join(dir, f));
 

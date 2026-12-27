@@ -19,3 +19,4 @@ docker-compose.sandbox.yml
 dist/
 coverage/
 .vite/
+frontend/ui-review/
