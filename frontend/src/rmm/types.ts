@@ -127,6 +127,8 @@ export interface CatalogItem {
   capability: string;
   reversible: boolean;
   min_agent_version?: string | null;
+  /** Empty: signed without a list, so not limited. Missing from an RMM older than platforms. */
+  platforms?: string[];
   params: CatalogParam[];
   uploaded_at: string;
 }
@@ -163,6 +165,8 @@ export interface ActionRun {
 
 export interface PreviewResponse {
   devices: { device_id: string; agent_id: string; hostname: string }[];
+  /** Matching devices that cannot run the action. Missing from an RMM older than platforms. */
+  skipped?: { device_id: string; hostname: string; reason: string }[];
   count: number;
   cap: number;
   confirmation_token: string;
@@ -291,6 +295,7 @@ export interface ActionDefinition extends Record<StageKey, ActionStep[]> {
   reversible: boolean;
   max_autonomy: number;
   min_agent_version: string;
+  platforms?: string[];
   timeout_s: number | null;
   params: CatalogParam[];
 }
@@ -305,7 +310,9 @@ export interface ActionBlock {
 export interface ActionBlockList {
   blocks: ActionBlock[];
   capabilities: { name: string; block_capabilities: string[]; enabled: boolean }[];
-  limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number };
+  /** Missing from an RMM older than platforms, which refuses a definition that has them. */
+  platforms?: string[];
+  limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number; lowest_min_agent_version?: string };
 }
 
 export type DraftState = "draft" | "submitted" | "published";

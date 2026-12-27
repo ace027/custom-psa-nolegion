@@ -13,6 +13,8 @@ export const DRAFT_STATE: Record<DraftState, { label: string; tone: Tone }> = {
   published: { label: "Published", tone: "success" },
 };
 export const PARAM_KIND_LABEL: Record<CatalogParam["kind"], string> = { string: "Text", int: "Whole number", bool: "Yes or no", enum: "Choice from a list" };
+const PLATFORM_LABEL: Record<string, string> = { windows: "Windows", linux: "Linux", macos: "macOS" };
+export const platformLabel = (p: string) => PLATFORM_LABEL[p] ?? p;
 export const AUTONOMY_LABEL = ["Never", "Suggest it, a person approves", "Run it and notify", "Run it silently"];
 const FITS: Record<string, CatalogParam["kind"][]> = { string: ["string", "enum"], int: ["int"], bool: ["bool"] };
 
@@ -39,12 +41,29 @@ export function toDefinition(raw: unknown): ActionDefinition {
   return {
     ...blankDefinition(),
     ...src,
+    ...(src.platforms !== undefined && { platforms: Array.isArray(src.platforms) ? src.platforms.filter((p) => typeof p === "string") : [] }),
     params: objects(src.params).map((p) => ({ name: "", kind: "string", required: false, enum_values: [], ...p })) as CatalogParam[],
     precheck: steps(src.precheck),
     steps: steps(src.steps),
     verify: steps(src.verify),
     rollback: steps(src.rollback),
   };
+}
+
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+
+/** Whether version `a` comes before release `b`. A pre-release comes before its release. */
+function isBefore(a: string, b: string): boolean {
+  const [x, y] = [VERSION.exec(a.trim()), VERSION.exec(b)];
+  if (!x || !y) return false;
+  for (const i of [1, 2, 3]) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) < Number(y[i]);
+  return !!x[4];
+}
+
+/** A definition a new draft starts from, with its agent version raised to the oldest the RMM still accepts. */
+export function forNewDraft(d: ActionDefinition, { limits }: ActionBlockList): ActionDefinition {
+  const lowest = limits.lowest_min_agent_version;
+  return lowest && isBefore(d.min_agent_version, lowest) ? { ...d, min_agent_version: lowest } : d;
 }
 
 /** What is saved: surrounding spaces and empty list lines dropped. Step values are kept exactly. */
@@ -109,13 +128,16 @@ export function argLabel(name: string): string {
 const isWhole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
 
 /** Problems to show beside their fields, by path. The RMM checks everything again and has the last word. */
-export function problems(d: ActionDefinition, { blocks, capabilities, limits }: ActionBlockList): Record<string, string> {
+export function problems(d: ActionDefinition, { blocks, capabilities, platforms, limits }: ActionBlockList): Record<string, string> {
   const out: Record<string, string> = {};
   if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(d.id.trim()) || d.id.trim().length > 64)
     out.id = "Use lowercase words joined by dots, such as printing.spooler-restart.";
   if (!d.title.trim()) out.title = "Enter a title.";
   if (!d.capability) out.capability = "Choose a group.";
-  if (!d.min_agent_version.trim()) out.min_agent_version = "Enter a version, such as 0.1.0.";
+  const lowest = limits.lowest_min_agent_version;
+  if (!VERSION.test(d.min_agent_version.trim())) out.min_agent_version = `Enter a version, such as ${lowest ?? "0.1.0"}.`;
+  else if (lowest && isBefore(d.min_agent_version, lowest)) out.min_agent_version = `Enter ${lowest} or later.`;
+  if (platforms && !d.platforms?.length) out.platforms = "Choose at least one.";
   if (!isWhole(d.timeout_s) || d.timeout_s < 1 || d.timeout_s > limits.max_timeout_s) out.timeout_s = `Enter a whole number from 1 to ${limits.max_timeout_s}.`;
   if (!d.reversible && d.max_autonomy > 1) out.max_autonomy = "An action that cannot be undone needs a person to approve it.";
 

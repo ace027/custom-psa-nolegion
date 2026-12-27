@@ -137,6 +137,16 @@ describe("ActionDialog", () => {
     ]);
   });
 
+  it("says where an action runs and which devices the preview leaves out", async () => {
+    const skipped = [{ device_id: "d3", hostname: "host-3", reason: "the action does not run on linux" }];
+    setup({ mode: "bulk", clientId: "c1", deviceIds: ["d1", "d2", "d3"] }, { catalog: [{ ...CLEAN, platforms: ["windows", "macos"] }], preview: { ...PREVIEW, skipped } });
+    await choose("Clear temp");
+    screen.getByText("Runs on Windows, macOS");
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect((await screen.findByRole("list", { name: "1 device is left out" })).textContent).toBe("host-3: the action does not run on linux");
+    screen.getByRole("button", { name: "Run on 2 devices" });
+  });
+
   it("disables execute and shows the cap when the preview is over it", async () => {
     setup({ mode: "bulk", clientId: "c1", deviceIds: ["d1", "d2"] }, { preview: { ...PREVIEW, count: 60, cap: 50 } });
     await choose("Clear temp");
