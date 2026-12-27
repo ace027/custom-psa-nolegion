@@ -2601,6 +2601,111 @@
         "title": "ClientNoticeOut",
         "type": "object"
       },
+      "ClientPostureOut": {
+        "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "managed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Managed"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "rmm_stale": {
+            "title": "Rmm Stale",
+            "type": "boolean"
+          },
+          "silent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent"
+          },
+          "silent_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Unknown"
+          },
+          "unmanaged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmanaged"
+          },
+          "warranty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty"
+          },
+          "warranty_unknown": {
+            "title": "Warranty Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "devices",
+          "managed",
+          "alerts",
+          "silent",
+          "unmanaged",
+          "silent_unknown",
+          "warranty",
+          "warranty_unknown",
+          "organization_id",
+          "organization_name",
+          "rmm_stale"
+        ],
+        "title": "ClientPostureOut",
+        "type": "object"
+      },
       "CloseDuplicateIn": {
         "properties": {
           "original_number": {
@@ -10953,6 +11058,96 @@
         "title": "PortalVerifyIn",
         "type": "object"
       },
+      "PostureCounts": {
+        "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "managed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Managed"
+          },
+          "silent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent"
+          },
+          "silent_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Unknown"
+          },
+          "unmanaged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmanaged"
+          },
+          "warranty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty"
+          },
+          "warranty_unknown": {
+            "title": "Warranty Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "devices",
+          "managed",
+          "alerts",
+          "silent",
+          "unmanaged",
+          "silent_unknown",
+          "warranty",
+          "warranty_unknown"
+        ],
+        "title": "PostureCounts",
+        "type": "object"
+      },
       "PrepareOut": {
         "properties": {
           "created": {
@@ -15826,6 +16021,194 @@
           "hits"
         ],
         "title": "SearchOut",
+        "type": "object"
+      },
+      "SecurityFindingOut": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_kind": {
+            "title": "Asset Kind",
+            "type": "string"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "check": {
+            "enum": [
+              "alerts",
+              "silent",
+              "unmanaged",
+              "warranty"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "rmm_device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Device Id"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "ticket_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Id"
+          },
+          "warranty_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty End"
+          }
+        },
+        "required": [
+          "check",
+          "organization_id",
+          "organization_name",
+          "asset_id",
+          "asset_name",
+          "asset_kind",
+          "rmm_device_id",
+          "severity",
+          "message",
+          "ticket_id",
+          "since",
+          "warranty_end"
+        ],
+        "title": "SecurityFindingOut",
+        "type": "object"
+      },
+      "SecurityOverviewOut": {
+        "properties": {
+          "alert_min_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Min Severity"
+          },
+          "alerts_on": {
+            "title": "Alerts On",
+            "type": "boolean"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ClientPostureOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "rmm_connected": {
+            "title": "Rmm Connected",
+            "type": "boolean"
+          },
+          "rmm_measured": {
+            "title": "Rmm Measured",
+            "type": "boolean"
+          },
+          "rmm_stale": {
+            "title": "Rmm Stale",
+            "type": "boolean"
+          },
+          "rmm_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Synced At"
+          },
+          "silent_after_days": {
+            "title": "Silent After Days",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PostureCounts"
+          }
+        },
+        "required": [
+          "rmm_connected",
+          "rmm_measured",
+          "alerts_on",
+          "alert_min_severity",
+          "rmm_synced_at",
+          "rmm_stale",
+          "silent_after_days",
+          "totals",
+          "clients"
+        ],
+        "title": "SecurityOverviewOut",
         "type": "object"
       },
       "SendResult": {
@@ -43068,6 +43451,164 @@
         "summary": "Search tickets, clients, contacts and devices in one box",
         "tags": [
           "search"
+        ]
+      }
+    },
+    "/api/v1/security/findings": {
+      "get": {
+        "operationId": "findings_api_v1_security_findings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityFindingOut"
+                  },
+                  "title": "Response Findings Api V1 Security Findings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The devices behind the security counts, one row per problem",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/overview": {
+      "get": {
+        "operationId": "overview_api_v1_security_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security problem counts per client (null means not measured)",
+        "tags": [
+          "security"
         ]
       }
     },
