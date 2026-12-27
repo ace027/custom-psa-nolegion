@@ -10,7 +10,7 @@ from sqlalchemy import and_, func, select
 from app import audit
 from app import repositories as repo
 from app.deps import Ctx
-from app.errors import Conflict, NotFound
+from app.errors import Conflict, Forbidden, NotFound
 from app.models import Expense, InternalTimeEntry, TimeCategory, TimeEntry, Timer, Timesheet, User
 
 LOCKED = ("submitted", "approved")
@@ -41,11 +41,13 @@ def assert_open(ctx: Ctx, user_id: int, day: date) -> None:
 
 
 def _minutes(ctx: Ctx, user_id: int, week_start: date) -> int:
+    """Hours the person worked. Automation time is a machine's, so it is left out."""
     end = week_start + timedelta(days=6)
     t = ctx.db.execute(
         select(func.coalesce(func.sum(TimeEntry.minutes_actual), 0)).where(
             TimeEntry.user_id == user_id,
             TimeEntry.work_date.between(week_start, end),
+            TimeEntry.entry_type == "labour",
             TimeEntry.voided_at.is_(None),
         )
     ).scalar_one()
@@ -64,30 +66,42 @@ def _monday(week_start: date) -> None:
         raise Conflict("A timesheet week starts on a Monday")
 
 
-def submit(ctx: Ctx, week_start: date) -> Timesheet:
+def submit(ctx: Ctx, week_start: date, user_id: int | None = None) -> Timesheet:
+    """Submit a week. An admin may submit someone else's, for example after correcting it."""
     _monday(week_start)
+    owner_id = user_id or ctx.user.id
+    mine = owner_id == ctx.user.id
+    if not mine:
+        if ctx.user.role != "admin":
+            raise Forbidden("Only admins can submit someone else's timesheet")
+        if repo.get_user(ctx.db, owner_id) is None:
+            raise NotFound("User not found")
     from app import ticket_services as tsvc  # lazy: it imports this module for the edit lock
 
     if week_start > tsvc._entry_date(ctx, None):
         raise Conflict("That week has not started yet")
-    if ctx.db.get(Timer, ctx.user.id) is not None:
-        raise Conflict("Stop or discard your running timer before submitting")
-    sheet = get(ctx, ctx.user.id, week_start)
+    if ctx.db.get(Timer, owner_id) is not None:
+        raise Conflict(
+            "Stop or discard your running timer before submitting"
+            if mine
+            else "They have a timer running: it must be stopped or discarded first"
+        )
+    sheet = get(ctx, owner_id, week_start)
     if sheet is not None and sheet.status != "returned":
         raise Conflict(f"This week is already {sheet.status}")
     end = week_start + timedelta(days=6)
     has_expense = ctx.db.execute(
         select(func.count()).where(
-            Expense.user_id == ctx.user.id,
+            Expense.user_id == owner_id,
             Expense.expense_date.between(week_start, end),
             Expense.voided_at.is_(None),
         )
     ).scalar_one()
-    if _minutes(ctx, ctx.user.id, week_start) == 0 and not has_expense:
+    if _minutes(ctx, owner_id, week_start) == 0 and not has_expense:
         raise Conflict("Nothing is logged this week")
     before = audit.snapshot(sheet) if sheet else None
     if sheet is None:
-        sheet = Timesheet(user_id=ctx.user.id, week_start=week_start, status="submitted")
+        sheet = Timesheet(user_id=owner_id, week_start=week_start, status="submitted")
         ctx.db.add(sheet)
     sheet.status = "submitted"
     sheet.submitted_at = utcnow()
@@ -162,7 +176,8 @@ def _hours(minutes: int) -> str:
 
 
 def export_rows(ctx: Ctx, start: date, end: date) -> list[list]:
-    """Actual hours per person, day and category, for APPROVED weeks only. Voided time is out."""
+    """Actual hours per person, day and category, for APPROVED weeks only. Voided and
+    automation time are out."""
     if end < start:
         raise Conflict("The end date is before the start date")
     approved = and_(
@@ -179,7 +194,12 @@ def export_rows(ctx: Ctx, start: date, end: date) -> list[list]:
                 TimeEntry.work_date <= Timesheet.week_start + 6,
             ),
         )
-        .where(approved, TimeEntry.voided_at.is_(None), TimeEntry.work_date.between(start, end))
+        .where(
+            approved,
+            TimeEntry.entry_type == "labour",
+            TimeEntry.voided_at.is_(None),
+            TimeEntry.work_date.between(start, end),
+        )
         .group_by(TimeEntry.user_id, TimeEntry.work_date)
     )
     for uid, day, mins in ctx.db.execute(t):
