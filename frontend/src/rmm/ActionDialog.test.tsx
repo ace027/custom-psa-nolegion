@@ -67,6 +67,23 @@ describe("ActionDialog", () => {
     expect(screen.getByRole("group", { name: "service.control" })).toBeTruthy();
   });
 
+  it("says what the action does, as plain text", async () => {
+    const text = "Stops the service.\n<b>Open files</b> are closed.";
+    setup({ mode: "device", agentId: "a1" }, { catalog: [{ ...RESTART, description: text }, { ...CLEAN, description: null }] });
+    await choose("Restart service");
+    const shown = screen.getByRole("heading", { name: "What this does" }).nextElementSibling!;
+    expect(shown.textContent).toBe(text);
+    expect(shown.querySelector("b")).toBeNull();
+    await choose("Clear temp");
+    screen.getByText("No description");
+  });
+
+  it("says so when the RMM returns no description at all", async () => {
+    setup({ mode: "device", agentId: "a1" });
+    await choose("Clear temp");
+    screen.getByText("No description");
+  });
+
   it("shows the empty catalog message", async () => {
     setup({ mode: "device", agentId: "a1" }, { catalog: [] });
     expect(await screen.findByText("No actions in the catalog")).toBeTruthy();

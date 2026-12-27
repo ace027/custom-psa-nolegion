@@ -129,6 +129,8 @@ export interface CatalogItem {
   min_agent_version?: string | null;
   /** Empty: signed without a list, so not limited. Missing from an RMM older than platforms. */
   platforms?: string[];
+  /** Plain text, maybe with line breaks. Null: signed without one. Missing from an RMM older than descriptions. */
+  description?: string | null;
   params: CatalogParam[];
   uploaded_at: string;
 }
@@ -297,6 +299,7 @@ export interface ActionDefinition extends Record<StageKey, ActionStep[]> {
   max_autonomy: number;
   min_agent_version: string;
   platforms?: string[];
+  description?: string;
   timeout_s: number | null;
   params: CatalogParam[];
 }
@@ -313,7 +316,9 @@ export interface ActionBlockList {
   capabilities: { name: string; block_capabilities: string[]; enabled: boolean }[];
   /** Missing from an RMM older than platforms, which refuses a definition that has them. */
   platforms?: string[];
-  limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number; lowest_min_agent_version?: string };
+  limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number; lowest_min_agent_version?: string;
+    /** In bytes. Missing from an RMM older than descriptions, which refuses a definition that has one. */
+    max_description?: number };
 }
 
 export type DraftState = "draft" | "submitted" | "published";

@@ -167,6 +167,13 @@ function Editor({ id, from }: { id?: string; from: string | null }) {
             <Field label="Action id" required error={errors.id} hint="Versions of one action share its id, for example printing.spooler-restart.">
               <input className={inputCls} value={def.id} onChange={(e) => set({ id: e.target.value })} />
             </Field>
+            {(list.limits.max_description != null || def.description) && (
+              <div className="sm:col-span-2">
+                <Field label="What it does" error={errors.description} hint="Technicians read this before they run it. Say what it deletes, stops or resets. Without it they see &quot;No description&quot;.">
+                  <textarea className={inputCls} rows={4} value={def.description ?? ""} onChange={(e) => set({ description: e.target.value })} />
+                </Field>
+              </div>
+            )}
             <Field label="Group" required error={errors.capability} hint={off ? "Devices refuse this group: it is off in the RMM's trust manifest." : "Decides which blocks the steps can use."}>
               <select className={inputCls} value={def.capability} onChange={(e) => set({ capability: e.target.value })}>
                 <option value="">Select…</option>

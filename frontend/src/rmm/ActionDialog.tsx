@@ -5,7 +5,7 @@ import { can, useMe } from "../auth";
 import StatusBadge from "../components/StatusBadge";
 import { Button, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import { rmmGet, rmmPost } from "./api";
-import { platformLabel } from "./definition";
+import { platformLabel, whatItDoes } from "./definition";
 import RmmErrorBanner, { isRmmError } from "./RmmErrorBanner";
 import type { CatalogItem, CatalogParam, ExecuteResponse, PreviewResponse } from "./types";
 
@@ -185,6 +185,10 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
                       {!!item.platforms?.length && <span className="text-slate-500">Runs on {item.platforms.map(platformLabel).join(", ")}</span>}
                       {item.reversible && <StatusBadge tone="info">Reversible</StatusBadge>}
                     </p>
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                      <h3 className="font-medium">What this does</h3>
+                      <p className={`whitespace-pre-line break-words ${whatItDoes(item) ? "" : "text-slate-500"}`}>{whatItDoes(item) ?? "No description"}</p>
+                    </div>
                     {item.params.map((p) => {
                       const v = values[p.name];
                       const set = (nv: string | boolean) => edit(() => setValues({ ...values, [p.name]: nv }));

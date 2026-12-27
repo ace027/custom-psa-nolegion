@@ -63,6 +63,20 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("RmmDraft", () => {
+  it("saves a description, and asks for one only when the RMM takes it", async () => {
+    const limits = { ...PLATFORM_LIST.limits, max_description: 1000 };
+    const { sent } = setup("/d1", DRAFT, { "GET catalog/blocks": [200, { ...PLATFORM_LIST, limits }] });
+    await screen.findByLabelText(/^What it does/);
+    type(/^What it does/, "Stops the service.\nIt is not started again. ");
+    press("Save draft");
+    await waitFor(() => expect(sent("PUT catalog/drafts/d1")).toHaveLength(1));
+    expect(sent("PUT catalog/drafts/d1")[0].definition).toMatchObject({ description: "Stops the service.\nIt is not started again." });
+    cleanup();
+    setup("/d1");
+    await screen.findByLabelText(/^Title/);
+    expect(screen.queryByLabelText(/^What it does/)).toBeNull();
+  });
+
   it("builds a new action from the RMM's blocks and saves it", async () => {
     const { sent } = setup("/new");
     await screen.findByRole("heading", { name: "New action" });
