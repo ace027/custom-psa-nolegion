@@ -290,13 +290,16 @@ def _old_data(devices: list[dict], status: dict) -> bool:
 
 def _rule_status(ctx: Ctx) -> dict:
     """How much of the public list our rules have dealt with. None as the date: never downloaded."""
-    listed = set(ctx.db.scalars(select(KnownWeakness.cve_id)))
+    k = KnownWeakness
+    listed = ctx.db.execute(select(k.cve_id, k.vendor, k.product)).all()
     used, done = software_rules.active()
+    other = software_rules.not_programs()
+    waiting = [r for r in listed if r.cve_id not in done and (r.vendor, r.product) not in other]
     copied = known_weaknesses.fetched_at(ctx.db)
     return {
         "rules": len(used),
         "listed": len(listed),
-        "not_looked_at": len(listed - done),
+        "not_looked_at": len(waiting),
         "list_copied_at": copied,
         "list_stale": copied is not None and _now() - copied > known_weaknesses.STALE_AFTER,
     }

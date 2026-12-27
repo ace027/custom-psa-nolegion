@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 FILE = re.compile(r"backend/app/software_rules/(?:rules|evidence)/(CVE-\d{4}-\d{4,12})\.json")
+LISTS = "backend/app/software_rules/not_programs.json"
 JOB = (
     "backend/app/software_rules/__init__.py",
     "backend/dev/rule_",
@@ -23,8 +24,9 @@ JOB = (
 def changes(paths: list[str]) -> tuple[list[str], bool, list[str]]:
     """The changed CVEs, whether the job itself changed, and the files that don't belong."""
     cves = sorted({m[1] for p in paths if (m := FILE.fullmatch(p))})
-    other = [p for p in paths if not FILE.fullmatch(p)]
-    return cves, any(p.startswith(JOB) for p in other), other if cves else []
+    rules = [p for p in paths if FILE.fullmatch(p) or p == LISTS]
+    other = [p for p in paths if p not in rules]
+    return cves, any(p.startswith(JOB) for p in other), other if rules else []
 
 
 def main() -> int:

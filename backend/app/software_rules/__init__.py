@@ -7,6 +7,9 @@ Evidence is written by a CI job (backend/dev/rule_evidence.py), never by whoever
 and never copied from a client's program list. The job installs everything again for each changed
 file and fails if the evidence is not what it sees. A rule without evidence is not used.
 
+`not_programs.json` names the products of the list that no rule can ever cover, such as routers.
+Only the exact vendor and product count, so a new product of the same vendor is still looked at.
+
 A version or publisher that can't be compared is never taken for a safe one."""
 
 import hashlib
@@ -21,6 +24,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    TypeAdapter,
     field_validator,
     model_validator,
 )
@@ -144,6 +148,18 @@ class Rule(_Strict):
         return None
 
 
+class Product(_Strict):
+    """Vendor and product, spelled as in the public list."""
+
+    vendor: Text
+    product: Text
+
+
+class NotPrograms(_Strict):
+    reason: Text
+    products: Annotated[tuple[Product, ...], Field(min_length=1)]
+
+
 Seen = Annotated[tuple[Program, ...], Field(min_length=1)]
 
 
@@ -214,6 +230,15 @@ def read(folder: Path = DIR) -> tuple[list[Rule], dict[str, Evidence]]:
     for path in sorted((folder / "evidence").glob("*.json")):
         evidence[path.stem] = Evidence.model_validate_json(path.read_bytes())
     return rules, evidence
+
+
+@lru_cache
+def not_programs(folder: Path = DIR) -> dict[tuple[str, str], str]:
+    """The reason for each vendor and product that is no Windows program."""
+    groups = TypeAdapter(list[NotPrograms]).validate_json(
+        (folder / "not_programs.json").read_bytes()
+    )
+    return {(p.vendor, p.product): g.reason for g in groups for p in g.products}
 
 
 @lru_cache

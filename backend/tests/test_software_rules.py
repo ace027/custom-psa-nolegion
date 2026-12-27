@@ -197,3 +197,4 @@ def test_the_rules_in_the_repository_hold(folder):
     by_cve = {r.cve: r for r in rules}
     wrong = [c for c, e in evidence.items() if c not in by_cve or not sr.proves(by_cve[c], e)]
     assert wrong == []
+    sr.not_programs()
