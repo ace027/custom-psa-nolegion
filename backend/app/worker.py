@@ -181,6 +181,24 @@ def alert_jobs() -> None:
         log.exception("rmm alert re-check failed")
 
 
+def rmm_run_jobs() -> None:
+    """Finish ticket-linked RMM runs whose webhook never arrived. A failure never raises."""
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app.rmm_runs import refresh_due
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            n = refresh_due(db, datetime.now(UTC))
+            db.commit()
+        if n:
+            log.info("finished %d RMM run(s) without a webhook", n)
+    except Exception:
+        log.exception("rmm run jobs failed")
+
+
 def webhook_jobs() -> None:
     """Send due webhook deliveries (signed, with retries). A failure never raises."""
     from app import db as dbmod
@@ -296,6 +314,7 @@ def main(argv: list[str]) -> int:
             integration_jobs()
             rmm_push_jobs()
             alert_jobs()
+            rmm_run_jobs()
             webhook_jobs()
             retention_jobs()
             if "--once" in argv:
@@ -317,6 +336,7 @@ def main(argv: list[str]) -> int:
         integration_jobs()
         rmm_push_jobs()
         alert_jobs()
+        rmm_run_jobs()
         webhook_jobs()
         retention_jobs()
         if "--once" in argv:
