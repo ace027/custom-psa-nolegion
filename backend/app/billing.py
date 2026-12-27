@@ -111,8 +111,12 @@ def update_work_type_billing(ctx: Ctx, work_type_id: int, data: dict) -> WorkTyp
 
 
 def update_org_billing(ctx: Ctx, org_id: int, data: dict) -> Organization:
+    from app.notices import set_auto_send  # lazy: it imports this module
+
     org = _org(ctx, org_id)
     before = audit.snapshot(org)
+    data = dict(data)
+    set_auto_send(org, data.pop("auto_send_billing_emails", None))
     _apply(org, {k: v for k, v in data.items() if v is not None})
     ctx.db.flush()
     ctx.db.refresh(org)

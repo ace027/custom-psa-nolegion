@@ -5,6 +5,11 @@ approval**. The system PREPARES notices (reminders on a schedule, a monthly batc
 a person reviews, optionally edits, and SENDS or DISMISSES each one. Sending queues an ordinary
 outbound email (with PDF attachments) for the mail worker.
 
+The one exception is approval given in advance (`run_auto_send`): a client opted in on its billing
+card, with automatic sending on in Settings. Both are off by default. It covers only notices the
+system prepared after both were turned on, once the delay has passed; anything else (blocked,
+stale, prepared by hand, or too old) still waits for a person.
+
 Safety rules (each has tests):
   * a stage is issued at most once per invoice (DB unique index), never a lower stage after a higher
   * a client is not re-reminded within `reminder_min_gap_days`, and never if flagged do_not_remind
@@ -13,8 +18,9 @@ Safety rules (each has tests):
   * a sent/dismissed/expired notice and a statement are frozen records (DB triggers)
 """
 
+import logging
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -58,6 +64,9 @@ PLACEHOLDERS = {
 INVOICE_PLACEHOLDERS = PLACEHOLDERS | {"invoice_number", "invoice_total", "due_date"}
 MAX_INVOICE_ATTACHMENTS = 10
 STATEMENT_LOOKBACK_DAYS = 90
+AUTO_SEND_WINDOW = timedelta(days=7)  # not sent within this after its time: leave it to a person
+
+log = logging.getLogger("psa.notices")
 
 
 # =========================================================================================
@@ -902,3 +911,65 @@ def run_scheduled(ctx: Ctx) -> dict:
         settings.statements_prepared_month = on.replace(day=1)
     ctx.db.flush()
     return result
+
+
+# =========================================================================================
+# Automatic sending (called by the worker, after run_scheduled)
+# =========================================================================================
+def set_auto_send(row, on: bool | None) -> None:
+    """Switch it on or off for Settings or one client. Turning on starts from now, so emails that
+    were already waiting are never released by a switch."""
+    if on is not None and on != row.auto_send_billing_emails:
+        row.auto_send_billing_since = now() if on else None
+
+
+def auto_send_at(ctx: Ctx, notice: BillingNotice) -> datetime | None:
+    """When this notice goes out by itself, or None when it waits for a person."""
+    org, settings = notice.organization, repo.get_settings_row(ctx.db)
+    if notice.status != "pending" or notice.manual or notice.blocked_reason:
+        return None
+    if not (org.auto_send_billing_emails and settings.auto_send_billing_emails):
+        return None
+    if org.archived_at or (org.do_not_remind and notice.kind == "reminder"):
+        return None
+    if notice.created_at < max(org.auto_send_billing_since, settings.auto_send_billing_since):
+        return None
+    at = notice.created_at + timedelta(hours=settings.auto_send_delay_hours)
+    if now() > at + AUTO_SEND_WINDOW or is_stale(ctx, notice):
+        return None
+    return at
+
+
+def run_auto_send(ctx: Ctx) -> int:
+    """Send what is due. Each notice succeeds or fails on its own; a refused one stays waiting."""
+    settings = repo.get_settings_row(ctx.db)
+    if not settings.auto_send_billing_emails or repo.get_mailbox_status(ctx.db).mailbox is None:
+        return 0
+    due = now() - timedelta(hours=settings.auto_send_delay_hours)
+    ids = ctx.db.execute(
+        select(BillingNotice.id)
+        .join(Organization, Organization.id == BillingNotice.organization_id)
+        .where(
+            BillingNotice.status == "pending",
+            BillingNotice.manual.is_(False),
+            BillingNotice.blocked_reason.is_(None),
+            BillingNotice.created_at <= due,
+            BillingNotice.created_at >= due - AUTO_SEND_WINDOW,
+            Organization.auto_send_billing_since.is_not(None),
+        )
+        .order_by(BillingNotice.id)
+    ).scalars()
+    sent = 0
+    for notice_id in list(ids):
+        try:
+            with ctx.db.begin_nested():
+                at = auto_send_at(ctx, get_notice(ctx, notice_id, lock=True))
+                if at is None or at > now():
+                    continue
+                send_notice(ctx, notice_id)
+            sent += 1
+        except Conflict as exc:
+            log.info("notice %s was not sent automatically: %s", notice_id, exc)
+        except Exception:
+            log.exception("sending notice %s automatically failed", notice_id)
+    return sent

@@ -85,7 +85,7 @@ def set_lookup_archived(ctx: Ctx, model, label: str, obj_id: int, archived: bool
 
 
 def update_settings(ctx: Ctx, data: dict):
-    from app.notices import INVOICE_PLACEHOLDERS, validate_template
+    from app.notices import INVOICE_PLACEHOLDERS, set_auto_send, validate_template
 
     for key in ("statement_subject", "statement_body"):
         if data.get(key) is not None:
@@ -100,6 +100,8 @@ def update_settings(ctx: Ctx, data: dict):
             validate_template(data[key], ACK_PLACEHOLDERS)
     row = repo.get_settings_row(ctx.db)
     before = audit.snapshot(row)
+    data = dict(data)
+    set_auto_send(row, data.pop("auto_send_billing_emails", None))
     for key, value in data.items():
         if value is not None:
             setattr(row, key, value)

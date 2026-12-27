@@ -22,7 +22,7 @@ const PAGES: Record<string, string[]> = {
     "Queues", "Categories", "Work types", "Priorities and SLA targets (business minutes)", "Ticket statuses", "Ticket types and custom fields", "Canned responses",
   ],
   "/admin/settings/scheduling": ["Holidays"],
-  "/admin/settings/billing": ["Invoice email", "Payment reminders", "Statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
+  "/admin/settings/billing": ["Invoice email", "Payment reminders", "Automatic sending", "Statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
   "/admin/settings/portal": ["Client portal"],
   "/admin/settings/sales": ["Renewal reminders", "Sales pipeline stages"],
 };
@@ -30,7 +30,7 @@ const OLD_HEADINGS = [
   "Mailbox connector", "Staff alerts", "Staff email", "Outlook calendar sync", "Appointment emails", "Invoicing: your company details", "Invoice email", "Payment reminders", "Statements", "Late fees",
   "Client portal", "Renewal reminders", "Sales pipeline stages", "Business hours", "Service levels", "Billing", "Ticket statuses", "Ticket types and custom fields", "Holidays",
   "Auto-acknowledgement and escalation", "Queues", "Categories", "Work types", "Internal time categories", "Mileage rate", "Expense categories",
-  "Priorities and SLA targets (business minutes)", "Canned responses",
+  "Priorities and SLA targets (business minutes)", "Canned responses", "Automatic sending",
 ];
 
 const SETTINGS = {

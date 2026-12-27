@@ -32,10 +32,11 @@ def _handle(*_):
 
 
 def billing_jobs() -> None:
-    """Prepare due reminders and the monthly statement batch (idempotent; never sends anything)."""
+    """Prepare due reminders and the monthly statement batch (idempotent), then send what is due
+    for clients opted in to automatic billing emails (nobody is by default)."""
     from app import db as dbmod
     from app.deps import Ctx
-    from app.notices import run_scheduled
+    from app.notices import run_auto_send, run_scheduled
     from app.scope import Scope
 
     try:
@@ -47,6 +48,16 @@ def billing_jobs() -> None:
             log.info("prepared billing notices for review: %s", result)
     except Exception:
         log.exception("billing jobs failed")
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            sent = run_auto_send(Ctx(db=db, user=None, scope=Scope.all()))
+            db.commit()
+        if sent:
+            log.info("queued %d automatic billing email(s)", sent)
+    except Exception:
+        log.exception("automatic billing emails failed")
 
     try:
         from app import renewals

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { OrgBilling, WorkTypeBilling, api } from "../api";
 import { can, useMe } from "../auth";
+import ConfirmInline from "../components/ConfirmInline";
 import DataTable from "../components/DataTable";
 import PercentInput from "../components/PercentInput";
 import SaveStatus, { SaveState } from "../components/SaveStatus";
@@ -13,7 +14,7 @@ import { useReceivables } from "./billing/Receivables";
 import StatementActions from "./billing/StatementActions";
 import { useClientScope } from "../clientScope";
 
-type Flag = "do_not_remind" | "late_fees_enabled";
+type Flag = "do_not_remind" | "late_fees_enabled" | "auto_send_billing_emails";
 const rateText = (cents: number | undefined) => (cents === undefined ? "" : money(cents).replace("$", ""));
 
 export default function OrgBillingCard({ orgName = "this client" }: { orgName?: string }) {
@@ -26,6 +27,8 @@ export default function OrgBillingCard({ orgName = "this client" }: { orgName?: 
   const wts = useQuery({ queryKey: ["wt-billing"], queryFn: () => api<WorkTypeBilling[]>("/billing/work-types") });
   const refresh = () => qc.invalidateQueries({ queryKey: ["org-billing", orgId] });
   const [editing, setEditing] = useState(false);
+  const [askAutoSend, setAskAutoSend] = useState(false);
+  const canSend = can(me, "billing:finalize");
   const [terms, setTerms] = useState("");
   const [taxBp, setTaxBp] = useState(0);
   const termsDays = /^\d+$/.test(terms) && Number(terms) <= 365 ? Number(terms) : null;
@@ -83,7 +86,22 @@ export default function OrgBillingCard({ orgName = "this client" }: { orgName?: 
           <input type="checkbox" disabled={!canWrite} checked={b.data.late_fees_enabled} onChange={(e) => tick("late_fees_enabled", e.target.checked, `Late fees turned on for ${orgName}`, `Late fees turned off for ${orgName}`)} />
           Charge late fees to this client (when approved on Billing → Late fees)
         </label>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" disabled={!canWrite || (!canSend && !b.data.auto_send_billing_emails)} checked={b.data.auto_send_billing_emails} onChange={(e) => (e.target.checked ? setAskAutoSend(true) : tick("auto_send_billing_emails", false, "", `Automatic billing emails turned off for ${orgName}`))} />
+          Send billing emails to this client automatically
+        </label>
       </div>
+      {askAutoSend && (
+        <div className="mb-3">
+          <ConfirmInline
+            prompt={`Send invoice emails, reminders and statements to ${orgName} without approving each one?`}
+            summary="Covers emails prepared from now on, after the wait set in Settings → Billing. It only works while automatic sending is on there."
+            confirmLabel="Turn on"
+            onConfirm={() => { setAskAutoSend(false); tick("auto_send_billing_emails", true, `Automatic billing emails turned on for ${orgName}`, ""); }}
+            onCancel={() => setAskAutoSend(false)}
+          />
+        </div>
+      )}
       {editing ? (
         <form className="flex flex-wrap items-end gap-4" onSubmit={(e) => { e.preventDefault(); if (termsDays !== null) save.mutate(); }}>
           <Field label="Payment terms (days)" error={termsDays === null ? "Enter 0 to 365" : undefined}>

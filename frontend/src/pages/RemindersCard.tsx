@@ -12,10 +12,10 @@ const daysPastDue = (n: number) => `${n} ${n === 1 ? "day" : "days"} past due`;
 
 /** One settings card: a client-email switch that saves at once, template fields and one always-visible Save. */
 function EmailCard({
-  title, intro, switchKey, switchLabel, subjectKey, bodyKey, names, extra,
+  title, intro, switchKey, switchLabel, subjectKey, bodyKey, names, extra, preview,
 }: {
   title: string; intro?: string; switchKey: keyof AppSettings; switchLabel: string;
-  subjectKey?: keyof AppSettings; bodyKey?: keyof AppSettings; names: string[]; extra?: (s: AppSettings, set: (p: Partial<AppSettings>) => void) => React.ReactNode;
+  preview?: React.ReactNode; subjectKey?: keyof AppSettings; bodyKey?: keyof AppSettings; names: string[]; extra?: (s: AppSettings, set: (p: Partial<AppSettings>) => void) => React.ReactNode;
 }) {
   const settings = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
   const [edit, setEdit] = useState<Partial<AppSettings>>({});
@@ -37,7 +37,7 @@ function EmailCard({
           checked={s[switchKey] as boolean}
           disabled={save.isPending}
           onChange={(on) => save.mutate({ [switchKey]: on })}
-          preview={subjectKey && bodyKey ? <EmailPreview subject={s[subjectKey] as string} body={s[bodyKey] as string} /> : <SchedulePreview />}
+          preview={subjectKey && bodyKey ? <EmailPreview subject={s[subjectKey] as string} body={s[bodyKey] as string} /> : preview ?? <SchedulePreview />}
         />
         {extra?.(s, set)}
         {subjectKey && <TemplateField label={`${title} subject`} names={names} value={s[subjectKey] as string} onChange={(v) => set({ [subjectKey]: v })} />}
@@ -76,12 +76,30 @@ export function StatementsCard() {
   );
 }
 
+/** The master switch: each client must also be opted in on its own billing card. */
+export function AutoSendCard() {
+  return (
+    <EmailCard
+      title="Automatic sending" switchKey="auto_send_billing_emails" switchLabel="Send prepared emails automatically to opted-in clients" names={[]}
+      preview="Only clients you opted in, and only emails prepared from now on."
+      intro="Off by default. When on, invoice emails, reminders and statements prepared from then on go out by themselves after the wait below, but only for clients you opt in (client → Billing). Until then you can edit, dismiss or send them on Billing → Client emails. An email whose balance changed, or that you prepared by hand, still waits for you."
+      extra={(s, set) => (
+        <div className="w-64">
+          <Field label="Hours to wait before sending (1 to 168)">
+            <input className={inputCls} type="number" min={1} max={168} required value={s.auto_send_delay_hours} onChange={(e) => set({ auto_send_delay_hours: Number(e.target.value) })} />
+          </Field>
+        </div>
+      )}
+    />
+  );
+}
+
 export default function RemindersCard() {
   const stages = useQuery({ queryKey: ["reminder-stages"], queryFn: () => api<ReminderStage[]>("/billing/reminder-stages") });
   return (
     <EmailCard
       title="Payment reminders" switchKey="auto_prepare_reminders" switchLabel="Prepare reminders daily" names={REMINDER_NAMES}
-      intro="Nothing here sends by itself: the worker only prepares notices, and a person approves each one on Billing → Reminders. Each stage is issued at most once per invoice."
+      intro="The worker prepares notices and a person approves each one on Billing → Reminders, unless automatic sending is on for that client. Each stage is issued at most once per invoice."
       extra={(s, set) => (
         <>
           <div className="w-64">

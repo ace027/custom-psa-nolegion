@@ -8586,6 +8586,22 @@
       },
       "NoticeOut": {
         "properties": {
+          "auto_send_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Send At"
+          },
+          "auto_sent": {
+            "title": "Auto Sent",
+            "type": "boolean"
+          },
           "blocked_reason": {
             "anyOf": [
               {
@@ -8743,6 +8759,8 @@
           "decided_at",
           "dismiss_reason",
           "email_status",
+          "auto_send_at",
+          "auto_sent",
           "invoices"
         ],
         "title": "NoticeOut",
@@ -9572,6 +9590,10 @@
       },
       "OrgBillingOut": {
         "properties": {
+          "auto_send_billing_emails": {
+            "title": "Auto Send Billing Emails",
+            "type": "boolean"
+          },
           "do_not_remind": {
             "title": "Do Not Remind",
             "type": "boolean"
@@ -9601,6 +9623,7 @@
           "tax_rate_bp",
           "do_not_remind",
           "late_fees_enabled",
+          "auto_send_billing_emails",
           "rates"
         ],
         "title": "OrgBillingOut",
@@ -9608,6 +9631,18 @@
       },
       "OrgBillingPatch": {
         "properties": {
+          "auto_send_billing_emails": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true = prepared emails to this client go out by themselves after the delay in Settings, if it is on there too (off by default; turning on needs billing:finalize)",
+            "title": "Auto Send Billing Emails"
+          },
           "do_not_remind": {
             "anyOf": [
               {
@@ -18338,6 +18373,14 @@
             "title": "Auto Prepare Statements",
             "type": "boolean"
           },
+          "auto_send_billing_emails": {
+            "title": "Auto Send Billing Emails",
+            "type": "boolean"
+          },
+          "auto_send_delay_hours": {
+            "title": "Auto Send Delay Hours",
+            "type": "integer"
+          },
           "billing_increment_minutes": {
             "title": "Billing Increment Minutes",
             "type": "integer"
@@ -18568,6 +18611,8 @@
           "auto_prepare_invoice_emails",
           "auto_prepare_reminders",
           "auto_prepare_statements",
+          "auto_send_billing_emails",
+          "auto_send_delay_hours",
           "reminder_min_gap_days",
           "late_fee_percent_bp",
           "late_fee_flat_cents",
@@ -18683,6 +18728,31 @@
               }
             ],
             "title": "Auto Prepare Statements"
+          },
+          "auto_send_billing_emails": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true = send prepared billing emails to opted-in clients after the delay",
+            "title": "Auto Send Billing Emails"
+          },
+          "auto_send_delay_hours": {
+            "anyOf": [
+              {
+                "maximum": 168.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Send Delay Hours"
           },
           "billing_increment_minutes": {
             "anyOf": [
@@ -36758,7 +36828,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set payment terms (days) and tax rate (basis points)",
+        "summary": "Set payment terms, tax rate, late fees and email choices for a client",
         "tags": [
           "billing"
         ]

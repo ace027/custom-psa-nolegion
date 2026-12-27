@@ -5,7 +5,7 @@ import SaveStatus from "../../../components/SaveStatus";
 import SettingsList from "../../../components/SettingsList";
 import MoneyInput from "../../../components/MoneyInput";
 import LateFeesCard from "../../LateFeesCard";
-import RemindersCard, { InvoiceEmailCard, StatementsCard } from "../../RemindersCard";
+import RemindersCard, { AutoSendCard, InvoiceEmailCard, StatementsCard } from "../../RemindersCard";
 import { Button, Card, ErrorMsg } from "../../../ui";
 import { saveState, useSettingsPatch } from "./TemplateField";
 
@@ -16,6 +16,7 @@ export default function BillingSettings() {
       <InvoiceEmailCard />
       <RemindersCard />
       <StatementsCard />
+      <AutoSendCard />
       <LateFeesCard />
       <CategoryList title="Internal time categories" path="time-categories" />
       <MileageCard />

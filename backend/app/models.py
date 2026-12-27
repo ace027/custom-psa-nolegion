@@ -65,11 +65,17 @@ class Organization(TimestampMixin, Base):
     late_fees_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # When this client was opted in to automatic billing emails; NULL = off
+    auto_send_billing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assets_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
     # The client's Entra tenant GUID (lower-case) for portal SSO; partial-unique in migration 0035
     entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
+
+    @property
+    def auto_send_billing_emails(self) -> bool:
+        return self.auto_send_billing_since is not None
 
 
 class Site(TimestampMixin, Base):
@@ -339,6 +345,9 @@ class Settings(Base):
     appointment_emails_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # When automatic sending was turned on for clients that opted in; NULL = off
+    auto_send_billing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    auto_send_delay_hours: Mapped[int] = mapped_column(Integer, nullable=False, server_default="24")
     reminders_prepared_on: Mapped[date | None] = mapped_column(Date)
     statements_prepared_month: Mapped[date | None] = mapped_column(Date)
     auto_ack_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
@@ -358,6 +367,10 @@ class Settings(Base):
     @validates("accounting_mailbox")
     def _blank_accounting_mailbox(self, _key, value):
         return value or None
+
+    @property
+    def auto_send_billing_emails(self) -> bool:
+        return self.auto_send_billing_since is not None
 
 
 class Holiday(Base):

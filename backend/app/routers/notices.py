@@ -1,4 +1,4 @@
-"""Statements, payment reminders and the review queue that gates every client email."""
+"""Statements, payment reminders and the review queue that gates client emails."""
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import select
@@ -160,6 +160,8 @@ def _notice_out(ctx: Ctx, n) -> NoticeOut:
         decided_at=n.decided_at,
         dismiss_reason=n.dismiss_reason,
         email_status=email.send_status if email else None,
+        auto_send_at=svc.auto_send_at(ctx, n),
+        auto_sent=n.status == "sent" and n.decided_by is None,
         invoices=[
             NoticeInvoiceOut(
                 invoice_id=r.invoice_id,
