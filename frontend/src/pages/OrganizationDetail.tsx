@@ -15,6 +15,7 @@ import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import HuduArticlesCard from "./HuduArticlesCard";
 import OrgAssetsCard from "./OrgAssetsCard";
 import OrgBillingCard from "./OrgBillingCard";
+import OrgHoursCard from "./OrgHoursCard";
 import OrgInventoryCard from "./OrgInventoryCard";
 import OrgOpportunitiesCard from "./OrgOpportunitiesCard";
 import OrgProjectsCard from "./OrgProjectsCard";
@@ -189,6 +190,7 @@ function OrgForm({ org, canWrite, onDone }: { org: Organization; canWrite: boole
           )}
         </form>
       </Card>
+      <OrgHoursCard orgName={org.name} />
       {canArchive && (
         <Card title={org.archived_at ? "Restore client" : "Archive client"}>
           <ErrorMsg error={archive.error} />

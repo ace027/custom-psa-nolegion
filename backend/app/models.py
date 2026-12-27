@@ -369,6 +369,29 @@ class Holiday(Base):
     )
 
 
+class ClientBusinessHours(Base):
+    """One version of a client's own business hours. In force while ended_at is null; tickets keep
+    pointing at the version their clock started on. The migration owns constraints and indexes."""
+
+    __tablename__ = "client_business_hours"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    # same names as Settings, so sla.Calendar.from_settings reads either
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    business_days: Mapped[list[int]] = mapped_column(ARRAY(Integer), nullable=False)
+    business_start_minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    business_end_minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    observe_holidays: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    ended_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # ---- scheduling ----
 APPOINTMENT_STATUSES = ("scheduled", "cancelled")
 TIME_OFF_STATUSES = ("pending", "approved", "rejected", "cancelled")
@@ -692,6 +715,9 @@ class Ticket(TimestampMixin, Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sla_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sla_paused_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # The client hours this ticket's clock runs on (NULL = company hours). Composite FK
+    # (business_hours_id, organization_id) lives in migration 0057
+    business_hours_id: Mapped[int | None] = mapped_column(BigInteger)
     created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # composite FK (asset_id, organization_id) lives in migration 0027
     asset_id: Mapped[int | None] = mapped_column(BigInteger)

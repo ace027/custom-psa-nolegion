@@ -56,6 +56,9 @@ CASES = [
     ("work types", "POST", "/work-types", SERVICE),
     ("statuses", "POST", "/ticket-statuses", SERVICE),
     ("holidays", "POST", "/holidays", SERVICE),
+    ("client hours", "GET", "/organizations/{org}/business-hours", ALL),
+    ("client hours", "PUT", "/organizations/{org}/business-hours", SERVICE),
+    ("client hours", "DELETE", "/organizations/{org}/business-hours", SERVICE),
     ("categories", "POST", "/categories", SERVICE),
     ("priorities (SLA)", "POST", "/priorities", SERVICE),
     # not service settings: stay general settings (config:manage)

@@ -18,7 +18,7 @@ SLA performance (by priority, organization or assignee)
     breached); pending and no_sla are counted separately and are not in the percentage.
   Resolution  the same with resolved_at (closed_at when resolved_at is null) against
     sla_resolution_due.
-  Durations  business minutes (sla.business_minutes_between with the SLA calendar) from created_at
+  Durations  business minutes (sla.business_minutes_between with the ticket's hours) from created_at
     to the first response / to resolution; the resolution duration minus sla_paused_minutes,
     floored at 0.
 
@@ -75,6 +75,7 @@ from sqlalchemy import func, select
 from app import availability, reports
 from app import permissions as P
 from app import repositories as repo
+from app.client_hours import Calendars
 from app.deps import Ctx
 from app.errors import Conflict
 from app.models import (
@@ -99,7 +100,7 @@ from app.models import (
 from app.money import round_cents
 from app.payments import receivables
 from app.sla import business_minutes_between
-from app.ticket_services import calendar, now
+from app.ticket_services import now
 
 SlaGroup = Literal["priority", "organization", "assignee"]
 ProfitGroup = Literal["client", "agreement"]
@@ -232,8 +233,8 @@ def sla(ctx: Ctx, start: date | None, end: date | None, group: SlaGroup = "prior
     if group not in ("priority", "organization", "assignee"):
         raise Conflict("Group by priority, organization or assignee")
     start, end = reports.default_range(ctx, start, end)
-    cal = calendar(ctx)
-    lo, hi = _bounds(start, end, cal.tz)
+    cals = Calendars(ctx)
+    lo, hi = _bounds(start, end, cals.company.tz)
     at = now()
     stmt = ctx.scope.apply(
         select(
@@ -247,6 +248,7 @@ def sla(ctx: Ctx, start: date | None, end: date | None, group: SlaGroup = "prior
             Ticket.resolved_at,
             Ticket.closed_at,
             Ticket.sla_paused_minutes,
+            Ticket.business_hours_id,
             Priority.name,
             Priority.rank,
             Organization.name,
@@ -262,7 +264,9 @@ def sla(ctx: Ctx, start: date | None, end: date | None, group: SlaGroup = "prior
     total = _Group(None, "Total", 0)
     for r in ctx.db.execute(stmt):
         org_id, prio_id, assignee_id, created, fr_due, res_due = r[:6]
-        responded, resolved, closed, paused, prio_name, prio_rank, org_name, user_name = r[6:]
+        responded, resolved, closed, paused, hours_id, prio_name, prio_rank = r[6:13]
+        org_name, user_name = r[13:]
+        cal = cals.of(hours_id)
         if group == "priority":
             key, label, order = prio_id, prio_name, (prio_rank, prio_name.lower())
         elif group == "organization":
