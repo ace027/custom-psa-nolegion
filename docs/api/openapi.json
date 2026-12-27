@@ -23175,6 +23175,10 @@
             ],
             "title": "Ticket Id"
           },
+          "type_id": {
+            "title": "Type Id",
+            "type": "integer"
+          },
           "work_date": {
             "format": "date",
             "title": "Work Date",
@@ -23187,6 +23191,7 @@
           "work_date",
           "label",
           "detail",
+          "type_id",
           "ticket_id",
           "entry_type",
           "minutes_actual",
@@ -24624,20 +24629,6 @@
         "title": "WebhookTestOut",
         "type": "object"
       },
-      "WeekIn": {
-        "properties": {
-          "week_start": {
-            "format": "date",
-            "title": "Week Start",
-            "type": "string"
-          }
-        },
-        "required": [
-          "week_start"
-        ],
-        "title": "WeekIn",
-        "type": "object"
-      },
       "WeekReturnIn": {
         "properties": {
           "reason": {
@@ -24662,6 +24653,31 @@
           "reason"
         ],
         "title": "WeekReturnIn",
+        "type": "object"
+      },
+      "WeekSubmitIn": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start"
+        ],
+        "title": "WeekSubmitIn",
         "type": "object"
       },
       "WeekUserIn": {
@@ -51225,7 +51241,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WeekIn"
+                "$ref": "#/components/schemas/WeekSubmitIn"
               }
             }
           },
@@ -51273,7 +51289,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Submit my week for approval; it is locked against edits until approved or returned",
+        "summary": "Submit a week for approval (admins: anyone's); it is locked until returned",
         "tags": [
           "time"
         ]

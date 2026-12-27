@@ -277,6 +277,9 @@ export interface TimesheetEntry {
   work_date: string;
   label: string;
   detail: string | null;
+  /** Work type id (ticket time) or category id (internal time). */
+  type_id: number;
+  entry_type: "labour" | "automation";
   ticket_id: number | null;
   minutes_actual: number;
   minutes_billable: number;

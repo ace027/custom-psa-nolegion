@@ -20,8 +20,8 @@ from app.schemas import (
     TimesheetOut,
     TimesheetQueueRow,
     TimesheetStatusOut,
-    WeekIn,
     WeekReturnIn,
+    WeekSubmitIn,
     WeekUserIn,
 )
 
@@ -120,10 +120,10 @@ def timesheet(
     "/timesheet/submit",
     response_model=TimesheetStatusOut,
     responses=ERR,
-    summary="Submit my week for approval; it is locked against edits until approved or returned",
+    summary="Submit a week for approval (admins: anyone's); it is locked until returned",
 )
-def submit_week(body: WeekIn, ctx: Ctx = require(P.TIME_WRITE)):
-    return tsh.submit(ctx, body.week_start)
+def submit_week(body: WeekSubmitIn, ctx: Ctx = require(P.TIME_WRITE)):
+    return tsh.submit(ctx, body.week_start, body.user_id)
 
 
 @router.post(
