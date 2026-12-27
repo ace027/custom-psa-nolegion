@@ -10,7 +10,7 @@ When an item ships, take it off this list; what was built is described in the ot
 - Portal follow-ups: online card/ACH payment
 - Integrations: Microsoft 365 sync (users and licences)
 - Security features: compliance evidence tracking, vCISO reporting
-- Attachment malware scanning
+- Malware scanning on Azure (`deploy/azure` has no ClamAV container yet, so it is off there; it needs about 3 GB of memory, which costs money) and for expense receipts
 - Entra group to role mapping
 - Multiple business-hours calendars (per client or per priority)
 - Custom ticket workflows: rules for which status may follow which (named statuses are built)

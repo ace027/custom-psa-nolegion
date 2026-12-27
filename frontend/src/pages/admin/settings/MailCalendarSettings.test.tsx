@@ -9,7 +9,7 @@ function setup(patches: string[]) {
     if (init?.method === "PATCH") patches.push(String(init.body));
     const body = path === "/api/v1/auth/me" ? { id: 1, email: "a@x.com", display_name: "A", role: "admin", permissions: ["config:manage"] }
       : path === "/api/v1/settings" ? { accounting_mailbox: "old@x.com", auto_ack_enabled: false, auto_ack_subject: "Got it #{ticket_number}", auto_ack_body: "Hi {{contact_name}}", escalation_email: null, escalation_bump_priority: false, csat_enabled: false, notify_staff: true }
-      : path === "/api/v1/mail/status" ? { configured: true, mailbox: "support@x.com", accounting_mailbox: null, last_send_error: "Access denied for accounting@x.com", last_send_error_at: "2026-01-02T10:00:00Z" }
+      : path === "/api/v1/mail/status" ? { configured: true, mailbox: "support@x.com", accounting_mailbox: null, scanner_enabled: true, scanner_error: "The malware scanner cannot be reached", last_send_error: "Access denied for accounting@x.com", last_send_error_at: "2026-01-02T10:00:00Z" }
       : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
   }));
@@ -40,6 +40,7 @@ describe("Mail and calendar settings", () => {
   it("shows the worker status with a next step, and the SLA address warning", async () => {
     setup([]);
     expect(await screen.findByText("Worker not running")).toBeTruthy();
+    expect(screen.getByText("Scanner not reachable")).toBeTruthy();
     expect(screen.getByText(/Ask whoever runs the server to start it/)).toBeTruthy();
     expect(screen.getByText("SLA breaches are not emailed to anyone until an address is set.")).toBeTruthy();
   });

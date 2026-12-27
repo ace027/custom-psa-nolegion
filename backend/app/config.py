@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     mail_poll_seconds: int = 60
     attachments_dir: str = "./data/attachments"
     max_attachment_bytes: int = 10 * 1024 * 1024
+    # ClamAV (clamd) that checks ticket attachments for malware. Empty host = no scanning. Set the
+    # same values on the API and the worker.
+    clamav_host: str = ""
+    clamav_port: int = 3310
     # Per-client cap on files uploaded through the portal (sum of their sizes).
     portal_org_storage_bytes: int = 2 * 1024**3
 

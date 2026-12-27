@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db as dbmod
-from app import rmm_webhooks
+from app import rmm_runs, rmm_webhooks
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import VendorError
@@ -305,6 +305,16 @@ def test_a_run_that_cannot_be_ticketed_is_ignored(hook, env, owner, run):
 def test_a_failed_run_started_from_a_ticket_opens_no_second_ticket(hook, env, owner, make_user):
     linked_run(owner, make_user)
     env.run = FAILED
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
+    assert len(tickets(owner)) == 1
+
+
+def test_a_failed_run_waits_for_the_ticket_that_is_starting_it(hook, env, owner, make_user):
+    env.run = FAILED
+    with dbmod.new_session() as db:
+        rmm_runs.lock_device_runs(db, DEV)  # started in the RMM, not saved here yet
+        assert deliver(hook, env.iid, url=RUN_URL).status_code == 503
+        linked_run(owner, make_user)
     assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
     assert len(tickets(owner)) == 1
 

@@ -149,6 +149,65 @@ def test_catalog_upload_refuses_json(login, rmm):
     assert rmm.calls == []
 
 
+CONTENT = "ab" * 32  # a hex SHA-256, the longest id a path may carry
+DRAFT = "catalog/drafts/11111111-1111-1111-1111-111111111111"
+DRAFT_ROUTES = [
+    ("GET", "catalog/blocks"),
+    ("GET", f"catalog/{CONTENT}"),
+    ("GET", "catalog/drafts"),
+    ("POST", "catalog/drafts"),
+    ("GET", DRAFT),
+    ("PUT", DRAFT),
+    ("DELETE", DRAFT),
+    ("POST", f"{DRAFT}/validate"),
+    ("POST", f"{DRAFT}/submit"),
+    ("POST", f"{DRAFT}/withdraw"),
+    ("POST", f"{DRAFT}/reject"),
+    ("GET", f"{DRAFT}/signing-request"),
+]
+
+
+@pytest.mark.parametrize("method, path", DRAFT_ROUTES)
+def test_action_draft_routes_are_admin_only_and_audited(login, rmm, owner, method, path):
+    body = {"json": {"revision": 3}} if method in ("POST", "PUT") else {}
+    for role in ("tech", "manager"):
+        assert login(role).request(method, f"{BASE}/{path}", **body).status_code == 403
+    assert rmm.calls == []
+    assert login("admin").request(method, f"{BASE}/{path}", **body).status_code == 200
+    [(token, sent, sent_path, _, raw)] = rmm.calls
+    assert (token, sent, sent_path) == ("user-token", method, f"/api/v1/{path}")
+    assert (json.loads(raw) if raw else None) == body.get("json")
+    assert rmm.content_types == ["application/json"]
+    [row] = _audit(owner)
+    assert f"/api/v1/{path}" in row and "revision" not in row
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [("DELETE", "catalog"), ("DELETE", f"catalog/{CONTENT}"), ("POST", f"{DRAFT}/publish")],
+)
+def test_other_catalog_calls_are_404(login, rmm, method, path):
+    assert login("admin").request(method, f"{BASE}/{path}").status_code == 404
+    assert rmm.calls == []
+
+
+def test_technician_names_are_for_rmm_admins(login, owner):
+    admin = login("admin")
+    owner.execute(
+        text("UPDATE users SET entra_oid = 'oid-1', display_name = 'Pat' WHERE id = :u"),
+        {"u": admin.user["id"]},
+    )
+    assert admin.get("/api/v1/rmm/technicians").json() == [{"id": "oid-1", "name": "Pat"}]
+    assert login("tech").get("/api/v1/rmm/technicians").status_code == 403
+
+
+def test_a_draft_is_saved_as_json_only(login, rmm):
+    r = login("admin").put(
+        f"{BASE}/{DRAFT}", content=b"x", headers={"content-type": "application/octet-stream"}
+    )
+    assert r.status_code == 415 and rmm.calls == []
+
+
 def test_other_routes_refuse_octet_stream(login, rmm):
     r = login("admin").post(
         f"{BASE}/webhooks", content=b"abc", headers={"content-type": "application/octet-stream"}

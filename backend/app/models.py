@@ -629,6 +629,8 @@ class MailboxStatus(Base):
     messages_ingested: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     last_send_error: Mapped[str | None] = mapped_column(Text)
     last_send_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scanner_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scanner_error: Mapped[str | None] = mapped_column(Text)
 
 
 class InboundMailFailure(Base):
@@ -906,6 +908,13 @@ class Attachment(Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     storage_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    # not_scanned | pending | clean | infected | failed (see malware.py)
+    scan_status: Mapped[str] = mapped_column(
+        String(12), nullable=False, server_default="not_scanned"
+    )
+    scan_signature: Mapped[str | None] = mapped_column(Text)  # the malware's name
+    scan_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

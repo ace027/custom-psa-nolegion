@@ -9,14 +9,14 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import InstrumentedAttribute
 
-from app import custom_fields, hudu_articles, ticket_links
+from app import custom_fields, hudu_articles, malware, ticket_links
 from app import permissions as P
 from app import repositories as repo
 from app import ticket_services as svc
 from app.config import get_settings
 from app.deps import Ctx, require
 from app.mail import quarantine
-from app.models import Appointment, EmailMessage, Ticket
+from app.models import Appointment, Attachment, EmailMessage, Ticket
 from app.schemas import (
     AttachmentOut,
     BulkTicketsIn,
@@ -311,6 +311,12 @@ def void_time(entry_id: int, ctx: Ctx = require(P.TIME_WRITE)):
 
 
 # ---- attachments ----
+def _attachment_out(att: Attachment) -> AttachmentOut:
+    return AttachmentOut.model_validate(att).model_copy(
+        update={"scan_status": malware.effective_status(att)}
+    )
+
+
 @router.get(
     "/tickets/{ticket_id}/attachments",
     response_model=list[AttachmentOut],
@@ -319,19 +325,34 @@ def void_time(entry_id: int, ctx: Ctx = require(P.TIME_WRITE)):
 )
 def list_attachments(ticket_id: int, ctx: Ctx = require(P.TICKET_READ)):
     _ticket_or_404(ctx, ticket_id)
-    return repo.list_attachments(ctx.db, ctx.scope, ticket_id)
+    return [_attachment_out(a) for a in repo.list_attachments(ctx.db, ctx.scope, ticket_id)]
+
+
+@router.post(
+    "/attachments/{attachment_id}/rescan",
+    response_model=AttachmentOut,
+    responses=ERR,
+    summary="Scan an attachment again that could not be checked for malware (admin)",
+)
+def rescan_attachment(attachment_id: int, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    att = repo.get_attachment(ctx.db, ctx.scope, attachment_id)
+    if att is None:
+        raise HTTPException(404, "Attachment not found")
+    malware.rescan(ctx, att)
+    return _attachment_out(att)
 
 
 @router.get(
     "/attachments/{attachment_id}/download",
     response_class=FileResponse,
     responses=ERR,
-    summary="Download an attachment (always as a download, never inline)",
+    summary="Download an attachment (always as a download; 409 while blocked by the malware scan)",
 )
 def download_attachment(attachment_id: int, ctx: Ctx = require(P.TICKET_READ)):
     att = repo.get_attachment(ctx.db, ctx.scope, attachment_id)
     if att is None:
         raise HTTPException(404, "Attachment not found")
+    malware.ensure_downloadable(att)
     base = Path(get_settings().attachments_dir).resolve()
     path = (base / att.storage_key).resolve()
     if base not in path.parents or not path.is_file():  # path-traversal guard

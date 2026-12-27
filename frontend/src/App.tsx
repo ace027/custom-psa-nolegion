@@ -18,6 +18,7 @@ import Receivables from "./pages/billing/Receivables";
 import AgingReport from "./pages/reports/AgingReport";
 import ProfitabilityReport from "./pages/reports/ProfitabilityReport";
 import ReportSchedules from "./pages/reports/ReportSchedules";
+import SatisfactionReport from "./pages/reports/SatisfactionReport";
 import SlaReport from "./pages/reports/SlaReport";
 import UtilisationReport from "./pages/reports/UtilisationReport";
 import Forecast from "./pages/crm/Forecast";
@@ -85,6 +86,8 @@ import { useBookmarks } from "./nav/useBookmarks";
 const Dispatch = lazy(() => import("./pages/Dispatch"));
 const RmmWebhooks = lazy(() => import("./pages/rmm/RmmWebhooks"));
 const RmmCatalog = lazy(() => import("./pages/rmm/RmmCatalog"));
+const RmmDraft = lazy(() => import("./pages/rmm/RmmDraft"));
+const RmmDrafts = lazy(() => import("./pages/rmm/RmmDrafts"));
 
 function Layout() {
   const { data: me } = useMe();
@@ -297,6 +300,9 @@ function StaffApp() {
         <Route path="/rmm/keys" element={<Navigate to="/profile#hardware-keys" replace />} />
         <Route path="/rmm/admin/webhooks" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmWebhooks /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/rmm/admin/catalog" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmCatalog /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/admin/catalog/drafts" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmDrafts /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/admin/catalog/drafts/new" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmDraft /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/admin/catalog/drafts/:id" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmDraft /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/timesheet" element={can(me, "time:write") ? <Timesheet /> : <Navigate to="/" replace />} />
         <Route path="/expenses" element={can(me, "time:write") ? <Expenses /> : <Navigate to="/" replace />} />
         <Route path="/organizations" element={<Organizations />} />
@@ -359,6 +365,7 @@ function StaffApp() {
             <Route path="/reports/utilisation" element={<UtilisationReport />} />
             <Route path="/reports/aging" element={<AgingReport />} />
             <Route path="/reports/profitability" element={<ProfitabilityReport />} />
+            <Route path="/reports/satisfaction" element={<SatisfactionReport />} />
             <Route path="/reports/schedules" element={<ReportSchedules />} />
           </>
         )}

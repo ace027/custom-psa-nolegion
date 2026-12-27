@@ -21,6 +21,16 @@ The file is never in git. Create it from the example and fill in real secrets:
 
 The deploy fails with a clear message if `/srv/psa/.env` is missing.
 
+## Malware scanner memory
+The deploy also starts ClamAV (`clamav`), which checks ticket attachments. It uses about 1.5 GB of memory, at
+most 3 GB. It runs in a step of its own, so the deploy succeeds even if the scanner does not start; Settings >
+Mail and calendar then says it cannot be reached. If the VM is short of memory, turn it off in `/srv/psa/.env`:
+
+    CLAMAV_HOST=
+    CLAMAV_REPLICAS=0
+
+and re-run the deploy. See "Malware scanning" in [MAIL_SETUP.md](MAIL_SETUP.md).
+
 ## Sharing the VM with the RMM
 The PSA proxy publishes host ports 80 and 443 (`HTTP_PORT`, `HTTPS_PORT`). The RMM
 also defaults to 443, so set `RMM_HTTPS_PORT=8443` in `/srv/rmm/.env`. The RMM's other

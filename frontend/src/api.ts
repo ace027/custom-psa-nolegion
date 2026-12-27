@@ -25,7 +25,9 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     let message = res.statusText;
     try {
       const body = await res.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      // The PSA answers {detail}; the RMM, behind the proxy, answers {error}.
+      const detail = body.detail ?? body.error;
+      if (detail !== undefined) message = typeof detail === "string" ? detail : JSON.stringify(detail);
     } catch {
       /* not JSON */
     }
@@ -342,7 +344,10 @@ export interface Attachment {
   size_bytes: number;
   source?: string;
   uploaded_by_name?: string | null;
+  scan_status?: ScanStatus;
+  scan_signature?: string | null;
 }
+export type ScanStatus = "not_scanned" | "pending" | "clean" | "infected" | "failed";
 export interface Lookup {
   id: number;
   name: string;
@@ -437,6 +442,9 @@ export interface MailStatus {
   outbound_failed: number;
   tickets_needing_triage: number;
   inbound_set_aside: number;
+  scanner_enabled: boolean;
+  scanner_checked_at: string | null;
+  scanner_error: string | null;
 }
 export interface SetAsideMail {
   id: number;
@@ -796,6 +804,7 @@ export interface PortalAttachment {
   filename: string;
   size_bytes: number;
   created_at: string;
+  scan_status?: ScanStatus;
 }
 export const PORTAL_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PORTAL_UPLOAD_EXTENSIONS = ["txt", "log", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "eml", "msg"];
@@ -1726,6 +1735,37 @@ export interface SlaReport {
   rows: SlaRow[];
   totals: { n: number; first_response: SlaClock; resolution: SlaClock };
 }
+export type SatisfactionGroup = "technician" | "organization";
+export interface SatisfactionTotals {
+  requested: number;
+  responses: number;
+  response_bp: number | null;
+  average: number | null;
+  low: number;
+  distribution: Record<string, number>;
+}
+export interface SatisfactionRow extends SatisfactionTotals {
+  key: number | null;
+  label: string;
+}
+export interface LowRating {
+  ticket_id: number;
+  ticket_number: number;
+  ticket_subject: string;
+  organization_id: number;
+  organization_name: string;
+  technician_name: string | null;
+  rating: number;
+  comment: string | null;
+  responded_at: string;
+}
+export interface SatisfactionReport {
+  range: RangeOut;
+  group: SatisfactionGroup;
+  rows: SatisfactionRow[];
+  totals: SatisfactionTotals;
+  low_ratings: LowRating[];
+}
 export interface UtilisationTotals {
   capacity_minutes: number;
   logged_minutes: number;
@@ -1817,8 +1857,9 @@ export const reportsApi = {
   utilisation: (q: { from?: string; to?: string }) => api<UtilisationReport>(`/reports/utilisation${enc(q)}`),
   aging: () => api<AgingReport>("/reports/aging"),
   profitability: (q: { from?: string; to?: string; group?: "client" | "agreement" }) => api<ProfitabilityReport>(`/reports/profitability${enc(q)}`),
+  satisfaction: (q: { from?: string; to?: string; group?: SatisfactionGroup }) => api<SatisfactionReport>(`/reports/satisfaction${enc(q)}`),
   /** href of the CSV that matches a report page's query */
-  csv: (report: ReportName, q: Record<string, string | undefined> = {}) => `/api/v1/reports/${report}.csv${enc(q)}`,
+  csv: (report: ReportName | "satisfaction", q: Record<string, string | undefined> = {}) => `/api/v1/reports/${report}.csv${enc(q)}`,
   myDashboard: () => api<MyDashboard>("/dashboard/me"),
   managerDashboard: () => api<ManagerDashboard>("/reports/dashboard"),
   schedules: () => api<ReportSchedule[]>("/reports/schedules"),

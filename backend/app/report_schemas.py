@@ -44,6 +44,40 @@ class SlaReportOut(BaseModel):
     totals: SlaTotalsOut
 
 
+class SatisfactionTotalsOut(BaseModel):
+    requested: int
+    responses: int
+    response_bp: int | None
+    average: float | None
+    low: int = Field(description="Answers of 1 or 2")
+    distribution: dict[str, int] = Field(description='"1".."5" -> count')
+
+
+class SatisfactionRowOut(SatisfactionTotalsOut):
+    key: int | None
+    label: str
+
+
+class LowRatingOut(BaseModel):
+    ticket_id: int
+    ticket_number: int
+    ticket_subject: str
+    organization_id: int
+    organization_name: str
+    technician_name: str | None
+    rating: int
+    comment: str | None
+    responded_at: datetime
+
+
+class SatisfactionReportOut(BaseModel):
+    range: RangeOut
+    group: Literal["technician", "organization"]
+    rows: list[SatisfactionRowOut]
+    totals: SatisfactionTotalsOut
+    low_ratings: list[LowRatingOut] = Field(description="Newest first, at most 100")
+
+
 class UtilisationRowOut(BaseModel):
     user_id: int
     name: str

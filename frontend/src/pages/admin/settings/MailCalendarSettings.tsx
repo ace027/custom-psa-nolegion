@@ -83,9 +83,16 @@ function MailCard() {
           <dt className="text-slate-500">Emails ingested</dt><dd>{s.messages_ingested}</dd>
           <dt className="text-slate-500">Outbound pending / failed</dt><dd>{s.outbound_pending} / {s.outbound_failed}</dd>
           <dt className="text-slate-500">Tickets needing triage</dt><dd>{s.tickets_needing_triage}</dd>
+          <dt className="text-slate-500">Malware scanning</dt>
+          <dd className={s.scanner_error ? "text-red-700" : ""}>
+            {!s.scanner_enabled ? "Off" : s.scanner_error ? "Scanner not reachable" : s.scanner_checked_at ? "On" : "Starting"}
+          </dd>
         </dl>
       )}
       {s?.last_error && <p className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700">{fmt(s.last_error_at)}: {s.last_error}</p>}
+      {s?.scanner_enabled && s.scanner_error && (
+        <p className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700">{s.scanner_error}. New attachments cannot be downloaded until it is back. Ask whoever runs the server to check the clamav container.</p>
+      )}
       {s?.last_send_error && (
         <div role="alert" className="mt-2 rounded border border-red-600 p-2 text-sm text-red-700">
           <b>Last send failure</b> ({fmt(s.last_send_error_at)}): {s.last_send_error}

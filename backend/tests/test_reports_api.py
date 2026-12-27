@@ -6,12 +6,13 @@ import io
 import pytest
 
 PARAMS = {"from": "2026-03-01", "to": "2026-03-31"}
-JSON_ROUTES = ["sla", "utilisation", "aging", "profitability"]
+JSON_ROUTES = ["sla", "utilisation", "aging", "profitability", "satisfaction"]
 CSV_HEADERS = {
     "sla": "group,tickets,first_response_met",
     "utilisation": "user,capacity_minutes,logged_minutes",
     "aging": "client,current,1-30",
     "profitability": "client,revenue,labour_cost",
+    "satisfaction": "technician,surveys_sent,answered",
 }
 
 
@@ -74,7 +75,7 @@ def test_sla_csv_group_and_json_shape(biller):
 
 def test_default_range_and_invalid_range(biller):
     assert biller.get("/api/v1/reports/profitability").status_code == 200
-    for name in ("sla", "utilisation", "profitability"):
+    for name in ("sla", "utilisation", "profitability", "satisfaction"):
         bad = biller.get(
             f"/api/v1/reports/{name}", params={"from": "2026-05-02", "to": "2026-05-01"}
         )

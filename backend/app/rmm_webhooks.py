@@ -15,6 +15,7 @@ import logging
 import re
 import uuid
 from collections.abc import Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
@@ -143,16 +144,24 @@ def _run_finished(ctx: Ctx, integration: Integration, url, now: datetime) -> str
     return "finished" if run is not None and rmm_runs.finalize(ctx.db, row, run, now) else "ignored"
 
 
+@contextmanager
+def _short_wait(ctx: Ctx, busy: str):
+    """Wait at most 2 s for a lock (the RMM gives up on a delivery after 5 s); past that a 503
+    makes the RMM deliver the event again."""
+    try:
+        ctx.db.execute(text("SET LOCAL lock_timeout = '2s'"))
+        yield
+        ctx.db.execute(text("SET LOCAL lock_timeout = DEFAULT"))
+    except OperationalError as exc:
+        raise VendorError(busy) from exc
+
+
 def _request_sync(ctx: Ctx, integration: Integration, now: datetime) -> str:
     """device.created: have the worker sync the assets on its next cycle. A sync that is running
     holds the row; a 503 then makes the RMM retry, so the new device is not missed."""
-    try:
-        ctx.db.execute(text("SET LOCAL lock_timeout = '2s'"))
+    with _short_wait(ctx, "An asset sync is running"):
         integration.sync_requested_at = now
         ctx.db.flush()
-        ctx.db.execute(text("SET LOCAL lock_timeout = DEFAULT"))
-    except OperationalError as exc:
-        raise VendorError("An asset sync is running") from exc
     return "requested"
 
 
@@ -172,8 +181,6 @@ def _action_failed(
 ) -> str:
     """ticket.requested for a failed action run: one ticket per device and action. A run started
     from a ticket is reported on that ticket instead (see _run_finished)."""
-    if ctx.db.scalar(select(TicketRmmRun.id).where(TicketRmmRun.cmd_id == cmd_id)) is not None:
-        return "ignored"
     adapter = registry.build_adapter(integration)
     run = adapter.get_action_run(cmd_id)
     if run is None or run.get("status") not in ("failed", "rolled_back"):
@@ -181,6 +188,11 @@ def _action_failed(
     device_id, content_id = _uuid(run.get("device_id")), run.get("definition_content_id")
     if device_id is None or not isinstance(content_id, str):
         return "ignored"  # an older RMM that does not name the device
+    # An action can fail before the ticket that started it has saved the run: wait for that.
+    with _short_wait(ctx, "An action is being started on this device"):
+        rmm_runs.lock_device_runs(ctx.db, device_id)
+    if ctx.db.scalar(select(TicketRmmRun.id).where(TicketRmmRun.cmd_id == cmd_id)) is not None:
+        return "ignored"
     recent = ctx.db.scalar(
         select(func.count())
         .select_from(RmmAlert)
