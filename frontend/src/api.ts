@@ -1697,6 +1697,37 @@ export interface SlaReport {
   rows: SlaRow[];
   totals: { n: number; first_response: SlaClock; resolution: SlaClock };
 }
+export type SatisfactionGroup = "technician" | "organization";
+export interface SatisfactionTotals {
+  requested: number;
+  responses: number;
+  response_bp: number | null;
+  average: number | null;
+  low: number;
+  distribution: Record<string, number>;
+}
+export interface SatisfactionRow extends SatisfactionTotals {
+  key: number | null;
+  label: string;
+}
+export interface LowRating {
+  ticket_id: number;
+  ticket_number: number;
+  ticket_subject: string;
+  organization_id: number;
+  organization_name: string;
+  technician_name: string | null;
+  rating: number;
+  comment: string | null;
+  responded_at: string;
+}
+export interface SatisfactionReport {
+  range: RangeOut;
+  group: SatisfactionGroup;
+  rows: SatisfactionRow[];
+  totals: SatisfactionTotals;
+  low_ratings: LowRating[];
+}
 export interface UtilisationTotals {
   capacity_minutes: number;
   logged_minutes: number;
@@ -1788,8 +1819,9 @@ export const reportsApi = {
   utilisation: (q: { from?: string; to?: string }) => api<UtilisationReport>(`/reports/utilisation${enc(q)}`),
   aging: () => api<AgingReport>("/reports/aging"),
   profitability: (q: { from?: string; to?: string; group?: "client" | "agreement" }) => api<ProfitabilityReport>(`/reports/profitability${enc(q)}`),
+  satisfaction: (q: { from?: string; to?: string; group?: SatisfactionGroup }) => api<SatisfactionReport>(`/reports/satisfaction${enc(q)}`),
   /** href of the CSV that matches a report page's query */
-  csv: (report: ReportName, q: Record<string, string | undefined> = {}) => `/api/v1/reports/${report}.csv${enc(q)}`,
+  csv: (report: ReportName | "satisfaction", q: Record<string, string | undefined> = {}) => `/api/v1/reports/${report}.csv${enc(q)}`,
   myDashboard: () => api<MyDashboard>("/dashboard/me"),
   managerDashboard: () => api<ManagerDashboard>("/reports/dashboard"),
   schedules: () => api<ReportSchedule[]>("/reports/schedules"),

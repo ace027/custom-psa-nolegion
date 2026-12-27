@@ -10,20 +10,25 @@
 
 import hashlib
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import audit
+from app import audit, reports
 from app import repositories as repo
 from app.config import get_settings
 from app.deps import Ctx
 from app.errors import NotFound
-from app.models import CsatSurvey, EmailMessage, Ticket
-from app.ticket_services import recipient_for
+from app.models import CsatSurvey, EmailMessage, Organization, Ticket, User
+from app.report_metrics import _bounds, bp, pct
+from app.ticket_services import calendar, recipient_for
 
 EXPIRY_DAYS = 30
+LOW_RATING = 2  # this and below is an unhappy customer
+LOW_LIST_LIMIT = 100
+ReportGroup = Literal["technician", "organization"]
 RATING_WORDS = {1: "Very unhappy", 2: "Unhappy", 3: "Okay", 4: "Happy", 5: "Very happy"}
 
 
@@ -139,3 +144,87 @@ def summary(ctx: Ctx, days: int) -> dict:
         average=round(sum(k * v for k, v in answered.items()) / n, 2) if n else None,
         distribution={str(i): answered.get(i, 0) for i in range(1, 6)},
     )
+
+
+# ---- report (docs/REPORTS.md) ---------------------------------------------------------------
+def _tally(ratings: list[int | None]) -> dict:
+    answered = [r for r in ratings if r is not None]
+    n = len(answered)
+    return dict(
+        requested=len(ratings),
+        responses=n,
+        response_bp=bp(n, len(ratings)),
+        average=round(sum(answered) / n, 2) if n else None,
+        low=sum(r <= LOW_RATING for r in answered),
+        distribution={str(i): answered.count(i) for i in range(1, 6)},
+    )
+
+
+def report(
+    ctx: Ctx, start: date | None, end: date | None, group: ReportGroup = "technician"
+) -> dict:
+    """Ratings of the surveys sent in the range, by technician (the ticket's assignee now) or by
+    client, plus the low ratings themselves, newest first."""
+    start, end = reports.default_range(ctx, start, end)
+    lo, hi = _bounds(start, end, calendar(ctx).tz)
+    stmt = ctx.scope.apply(
+        select(
+            CsatSurvey, Ticket.number, Ticket.subject, Ticket.assignee_id,
+            User.display_name, Organization.name,
+        )
+        .join(Ticket, Ticket.id == CsatSurvey.ticket_id)
+        .join(Organization, Organization.id == CsatSurvey.organization_id)
+        .outerjoin(User, User.id == Ticket.assignee_id)
+        .where(CsatSurvey.created_at >= lo, CsatSurvey.created_at < hi),
+        CsatSurvey.organization_id,
+    )  # fmt: skip
+    groups: dict[int | None, tuple[str, list[int | None]]] = {}
+    low = []
+    for s, number, subject, assignee_id, technician, client in ctx.db.execute(stmt):
+        if group == "technician":
+            key, label = assignee_id, technician or "Unassigned"
+        else:
+            key, label = s.organization_id, client
+        groups.setdefault(key, (label, []))[1].append(s.rating)
+        if s.rating is not None and s.rating <= LOW_RATING:
+            low.append(
+                dict(
+                    ticket_id=s.ticket_id,
+                    ticket_number=number,
+                    ticket_subject=subject,
+                    organization_id=s.organization_id,
+                    organization_name=client,
+                    technician_name=technician,
+                    rating=s.rating,
+                    comment=s.comment,
+                    responded_at=s.responded_at,
+                )
+            )
+    low.sort(key=lambda r: r["responded_at"], reverse=True)
+    ordered = sorted(groups.items(), key=lambda g: (g[0] is None, g[1][0].lower(), g[0] or 0))
+    return dict(
+        range=dict(start=start, end=end),
+        group=group,
+        rows=[dict(key=key, label=label, **_tally(ratings)) for key, (label, ratings) in ordered],
+        totals=_tally([r for _, ratings in groups.values() for r in ratings]),
+        low_ratings=low[:LOW_LIST_LIMIT],
+    )
+
+
+def report_csv(d: dict) -> str:
+    header = [d["group"].replace("organization", "client"), "surveys_sent", "answered"]
+    header += ["answered_pct", "average_rating", "low_ratings"]
+    header += [f"rated_{i}" for i in range(1, 6)]
+    rows = [
+        [
+            r["label"],
+            r["requested"],
+            r["responses"],
+            pct(r["response_bp"]),
+            "" if r["average"] is None else f"{r['average']:.2f}",
+            r["low"],
+            *r["distribution"].values(),
+        ]
+        for r in [*d["rows"], dict(label="Total", **d["totals"])]
+    ]
+    return reports.to_csv(header, rows)

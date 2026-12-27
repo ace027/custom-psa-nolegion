@@ -7077,6 +7077,74 @@
         "title": "LookupOut",
         "type": "object"
       },
+      "LowRatingOut": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "responded_at": {
+            "format": "date-time",
+            "title": "Responded At",
+            "type": "string"
+          },
+          "technician_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technician Name"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "integer"
+          },
+          "ticket_number": {
+            "title": "Ticket Number",
+            "type": "integer"
+          },
+          "ticket_subject": {
+            "title": "Ticket Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "ticket_number",
+          "ticket_subject",
+          "organization_id",
+          "organization_name",
+          "technician_name",
+          "rating",
+          "comment",
+          "responded_at"
+        ],
+        "title": "LowRatingOut",
+        "type": "object"
+      },
       "MailStatusOut": {
         "properties": {
           "accounting_mailbox": {
@@ -15689,6 +15757,179 @@
           "actions"
         ],
         "title": "RunTrace",
+        "type": "object"
+      },
+      "SatisfactionReportOut": {
+        "properties": {
+          "group": {
+            "enum": [
+              "technician",
+              "organization"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "low_ratings": {
+            "description": "Newest first, at most 100",
+            "items": {
+              "$ref": "#/components/schemas/LowRatingOut"
+            },
+            "title": "Low Ratings",
+            "type": "array"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeOut"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SatisfactionRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SatisfactionTotalsOut"
+          }
+        },
+        "required": [
+          "range",
+          "group",
+          "rows",
+          "totals",
+          "low_ratings"
+        ],
+        "title": "SatisfactionReportOut",
+        "type": "object"
+      },
+      "SatisfactionRowOut": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "\"1\"..\"5\" -> count",
+            "title": "Distribution",
+            "type": "object"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "low": {
+            "description": "Answers of 1 or 2",
+            "title": "Low",
+            "type": "integer"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "response_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Bp"
+          },
+          "responses": {
+            "title": "Responses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requested",
+          "responses",
+          "response_bp",
+          "average",
+          "low",
+          "distribution",
+          "key",
+          "label"
+        ],
+        "title": "SatisfactionRowOut",
+        "type": "object"
+      },
+      "SatisfactionTotalsOut": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "\"1\"..\"5\" -> count",
+            "title": "Distribution",
+            "type": "object"
+          },
+          "low": {
+            "description": "Answers of 1 or 2",
+            "title": "Low",
+            "type": "integer"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "response_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Bp"
+          },
+          "responses": {
+            "title": "Responses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requested",
+          "responses",
+          "response_bp",
+          "average",
+          "low",
+          "distribution"
+        ],
+        "title": "SatisfactionTotalsOut",
         "type": "object"
       },
       "ScheduleIn": {
@@ -42425,6 +42666,198 @@
           }
         },
         "summary": "Revenue by client as CSV (dollars)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/satisfaction": {
+      "get": {
+        "operationId": "satisfaction_report_api_v1_reports_satisfaction_get",
+        "parameters": [
+          {
+            "description": "Start date (default: 12 months ago)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (default: 12 months ago)",
+              "title": "From"
+            }
+          },
+          {
+            "description": "End date (default: today, business time zone)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (default: today, business time zone)",
+              "title": "To"
+            }
+          },
+          {
+            "description": "One row per technician, or per client (organization)",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "default": "technician",
+              "description": "One row per technician, or per client (organization)",
+              "enum": [
+                "technician",
+                "organization"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SatisfactionReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer satisfaction by technician or client, for surveys sent in the range",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/satisfaction.csv": {
+      "get": {
+        "operationId": "satisfaction_csv_api_v1_reports_satisfaction_csv_get",
+        "parameters": [
+          {
+            "description": "Start date (default: 12 months ago)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (default: 12 months ago)",
+              "title": "From"
+            }
+          },
+          {
+            "description": "End date (default: today, business time zone)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (default: today, business time zone)",
+              "title": "To"
+            }
+          },
+          {
+            "description": "One row per technician, or per client (organization)",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "default": "technician",
+              "description": "One row per technician, or per client (organization)",
+              "enum": [
+                "technician",
+                "organization"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer satisfaction as CSV",
         "tags": [
           "reports"
         ]
