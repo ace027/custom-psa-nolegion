@@ -9525,11 +9525,11 @@
         "title": "Page[PaymentOut]",
         "type": "object"
       },
-      "Page_TicketOut_": {
+      "Page_TicketListOut_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/TicketOut"
+              "$ref": "#/components/schemas/TicketListOut"
             },
             "title": "Items",
             "type": "array"
@@ -9553,7 +9553,7 @@
           "limit",
           "offset"
         ],
-        "title": "Page[TicketOut]",
+        "title": "Page[TicketListOut]",
         "type": "object"
       },
       "PaymentDetailOut": {
@@ -10875,6 +10875,11 @@
       },
       "PortalTicketIn": {
         "properties": {
+          "custom_values": {
+            "additionalProperties": true,
+            "title": "Custom Values",
+            "type": "object"
+          },
           "description": {
             "maxLength": 10000,
             "minLength": 1,
@@ -10886,6 +10891,17 @@
             "minLength": 3,
             "title": "Subject",
             "type": "string"
+          },
+          "type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Id"
           }
         },
         "required": [
@@ -10954,6 +10970,82 @@
           "mine"
         ],
         "title": "PortalTicketOut",
+        "type": "object"
+      },
+      "PortalTicketTypeOut": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/PortalTypeFieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "fields"
+        ],
+        "title": "PortalTicketTypeOut",
+        "type": "object"
+      },
+      "PortalTypeFieldOut": {
+        "properties": {
+          "field_type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "dropdown",
+              "checkbox"
+            ],
+            "title": "Field Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "field_type",
+          "options",
+          "required"
+        ],
+        "title": "PortalTypeFieldOut",
         "type": "object"
       },
       "PortalVerifyIn": {
@@ -19197,6 +19289,475 @@
           "created_at"
         ],
         "title": "TicketLinkOut",
+        "type": "object"
+      },
+      "TicketListLinkOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "relation": {
+            "enum": [
+              "related",
+              "duplicate_of",
+              "has_duplicate",
+              "parent",
+              "child"
+            ],
+            "title": "Relation",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "open",
+              "waiting_on_customer",
+              "resolved",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_name": {
+            "title": "Status Name",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "relation",
+          "ticket_id",
+          "number",
+          "subject",
+          "status",
+          "status_name"
+        ],
+        "title": "TicketListLinkOut",
+        "type": "object"
+      },
+      "TicketListOut": {
+        "properties": {
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "asset_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Name"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "custom_values": {
+            "additionalProperties": true,
+            "title": "Custom Values",
+            "type": "object"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Ref"
+          },
+          "first_responded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Responded At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/TicketListLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "needs_triage": {
+            "title": "Needs Triage",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "priority_id": {
+            "title": "Priority Id",
+            "type": "integer"
+          },
+          "priority_name": {
+            "title": "Priority Name",
+            "type": "string"
+          },
+          "priority_rank": {
+            "title": "Priority Rank",
+            "type": "integer"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "queue_id": {
+            "title": "Queue Id",
+            "type": "integer"
+          },
+          "queue_name": {
+            "title": "Queue Name",
+            "type": "string"
+          },
+          "requester_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Email"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "sla_first_response_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla First Response Due"
+          },
+          "sla_resolution_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Resolution Due"
+          },
+          "sla_state": {
+            "enum": [
+              "none",
+              "ok",
+              "at_risk",
+              "breached",
+              "paused",
+              "done"
+            ],
+            "title": "Sla State",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "email",
+              "portal",
+              "rmm",
+              "api",
+              "rule",
+              "project"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "open",
+              "waiting_on_customer",
+              "resolved",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_id": {
+            "title": "Status Id",
+            "type": "integer"
+          },
+          "status_name": {
+            "title": "Status Name",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Id"
+          },
+          "type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Name"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "organization_id",
+          "organization_name",
+          "contact_id",
+          "contact_name",
+          "site_id",
+          "asset_id",
+          "asset_name",
+          "queue_id",
+          "queue_name",
+          "category_id",
+          "category_name",
+          "priority_id",
+          "priority_name",
+          "priority_rank",
+          "status",
+          "status_id",
+          "status_name",
+          "type_id",
+          "type_name",
+          "custom_values",
+          "assignee_id",
+          "assignee_name",
+          "subject",
+          "description",
+          "source",
+          "requester_email",
+          "needs_triage",
+          "sla_state",
+          "sla_first_response_due",
+          "sla_resolution_due",
+          "first_responded_at",
+          "resolved_at",
+          "closed_at",
+          "created_at",
+          "updated_at",
+          "links"
+        ],
+        "title": "TicketListOut",
         "type": "object"
       },
       "TicketOut": {
@@ -35931,6 +36492,31 @@
         ]
       }
     },
+    "/api/v1/portal/ticket-types": {
+      "get": {
+        "operationId": "ticket_types_api_v1_portal_ticket_types_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortalTicketTypeOut"
+                  },
+                  "title": "Response Ticket Types Api V1 Portal Ticket Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Types of request you can choose on a new ticket, with the details to fill in",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
     "/api/v1/portal/tickets": {
       "get": {
         "operationId": "tickets_api_v1_portal_tickets_get",
@@ -44866,6 +45452,22 @@
             }
           },
           {
+            "description": "`<field id>:<value>`; repeat to combine. Text matches part of the value, checkboxes take true or false, other types match exactly",
+            "in": "query",
+            "name": "custom_field",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "`<field id>:<value>`; repeat to combine. Text matches part of the value, checkboxes take true or false, other types match exactly",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Custom Field",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "open_only",
             "required": false,
@@ -45039,11 +45641,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_TicketOut_"
+                  "$ref": "#/components/schemas/Page_TicketListOut_"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

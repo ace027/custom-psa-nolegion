@@ -503,12 +503,24 @@ def _count_today(ctx: PortalCtx, model, *conds) -> int:
     ).scalar_one()
 
 
-def create_ticket(ctx: PortalCtx, subject: str, description: str) -> dict:
+def ticket_types(ctx: PortalCtx) -> list[dict]:
+    return custom_fields.client_types(ctx)
+
+
+def create_ticket(
+    ctx: PortalCtx,
+    subject: str,
+    description: str,
+    type_id: int | None = None,
+    custom_values: dict | None = None,
+) -> dict:
     if (
         _count_today(ctx, Ticket, Ticket.source == "portal", Ticket.contact_id == ctx.contact.id)
         >= MAX_TICKETS_PER_DAY
     ):
         raise Conflict("You have opened a lot of tickets today; please call us or try tomorrow")
+    if type_id is not None and type_id not in {t["id"] for t in ticket_types(ctx)}:
+        raise Conflict("That type of request is no longer available")
     t = tsvc.create_ticket(
         ctx,
         {
@@ -516,6 +528,8 @@ def create_ticket(ctx: PortalCtx, subject: str, description: str) -> dict:
             "contact_id": ctx.contact.id,
             "subject": " ".join(subject.split()),
             "description": description,
+            "type_id": type_id,
+            "custom_values": custom_values,
         },
         source="portal",
         requester_email=ctx.contact.email,

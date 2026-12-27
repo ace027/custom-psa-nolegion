@@ -411,6 +411,22 @@ class TicketOut(BaseModel):
     updated_at: datetime
 
 
+LinkRelation = Literal["related", "duplicate_of", "has_duplicate", "parent", "child"]
+
+
+class TicketListLinkOut(BaseModel):
+    relation: LinkRelation  # what the OTHER ticket is to this one
+    ticket_id: int
+    number: int
+    subject: str
+    status: TicketStatus
+    status_name: str
+
+
+class TicketListOut(TicketOut):
+    links: list[TicketListLinkOut]
+
+
 class NoteIn(BaseModel):
     body: str = Field(min_length=1, max_length=100_000)
     visibility: Visibility = "internal"
@@ -705,9 +721,6 @@ class TicketFieldOut(BaseModel):
     required: bool
     client_visible: bool
     value: Any = None
-
-
-LinkRelation = Literal["related", "duplicate_of", "has_duplicate", "parent", "child"]
 
 
 class TicketLinkIn(BaseModel):
@@ -1765,6 +1778,22 @@ class PortalTicketDetail(PortalTicketOut):
 class PortalTicketIn(BaseModel):
     subject: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=1, max_length=10_000)
+    type_id: int | None = None  # one of GET /portal/ticket-types
+    custom_values: dict[str, Any] = Field(default_factory=dict)  # keys are custom field ids
+
+
+class PortalTypeFieldOut(ORM):
+    id: int
+    name: str
+    field_type: CustomFieldType
+    options: list[str] | None
+    required: bool
+
+
+class PortalTicketTypeOut(BaseModel):
+    id: int
+    name: str
+    fields: list[PortalTypeFieldOut]
 
 
 class PortalReplyIn(BaseModel):

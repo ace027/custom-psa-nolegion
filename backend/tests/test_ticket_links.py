@@ -201,3 +201,30 @@ def test_links_are_scoped_by_row_level_security(admin, three, make_org):
         set_org_scope(db, str(org))
         orgs = {r[0] for r in db.execute(text("SELECT organization_id FROM ticket_links"))}
         assert orgs == {org}
+
+
+def test_ticket_list_shows_links_from_both_sides(admin, three):
+    org, (a, b, c) = three
+    link(admin, a, "child", b)
+    link(admin, a, "related", c)
+    rows = {
+        t["id"]: t["links"]
+        for t in admin.get("/api/v1/tickets", params={"organization_id": org}).json()["items"]
+    }
+    assert [(x["relation"], x["number"]) for x in rows[a["id"]]] == [
+        ("child", b["number"]),
+        ("related", c["number"]),
+    ]
+    assert [(x["relation"], x["number"]) for x in rows[b["id"]]] == [("parent", a["number"])]
+    # the other ticket need not be on the same page
+    one = admin.get("/api/v1/tickets", params={"q": str(b["number"])}).json()["items"]
+    assert one[0]["links"] == [
+        {
+            "relation": "parent",
+            "ticket_id": a["id"],
+            "number": a["number"],
+            "subject": "T0",
+            "status": "new",
+            "status_name": "New",
+        }
+    ]

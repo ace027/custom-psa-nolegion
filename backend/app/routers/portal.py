@@ -49,6 +49,7 @@ from app.schemas import (
     PortalTicketDetail,
     PortalTicketIn,
     PortalTicketOut,
+    PortalTicketTypeOut,
     PortalVerifyIn,
 )
 from app.scope import Scope
@@ -417,6 +418,15 @@ def appointments(ctx: PortalCtx = portal_required()):
 
 
 # ---- tickets ----
+@router.get(
+    "/ticket-types",
+    response_model=list[PortalTicketTypeOut],
+    summary="Types of request you can choose on a new ticket, with the details to fill in",
+)
+def ticket_types(ctx: PortalCtx = portal_required()):
+    return svc.ticket_types(ctx)
+
+
 @router.get("/tickets", response_model=list[PortalTicketOut], summary="Your tickets")
 def tickets(ctx: PortalCtx = portal_required()):
     return svc.list_tickets(ctx)
@@ -430,7 +440,7 @@ def tickets(ctx: PortalCtx = portal_required()):
     summary="Open a new ticket",
 )
 def open_ticket(body: PortalTicketIn, ctx: PortalCtx = portal_required()):
-    return svc.create_ticket(ctx, body.subject, body.description)
+    return svc.create_ticket(ctx, body.subject, body.description, body.type_id, body.custom_values)
 
 
 @router.get(
