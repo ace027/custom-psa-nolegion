@@ -15,6 +15,7 @@ from app import repositories as repo
 from app import ticket_services as svc
 from app.config import get_settings
 from app.deps import Ctx, require
+from app.mail import quarantine
 from app.models import Appointment, EmailMessage, Ticket
 from app.schemas import (
     AttachmentOut,
@@ -359,6 +360,7 @@ def dashboard(ctx: Ctx = require(P.TICKET_READ)):
     risk.sort(key=lambda t: (t.sla_state != "breached", t.priority_rank, t.created_at))
     unassigned.sort(key=lambda t: (t.priority_rank, t.created_at))
     mine.sort(key=lambda t: (t.priority_rank, t.created_at))
+    can_fix_mail = P.has_permission(ctx.user.role, P.CONFIG_MANAGE)
     return DashboardOut(
         my_open=mine[:50],
         unassigned=unassigned[:50],
@@ -369,5 +371,6 @@ def dashboard(ctx: Ctx = require(P.TICKET_READ)):
             "unassigned": len(unassigned),
             "sla_at_risk": len(risk),
             "needs_triage": sum(1 for t in rows if t.needs_triage),
+            "mail_set_aside": quarantine.count_set_aside(ctx.db) if can_fix_mail else 0,
         },
     )

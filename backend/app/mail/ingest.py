@@ -17,7 +17,8 @@ from app import ticket_services as tsvc
 from app.autoreply import AUTO_HEADERS, maybe_acknowledge
 from app.config import get_settings
 from app.deps import Ctx
-from app.mail.graph import GraphError, InboundMessage, MailClient
+from app.mail import quarantine
+from app.mail.graph import GraphError, InboundMessage, MailClient, UnreadableMessage
 from app.models import Attachment, EmailMessage, MailboxStatus, OutboundAttachment
 from app.scope import Scope
 
@@ -170,6 +171,8 @@ def process_message(db: Session, client: MailClient, msg: InboundMessage, mailbo
     dbmod.set_org_scope(db, "all")  # FIRST: with RLS, an unscoped duplicate check sees nothing
     if db.execute(select(EmailMessage.id).where(EmailMessage.graph_message_id == msg.id)).first():
         return "duplicate"
+    if msg.unreadable:
+        raise UnreadableMessage(msg.unreadable)
     ctx = _ctx(db)
 
     def record(status: str, detail: str | None = None, ticket=None) -> EmailMessage:
@@ -257,31 +260,79 @@ def process_message(db: Session, client: MailClient, msg: InboundMessage, mailbo
     return outcome
 
 
+def _ingest(client: MailClient, msg: InboundMessage, mailbox: str) -> str:
+    """Process one message in its own transaction and take it out of the unread queue, unless it
+    failed and is to be tried again. Returns the outcome."""
+    with dbmod.new_session() as db:
+        try:
+            outcome = process_message(db, client, msg, mailbox)
+            quarantine.mark_ingested(db, msg.id)
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            log.exception("failed to ingest message %s", msg.id)
+            failure = exc
+        else:
+            failure = None
+    if failure is not None:
+        outcome = _record_failure(msg.id, failure, msg)
+        if outcome == "failed":
+            return outcome
+    _mark_read(client, msg.id)
+    return outcome
+
+
+def _record_failure(message_id: str, exc: Exception, msg: InboundMessage | None = None) -> str:
+    try:
+        return quarantine.record_failure(message_id, exc, msg)
+    except Exception:  # e.g. the database is down: the message is still unread, so nothing is lost
+        log.exception("could not record the failure of message %s", message_id)
+        return "failed"
+
+
+def _mark_read(client: MailClient, message_id: str) -> None:
+    try:
+        client.mark_read(message_id)
+    except Exception:
+        # harmless: the graph id is stored, so the next poll skips the message
+        log.warning("could not mark message %s as read", message_id, exc_info=True)
+
+
+def _retry_by_id(client: MailClient, mailbox: str, seen: set[str]):
+    """Failed messages that are no longer in the unread list (see quarantine.due_ids)."""
+    for message_id in quarantine.due_ids(seen):
+        try:
+            msg = client.get_message(message_id)
+        except Exception as exc:
+            log.warning("could not fetch failed message %s", message_id, exc_info=True)
+            yield _record_failure(message_id, exc)
+            continue
+        yield _ingest(client, msg, mailbox)
+
+
 def poll_once(client: MailClient, mailbox: str, max_batches: int = 4) -> dict[str, int]:
-    """One polling cycle: ingest unread mail, mark each as read AFTER it is committed."""
+    """One polling cycle: ingest unread mail, mark each as read AFTER it is committed. A message
+    that keeps failing is set aside (see quarantine.py)."""
     stats: dict[str, int] = {}
+
+    def count(outcome: str) -> None:
+        key = outcome.split(":")[0]
+        stats[key] = stats.get(key, 0) + 1
+
     seen: set[str] = set()
     for _ in range(max_batches):
         batch = [m for m in client.list_unread() if m.id not in seen]
         if not batch:
             break
+        settled = quarantine.settled_ids([m.id for m in batch])
         for msg in batch:
             seen.add(msg.id)
-            with dbmod.new_session() as db:
-                try:
-                    outcome = process_message(db, client, msg, mailbox)
-                    db.commit()
-                except Exception:
-                    db.rollback()
-                    log.exception("failed to ingest message %s", msg.id)
-                    stats["failed"] = stats.get("failed", 0) + 1
-                    continue
-            stats[outcome.split(":")[0]] = stats.get(outcome.split(":")[0], 0) + 1
-            try:
-                client.mark_read(msg.id)
-            except Exception:
-                # harmless: the graph id is stored, so the next poll skips it as a duplicate
-                log.warning("could not mark message %s as read", msg.id, exc_info=True)
+            if msg.id in settled:  # set aside earlier, but marking it read did not work
+                _mark_read(client, msg.id)
+                continue
+            count(_ingest(client, msg, mailbox))
+    for outcome in _retry_by_id(client, mailbox, seen):
+        count(outcome)
     return stats
 
 

@@ -58,6 +58,20 @@ def _error_code(r: httpx.Response) -> str:
     return code if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_.]{1,64}", code) else ""
 
 
+class UnreadableMessage(Exception):
+    """Graph returned a message we cannot make sense of. The text is safe to show to staff."""
+
+
+def clean_text(value: object) -> str:
+    """Text PostgreSQL can store: no NUL characters, no unpaired surrogates. A missing value is
+    empty; anything else that is not text raises, so the message is flagged, not misread."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise TypeError(f"expected text, got {type(value).__name__}")
+    return value.replace("\x00", "").encode("utf-8", "replace").decode()
+
+
 @dataclass
 class BusyItem:
     starts_at: datetime  # aware UTC
@@ -105,6 +119,7 @@ class InboundMessage:
     received_at: datetime | None
     headers: dict[str, str] = field(default_factory=dict)  # lower-cased names
     has_attachments: bool = False
+    unreadable: str | None = None  # why it could not be parsed; the other fields are best effort
 
 
 @dataclass
@@ -118,6 +133,7 @@ class InboundAttachment:
 
 class MailClient(Protocol):
     def list_unread(self, top: int = 25) -> list[InboundMessage]: ...
+    def get_message(self, message_id: str) -> InboundMessage: ...
     def get_attachments(self, message_id: str, max_bytes: int) -> list[InboundAttachment]: ...
     def mark_read(self, message_id: str) -> None: ...
     def send_mail(
@@ -134,28 +150,61 @@ class MailClient(Protocol):
 
 def _addr(obj: dict | None) -> str | None:
     address = ((obj or {}).get("emailAddress") or {}).get("address")
-    return address.strip().lower() if address else None
+    return clean_text(address).strip().lower() or None
 
 
 def parse_message(raw: dict) -> InboundMessage:
     headers = {
-        h["name"].lower(): h.get("value", "")
+        h["name"].lower(): clean_text(h["value"])
         for h in raw.get("internetMessageHeaders") or []
-        if "name" in h
+        if "name" in h and h.get("value") is not None  # empty would read as "automated mail"
     }
     received = raw.get("receivedDateTime")
     return InboundMessage(
         id=raw["id"],
         internet_message_id=raw.get("internetMessageId"),
         conversation_id=raw.get("conversationId"),
-        subject=raw.get("subject") or "",
+        subject=clean_text(raw.get("subject")),
         from_email=_addr(raw.get("from")) or _addr(raw.get("sender")),
         to_emails=[a for a in (_addr(r) for r in raw.get("toRecipients") or []) if a],
-        body_text=(raw.get("body") or {}).get("content") or "",
+        body_text=clean_text((raw.get("body") or {}).get("content")),
         received_at=datetime.fromisoformat(received.replace("Z", "+00:00")) if received else None,
         headers=headers,
         has_attachments=bool(raw.get("hasAttachments")),
     )
+
+
+def _parse_or_flag(raw: dict) -> InboundMessage:
+    """One malformed message must not hide the rest of the inbox, so it is flagged, not raised."""
+    try:
+        return parse_message(raw)
+    except Exception as e:
+        log.warning("could not parse message %s", raw.get("id"), exc_info=True)
+
+        def best_effort(read, field):
+            try:
+                return read(raw.get(field))
+            except Exception:
+                return None
+
+        return InboundMessage(
+            id=raw["id"],
+            internet_message_id=None,
+            conversation_id=None,
+            subject=best_effort(clean_text, "subject") or "",
+            from_email=best_effort(_addr, "from"),
+            to_emails=[],
+            body_text="",
+            received_at=None,
+            unreadable=f"The email could not be read ({type(e).__name__})",
+        )
+
+
+MESSAGE_FIELDS = (
+    "id,internetMessageId,conversationId,subject,from,sender,toRecipients,body,"
+    "receivedDateTime,hasAttachments,internetMessageHeaders"
+)
+TEXT_BODY = {"Prefer": 'outlook.body-content-type="text"'}
 
 
 class GraphClient:
@@ -291,14 +340,21 @@ class GraphClient:
             params={
                 "$filter": "isRead eq false",
                 "$top": str(top),
-                "$select": "id,internetMessageId,conversationId,subject,from,sender,"
-                "toRecipients,body,receivedDateTime,hasAttachments,"
-                "internetMessageHeaders",
+                "$select": MESSAGE_FIELDS,
             },
-            headers={"Prefer": 'outlook.body-content-type="text"'},
+            headers=TEXT_BODY,
         )
-        messages = [parse_message(m) for m in r.json().get("value", [])]
+        messages = [_parse_or_flag(m) for m in r.json().get("value", []) if m.get("id")]
         return sorted(messages, key=lambda m: m.received_at or datetime.min.replace(tzinfo=UTC))
+
+    def get_message(self, message_id: str) -> InboundMessage:
+        r = self._request(
+            "GET",
+            f"/messages/{quote(message_id, safe='')}",
+            params={"$select": MESSAGE_FIELDS},
+            headers=TEXT_BODY,
+        )
+        return _parse_or_flag(r.json())
 
     def get_attachments(self, message_id: str, max_bytes: int) -> list[InboundAttachment]:
         r = self._request("GET", f"/messages/{message_id}/attachments")
@@ -319,7 +375,7 @@ class GraphClient:
             out.append(
                 InboundAttachment(
                     a["id"],
-                    a.get("name") or "attachment",
+                    clean_text(a.get("name")) or "attachment",
                     a.get("contentType"),
                     len(content),
                     content,

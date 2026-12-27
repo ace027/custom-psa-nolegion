@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AppSettings, MailStatus, api } from "../../../api";
+import { AppSettings, MailStatus, SetAsideMail, api } from "../../../api";
+import ConfirmInline from "../../../components/ConfirmInline";
 import Panel from "../../../components/Panel";
 import SaveStatus from "../../../components/SaveStatus";
 import StatusBadge from "../../../components/StatusBadge";
 import { can, useMe } from "../../../auth";
 import { getCalendarSyncStatus, schedulingKeys } from "../../../scheduling/api";
 import { ageMinutes, isStale } from "../../../scheduling/board";
+import { fmtDateTime } from "../../../format";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../../ui";
 import TemplateField, { ClientEmailSwitch, EmailPreview, saveState, useSettingsPatch } from "./TemplateField";
 
@@ -15,6 +17,7 @@ export default function MailCalendarSettings() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Mail and calendar</h1>
       <MailCard />
+      <SetAsideCard />
       <StaffEmailCard />
       <EmailAutomationCard />
       <AppointmentEmailsCard />
@@ -89,6 +92,57 @@ function MailCard() {
         </div>
       )}
       <AccountingSender />
+    </Card>
+  );
+}
+
+/** Emails the worker gave up on. Hidden while there are none. */
+function SetAsideCard() {
+  const qc = useQueryClient();
+  const [dismissing, setDismissing] = useState<number | null>(null);
+  const q = useQuery({ queryKey: ["mail-set-aside"], queryFn: () => api<SetAsideMail[]>("/mail/set-aside"), refetchInterval: 30_000 });
+  const act = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: "retry" | "dismiss" }) => api(`/mail/set-aside/${id}/${action}`, { method: "POST" }),
+    onSettled: () => {
+      setDismissing(null);
+      qc.invalidateQueries({ queryKey: ["mail-set-aside"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+  const rows = Array.isArray(q.data) ? q.data : [];
+  if (!q.error && rows.length === 0) return null;
+  return (
+    <Card title="Emails that could not be read">
+      <ErrorMsg error={q.error} />
+      <p className="mb-2 text-sm text-slate-700">These did not become tickets. Each one is still in the mailbox, marked as read.</p>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {rows.map((m) => (
+          <li key={m.id} className="space-y-2 py-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 break-words">
+                <div className="font-medium">{m.subject || "(no subject)"}</div>
+                <div className="text-slate-500">From {m.from_email ?? "an unknown sender"} · {fmtDateTime(m.received_at ?? m.first_failed_at)}</div>
+                <div className="text-red-700">{m.error}</div>
+              </div>
+              {m.status === "retry_requested" ? <span className="text-slate-500">Trying again on the next poll</span> : (
+                <div className="flex gap-2">
+                  <Button type="button" variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "retry" })}>Try again</Button>
+                  <Button type="button" variant="secondary" disabled={act.isPending} onClick={() => setDismissing(m.id)}>Dismiss</Button>
+                </div>
+              )}
+            </div>
+            {dismissing === m.id && (
+              <ConfirmInline
+                prompt={`Take "${m.subject || "(no subject)"}" off the list? No ticket will be created. The email stays in the mailbox.`}
+                confirmLabel="Dismiss email"
+                onConfirm={() => act.mutate({ id: m.id, action: "dismiss" })}
+                onCancel={() => setDismissing(null)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorMsg error={act.error} />
     </Card>
   );
 }

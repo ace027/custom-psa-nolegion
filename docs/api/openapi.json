@@ -7094,6 +7094,10 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "inbound_set_aside": {
+            "title": "Inbound Set Aside",
+            "type": "integer"
+          },
           "last_error": {
             "anyOf": [
               {
@@ -7218,7 +7222,8 @@
           "messages_ingested",
           "outbound_pending",
           "outbound_failed",
-          "tickets_needing_triage"
+          "tickets_needing_triage",
+          "inbound_set_aside"
         ],
         "title": "MailStatusOut",
         "type": "object"
@@ -16353,6 +16358,83 @@
           "ok"
         ],
         "title": "SendResult",
+        "type": "object"
+      },
+      "SetAsideMailOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "first_failed_at": {
+            "format": "date-time",
+            "title": "First Failed At",
+            "type": "string"
+          },
+          "from_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_failed_at": {
+            "format": "date-time",
+            "title": "Last Failed At",
+            "type": "string"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from_email",
+          "subject",
+          "received_at",
+          "error",
+          "attempts",
+          "first_failed_at",
+          "last_failed_at"
+        ],
+        "title": "SetAsideMailOut",
         "type": "object"
       },
       "SettingsOut": {
@@ -32733,6 +32815,155 @@
         "summary": "Invoices that qualify for a late fee under the Settings rule (changes nothing)",
         "tags": [
           "late-fees"
+        ]
+      }
+    },
+    "/api/v1/mail/set-aside": {
+      "get": {
+        "operationId": "list_set_aside_mail_api_v1_mail_set_aside_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetAsideMailOut"
+                  },
+                  "title": "Response List Set Aside Mail Api V1 Mail Set Aside Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Inbound emails the worker could not process and set aside (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/mail/set-aside/{failure_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_set_aside_mail_api_v1_mail_set_aside__failure_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "failure_id",
+            "required": true,
+            "schema": {
+              "title": "Failure Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetAsideMailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take a set-aside email off the list; it stays in the mailbox (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/mail/set-aside/{failure_id}/retry": {
+      "post": {
+        "operationId": "retry_set_aside_mail_api_v1_mail_set_aside__failure_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "failure_id",
+            "required": true,
+            "schema": {
+              "title": "Failure Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetAsideMailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Have the worker try a set-aside email once more on its next poll (admin)",
+        "tags": [
+          "configuration"
         ]
       }
     },
