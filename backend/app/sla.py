@@ -45,8 +45,8 @@ class Calendar:
 def _at(d: date, minute: int, tz: ZoneInfo) -> datetime:
     """Wall-clock time on local date `d`, returned in UTC (DST-correct)."""
     h, m = divmod(minute, 60)
-    if h == 24:
-        return datetime(d.year, d.month, d.day, tzinfo=tz).astimezone(UTC) + timedelta(days=1)
+    if h == 24:  # the next local midnight, which is 23 or 25 hours on when the clocks change
+        d, h = d + timedelta(days=1), 0
     return datetime(d.year, d.month, d.day, h, m, tzinfo=tz).astimezone(UTC)
 
 
