@@ -6,6 +6,7 @@ from sqlalchemy import text
 from app import worker
 from tests.test_asset_sync import dev
 from tests.test_portal import add_contact, link_emails, portal_on, sign_in, token_for  # noqa: F401
+from tests.test_project_billing import run, task_ticket, tm
 from tests.test_security_posture import ago, findings, synced  # noqa: F401
 from tests.vendorfakes import run_sync, vendors  # noqa: F401
 
@@ -126,3 +127,29 @@ def test_the_portal_shows_them_only_to_the_ticket_s_own_contact(
     r = admin.patch(f"/api/v1/tickets/{made['ticket_id']}", json={"contact_id": contact["id"]})
     assert r.status_code == 200, r.text
     assert c.get(one).status_code == 200
+
+
+@pytest.mark.parametrize("project", [False, True])
+def test_time_on_one_has_a_plain_invoice_line(
+    admin, biller, org_ctx, make_ticket, log, wt, owner, project
+):
+    org, day = org_ctx["org"], "2026-07-10"
+    if project:
+        pid = tm(admin, org, 100_000)["id"]
+        tickets = [task_ticket(admin, pid), task_ticket(admin, pid)]  # the second is capped
+    else:
+        tickets = [make_ticket()["id"]]
+    owner.execute(
+        text(
+            "UPDATE tickets SET source = 'security', subject = '[Security] PC-QUIET: Firewall off'"
+        )
+    )
+    for t in tickets:
+        log(t, wt["Remote"], 300, work_date=day)
+    if project:
+        inv = run(biller, "2026-07")
+    else:
+        inv = biller.post("/api/v1/invoices", json={"organization_id": org}).json()
+    said = [ln["description"] for ln in inv["lines"]]
+    assert len(said) == len(tickets) and all(": Security work (Remote, hours)" in s for s in said)
+    assert "PC-QUIET" not in str(said) and "Firewall" not in str(said)
