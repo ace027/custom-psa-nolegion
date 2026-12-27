@@ -5,6 +5,7 @@ from app import permissions as P
 from app import projects as svc
 from app import repositories as repo
 from app import ticket_services as tsvc
+from app.client_hours import Calendars
 from app.deps import Ctx, require
 from app.project_schemas import (
     BudgetOut,
@@ -23,7 +24,6 @@ from app.project_schemas import (
 )
 from app.routers.invoices import _outs as invoice_outs
 from app.schemas import ErrorOut, InvoiceOut, TicketOut
-from app.sla import Calendar
 from app.ticket_views import ticket_out
 
 router = APIRouter(tags=["projects"])
@@ -46,8 +46,7 @@ def _phase_out(ctx: Ctx, phase) -> PhaseOut:
 
 def _ticket_view(ctx: Ctx, ticket) -> TicketOut:
     s = repo.get_settings_row(ctx.db)
-    cal = Calendar.from_settings(s, repo.holiday_exceptions(ctx.db))
-    return ticket_out(ticket, cal, s.sla_at_risk_percent, tsvc.now())
+    return ticket_out(ticket, Calendars(ctx), s.sla_at_risk_percent, tsvc.now())
 
 
 @router.get("/projects", response_model=list[ProjectSummaryOut], summary="List projects")

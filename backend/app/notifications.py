@@ -10,11 +10,12 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app import repositories as repo
+from app.client_hours import Calendars
 from app.config import get_settings
 from app.deps import Ctx
 from app.models import EmailMessage, Priority, StaffNotification, Ticket, TicketEscalation, User
 from app.sla import sla_state
-from app.ticket_services import calendar, now
+from app.ticket_services import now
 
 PREFERENCE = {
     "assigned": "notify_assigned",
@@ -101,7 +102,8 @@ def notify(
 def scan_sla(ctx: Ctx) -> int:
     """Tell assignees about tickets that reached at-risk or breached (once per state)."""
     settings = repo.get_settings_row(ctx.db)
-    cal, t = calendar(ctx), now()
+    cals, t = Calendars(ctx), now()
+    risk = settings.sla_at_risk_percent
     tickets = (
         ctx.db.execute(
             select(Ticket).where(
@@ -113,7 +115,7 @@ def scan_sla(ctx: Ctx) -> int:
     )
     sent = 0
     for ticket in tickets:
-        state = sla_state(ticket, cal, settings.sla_at_risk_percent, t)
+        state = sla_state(ticket, cals.for_ticket(ticket), risk, t)
         if state in ("at_risk", "breached"):
             sent += notify(ctx, ticket.assignee_id, ticket, f"sla_{state}", state)
     scan_breach_events(ctx)
@@ -125,7 +127,8 @@ def scan_breach_events(ctx: Ctx) -> int:
     from app import events
 
     settings = repo.get_settings_row(ctx.db)
-    cal, t = calendar(ctx), now()
+    cals, t = Calendars(ctx), now()
+    risk = settings.sla_at_risk_percent
     tickets = list(
         ctx.db.execute(
             select(Ticket).where(
@@ -137,7 +140,7 @@ def scan_breach_events(ctx: Ctx) -> int:
     )
     emitted = 0
     for ticket in tickets:
-        if sla_state(ticket, cal, settings.sla_at_risk_percent, t) != "breached":
+        if sla_state(ticket, cals.for_ticket(ticket), risk, t) != "breached":
             continue
         # a core update keeps updated_at as it was: this is bookkeeping, not an edit
         ctx.db.execute(
@@ -161,7 +164,8 @@ def scan_escalations(ctx: Ctx) -> int:
     can_mail = bool(to) and repo.get_mailbox_status(ctx.db).mailbox is not None
     if not can_mail and not settings.escalation_bump_priority:
         return 0
-    cal, t = calendar(ctx), now()
+    cals, t = Calendars(ctx), now()
+    risk = settings.sla_at_risk_percent
     done = select(TicketEscalation.ticket_id)
     tickets = (
         ctx.db.execute(
@@ -174,7 +178,7 @@ def scan_escalations(ctx: Ctx) -> int:
     )
     escalated = 0
     for ticket in list(tickets):
-        if sla_state(ticket, cal, settings.sla_at_risk_percent, t) != "breached":
+        if sla_state(ticket, cals.for_ticket(ticket), risk, t) != "breached":
             continue
         email_id = bumped_from = None
         if can_mail:

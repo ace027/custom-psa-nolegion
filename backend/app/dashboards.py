@@ -12,10 +12,11 @@ from app import report_metrics as metrics
 from app import reports
 from app import repositories as repo
 from app.billing import today
+from app.client_hours import Calendars
 from app.deps import Ctx
 from app.models import Appointment, Ticket
 from app.sla import sla_state
-from app.ticket_services import calendar, now
+from app.ticket_services import now
 
 
 def _monday(d: date) -> date:
@@ -25,7 +26,8 @@ def _monday(d: date) -> date:
 def me(ctx: Ctx) -> dict:
     """The calling user's own open tickets, SLA state, appointments today and week-to-date time."""
     user = ctx.user
-    cal = calendar(ctx)
+    cals = Calendars(ctx)
+    cal = cals.company
     settings = repo.get_settings_row(ctx.db)
     at = now()
     day = at.astimezone(cal.tz).date()
@@ -35,7 +37,7 @@ def me(ctx: Ctx) -> dict:
         Ticket.organization_id,
     )
     tickets = list(ctx.db.execute(stmt).unique().scalars())
-    states = [sla_state(t, cal, settings.sla_at_risk_percent, at) for t in tickets]
+    states = [sla_state(t, cals.for_ticket(t), settings.sla_at_risk_percent, at) for t in tickets]
 
     lo = datetime(day.year, day.month, day.day, tzinfo=cal.tz)
     nxt = day + timedelta(days=1)

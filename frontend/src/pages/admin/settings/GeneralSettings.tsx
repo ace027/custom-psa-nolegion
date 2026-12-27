@@ -1,12 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { AppSettings, api } from "../../../api";
+import BusinessHoursFields from "../../../components/BusinessHoursFields";
 import PercentInput from "../../../components/PercentInput";
 import SaveStatus from "../../../components/SaveStatus";
-import TimezoneSelect from "../../../components/TimezoneSelect";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../../ui";
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function GeneralSettings() {
   return (
@@ -19,9 +17,6 @@ export default function GeneralSettings() {
     </div>
   );
 }
-
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const toMin = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
 
 /** One settings card: one Save, disabled until something changed, with SaveStatus beside it. Sends only the changed keys. */
 function SettingsCard({ title, note, valid = true, children }: { title: string; note?: string; valid?: boolean; children: (v: AppSettings, upd: (patch: Partial<AppSettings>) => void) => ReactNode }) {
@@ -51,22 +46,8 @@ function SettingsCard({ title, note, valid = true, children }: { title: string; 
 
 function BusinessHoursCard() {
   return (
-    <SettingsCard title="Business hours" note="Changes apply to new tickets and future SLA calculations; existing due dates are recomputed only when a ticket's priority or pause state changes. Holidays work the same way.">
-      {(s, upd) => (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-3 sm:max-w-md"><TimezoneSelect value={s.timezone} onChange={(timezone) => upd({ timezone })} /></div>
-          <Field label="Opens"><input className={inputCls} type="time" value={hhmm(s.business_start_minute)} onChange={(e) => e.target.value && upd({ business_start_minute: toMin(e.target.value) })} /></Field>
-          <Field label="Closes"><input className={inputCls} type="time" value={hhmm(s.business_end_minute)} onChange={(e) => e.target.value && upd({ business_end_minute: toMin(e.target.value) })} /></Field>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm sm:col-span-3" role="group" aria-label="Business days">
-            {DAYS.map((d, i) => (
-              <label key={d} className="flex min-h-11 items-center gap-1 sm:min-h-0">
-                <input type="checkbox" checked={s.business_days.includes(i)} onChange={(e) => upd({ business_days: e.target.checked ? [...s.business_days, i].sort() : s.business_days.filter((x) => x !== i) })} />
-                {d}
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
+    <SettingsCard title="Business hours" note="Changes apply to new tickets and future SLA calculations; existing due dates are recomputed only when a ticket's priority or pause state changes. Holidays work the same way. A client can have its own hours on its Settings tab.">
+      {(s, upd) => <BusinessHoursFields value={s} onChange={upd} />}
     </SettingsCard>
   );
 }
