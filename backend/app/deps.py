@@ -15,7 +15,7 @@ from app import db as dbmod
 from app.auth import sessions
 from app.config import get_settings
 from app.context import api_key_id_var
-from app.models import User
+from app.models import ApiKey, User
 from app.permissions import has_permission
 from app.scope import Scope
 
@@ -26,6 +26,17 @@ class Ctx:
     user: User | None  # None = system actor (mail worker)
     scope: Scope
     api_key_id: int | None = None
+
+
+def acting_with(ctx: Ctx, permission: str) -> bool:
+    """Whether the caller holds this permission: the user's role, and the key's own list for an
+    API key."""
+    if ctx.user is None or not has_permission(ctx.user.role, permission):
+        return False
+    if ctx.api_key_id is None:
+        return True
+    key = ctx.db.get(ApiKey, ctx.api_key_id)
+    return key is not None and api_keys.effective_permission(key, permission)
 
 
 def _make_dependency(permission: str | None):

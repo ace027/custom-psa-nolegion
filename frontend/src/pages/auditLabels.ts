@@ -8,6 +8,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "auth.sessions_revoked": "signed out all sessions",
   "portal.login": "signed in to the portal",
   "portal.login_failed": "failed to sign in to the portal",
+  "portal.quote_sign": "signed a quote in the portal",
+  "portal.quote_decline": "declined a quote in the portal",
   "portal.logout": "signed out of the portal",
   "portal.sso_linked": "linked a portal single sign-on account",
   "api_key.revoked": "revoked an API key",

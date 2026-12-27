@@ -103,6 +103,7 @@ export interface Contact {
   portal_access: boolean;
   portal_org_tickets: boolean;
   portal_assets: boolean;
+  portal_quotes: boolean;
   id: number;
   uuid: string;
   organization_id: number;
@@ -819,6 +820,7 @@ export interface PortalMe {
   can_see_billing: boolean;
   can_see_all_tickets: boolean;
   can_see_devices: boolean;
+  can_sign_quotes?: boolean;
   // prefill My details so saving never clears them
   phone?: string | null;
   title?: string | null;
@@ -859,6 +861,36 @@ export interface PortalInvoiceDetail extends PortalInvoice {
   tax_cents: number;
   lines: { description: string; quantity: string; unit_price_cents: number; amount_cents: number; tax_cents: number }[];
   payments: { received_on: string; amount_cents: number }[];
+}
+export interface PortalQuote {
+  id: number;
+  number: string;
+  version: number;
+  kind: "new" | "reprice";
+  status: "open" | "expired" | "signed" | "accepted" | "declined" | "withdrawn";
+  price_cents: number;
+  term_months: number;
+  effective_date: string | null;
+  valid_until: string | null;
+}
+export interface PortalQuoteDetail extends PortalQuote {
+  client_name: string;
+  client_address: string | null;
+  seller_name: string | null;
+  seller_address: string | null;
+  prepared: string;
+  included: string;
+  found: string;
+  price_note: string;
+  intro_text: string | null;
+  base_lines: { description: string; quantity: number; unit_cents: number; amount_cents: number }[];
+  base_cents: number;
+  factors: { label: string; reason: string; bp: number }[];
+  adjustment_cents: number;
+  consent_text: string;
+  terms_sha256: string;
+  signed_by: string | null;
+  signed_at: string | null;
 }
 export interface PortalCreditMemo {
   id: number;
@@ -978,6 +1010,7 @@ export interface Quote {
   decision_note: string | null;
   sent_to: string | null;
   resulting_agreement_id: number | null;
+  signature?: { signer_name: string; signer_title: string | null; signer_email: string; ip_address: string | null; signed_at: string } | null;
 }
 
 

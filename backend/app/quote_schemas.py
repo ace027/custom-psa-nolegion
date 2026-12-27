@@ -142,6 +142,14 @@ class QuoteAccept(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class QuoteSignatureOut(ORM):
+    signer_name: str
+    signer_title: str | None
+    signer_email: str
+    ip_address: str | None
+    signed_at: datetime
+
+
 class QuoteOut(ORM):
     id: int
     number: str
@@ -173,4 +181,5 @@ class QuoteOut(ORM):
     sent_to: str | None
     decided_at: datetime | None
     resulting_agreement_id: int | None
+    signature: QuoteSignatureOut | None = None  # signed by the client in the portal
     created_at: datetime

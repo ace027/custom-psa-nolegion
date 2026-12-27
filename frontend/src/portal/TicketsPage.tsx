@@ -42,8 +42,8 @@ export default function Tickets() {
   const [menu, setMenu] = useState(false);
   const nav = useNavigate();
   const phone = usePhone();
-  // A limited contact who followed a link to Invoices or Devices is sent here with the reason.
-  const denied = (useLocation().state as { denied?: "invoices" | "devices" } | null)?.denied;
+  // A limited contact who followed a link to Invoices, Devices or Proposals is sent here with the reason.
+  const denied = (useLocation().state as { denied?: "invoices" | "devices" | "proposals" } | null)?.denied;
   const showToast = useToast();
   useEffect(() => {
     if (denied) showToast({ message: `You do not have access to ${denied}. Ask your account contact if you need it.` });

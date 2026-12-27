@@ -17,9 +17,10 @@ const TONE: Record<QuoteStatus | Survey["status"], Tone> = {
 };
 const LABEL: Record<string, string> = { ...QUOTE_STATUS_LABEL, ...SURVEY_STATUS_LABEL };
 /** One badge map for quote and survey status; an expired quote gets a second Expired flag. */
-export const Badge = ({ status, expired }: { status: QuoteStatus | Survey["status"]; expired?: boolean }) => (
+export const Badge = ({ status, expired, signed }: { status: QuoteStatus | Survey["status"]; expired?: boolean; signed?: boolean }) => (
   <span className="inline-flex gap-1">
     <StatusBadge tone={TONE[status]}>{LABEL[status]}</StatusBadge>
+    {signed && status === "sent" && <StatusBadge tone="success">Signed</StatusBadge>}
     {expired && <StatusBadge tone="danger">Expired</StatusBadge>}
   </span>
 );
@@ -42,6 +43,7 @@ export default function QuotesList() {
   const quotes = useQuery({ queryKey: ["quotes"], queryFn: () => api<Quote[]>("/quotes") });
   const surveys = useQuery({ queryKey: ["surveys"], queryFn: () => api<Survey[]>("/surveys") });
   const needs = quotes.data?.filter((q) => q.status === "needs_approval").length ?? 0;
+  const signed = quotes.data?.filter((q) => q.status === "sent" && q.signature) ?? [];
   // a completed survey with no open quote is waiting to be priced
   const openSurveyIds = new Set(quotes.data?.filter((q) => ["draft", "needs_approval", "approved", "sent"].includes(q.status)).map((q) => q.survey_id));
   const toPrice = quotes.data && surveys.data ? surveys.data.filter((s) => s.status === "completed" && !quotes.data.some((q) => q.survey_id === s.id && q.status !== "cancelled" && q.status !== "declined")) : [];
@@ -49,7 +51,7 @@ export default function QuotesList() {
   const quoteCols: Column<Quote>[] = [
     { key: "number", header: "Quote", cell: (q) => <><Link className={link} to={`/quotes/${q.id}`}>{q.number}{q.version > 1 ? ` v${q.version}` : ""}</Link>{q.kind === "reprice" && <span className="ml-1 text-xs text-slate-500">reprice</span>}</> },
     { key: "client", header: "Client", cell: (q) => q.organization_name },
-    { key: "status", header: "Status", cell: (q) => <Badge status={q.status} expired={q.is_expired} /> },
+    { key: "status", header: "Status", cell: (q) => <Badge status={q.status} expired={q.is_expired} signed={!!q.signature} /> },
     { key: "monthly", header: "Monthly", numeric: true, cell: (q) => <Money cents={q.final_price_cents} /> },
     { key: "valid", header: "Valid until", cell: (q) => q.valid_until ?? "—" },
   ];
@@ -70,9 +72,10 @@ export default function QuotesList() {
       />
       <ErrorMsg error={quotes.error ?? surveys.error} />
       <RateCardWarning />
-      {(needs > 0 || toPrice.length > 0) && (
+      {(needs > 0 || toPrice.length > 0 || signed.length > 0) && (
         <div className="space-y-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900" aria-label="Needs action">
           {needs > 0 && <p>{needs} quote{needs > 1 ? "s" : ""} waiting for approval.</p>}
+          {signed.map((q) => <p key={q.id}>{q.organization_name} signed {q.number}: <Link className="font-medium underline" to={`/quotes/${q.id}`}>Accept it</Link></p>)}
           {toPrice.map((s) => <p key={s.id}>Survey for {s.organization_name} is done: <Link className="font-medium underline" to={`/quotes/surveys/${s.id}`}>Price it</Link></p>)}
         </div>
       )}

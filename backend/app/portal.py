@@ -141,6 +141,7 @@ def me(ctx: PortalCtx) -> dict:
         support_phone=row.support_phone,
         can_see_billing=ctx.contact.is_billing_contact,
         can_see_all_tickets=ctx.contact.portal_org_tickets,
+        can_sign_quotes=ctx.contact.portal_quotes,
         can_see_devices=devices_visible(ctx, org),
         phone=ctx.contact.phone,
         title=ctx.contact.title,

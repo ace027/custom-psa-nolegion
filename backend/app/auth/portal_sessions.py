@@ -171,4 +171,10 @@ def delete_session(db: Session, token: str) -> None:
 
 
 def revoke_contact_sessions(db: Session, contact_id: int) -> None:
+    """End their sessions, and cancel sign-in links they have not used yet."""
+    db.execute(
+        update(PortalLoginToken)
+        .where(PortalLoginToken.contact_id == contact_id, PortalLoginToken.used_at.is_(None))
+        .values(used_at=datetime.now(UTC))
+    )
     db.execute(delete(PortalSession).where(PortalSession.contact_id == contact_id))

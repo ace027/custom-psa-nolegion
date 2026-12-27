@@ -15,6 +15,7 @@ from app import audit, credits
 from app import billing_repo as brepo
 from app import portal as svc
 from app import portal_files as pfiles
+from app import quote_signing as qsign
 from app import repositories as repo
 from app import ticket_services as tsvc
 from app.asset_schemas import PortalAssetsOut
@@ -30,12 +31,17 @@ from app.portal_deps import (
     portal_enabled,
     portal_required,
     public_session,
+    quotes_only,
 )
 from app.portal_schemas import (
     PortalAttachmentIn,
     PortalAttachmentOut,
     PortalContactPatch,
     PortalLoginOptionsOut,
+    PortalQuoteDeclineIn,
+    PortalQuoteDetail,
+    PortalQuoteOut,
+    PortalQuoteSignIn,
 )
 from app.scheduling_schemas import PortalAppointmentOut
 from app.schemas import (
@@ -419,6 +425,72 @@ def statement_pdf(ctx: PortalCtx = portal_required()):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="Statement-{snap["as_of"]}.pdf"'},
     )
+
+
+# ---- proposals (contacts allowed to sign) ----
+QERR = {**ERR, 403: {"model": ErrorOut}}
+
+
+@router.get(
+    "/quotes",
+    response_model=list[PortalQuoteOut],
+    responses={403: {"model": ErrorOut}},
+    summary="Proposals sent to you, with their status (contacts allowed to sign)",
+)
+def quotes(ctx: PortalCtx = portal_required()):
+    quotes_only(ctx)
+    return qsign.list_quotes(ctx)
+
+
+@router.get(
+    "/quotes/{quote_id}",
+    response_model=PortalQuoteDetail,
+    responses=QERR,
+    summary="One proposal with its price build-up (contacts allowed to sign)",
+)
+def quote(quote_id: int, ctx: PortalCtx = portal_required()):
+    quotes_only(ctx)
+    return qsign.detail(ctx, quote_id)
+
+
+@router.get(
+    "/quotes/{quote_id}/pdf",
+    responses={**QERR, 200: {"content": {"application/pdf": {}}}},
+    summary="Download a proposal PDF; the signed copy once signed",
+)
+def quote_pdf(quote_id: int, ctx: PortalCtx = portal_required()):
+    quotes_only(ctx)
+    name, data = qsign.pdf(ctx, quote_id)
+    return Response(
+        data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post(
+    "/quotes/{quote_id}/sign",
+    status_code=201,
+    response_model=PortalQuoteDetail,
+    responses=QERR,
+    summary="Sign a proposal electronically; your provider then starts the agreement",
+)
+def sign_quote(
+    quote_id: int, body: PortalQuoteSignIn, request: Request, ctx: PortalCtx = portal_required()
+):
+    quotes_only(ctx)
+    return qsign.sign(ctx, quote_id, body.model_dump(), request.headers.get("user-agent"))
+
+
+@router.post(
+    "/quotes/{quote_id}/decline",
+    response_model=PortalQuoteDetail,
+    responses=QERR,
+    summary="Decline a proposal, optionally saying why",
+)
+def decline_quote(quote_id: int, body: PortalQuoteDeclineIn, ctx: PortalCtx = portal_required()):
+    quotes_only(ctx)
+    return qsign.decline(ctx, quote_id, body.note)
 
 
 # ---- devices and warranty ----
