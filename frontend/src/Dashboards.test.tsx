@@ -117,6 +117,27 @@ describe("report pages", () => {
     expect(href).toMatch(/^\/api\/v1\/reports\/sla\.csv\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}&group=priority$/);
   });
 
+  it("shows satisfaction by technician, switches to clients, and lists the low ratings", async () => {
+    const t = (over = {}) => ({ requested: 4, responses: 2, response_bp: 5000, average: 3.5, low: 1, distribution: { 1: 0, 2: 1, 3: 0, 4: 0, 5: 1 }, ...over });
+    go("/reports/satisfaction", "billing", BILLING, {
+      "/api/v1/reports/dashboard": json(manager),
+      "/api/v1/reports/satisfaction": json({
+        range: { start: "2026-12-01", end: "2026-12-26" }, group: "technician",
+        rows: [{ key: 5, label: "Alice", ...t() }, { key: null, label: "Unassigned", ...t({ responses: 0, response_bp: 0, average: null, low: 0 }) }], totals: t(),
+        low_ratings: [{ ticket_id: 7, ticket_number: 10007, ticket_subject: "VPN down", organization_id: 3, organization_name: "Acme", technician_name: "Alice", rating: 2, comment: "Too slow", responded_at: "2026-12-20T10:00:00Z" }],
+      }),
+    });
+    const table = await screen.findByRole("table", { name: "Satisfaction by group" });
+    expect(within(table).getByRole("row", { name: /^Alice 3\.50 1 2 4 50\.0 %/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^Unassigned —/ })).toBeInTheDocument();
+    const low = screen.getByRole("table", { name: "Low ratings" });
+    expect(within(low).getByRole("link", { name: "#10007 VPN down" })).toHaveAttribute("href", "/tickets/7");
+    expect(within(low).getByText("Too slow")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Group by"), { target: { value: "organization" } });
+    await waitFor(() => expect(calls.some((c) => /reports\/satisfaction\?.*group=organization/.test(c))).toBe(true));
+    expect(screen.getByRole("link", { name: "Download CSV" }).getAttribute("href")).toMatch(/satisfaction\.csv\?.*group=organization$/);
+  });
+
   it("shows an empty message and the schedule form only with config:manage", async () => {
     go("/reports/schedules", "billing", BILLING, { "/api/v1/reports/schedules": json([]), "/api/v1/users": json([]) });
     expect(await screen.findByText("No scheduled reports yet.")).toBeInTheDocument();

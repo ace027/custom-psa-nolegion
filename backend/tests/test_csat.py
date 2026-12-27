@@ -133,6 +133,53 @@ def test_summary_counts_and_average(admin, csat_on, make_ticket, org_ctx, survey
     assert admin.get("/api/v1/csat/summary", params={"days": 0}).status_code == 422
 
 
+def test_report_by_technician_and_client(
+    admin, csat_on, make_ticket, make_user, org_ctx, surveys, owner
+):
+    alice = make_user("tech", "alice@example.com")["id"]
+    who = [alice, alice, None, alice]
+    ts = [
+        make_ticket(contact_id=org_ctx["contact"], subject=f"T{i}", assignee_id=a)
+        for i, a in enumerate(who)
+    ]
+    for t in ts:
+        resolve(admin, t)
+    c = anon_client()
+    for row, rating in zip(surveys(), (5, 2, 3, None), strict=True):
+        if rating:
+            token = tokens_in(row.body_text)[0][0]
+            body = {"token": token, "rating": rating, "comment": "Too slow" if rating < 3 else None}
+            assert c.post("/api/v1/csat/respond", json=body).status_code == 200
+
+    d = admin.get("/api/v1/reports/satisfaction").json()
+    name = owner.execute(
+        text("SELECT display_name FROM users WHERE id = :i"), {"i": alice}
+    ).scalar_one()
+    assert [r["label"] for r in d["rows"]] == [name, "Unassigned"]
+    a = d["rows"][0]
+    assert (a["requested"], a["responses"], a["average"], a["low"]) == (3, 2, 3.5, 1)
+    assert a["response_bp"] == 6667
+    assert d["totals"]["requested"] == 4 and d["totals"]["average"] == 3.33
+    [low] = d["low_ratings"]
+    assert low["ticket_id"] == ts[1]["id"] and low["rating"] == 2
+    assert low["comment"] == "Too slow" and low["technician_name"] == name
+
+    by_client = admin.get("/api/v1/reports/satisfaction", params={"group": "organization"}).json()
+    [row] = by_client["rows"]
+    assert row["key"] == org_ctx["org"] and row["requested"] == 4
+
+    # surveys sent outside the range are left out
+    owner.execute(
+        text("UPDATE csat_surveys SET created_at = now() - interval '3 days' WHERE ticket_id = :t"),
+        {"t": ts[1]["id"]},
+    )
+    today = d["range"]["end"]
+    now_only = admin.get("/api/v1/reports/satisfaction", params={"from": today}).json()
+    assert now_only["totals"]["requested"] == 3 and now_only["low_ratings"] == []
+    bad = admin.get("/api/v1/reports/satisfaction", params={"group": "queue"})
+    assert bad.status_code == 422
+
+
 def test_permissions_and_audit(admin, login, csat_on, ticket, surveys, owner):
     resolve(admin, ticket)
     token = tokens_in(surveys()[0].body_text)[0][0]

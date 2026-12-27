@@ -51,6 +51,14 @@ Every rule here is an **assumption** until the owner confirms it in Phase 15 (se
 - **Reconciliation proved**: profitability revenue equals the revenue report for the same range.
 - **Worked example**: 50 minutes at $90.00/h = round(50 x 9000 / 60) = 7500 cents = **$75.00 labour**. With $200.00 revenue and no other cost, margin is $125.00 and margin % is 62.50%.
 
+## Customer satisfaction
+- **Definition**: how customers rated resolved tickets, from 1 (very unhappy) to 5 (very happy).
+- **Population and date basis**: surveys **sent** in the range, answered or not. Surveys are off until switched on in Settings, so the report is empty until then.
+- **Formulas**: average = sum of ratings / answered, two decimals, `-` with no answers. Answer rate = answered / sent. A **low** rating is 1 or 2.
+- **Grain**: one row per technician (`group=technician`, the default) or client (`group=organization`) plus a total. A rating counts for the ticket's **current** assignee; tickets with none are under Unassigned.
+- **Low ratings**: the newest 100 are listed under the table with the ticket and the customer's comment. The CSV has the table only, without comments.
+- Not available as a scheduled email yet.
+
 ## Profitability and utilisation by agreement (Phase 17)
 - **How to ask**: `group=agreement` on `/reports/profitability`, `/reports/profitability.csv`, `/reports/utilisation` and `/reports/utilisation.csv` (default `group=client`, today's view; any other value is 422). Same permission as the client view (`report:read`).
 - **Grain**: one row per client agreement with activity in the range, plus one **No agreement** row per client for everything not attached to an agreement, so nothing is hidden. Rows sort by client, then agreement name, No agreement last. Agreement fields: `agreement_id` (null for No agreement), `agreement_name`, `agreement_type`.

@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
-from app import dashboards
+from app import csat, dashboards
 from app import permissions as P
 from app import report_metrics as metrics
 from app import report_schedules as schedules
@@ -17,6 +17,7 @@ from app.report_schemas import (
     AgingReportOut,
     ManagerDashboardOut,
     ProfitabilityByReportOut,
+    SatisfactionReportOut,
     ScheduleIn,
     ScheduleOut,
     ScheduleRunOut,
@@ -316,6 +317,38 @@ def profitability_csv(
     ctx: Ctx = require(P.REPORT_READ),
 ):
     return _metric_csv(ctx, "profitability", start, end, by=group)
+
+
+CSAT_BY = Query("technician", description="One row per technician, or per client (organization)")
+
+
+@router.get(
+    "/satisfaction",
+    response_model=SatisfactionReportOut,
+    responses=ERR,
+    summary="Customer satisfaction by technician or client, for surveys sent in the range",
+)
+def satisfaction_report(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: csat.ReportGroup = CSAT_BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    return csat.report(ctx, start, end, group)
+
+
+@router.get("/satisfaction.csv", responses=ERR, summary="Customer satisfaction as CSV")
+def satisfaction_csv(
+    start: date | None = FROM,
+    end: date | None = TO,
+    group: csat.ReportGroup = CSAT_BY,
+    ctx: Ctx = require(P.REPORT_READ),
+):
+    d = csat.report(ctx, start, end, group)
+    lo, hi = d["range"]["start"], d["range"]["end"]
+    params = {"from": lo, "to": hi, "group": group}
+    svc.record_export(ctx, "satisfaction", params, len(d["rows"]))
+    return _csv(f"satisfaction-by-{group}-{lo}-{hi}.csv", csat.report_csv(d))
 
 
 # ---- manager dashboard and scheduled emails ------------------------------------------------
