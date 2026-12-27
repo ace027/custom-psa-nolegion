@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 
 from app import assets as asvc
-from app import os_support, rmm_alerts
+from app import os_support, rmm_alerts, security_score
 from app import security_settings as settings
 from app.billing import today
 from app.deps import Ctx
@@ -43,6 +43,8 @@ RMM_KEYS = (
     "unmanaged",
     *settings.SETTINGS,
     "settings_unknown",
+    "score",
+    "coverage",
 )
 COUNT_KEYS = ("devices", *RMM_KEYS, "warranty", "warranty_unknown", "accepted")
 AGENT_KINDS = ("computer", "server")  # network gear is not expected to run our agent
@@ -224,6 +226,15 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
     return orgs, devices, {**status, "stale_before": _stale_before(rmm)}
 
 
+def _scored(d: dict) -> dict[str, str]:
+    """What the score reads of one device. Without our agent nothing is known, which costs
+    coverage."""
+    out = {k: status for k, (status, _) in d["settings"].items()}
+    if d["os"] != "unknown":
+        out["os"] = settings.BAD if d["os"] == "ended" else settings.OK
+    return out
+
+
 def _counts(devices: list[dict], status: dict) -> dict:
     managed = [d for d in devices if d["managed"]]
     checked_in = sum(d["checked_in"] for d in managed)
@@ -256,6 +267,13 @@ def _counts(devices: list[dict], status: dict) -> dict:
         "unmanaged": failing("unmanaged") if rmm else None,
         **{k: of(failing(k), len(managed) - unread[k]) if rmm else None for k in settings.SETTINGS},
         "settings_unknown": {k: n for k, n in unread.items() if n} if rmm else None,
+        **(
+            security_score.score(
+                [_scored(d) for d in devices if d["managed"] or d["asset"].kind in AGENT_KINDS]
+            )
+            if rmm
+            else {"score": None, "coverage": None}
+        ),
         "warranty": of(failing("warranty"), dated),
         "warranty_unknown": len(devices) - dated,
         "accepted": {k: n for k in ACCEPTABLE if (n := failing(k, accepted=True))},
@@ -280,6 +298,8 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
         "os_ending_days": os_support.ENDING_SOON_DAYS,
         "os_dates_reviewed_on": os_support.REVIEWED_ON,
         "os_dates_stale": os_support.table_is_stale(today(ctx)),
+        "score_weights": security_score.WEIGHTS,
+        "score_min_coverage": security_score.MIN_COVERAGE,
         "totals": _counts(devices, status),
         "clients": [
             {

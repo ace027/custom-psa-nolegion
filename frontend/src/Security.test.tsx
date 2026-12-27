@@ -6,9 +6,9 @@ import App from "./App";
 
 const me = { id: 1, email: "u@example.com", display_name: "Una", role: "tech", permissions: ["org:read", "ticket:read", "rmm:view"] };
 const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2, accepted: {},
-  updates: 1, encryption: 2, antivirus: 0, firewall: 0, administrators: 0, remote_desktop: 0, smb1: 0, uac: 0, secure_boot: 0, tpm: 0, settings_unknown: { encryption: 1 } };
+  updates: 1, encryption: 2, antivirus: 0, firewall: 0, administrators: 0, remote_desktop: 0, smb1: 0, uac: 0, secure_boot: 0, tpm: 0, settings_unknown: { encryption: 1 }, score: 82, coverage: 74 };
 const overview = (over = {}, c = {}) => ({
-  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false,
+  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false, score_weights: { os: 5, tpm: 1 }, score_min_coverage: 50,
   totals: { ...counts, ...c }, clients: [{ organization_id: 3, organization_name: "Acme", rmm_stale: false, ...counts, ...c }], ...over,
 });
 const finding = (over = {}) => ({
@@ -124,10 +124,11 @@ describe("security page", () => {
     go("/security?org=3", {
       "/api/v1/security/overview?organization_id=3": overview(),
       "/api/v1/security/findings?organization_id=3": [],
-      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 4, alerts: null }), day("2026-12-02", { silent: 2 })],
+      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 4, alerts: null, coverage: 90 }), day("2026-12-02", { silent: 2 })],
     });
     const table = await screen.findByRole("table", { name: "Security history" });
     expect(within(table).getByRole("columnheader", { name: "Tue 1 Dec 2026" })).toBeInTheDocument();
+    expect(within(table).getByRole("img", { name: "Share of checks measured (%): 90 on Tue 1 Dec 2026, 74 on Wed 2 Dec 2026" })).toBeInTheDocument();
     expect(within(table).getByText("Not measured")).toBeInTheDocument();
     expect(within(table).getByRole("img", { name: "Not checking in: 4 on Tue 1 Dec 2026, 2 on Wed 2 Dec 2026" })).toBeInTheDocument();
     expect(within(table).queryByRole("img", { name: /Open alerts/ })).toBeNull();
@@ -143,6 +144,19 @@ describe("security page", () => {
     const table = await screen.findByRole("table", { name: "Security history" });
     expect(within(table).getByText("+ 2 accepted")).toBeInTheDocument();
     expect(within(table).getByRole("img", { name: "Not checking in: 3 on Tue 1 Dec 2026, 3 on Wed 2 Dec 2026" })).toBeInTheDocument();
+  });
+
+  it("shows the score only with how much was measured", async () => {
+    go("/security", { "/api/v1/security/overview": overview() });
+    expect(await screen.findByText(/out of 100 with 74% of the checks measured/)).toBeInTheDocument();
+    expect(screen.getByText("74% measured")).toBeInTheDocument();
+    expect(screen.getByText("Unsupported Windows: weight 5")).toBeInTheDocument();
+  });
+
+  it("gives no score when too little was measured", async () => {
+    go("/security", { "/api/v1/security/overview": overview({}, { score: null, coverage: 30 }) });
+    expect(await screen.findByText(/No score yet: only 30% of the checks measured. It needs 50%/)).toBeInTheDocument();
+    expect(screen.queryByText(/out of 100/)).toBeNull();
   });
 
   it("warns when the sync is out of date and lists what nothing checks", async () => {
