@@ -32,8 +32,15 @@ def _when(value: object) -> datetime | None:
     return at if at is None or at.tzinfo else at.astimezone()
 
 
+def _bool(v: object) -> bool:
+    """A real true or false. Anything else, null included, was not measured."""
+    if not isinstance(v, bool):
+        raise TypeError
+    return v
+
+
 def _encryption(v: dict) -> Result:
-    if v["protected"]:
+    if _bool(v["protected"]):
         return FINE
     return BAD, {
         "encrypted": "BitLocker protection is suspended",
@@ -44,59 +51,67 @@ def _encryption(v: dict) -> Result:
 
 
 def _antivirus(v: dict) -> Result:
-    on = [p for p in v["products"] if p["enabled"]]
+    on = [p for p in v["products"] if _bool(p["enabled"])]
     if not on:
         if v["source"] == "defender":
             return UNKNOWN, "Defender is off, and Windows Server does not list other antivirus"
         return BAD, "No antivirus is on"
 
-    def old(p: dict) -> bool:
-        return (
-            p.get("up_to_date") is False
-            or (p.get("definitions_age_days") or 0) > OLD_DEFINITIONS_DAYS
-        )
+    current = [_current(p) for p in on]
+    names = ", ".join(p["name"] for p in on)
+    if True in current:
+        return FINE
+    if None in current:
+        return UNKNOWN, f"{names} is on, but Windows did not say how old its definitions are"
+    return BAD, f"{names} is on with old definitions"
 
-    if all(old(p) for p in on):
-        return BAD, f"{', '.join(p['name'] for p in on)} is on with old definitions"
-    return FINE
+
+def _current(p: dict) -> bool | None:
+    """Whether a product's definitions are recent; None when neither answer says."""
+    up_to_date, age = p.get("up_to_date"), p.get("definitions_age_days")
+    if up_to_date is False or (age is not None and age > OLD_DEFINITIONS_DAYS):
+        return False
+    return True if up_to_date is True or age is not None else None
 
 
 def _firewall(v: dict) -> Result:
-    off = [n for n in ("domain", "private", "public") if not v[n]]
-    if not off or any(p["enabled"] for p in v.get("other_products") or []):
+    off = [n for n in ("domain", "private", "public") if not _bool(v[n])]
+    others = v.get("other_products")
+    if not off or any(_bool(p["enabled"]) for p in others or []):
         return FINE
-    return BAD, f"Windows Firewall is off for {', '.join(off)} networks"
+    unseen = ". Another firewall would not be seen here" if others is None else ""
+    return BAD, f"Windows Firewall is off for {', '.join(off)} networks{unseen}"
 
 
 def _administrators(v: dict) -> Result:
     active = [m for m in v["members"] if not m.get("disabled")]
-    if len(active) <= MANY_ADMINS and not v["truncated"]:
+    truncated = _bool(v["truncated"])
+    if len(active) <= MANY_ADMINS and not truncated:
         return FINE
-    more = "+" if v["truncated"] else ""
+    more = "+" if truncated else ""
     return BAD, f"{len(active)}{more} administrators: " + ", ".join(
         m.get("name") or m["sid"] for m in active
     )
 
 
 def _remote_desktop(v: dict) -> Result:
-    if not v["enabled"] or v.get("nla_required"):
+    nla = v.get("nla_required")
+    if not _bool(v["enabled"]) or nla is True:
         return FINE
-    if v.get("nla_required") is None:
+    if nla is not False:
         return UNKNOWN, "Remote Desktop is on, but Windows did not say if it asks for sign-in first"
     return BAD, "Remote Desktop is on and does not ask for sign-in first (NLA)"
 
 
 def _flag(good: bool, problem: str) -> Callable[[bool], Result]:
     def judge(v: bool) -> Result:
-        if not isinstance(v, bool):
-            raise TypeError
-        return FINE if v is good else (BAD, problem)
+        return FINE if _bool(v) is good else (BAD, problem)
 
     return judge
 
 
 def _tpm(v: dict) -> Result:
-    return FINE if v["present"] else (BAD, "Windows finds no usable TPM")
+    return FINE if _bool(v["present"]) else (BAD, "Windows finds no usable TPM")
 
 
 # Check key: the agent's own name for the setting, and how it is judged.

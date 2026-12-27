@@ -64,6 +64,7 @@ def test_a_well_set_up_device_has_no_problem():
 
 
 FW = GOOD["firewall"]
+SILENT = {**DEFENDER, "up_to_date": None}
 FIVE = [{**ACCOUNT, "name": f"PC\\u{i}"} for i in range(5)]
 
 
@@ -86,7 +87,18 @@ FIVE = [{**ACCOUNT, "name": f"PC\\u{i}"} for i in range(5)]
             "bad",
             "old definitions",
         ),
+        # on, but nothing says how old the definitions are, or that they ever arrived
+        ("antivirus", {"source": "defender", "products": [SILENT]}, "unknown", "how old"),
+        ("antivirus", {"source": "security_center", "products": [SILENT]}, "unknown", "how old"),
+        ("antivirus", {"source": "security_center", "products": [SILENT, DEFENDER]}, "ok", None),
+        (
+            "antivirus",
+            {"source": "defender", "products": [{**SILENT, "definitions_age_days": 0}]},
+            "ok",
+            None,
+        ),
         ("firewall", {**FW, "public": False}, "bad", "off for public networks"),
+        ("firewall", {**FW, "public": False, "other_products": None}, "bad", "not be seen"),
         ("firewall", {**FW, "public": False, "other_products": [DEFENDER]}, "ok", None),
         ("administrators", {"members": FIVE, "truncated": False}, "bad", "5 administrators"),
         (
@@ -101,6 +113,18 @@ FIVE = [{**ACCOUNT, "name": f"PC\\u{i}"} for i in range(5)]
         # a shape this version does not know
         ("uac", "on", "unknown", "could not be understood"),
         ("encryption", {}, "unknown", "could not be understood"),
+        # a null inside an answer is neither a pass nor a problem
+        ("encryption", {"protected": None, "state": None}, "unknown", "understood"),
+        ("tpm", {"present": None, "version": None}, "unknown", "understood"),
+        ("firewall", {**FW, "domain": None}, "unknown", "understood"),
+        ("remote_desktop", {"enabled": None, "nla_required": None}, "unknown", "understood"),
+        ("administrators", {"members": [], "truncated": None}, "unknown", "understood"),
+        (
+            "antivirus",
+            {"source": "defender", "products": [{**DEFENDER, "enabled": None}]},
+            "unknown",
+            "understood",
+        ),
     ],
 )
 def test_how_a_setting_is_judged(check, value, status, text):
