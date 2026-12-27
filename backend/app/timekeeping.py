@@ -250,13 +250,14 @@ def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
                 work_date=e.work_date,
                 label=f"#{t.number} {t.subject}" if t else f"Ticket {e.ticket_id}",
                 detail=work_types.get(e.work_type_id),
+                type_id=e.work_type_id,
                 ticket_id=e.ticket_id,
                 entry_type=e.entry_type,
                 minutes_actual=e.minutes_actual,
                 minutes_billable=e.minutes_billable,
                 billable=e.billable,
                 note=e.note,
-                invoiced=e.invoice_line_id is not None,
+                invoiced=e.invoice_line_id is not None or e.block_minutes_covered > 0,
             )
         )
     for i in ctx.db.execute(
@@ -276,6 +277,7 @@ def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
                 work_date=i.work_date,
                 label=i.category.name,
                 detail=None,
+                type_id=i.category_id,
                 ticket_id=None,
                 entry_type="labour",
                 minutes_actual=i.minutes,

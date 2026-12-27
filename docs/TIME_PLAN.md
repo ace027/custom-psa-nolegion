@@ -33,7 +33,7 @@ Status: **decisions made (section 4); building in slices A to C.** Part of [PARI
 
 ## 6. Progress
 - **Slice A (timers, internal time, weekly timesheet): built.** Migration 0017; see [verify/time-phase2a.md](verify/time-phase2a.md).
-- **Slice B (submit/approve/return, edit lock, payroll CSV): built.** Migration 0018; see [verify/time-phase2b.md](verify/time-phase2b.md). A returned or never-submitted week is editable; a submitted or approved week is locked for everyone including admins (return it first). Reimbursable expenses join the CSV in slice C.
+- **Slice B (submit/approve/return, edit lock, payroll CSV): built.** Migration 0018; see [verify/time-phase2b.md](verify/time-phase2b.md). A returned or never-submitted week is editable; a submitted or approved week is locked for everyone including admins (return it first). An admin can open, correct and submit another person's week. Reimbursable expenses join the CSV in slice C.
 - **Slice C (expenses, mileage, receipts, billing, reimbursement CSV): built.** Migration 0019; design in section 7; see [verify/time-phase2c.md](verify/time-phase2c.md). **Phase 2 is complete and waiting for your review.**
 
 ## 7. Slice C design: expenses (money paths, agreed before coding)

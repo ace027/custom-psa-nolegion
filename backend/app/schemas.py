@@ -552,13 +552,14 @@ class TimesheetEntryOut(BaseModel):
     work_date: date
     label: str
     detail: str | None
+    type_id: int  # the work type (ticket time) or the category (internal time)
     ticket_id: int | None
     entry_type: TimeEntryType
     minutes_actual: int
     minutes_billable: int
     billable: bool
     note: str | None
-    invoiced: bool
+    invoiced: bool  # on an invoice, or partly covered by a block on one: locked
 
 
 class TimesheetDayOut(BaseModel):
@@ -1858,8 +1859,9 @@ class PortalReplyIn(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
 
 
-class WeekIn(BaseModel):
+class WeekSubmitIn(BaseModel):
     week_start: date
+    user_id: int | None = None  # admin only; defaults to the caller
 
 
 class WeekUserIn(BaseModel):

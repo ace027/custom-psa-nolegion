@@ -238,3 +238,89 @@ def test_payroll_csv_range_and_voided_time(admin, tech, week, cat, owner):
     )
     assert bad.status_code == 409
     assert "report.export" in audit_actions(owner)
+
+
+# ---- an admin corrects someone's week ----
+def test_admin_reopens_corrects_and_resubmits_an_approved_week(
+    admin, tech, week, cat, wt, owner, make_ticket
+):
+    uid, start = tech.user["id"], week["start"]
+    submit(tech, start)
+    target = {"user_id": uid, "week_start": start}
+    assert admin.post("/api/v1/timesheet/approve", json=target).status_code == 200
+    eid, iid = week["time"]["id"], week["internal"]["id"]
+    # the lock holds for admins too until the week is returned with a reason
+    assert admin.patch(f"/api/v1/time-entries/{eid}", json={"minutes": 30}).status_code == 409
+    r = admin.post("/api/v1/timesheet/return", json={**target, "reason": "Wrong hours"})
+    assert r.status_code == 200
+    assert admin.patch(f"/api/v1/time-entries/{eid}", json={"minutes": 30}).status_code == 200
+    assert admin.patch(f"/api/v1/internal-time/{iid}", json={"minutes": 45}).status_code == 200
+    added = admin.post(
+        "/api/v1/internal-time",
+        json={"category_id": cat, "minutes": 15, "work_date": start, "user_id": uid},
+    )
+    assert added.status_code == 201
+    r = admin.post("/api/v1/timesheet/submit", json=target)
+    assert r.status_code == 200 and (r.json()["user_id"], r.json()["status"]) == (uid, "submitted")
+    assert admin.post("/api/v1/timesheet/approve", json=target).status_code == 200
+    sheet = admin.get("/api/v1/timesheet", params=target).json()
+    assert (sheet["status"], sheet["total_minutes"]) == ("approved", 90)
+    assert {(e["kind"], e["type_id"]) for e in sheet["entries"]} == {
+        ("ticket", wt),
+        ("internal", cat),
+    }
+    # the audit log names the admin, not the week's owner
+    actors = owner.execute(
+        text("SELECT actor_id FROM audit_log WHERE action = 'timesheet.submit' ORDER BY id")
+    ).scalars()
+    assert list(actors) == [uid, admin.user["id"]]
+
+
+def test_only_admins_submit_for_someone_else(admin, tech, week, login, cat):
+    body = {"week_start": week["start"], "user_id": tech.user["id"]}
+    assert login("manager").post("/api/v1/timesheet/submit", json=body).status_code == 403
+    assert tech.post("/api/v1/timesheet/submit", json=body).status_code == 200  # own id is fine
+    r = admin.post("/api/v1/timesheet/submit", json={**body, "user_id": 99999})
+    assert r.status_code == 404
+
+
+def test_submitting_for_someone_checks_their_timer_not_the_admins(admin, tech, week, cat):
+    body = {"week_start": week["start"], "user_id": tech.user["id"]}
+    assert admin.post("/api/v1/timer/start", json={"category_id": cat}).status_code == 201
+    assert tech.post("/api/v1/timer/start", json={"category_id": cat}).status_code == 201
+    r = admin.post("/api/v1/timesheet/submit", json=body)
+    assert r.status_code == 409 and "They have a timer" in r.json()["detail"]
+    assert tech.delete("/api/v1/timer").status_code == 204
+    assert admin.post("/api/v1/timesheet/submit", json=body).status_code == 200
+
+
+def test_time_partly_covered_by_a_block_is_locked_and_shown_as_invoiced(admin, tech, week, owner):
+    eid = week["time"]["id"]
+    owner.execute(
+        text("UPDATE time_entries SET block_minutes_covered = 30 WHERE id = :i"), {"i": eid}
+    )
+    assert admin.patch(f"/api/v1/time-entries/{eid}", json={"minutes": 5}).status_code == 409
+    r = admin.post(f"/api/v1/time-entries/{eid}/void")
+    assert r.status_code == 409 and "block" in r.json()["detail"]
+    sheet = tech.get("/api/v1/timesheet", params={"week_start": week["start"]}).json()
+    assert next(e for e in sheet["entries"] if e["kind"] == "ticket")["invoiced"] is True
+
+
+def test_automation_time_is_not_payroll_hours(admin, tech, week, wt):
+    r = tech.post(
+        f"/api/v1/tickets/{week['ticket']['id']}/time",
+        json={
+            "work_type_id": wt,
+            "minutes": 240,
+            "work_date": week["start"],
+            "entry_type": "automation",
+        },
+    )
+    assert r.status_code == 201, r.text
+    submit(tech, week["start"])
+    target = {"user_id": tech.user["id"], "week_start": week["start"]}
+    assert admin.get("/api/v1/timesheets").json()[0]["total_minutes"] == 150
+    admin.post("/api/v1/timesheet/approve", json=target)
+    p = {"from": week["start"], "to": week["start"]}
+    rows = list(csv.reader(io.StringIO(admin.get("/api/v1/timesheets/export.csv", params=p).text)))
+    assert sorted((x[3], x[4]) for x in rows[1:]) == [("Ticket time", "1.50"), ("Training", "1.00")]
