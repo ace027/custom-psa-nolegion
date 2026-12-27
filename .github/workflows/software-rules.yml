@@ -53,16 +53,10 @@ jobs:
         if: needs.changed.outputs.sample == 'true'
         env:
           READER: ${{ steps.reader.outputs.exe }}
-        run: python dev/rule_evidence.py --reader $env:READER --out ../seen tests/software_rule_sample
+        run: python dev/rule_evidence.py --reader $env:READER tests/software_rule_sample
       - name: Changed rules
         if: ${{ !cancelled() && steps.reader.outcome == 'success' && needs.changed.outputs.cves != '' }}
         env:
           READER: ${{ steps.reader.outputs.exe }}
           CVES: ${{ needs.changed.outputs.cves }}
-        run: python dev/rule_evidence.py --reader $env:READER --out ../seen app/software_rules $env:CVES.Split(' ')
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: evidence
-          path: seen/*.json
-          if-no-files-found: ignore
+        run: python dev/rule_evidence.py --reader $env:READER app/software_rules $env:CVES.Split(' ')

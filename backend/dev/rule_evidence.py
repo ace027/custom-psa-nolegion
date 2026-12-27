@@ -6,9 +6,10 @@ machine with the agent's own reader and keeps the programs under the rule's name
 rule's evidence. A committed evidence file must say exactly the same, so nobody can write one by
 hand that differs from a real install.
 
-    python dev/rule_evidence.py --reader list_programs.exe --out seen FOLDER [CVE ...]
+    python dev/rule_evidence.py --reader list_programs.exe FOLDER [CVE ...]
 
-FOLDER holds `rules` and `evidence`. The files it saw go to --out, whether they agree or not."""
+FOLDER holds `rules` and `evidence`. The job log shows each evidence file as the machine saw it,
+ready to copy, whether it agrees with the committed one or not."""
 
 import argparse
 import json
@@ -91,13 +92,11 @@ def record(rule: sr.Rule, reader: str) -> sr.Evidence:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
-    parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("folder", type=Path)
     parser.add_argument("cves", nargs="*")
     args = parser.parse_args()
     rules, evidence = sr.read(args.folder)
     by_cve = {r.cve: r for r in rules}
-    args.out.mkdir(parents=True, exist_ok=True)
     failed = []
     for cve in args.cves or sorted(by_cve):
         rule = by_cve.get(cve)
@@ -109,15 +108,13 @@ def main() -> int:
             except (Failed, subprocess.SubprocessError) as e:
                 problem = str(e)
             else:
-                (args.out / f"{cve}.json").write_text(
-                    seen.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n"
-                )
+                print(f"evidence/{cve}.json:\n{seen.model_dump_json(indent=2)}")
                 if not sr.proves(rule, seen):
-                    problem = f"these installs do not prove the rule: {seen.model_dump_json()}"
+                    problem = "these installs do not prove the rule"
                 elif cve not in evidence:
-                    problem = "no evidence committed yet; copy the file from this run"
+                    problem = "no evidence committed yet; copy the file above"
                 elif evidence[cve] != seen:
-                    problem = f"the committed evidence differs from {seen.model_dump_json()}"
+                    problem = "the committed evidence differs from the file above"
                 else:
                     problem = None
         print(f"{cve}: {problem or 'ok'}", flush=True)

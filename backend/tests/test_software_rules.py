@@ -1,6 +1,7 @@
 """Matching installed programs against our own rules. All programs here are made up."""
 
 import json
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -189,9 +190,10 @@ def test_a_file_under_another_entrys_name_is_refused(tmp_path):
         sr.read(tmp_path)
 
 
-def test_the_rules_in_the_repository_hold():
+@pytest.mark.parametrize("folder", [sr.DIR, Path(__file__).parent / "software_rule_sample"])
+def test_the_rules_in_the_repository_hold(folder):
     """Reads every file, so a bad one fails here. Evidence must belong to a rule and prove it."""
-    rules, evidence = sr.read()
+    rules, evidence = sr.read(folder)
     by_cve = {r.cve: r for r in rules}
     wrong = [c for c, e in evidence.items() if c not in by_cve or not sr.proves(by_cve[c], e)]
     assert wrong == []

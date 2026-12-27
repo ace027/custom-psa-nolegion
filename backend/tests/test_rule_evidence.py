@@ -75,7 +75,7 @@ def run(tmp_path, monkeypatch, capsys):
     def go(machine, *cves):
         monkeypatch.setattr(script, "programs", machine.programs)
         monkeypatch.setattr(script, "winget", machine.winget)
-        args = ["x", "--reader", "r", "--out", str(tmp_path / "seen"), str(tmp_path), *cves]
+        args = ["x", "--reader", "r", str(tmp_path), *cves]
         monkeypatch.setattr("sys.argv", args)
         return script.main(), capsys.readouterr().out
 
@@ -85,9 +85,9 @@ def run(tmp_path, monkeypatch, capsys):
 
 def test_evidence_must_be_what_a_real_install_shows(run, tmp_path):
     code, out = run(Machine())
-    assert code == 1 and "copy the file from this run" in out
+    assert code == 1 and "copy the file above" in out
 
-    seen = json.loads((tmp_path / "seen" / f"{CVE}.json").read_text())
+    seen = json.loads(out.split(f"evidence/{CVE}.json:")[1].split(f"{CVE}: ")[0])
     assert [p["fixed"][0]["version"] for p in seen["installs"]] == ["2.4", "3.1.2"]
     write(tmp_path, "evidence", CVE, seen)
     assert run(Machine())[0] == 0
