@@ -26,6 +26,12 @@ Actions > **Release server** > Run workflow. Servers install it the next night.
 
 During an update the worker stays off until the new release has passed its test, so an update that is undone has not sent or fetched any email.
 
+## After an undo or a restore
+The PSA goes back to an earlier moment, but the outside world does not. Before people carry on, compare the time of the update or the backup with now:
+
+- **Emails** that arrived since then are missing from the PSA, and it does not fetch them again because they are marked as read. Mark them as unread in the support mailbox, and the PSA takes them in again.
+- **Invoices** sent since then are missing too, so their numbers would be used a second time. Look up the last one in the mailbox's sent items, and raise the next number past it under Settings > General > Invoice numbers.
+
 ## Changing the stack
 - `deploy/compose.prod.yaml` is the production stack and `deploy/app.json` says how each setting is made or asked for. `deploy/tests/test_psa_server.py` checks that they match, and runs a whole install, update, undo and restore in CI.
 - A new setting that an administrator must answer (`"required": true` without a default) stops the nightly update until someone answers it. Give it a default if you can.
