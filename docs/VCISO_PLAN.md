@@ -132,14 +132,20 @@ Each step is one or more small PRs.
 - **Phase 4: compliance self-assessment (PSA migration).** NIST SP 800-171 (the control set behind CMMC Level 2) built into the PSA. Each control has a status, an owner, notes and evidence. Device checks from 2C are *suggested* as evidence; a person decides the status. We record our own assessment and never call it a certification.
 
 ### 6.5 Phase 5: software risk and workflow
-- **Installed software** collected by the agent and compared with free public lists: the CISA Known Exploited Vulnerabilities catalogue first, then the NIST vulnerability database. A copy is downloaded on a schedule, so an outage there never affects a page.
-- **Checks drafted with AI.** A daily run reads the newest entries, works out which apps and versions are affected, and drafts a read-only check. A check counts only after it was tested on an affected and a fixed version and reviewed. The AI never runs on client devices and never sees client data, and the page works without it.
+- **5A. Installed programs (RMM).** The agent sends program name, version and publisher, only when the list changes. Design in custom-rmm: `.planning/explorations/2026-12-27-installed-programs-design.md`.
+- **5B. Public lists (PSA worker, one migration).** Once a day the PSA downloads the CISA Known Exploited Vulnerabilities catalogue ([public domain](https://github.com/cisagov/kev-data)) and the [CVE record](https://github.com/CVEProject/cvelistV5) of every entry in it. It always fetches all entries, never only the ones a client has, so the download says nothing about our clients. An outage leaves the last copy in use, with its date on the page.
+  - The CVE records come first, not the NIST database. Since April 2026 [NIST only adds details](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth) to CVEs that are in the CISA catalogue, in federal use or in critical software. Going beyond the CISA catalogue later would therefore need the versions that vendors put in the CVE records, which are sometimes missing.
+- **5C. Rules, drafted with AI.** A rule says which program and publisher names it covers, which versions are affected and which one fixes it, with a link to the source. Rules are plain data in this repo.
+  1. A daily Claude run reads the new catalogue entries and drafts rules in a pull request. It sees only the public lists and our rules, never client data.
+  2. Each rule carries the name and version as Windows shows them after a real install, for one affected and one fixed version. CI checks that the first is flagged and the second is not. A rule without both is not used.
+  3. The reviewer checks the source and merges. No AI runs in the product, and the page works without it.
+- **5D. Matching and findings (PSA).** Program lists stay in the RMM; the PSA asks for them per client, matches them and keeps only the findings. A version that can't be compared is *not measured*. The page says how many catalogue entries for Windows programs have a rule, so "no findings" is never read as "nothing wrong".
 - Finding to ticket (one open ticket per finding, like RMM alerts), risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
 
 ### 6.6 What the vendors would have supplied that we cannot collect yet
 | Gap | Closest we get | When |
 |---|---|---|
-| **Vulnerability (CVE) scan of installed software** | Match an installed-software list with public lists. Name and version matching misses some and flags some wrongly, so it is weaker than a commercial scanner | Phase 5 |
+| **Vulnerability (CVE) scan of installed software** | Match an installed-software list with reviewed rules for weaknesses attackers are known to use. It misses programs installed for one user, Store apps and anything without a rule. Name and version matching misses some and flags some wrongly, so it is weaker than a commercial scanner | Phase 5 |
 | **Scan of a client's network and firewalls** | Nothing. Devices without our agent are only counted if they are in Hudu | Not planned |
 | **Scan from the internet** (open ports, exposed services) | Nothing. Needs a scanner outside the client's network and the client's written consent | Not planned |
 | **Microsoft 365 security settings** (MFA, admin accounts, sharing) | Nothing. Could be read from Microsoft directly with each client's consent | Later, separate decision |
@@ -159,7 +165,7 @@ Reports list the rows above that apply, so a client never reads "no findings" as
 | 2C | No | Agent, one migration, API field |
 | 2D | No | Needs 2C deployed; an older RMM shows *not measured* |
 | 2E, 3, 4 | One each | No |
-| 5 | Yes | Agent (software list) |
+| 5 | Yes (5B, with the findings table for 5D) | Agent and one migration (5A) |
 
 ## 7. Risks and "you might regret this later" flags
 1. **False confidence.** The biggest risk of building our own. Coverage beside every score, *not measured* as its own state, and section 6.6 in every report are the guard.
