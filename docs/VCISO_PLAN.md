@@ -128,7 +128,9 @@ Each step is one or more small PRs.
 - Built in `backend/app/security_score.py`. It covers Windows support, missing security updates and the device settings. Alerts, check-ins and warranties are not scored. Computers and servers without our agent count as not measured. The page prints the weights, and the daily history keeps the score.
 
 ### 6.4 Phases 3 and 4
-- **Phase 3: client view and PTA (PSA migration).** A portal security page with its own publish switch per client and its own contact flag, both off by default. A frozen, branded **PTA** PDF, on demand or quarterly, stored unchanged like statements.
+- **Phase 3: client view and PTA (one PSA migration each).**
+  - **3A. Portal page (built).** A security page with its own publish switch per client and its own contact flag, both off by default. It shows counts, the score and what we do not measure, but no device names, because a list of weak devices is the most damaging thing to leak.
+  - **3B. PTA report.** A frozen, branded **PTA** PDF, on demand or quarterly, stored unchanged like statements.
 - **Phase 4: compliance self-assessment (PSA migration).** NIST SP 800-171 (the control set behind CMMC Level 2) built into the PSA. Each control has a status, an owner, notes and evidence. Device checks from 2C are *suggested* as evidence; a person decides the status. We record our own assessment and never call it a certification.
 
 ### 6.5 Phase 5: software risk and workflow
@@ -137,7 +139,7 @@ Each step is one or more small PRs.
   - Which versions are affected is not in that list. It is in the public [CVE record](https://github.com/CVEProject/cvelistV5) of each entry, which is read when a rule is drafted (5C), so the PSA itself never needs it.
   - The CVE records come first, not the NIST database. Since April 2026 [NIST only adds details](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth) to CVEs that are in the CISA catalogue, in federal use or in critical software. Going beyond the CISA catalogue later would therefore need the versions that vendors put in the CVE records, which are sometimes missing.
 - **5C. Rules, drafted with AI.** A rule says which program and publisher names it covers, which versions are affected and which one fixes it, with a link to the source. Rules are plain data in this repo.
-  1. **Draft.** A regular Claude run reads the new catalogue entries with their CVE records and drafts rules in a pull request, as `SOFTWARE_RULES.md` says. An entry that is not a Windows program is marked so, with the reason; products such as routers are marked once for all their entries. The schedule starts only when Dyllan agrees. The run sees only the public lists and our rules, never client data.
+  1. **Draft.** A regular Claude run reads the new catalogue entries with their CVE records and drafts rules in a pull request, as `SOFTWARE_RULES.md` says. An entry that is not a Windows program is marked so, with the reason; products such as routers are marked once for all their entries. It runs once a week, as Dyllan agreed on 27 December 2026. The run sees only the public lists and our rules, never client data.
      - Many outside parties write CVE records, so the run treats them as data, never as instructions.
      - It can change only files of rules and their test values. A check fails its pull request if anything else changed, and the reviewer looks at the list of files too, because a pull request could change the check itself.
   2. **Test.** A Windows CI job installs one affected and one fixed version for each range of versions in the rule, on a throwaway machine without secrets. It takes them from the winget catalogue, which pins each installer by its hash. It reads the machine with the agent's own reader and records the name, version and publisher that it sees. CI then checks that the rule flags the first and not the second.

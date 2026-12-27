@@ -13,6 +13,7 @@ import PortalLogin from "./PortalLogin";
 import PortalShell from "./PortalShell";
 import ProposalPage from "./ProposalPage";
 import ProposalsPage from "./ProposalsPage";
+import SecurityPage from "./SecurityPage";
 import TicketPage from "./TicketPage";
 import TicketsPage from "./TicketsPage";
 
@@ -91,8 +92,8 @@ function Verify() {
 }
 
 function Signed({ me }: { me: PortalMe }) {
-  // A limited contact who opens an Invoices or Devices link lands on Tickets, which says why.
-  const denied = (what: "invoices" | "devices" | "proposals") => <Navigate to="/portal/tickets" replace state={{ denied: what }} />;
+  // A limited contact who opens a link to a page they may not see lands on Tickets, which says why.
+  const denied = (what: "invoices" | "devices" | "proposals" | "security results") => <Navigate to="/portal/tickets" replace state={{ denied: what }} />;
   return (
     <PortalShell me={me}>
       <Routes>
@@ -106,6 +107,7 @@ function Signed({ me }: { me: PortalMe }) {
         <Route path="quotes" element={me.can_sign_quotes ? <ProposalsPage /> : denied("proposals")} />
         <Route path="quotes/:id" element={me.can_sign_quotes ? <ProposalPage me={me} /> : denied("proposals")} />
         <Route path="devices" element={me.can_see_devices ? <DevicesPage /> : denied("devices")} />
+        <Route path="security" element={me.can_see_security ? <SecurityPage me={me} /> : denied("security results")} />
         <Route path="*" element={<Navigate to="/portal/tickets" replace />} />
       </Routes>
     </PortalShell>

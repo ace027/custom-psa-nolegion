@@ -18,6 +18,7 @@ import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import AcceptRiskForm from "./AcceptRiskForm";
 import SecurityHistory from "./SecurityHistory";
 import SecurityScore from "./SecurityScore";
+import SecuritySharing from "./SecuritySharing";
 import SecuritySettings, { NotMeasured, SoftwareRules } from "./SecuritySettings";
 
 const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
@@ -206,6 +207,7 @@ export default function SecurityPage() {
           {!check && <SecuritySettings counts={d.totals} onPick={(k) => set({ check: k })} />}
           {(!check || check === "software") && <SoftwareRules rules={d.software_rules} />}
           {f.org && <SecurityHistory orgId={f.org} />}
+          {f.org && can(me, "portal:manage") && <SecuritySharing orgId={Number(f.org)} />}
           <Card title="Not measured yet">
             <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ")}.</p>
           </Card>

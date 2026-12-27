@@ -72,6 +72,9 @@ class Organization(TimestampMixin, Base):
     assets_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    security_published: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # The client's Entra tenant GUID (lower-case) for portal SSO; partial-unique in migration 0035
     entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
 
@@ -145,6 +148,10 @@ class Contact(TimestampMixin, Base):
     )
     # may read this client's proposals and sign or decline them
     portal_quotes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    # may see this client's security summary, once it is published for the client
+    portal_security: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
     # Entra object id bound on the first portal SSO sign-in; partial-unique in migration 0035

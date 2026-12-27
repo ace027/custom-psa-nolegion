@@ -73,22 +73,36 @@ def clear_override(asset_id: int, field: str, ctx: Ctx = require(P.ORG_WRITE)):
     summary="Publish (or withdraw) the devices page for a client's portal contacts",
 )
 def set_sharing(org_id: int, body: SharingIn, ctx: Ctx = require(P.PORTAL_MANAGE)):
+    return _publish(ctx, org_id, "assets_published", body.published, "asset.sharing_changed")
+
+
+@router.put(
+    "/organizations/{org_id}/security-sharing",
+    response_model=SharingOut,
+    responses=ERR,
+    summary="Publish (or withdraw) the security page for a client's portal contacts",
+)
+def set_security_sharing(org_id: int, body: SharingIn, ctx: Ctx = require(P.PORTAL_MANAGE)):
+    return _publish(ctx, org_id, "security_published", body.published, "security.sharing_changed")
+
+
+def _publish(ctx: Ctx, org_id: int, switch: str, published: bool, action: str) -> SharingOut:
     org = ctx.db.get(Organization, org_id)
     if org is None or not ctx.scope.allows(org_id):
         raise NotFound("Organization not found")
-    before = {"assets_published": org.assets_published}
-    org.assets_published = body.published
+    before = {switch: getattr(org, switch)}
+    setattr(org, switch, published)
     ctx.db.flush()
     audit.record(
         ctx.db,
         ctx.user,
-        "asset.sharing_changed",
+        action,
         org,
         organization_id=org.id,
         before=before,
-        after={"assets_published": body.published},
+        after={switch: published},
     )
-    return SharingOut(organization_id=org.id, published=org.assets_published)
+    return SharingOut(organization_id=org.id, published=published)
 
 
 @router.get(
