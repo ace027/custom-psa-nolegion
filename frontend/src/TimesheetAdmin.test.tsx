@@ -100,3 +100,11 @@ it("ignores the person in the link for anyone who is not an admin", async () => 
   await waitFor(() => expect(calls.map((c) => c.call)).toContain("GET /timesheet?week_start=2026-12-07"));
   expect(screen.queryByLabelText("Whose timesheet")).toBeNull();
 });
+
+it("lists what an admin changed for the person whose week it is", async () => {
+  const change = { at: "2026-12-14T10:00:00Z", by: "Ada Admin", action: "changed", label: "#10001 Printer", work_date: "2026-12-08", minutes_before: 90, minutes_after: 30 };
+  setup(sheet({ changes: [change, { ...change, action: "added", label: "Training", minutes_before: null, minutes_after: 15 }] }), { ...admin, id: 2, role: "tech", permissions: ["time:write"] }, "/timesheet?week=2026-12-07");
+  const card = (await screen.findByText("Changes an admin made to your time")).closest("section, div")!.parentElement!;
+  expect(card).toHaveTextContent("Ada Admin changed #10001 Printer on Tue 8 Dec 2026: 1h 30m to 0h 30m");
+  expect(card).toHaveTextContent("Ada Admin added Training on Tue 8 Dec 2026 (0h 15m)");
+});

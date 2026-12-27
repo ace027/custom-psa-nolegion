@@ -324,3 +324,49 @@ def test_automation_time_is_not_payroll_hours(admin, tech, week, wt):
     p = {"from": week["start"], "to": week["start"]}
     rows = list(csv.reader(io.StringIO(admin.get("/api/v1/timesheets/export.csv", params=p).text)))
     assert sorted((x[3], x[4]) for x in rows[1:]) == [("Ticket time", "1.50"), ("Training", "1.00")]
+
+
+def test_the_owner_sees_what_an_admin_changed(admin, tech, week, cat):
+    eid, iid = week["time"]["id"], week["internal"]["id"]
+
+    def changes():
+        p = {"week_start": week["start"]}
+        return tech.get("/api/v1/timesheet", params=p).json()["changes"]
+
+    tech.patch(f"/api/v1/internal-time/{iid}", json={"minutes": 50})
+    admin.patch(f"/api/v1/time-entries/{eid}", json={"agreement_id": None})
+    assert changes() == []  # their own edits and billing-only changes are not listed
+    admin.patch(f"/api/v1/time-entries/{eid}", json={"minutes": 30})
+    admin.post(f"/api/v1/internal-time/{iid}/void")
+    admin.post(
+        "/api/v1/internal-time",
+        json={
+            "category_id": cat,
+            "minutes": 15,
+            "work_date": week["start"],
+            "user_id": tech.user["id"],
+        },
+    )
+    got = changes()
+    assert [(c["action"], c["minutes_before"], c["minutes_after"]) for c in got] == [
+        ("changed", 90, 30),
+        ("voided", 50, 50),
+        ("added", None, 15),
+    ]
+    assert got[0]["label"].endswith("VPN") and got[1]["label"] == "Training"
+    assert {c["by"] for c in got} == {admin.get("/api/v1/auth/me").json()["display_name"]}
+
+
+def test_admin_finishes_the_last_week_of_someone_who_left(admin, tech, week, cat, wt, owner):
+    uid, tid = tech.user["id"], week["ticket"]["id"]
+    owner.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": uid})
+    internal = {"category_id": cat, "minutes": 15, "user_id": uid}
+    ticket = {"work_type_id": wt, "minutes": 15, "user_id": uid}
+    for url, body in (("/api/v1/internal-time", internal), (f"/api/v1/tickets/{tid}/time", ticket)):
+        r = admin.post(url, json=body)
+        assert r.status_code == 409 and "choose the date" in r.json()["detail"]
+        assert admin.post(url, json={**body, "work_date": week["start"]}).status_code == 201
+        r = admin.post(url, json={**body, "user_id": 99999, "work_date": week["start"]})
+        assert r.status_code == 409
+    body = {"user_id": uid, "week_start": week["start"]}
+    assert admin.post("/api/v1/timesheet/submit", json=body).status_code == 200

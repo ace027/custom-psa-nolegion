@@ -524,8 +524,7 @@ def add_time(ctx: Ctx, ticket_id: int, data: dict) -> TimeEntry:
         if ctx.user.role != "admin":
             raise Forbidden("Only admins can log time for someone else")
         target = repo.get_user(ctx.db, user_id)
-        if target is None or not target.is_active:
-            raise Conflict("Unknown or inactive user")
+        timesheets.assert_can_log_for(target, data)
     work_date = _entry_date(ctx, data.get("work_date"))
     timesheets.assert_open(ctx, user_id, work_date)
     inc = repo.get_settings_row(ctx.db).billing_increment_minutes

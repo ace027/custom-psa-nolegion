@@ -40,6 +40,14 @@ def assert_open(ctx: Ctx, user_id: int, day: date) -> None:
         )
 
 
+def assert_can_log_for(target: User | None, data: dict) -> None:
+    """An admin may log time for anyone. Someone who has left needs a date, never "today"."""
+    if target is None:
+        raise Conflict("Unknown user")
+    if not target.is_active and data.get("work_date") is None:
+        raise Conflict("This person is inactive: choose the date the work was done")
+
+
 def _minutes(ctx: Ctx, user_id: int, week_start: date) -> int:
     """Hours the person worked. Automation time is a machine's, so it is left out."""
     end = week_start + timedelta(days=6)

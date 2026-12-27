@@ -26,6 +26,8 @@ export function useLookups() {
     priorities: priorities.data ?? [],
     workTypes: workTypes.data ?? [],
     techs: (users.data ?? []).filter(isAssignable),
+    /** People who have left, for an admin finishing their last week. */
+    formerTechs: (users.data ?? []).filter((u) => !u.is_active && isAssignable({ ...u, is_active: true })),
     statuses: Array.isArray(statuses.data) ? statuses.data : [],
     settings: settings.data,
   };

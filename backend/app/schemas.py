@@ -568,6 +568,16 @@ class TimesheetDayOut(BaseModel):
     billable_minutes: int
 
 
+class TimesheetChangeOut(BaseModel):
+    at: datetime
+    by: str
+    action: Literal["added", "changed", "voided"]
+    label: str
+    work_date: date
+    minutes_before: int | None
+    minutes_after: int
+
+
 class TimesheetOut(BaseModel):
     status: Literal["open", "submitted", "approved", "returned"]
     return_reason: str | None
@@ -581,6 +591,7 @@ class TimesheetOut(BaseModel):
     automation_minutes: int
     days: list[TimesheetDayOut]
     entries: list[TimesheetEntryOut]
+    changes: list[TimesheetChangeOut]  # made to this person's time by someone else
 
 
 class AttachmentOut(ORM):

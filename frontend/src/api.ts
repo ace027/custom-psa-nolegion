@@ -299,6 +299,8 @@ export interface Timesheet {
   internal_minutes: number;
   days: { date: string; minutes: number; billable_minutes: number }[];
   entries: TimesheetEntry[];
+  /** What someone else (an admin) did to this person's time. */
+  changes?: { at: string; by: string; action: "added" | "changed" | "voided"; label: string; work_date: string; minutes_before: number | null; minutes_after: number }[];
 }
 export interface Receipt {
   id: number;
