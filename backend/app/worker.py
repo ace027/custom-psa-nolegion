@@ -22,6 +22,8 @@ RETENTION_EVERY = 86400  # seconds between retention purges
 _last_retention: float | None = None
 SECURITY_EVERY = 3600  # seconds between updates of today's security counts
 _last_security: float | None = None
+WARRANTY_EVERY = 3600  # seconds between warranty scans
+_last_warranty: float | None = None
 
 
 def _handle(*_):
@@ -59,6 +61,32 @@ def billing_jobs() -> None:
             log.info("renewal reminders: %s", counts)
     except Exception:
         log.exception("renewal reminder jobs failed")
+
+
+def warranty_jobs() -> None:
+    """Email staff about warranties ending soon (once per device and lead time), at most once every
+    WARRANTY_EVERY seconds. Off until an address is set. A failure never raises."""
+    global _last_warranty
+    from app import db as dbmod
+    from app import warranty_alerts
+    from app.billing import today
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    mono = time.monotonic()
+    if _last_warranty is not None and mono - _last_warranty < WARRANTY_EVERY:
+        return
+    _last_warranty = mono
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            n = warranty_alerts.scan(ctx, today(ctx))
+            db.commit()
+        if n:
+            log.info("queued a warranty email covering %d device(s)", n)
+    except Exception:
+        log.exception("warranty alert jobs failed")
 
 
 def report_jobs() -> None:
@@ -347,6 +375,7 @@ def main(argv: list[str]) -> int:
             scan_jobs()
             billing_jobs()
             report_jobs()
+            warranty_jobs()
             notify_jobs()
             integration_jobs()
             rmm_push_jobs()
@@ -371,6 +400,7 @@ def main(argv: list[str]) -> int:
         calendar_jobs(client)
         billing_jobs()
         report_jobs()
+        warranty_jobs()
         notify_jobs()
         integration_jobs()
         rmm_push_jobs()

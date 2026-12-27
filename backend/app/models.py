@@ -313,6 +313,12 @@ class Settings(Base):
         ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
     )
     renewal_email: Mapped[str | None] = mapped_column(String(320))
+    # Staff alerts; NULL = off.
+    csat_alert_email: Mapped[str | None] = mapped_column(String(320))
+    warranty_alert_email: Mapped[str | None] = mapped_column(String(320))
+    warranty_alert_days: Mapped[list[int]] = mapped_column(
+        ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
+    )
     support_email: Mapped[str | None] = mapped_column(String(254))
     support_phone: Mapped[str | None] = mapped_column(String(50))
     invoice_email_subject: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1907,6 +1913,25 @@ class AssetOverride(TimestampMixin, Base):
     value_date: Mapped[date] = mapped_column(Date, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class WarrantyAlert(Base):
+    """A device named in a warranty-expiry email (the once-only guard). The migration owns RLS and
+    the composite key to the device."""
+
+    __tablename__ = "warranty_alerts"
+    __table_args__ = (
+        UniqueConstraint("asset_id", "warranty_end", "lead_days", name="uq_warranty_alerts_once"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    warranty_end: Mapped[date] = mapped_column(Date, nullable=False)
+    lead_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    email_message_id: Mapped[int] = mapped_column(ForeignKey("email_messages.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class RmmAlert(Base):

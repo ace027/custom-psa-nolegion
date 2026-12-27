@@ -182,3 +182,12 @@ Each person can turn any of these off on their profile (click your name); admins
 whole feature off under Settings. Nothing is queued while the mailbox is not configured, so there is
 no backlog to flush when you enable it. Unassigned tickets notify nobody (see BACKLOG for a
 queue-wide alert).
+
+Two more staff emails are set up under Settings > Mail and calendar > Staff alerts. Each goes to one
+address and is off while that address is empty; neither is ever sent to a client.
+- **Low rating:** when a customer rates a ticket 1 or 2. It has the ticket, client, technician and a
+  link, and says whether there is a comment, but not what it says.
+- **Warranties ending soon:** one email listing the devices that have reached an alert day (90 and
+  30 days before the end unless changed). A device is listed once per alert day, and again if its end
+  date changes. Expired, retired and undated devices and inactive clients are left out. The worker
+  checks hourly.

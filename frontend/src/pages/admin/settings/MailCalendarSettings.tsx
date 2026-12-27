@@ -10,6 +10,7 @@ import { getCalendarSyncStatus, schedulingKeys } from "../../../scheduling/api";
 import { ageMinutes, isStale } from "../../../scheduling/board";
 import { fmtDateTime } from "../../../format";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../../ui";
+import LeadDays from "./LeadDays";
 import TemplateField, { ClientEmailSwitch, EmailPreview, saveState, useSettingsPatch } from "./TemplateField";
 
 export default function MailCalendarSettings() {
@@ -20,6 +21,7 @@ export default function MailCalendarSettings() {
       <SetAsideCard />
       <StaffEmailCard />
       <EmailAutomationCard />
+      <StaffAlertsCard />
       <AppointmentEmailsCard />
       <OutlookSyncCard />
     </div>
@@ -265,6 +267,46 @@ export function AppointmentEmailsCard() {
       </div>
       <p className="mt-2 text-xs text-slate-500">Email the ticket contact when a client-visible appointment is booked, moved or cancelled</p>
       <ErrorMsg error={save.error} />
+    </Card>
+  );
+}
+
+function StaffAlertsCard() {
+  const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
+  const [edit, setEdit] = useState<Partial<AppSettings>>({});
+  const [bad, setBad] = useState("");
+  const save = useSettingsPatch();
+  if (!q.data) return null;
+  const s = { ...q.data, ...edit };
+  const upd = (p: Partial<AppSettings>) => { setBad(""); setEdit({ ...edit, ...p }); };
+  const days = s.warranty_alert_days ?? [];
+  return (
+    <Card title="Staff alerts">
+      <form
+        className="space-y-3"
+        aria-label="Staff alerts"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (days.length < 1) return setBad("Add at least one alert day, for example 30 days.");
+          save.mutate(edit, { onSuccess: () => setEdit({}) });
+        }}
+      >
+        <p className="text-xs text-slate-500">These go to your team, never to clients.</p>
+        <Field label="When a customer rates a ticket 1 or 2, email this address" hint="Leave empty for no email">
+          <input className={inputCls} type="email" value={s.csat_alert_email ?? ""} onChange={(e) => upd({ csat_alert_email: e.target.value.trim() })} />
+        </Field>
+        <Field label="When warranties are about to end, email this address" hint="Leave empty for no email">
+          <input className={inputCls} type="email" value={s.warranty_alert_email ?? ""} onChange={(e) => upd({ warranty_alert_email: e.target.value.trim() })} />
+        </Field>
+        <LeadDays label="Alert before a warranty ends" days={days} onChange={(warranty_alert_days) => upd({ warranty_alert_days })} />
+        <p className="text-xs text-slate-500">Each device is listed once per alert day. Turning this on sends one email with every device already inside the window.</p>
+        {bad && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{bad}</p>}
+        <ErrorMsg error={save.error} />
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={save.isPending}>Save</Button>
+          <SaveStatus state={saveState(save)} error={save.error} />
+        </div>
+      </form>
     </Card>
   );
 }
