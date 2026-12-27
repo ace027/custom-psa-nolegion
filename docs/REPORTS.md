@@ -40,9 +40,9 @@ Every rule here is an **assumption** until the owner confirms it in Phase 15 (se
 ## Quote pipeline
 - **Definition**: what happened to the quotes sent in a period. Reports > Quotes.
 - **Population and date basis**: quotes sent in the range, one row per month sent plus a total.
-- **Outcomes**: accepted; declined; expired (past its valid-until date with no answer); open (sent and still valid); withdrawn (cancelled after sending, including quotes replaced by a revision, which is counted on its own when sent).
+- **Outcomes**: accepted; declined; expired (past its valid-until date with no answer, even if it was cancelled or revised after that); open (sent and still valid); withdrawn (cancelled or revised while still valid). A revision is counted on its own when sent, so a declined quote that is revised stays declined and the revision has its own result.
 - **Formula**: win % = accepted / (accepted + declined + expired). Open and withdrawn quotes are left out.
-- **Money**: the quoted monthly price. Days to answer is the median from sending to accepted or declined.
+- **Money**: the monthly price for new business. A quote that reprices an agreement counts only the change from that agreement's price, so a lower price is negative. Days to answer is the median from sending to accepted or declined.
 - **Not in scheduled reports yet**: the schedules table only accepts SLA, utilisation, aging and profitability.
 
 ## Client profitability

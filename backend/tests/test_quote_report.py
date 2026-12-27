@@ -4,7 +4,15 @@ import pytest
 from sqlalchemy import text
 
 from tests.conftest import biz_today
-from tests.test_quoting import draft, prospect, rates, tech  # noqa: F401 (fixtures)
+from tests.test_quoting import (  # noqa: F401 (fixtures)
+    client_agreement,
+    draft,
+    next_month_first,
+    prospect,
+    rates,
+    surveyed,
+    tech,
+)
 
 URL = "/api/v1/reports/quotes"
 
@@ -82,3 +90,53 @@ def test_a_real_sent_quote_shows_as_open(biller, tech, prospect, rates):  # noqa
     d = biller.get(URL, params={"from": day, "to": day}).json()
     assert (d["totals"]["open"], d["totals"]["open_cents"]) == (1, q["final_price_cents"])
     assert biller.get(URL, params={"from": day, "to": "2020-01-01"}).status_code == 409
+
+
+def test_a_repriced_agreement_counts_only_the_change(
+    admin,
+    biller,
+    tech,  # noqa: F811
+    prospect,  # noqa: F811
+    client_agreement,  # noqa: F811
+):
+    admin.patch("/api/v1/quotes/settings", json={"per_user_rate_cents": 5000})
+    r = tech.post(
+        f"/api/v1/surveys/{surveyed(tech, prospect)}/quote",
+        json={
+            "kind": "reprice",
+            "agreement_id": client_agreement["id"],
+            "effective_date": next_month_first().isoformat(),
+        },
+    )
+    assert r.status_code == 201, r.text
+    q = r.json()
+    change = q["final_price_cents"] - client_agreement["unit_price_cents"]
+    assert change < 0
+    assert tech.post(f"/api/v1/quotes/{q['id']}/submit").status_code == 200
+    assert tech.post(f"/api/v1/quotes/{q['id']}/send", json={}).status_code == 200
+    day = biz_today().isoformat()
+    span = {"from": day, "to": day}
+    total = biller.get(URL, params=span).json()["totals"]
+    assert (total["open_cents"], total["accepted_cents"]) == (change, 0)
+    assert admin.post(f"/api/v1/quotes/{q['id']}/accept", json={}).status_code == 200
+    total = biller.get(URL, params=span).json()["totals"]
+    assert (total["open_cents"], total["accepted_cents"]) == (0, change)
+
+
+def test_cancelling_an_expired_quote_keeps_it_in_the_win_rate(
+    owner,
+    biller,
+    tech,  # noqa: F811
+    prospect,  # noqa: F811
+    rates,  # noqa: F811
+):
+    at = "2026-03-10T17:00:00Z"
+    sent(owner, tech, prospect, at, status="accepted", days=1)
+    sent(owner, tech, prospect, at, valid_until="2026-04-01")
+    params = {"from": "2026-03-01", "to": "2026-03-31"}
+    before = biller.get(URL, params=params).json()["totals"]
+    lapsed = [q for q in tech.get("/api/v1/quotes").json() if q["status"] == "sent"]
+    assert tech.post(f"/api/v1/quotes/{lapsed[0]['id']}/cancel", json={}).status_code == 200
+    after = biller.get(URL, params=params).json()["totals"]
+    assert (after["expired"], after["withdrawn"], after["win_bp"]) == (1, 0, 5000)
+    assert after == before

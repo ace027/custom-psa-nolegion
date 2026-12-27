@@ -45,7 +45,7 @@ export default function QuoteReport() {
       activeCount={r.activeCount}
       onReset={r.reset}
       filterError={r.error}
-      note="Win rate is accepted out of accepted, declined and expired quotes. Withdrawn quotes were cancelled or replaced by a newer version. Days to answer is the middle quote. Values are the quoted monthly price."
+      note="Win rate is accepted out of accepted, declined and expired quotes. Withdrawn quotes were cancelled or replaced while still valid. Days to answer is the middle quote. Values are monthly prices; a repriced agreement counts only the change in price."
       filters={<ReportPeriod r={r} />}
     >
       {d && <DataTable columns={cols} rows={d.rows.length ? [...d.rows, d.totals] : []} rowKey={(x) => x.month} caption="Quotes by month sent" empty="No quotes were sent in this period." />}
