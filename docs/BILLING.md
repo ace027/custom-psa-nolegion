@@ -212,8 +212,9 @@ edit if you like, and approve them on Billing > Reminders. Approved notices go t
 - **Automatic sending** is off by default and needs two switches: Settings > Billing > *Automatic sending*, and the client's
   own *Send billing emails to this client automatically* (needs billing:finalize to turn on). Emails prepared after both are
   on go out once the wait has passed (24 hours by default, 1 to 168). Until then you can edit, send or dismiss them.
+  Editing or refreshing one restarts its wait, so new text is never sent before there was time to read it.
   These always wait for a person: emails prepared before the switches were on, reminders and invoice emails you prepare by
-  hand for one client, notices with no recipient or whose balance changed, and anything more than 7 days past its sending time.
+  hand for one client, notices with no recipient or whose balance changed (an invoice paid while its email waits included; refresh or send it yourself), and anything more than 7 days past its sending time.
   Each email shows its sending time, and later *sent automatically*; the audit log has no user on it.
 - **Templates.** Placeholders in `{braces}` are checked when saved (unknown ones are refused).
 - **Permissions.** billing:write prepares/edits/refreshes; billing:finalize approves (sends) or dismisses

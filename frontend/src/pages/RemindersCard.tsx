@@ -82,7 +82,7 @@ export function AutoSendCard() {
     <EmailCard
       title="Automatic sending" switchKey="auto_send_billing_emails" switchLabel="Send prepared emails automatically to opted-in clients" names={[]}
       preview="Only clients you opted in, and only emails prepared from now on."
-      intro="Off by default. When on, invoice emails, reminders and statements prepared from then on go out by themselves after the wait below, but only for clients you opt in (client → Billing). Until then you can edit, dismiss or send them on Billing → Client emails. An email whose balance changed, or that you prepared by hand, still waits for you."
+      intro="Off by default. When on, invoice emails, reminders and statements prepared from then on go out by themselves after the wait below, but only for clients you opt in (client → Billing). Until then you can edit, dismiss or send them on Billing → Client emails; an edit or refresh restarts the wait. An email whose balance changed, or that you prepared by hand, still waits for you."
       extra={(s, set) => (
         <div className="w-64">
           <Field label="Hours to wait before sending (1 to 168)">

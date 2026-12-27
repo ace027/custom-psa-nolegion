@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app import notices as nsvc
 from app import worker
 from tests.test_notices import notices, overdue, worker_sends
-from tests.test_payments import pay
+from tests.test_payments import final_invoice, pay
 
 
 @pytest.fixture
@@ -187,3 +187,82 @@ def test_who_may_switch_it_and_limits(admin, biller, client_org, login, owner):
     opt_in(biller, client_org)  # already on: the start does not move
     owner.rollback()
     assert owner.execute(text(first), {"i": client_org}).scalar_one() == since
+
+
+def test_a_refresh_after_the_sending_time_restarts_the_wait(admin, biller, client_org, late, hours):
+    master(admin)
+    opt_in(biller, client_org)
+    worker.billing_jobs()
+    pay(biller, client_org, 5000, [{"invoice_id": late["id"], "amount_cents": 5000}])
+    hours(30)
+    worker.billing_jobs()
+    n = reminder(biller)
+    assert n["status"] == "pending" and n["auto_send_at"] is None  # out of date, so held
+    r = biller.post(f"/api/v1/billing-notices/{n['id']}/refresh")
+    assert r.status_code == 200 and r.json()["auto_send_at"]
+    worker.billing_jobs()
+    hours(53)
+    worker.billing_jobs()
+    assert reminder(biller)["status"] == "pending"
+    hours(55)
+    worker.billing_jobs()
+    assert reminder(biller)["status"] == "sent"
+
+
+def test_an_edit_restarts_the_wait(admin, biller, client_org, late, hours):
+    master(admin)
+    opt_in(biller, client_org)
+    worker.billing_jobs()
+    hours(23)
+    url = f"/api/v1/billing-notices/{reminder(biller)['id']}"
+    assert biller.patch(url, json={"body_text": "New words"}).status_code == 200
+    hours(30)
+    worker.billing_jobs()
+    assert reminder(biller)["status"] == "pending"
+    hours(48)
+    worker.billing_jobs()
+    assert reminder(biller)["status"] == "sent"
+
+
+def test_a_refresh_does_not_opt_in_an_email_prepared_before_the_switches(
+    admin, biller, client_org, late, hours
+):
+    worker.billing_jobs()
+    hours(1)
+    master(admin)
+    opt_in(biller, client_org)
+    hours(2)
+    n = biller.post(f"/api/v1/billing-notices/{reminder(biller)['id']}/refresh").json()
+    assert n["auto_send_at"] is None
+    hours(30)
+    worker.billing_jobs()
+    assert reminder(biller)["status"] == "pending"
+
+
+def test_an_invoice_paid_during_the_wait_holds_its_email(
+    admin, biller, client_org, mail_ready, hours
+):
+    admin.patch(
+        "/api/v1/settings",
+        json={"auto_prepare_statements": False, "auto_prepare_invoice_emails": True},
+    )
+    master(admin)
+    opt_in(biller, client_org)
+    paid, unpaid = (final_invoice(biller, client_org, c) for c in (10000, 20000))
+    pay(biller, client_org, 4000, [{"invoice_id": paid["id"], "amount_cents": 4000}])
+
+    def email(inv):
+        [n] = [n for n in notices(biller) if inv["id"] in [i["invoice_id"] for i in n["invoices"]]]
+        return n
+
+    assert email(paid)["auto_send_at"] is None and email(unpaid)["auto_send_at"]
+    hours(30)
+    worker.billing_jobs()
+    assert (email(paid)["status"], email(unpaid)["status"]) == ("pending", "sent")
+    biller.post(f"/api/v1/billing-notices/{email(paid)['id']}/refresh")  # the new balance is right
+    worker.billing_jobs()
+    n = email(paid)
+    assert n["status"] == "pending" and n["auto_send_at"] and n["total_due_cents"] == 6000
+    hours(55)
+    worker.billing_jobs()
+    assert email(paid)["status"] == "sent"

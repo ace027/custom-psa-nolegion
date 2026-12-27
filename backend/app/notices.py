@@ -7,8 +7,9 @@ outbound email (with PDF attachments) for the mail worker.
 
 The one exception is approval given in advance (`run_auto_send`): a client opted in on its billing
 card, with automatic sending on in Settings. Both are off by default. It covers only notices the
-system prepared after both were turned on, once the delay has passed; anything else (blocked,
-stale, prepared by hand, or too old) still waits for a person.
+system prepared after both were turned on, once the delay has passed since it was prepared, last
+refreshed or last edited; anything else (blocked, balance changed, prepared by hand, or too old)
+still waits for a person.
 
 Safety rules (each has tests):
   * a stage is issued at most once per invoice (DB unique index), never a lower stage after a higher
@@ -22,7 +23,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import audit
@@ -528,9 +529,13 @@ def create_manual_reminder(ctx: Ctx, org_id: int, invoice_ids: list[int] | None)
 # =========================================================================================
 # Invoice emails: a finalized invoice, with its PDF, to the client (same review queue)
 # =========================================================================================
+def _balance(ctx: Ctx, inv) -> int:
+    return inv.total_cents - sum(prepo.amounts_for(ctx.db, [inv.id])[inv.id])
+
+
 def _invoice_email_values(ctx: Ctx, inv, org: Organization, name: str) -> dict:
     settings = repo.get_settings_row(ctx.db)
-    balance = inv.total_cents - sum(prepo.amounts_for(ctx.db, [inv.id])[inv.id])
+    balance = _balance(ctx, inv)
     return dict(
         client=org.name,
         company=settings.company_name or "",
@@ -587,7 +592,7 @@ def prepare_invoice_email(ctx: Ctx, invoice_id: int, *, manual: bool = True):
             notice_id=notice.id,
             invoice_id=inv.id,
             organization_id=org.id,
-            balance_cents=inv.total_cents,
+            balance_cents=_balance(ctx, inv),
             days_past_due=0,
         )
     )
@@ -670,6 +675,7 @@ def update_notice(ctx: Ctx, notice_id: int, subject: str | None, body_text: str 
         if not body_text.strip():
             raise Conflict("The message cannot be empty")
         notice.body_text = body_text
+    notice.wait_from = now()
     ctx.db.flush()
     ctx.db.refresh(notice)
     audit.record(
@@ -692,6 +698,7 @@ def refresh_notice(ctx: Ctx, notice_id: int) -> BillingNotice:
     org = notice.organization
     emails, name, blocked = resolve_recipients(ctx, org.id)
     notice.to_emails, notice.blocked_reason = emails, blocked
+    notice.wait_from = now()  # new text: give people the full wait to read it
     if notice.kind == "invoice":
         inv = brepo.get_invoice(ctx.db, ctx.scope, notice.invoice_id)
         if inv.status != "final":
@@ -710,6 +717,8 @@ def refresh_notice(ctx: Ctx, notice_id: int) -> BillingNotice:
         values = _invoice_email_values(ctx, inv, org, name)
         notice.subject = render(settings.invoice_email_subject, values)
         notice.body_text = render(settings.invoice_email_body, values)
+        for row in notice_invoices(ctx, notice.id):
+            row.balance_cents = _balance(ctx, inv)
     elif notice.kind == "statement":
         statement = create_statement(ctx, org.id)
         notice.statement_id = statement.id
@@ -923,6 +932,16 @@ def set_auto_send(row, on: bool | None) -> None:
         row.auto_send_billing_since = now() if on else None
 
 
+def _balance_changed(ctx: Ctx, notice: BillingNotice) -> bool:
+    """Stricter than `is_stale`: a payment also holds an invoice email, which a person may still
+    send because the invoice itself has not changed."""
+    if notice.kind != "invoice":
+        return is_stale(ctx, notice)
+    inv = brepo.get_invoice(ctx.db, ctx.scope, notice.invoice_id)
+    balance = _balance(ctx, inv)
+    return any(r.balance_cents != balance for r in notice_invoices(ctx, notice.id))
+
+
 def auto_send_at(ctx: Ctx, notice: BillingNotice) -> datetime | None:
     """When this notice goes out by itself, or None when it waits for a person."""
     org, settings = notice.organization, repo.get_settings_row(ctx.db)
@@ -934,8 +953,8 @@ def auto_send_at(ctx: Ctx, notice: BillingNotice) -> datetime | None:
         return None
     if notice.created_at < max(org.auto_send_billing_since, settings.auto_send_billing_since):
         return None
-    at = notice.created_at + timedelta(hours=settings.auto_send_delay_hours)
-    if now() > at + AUTO_SEND_WINDOW or is_stale(ctx, notice):
+    at = (notice.wait_from or notice.created_at) + timedelta(hours=settings.auto_send_delay_hours)
+    if now() > at + AUTO_SEND_WINDOW or _balance_changed(ctx, notice):
         return None
     return at
 
@@ -946,6 +965,7 @@ def run_auto_send(ctx: Ctx) -> int:
     if not settings.auto_send_billing_emails or repo.get_mailbox_status(ctx.db).mailbox is None:
         return 0
     due = now() - timedelta(hours=settings.auto_send_delay_hours)
+    waiting_from = func.coalesce(BillingNotice.wait_from, BillingNotice.created_at)
     ids = ctx.db.execute(
         select(BillingNotice.id)
         .join(Organization, Organization.id == BillingNotice.organization_id)
@@ -953,8 +973,8 @@ def run_auto_send(ctx: Ctx) -> int:
             BillingNotice.status == "pending",
             BillingNotice.manual.is_(False),
             BillingNotice.blocked_reason.is_(None),
-            BillingNotice.created_at <= due,
-            BillingNotice.created_at >= due - AUTO_SEND_WINDOW,
+            waiting_from <= due,
+            waiting_from >= due - AUTO_SEND_WINDOW,
             Organization.auto_send_billing_since.is_not(None),
         )
         .order_by(BillingNotice.id)
