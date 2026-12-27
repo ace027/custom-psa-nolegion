@@ -4,6 +4,7 @@ import { api, ApiError } from "../api";
 import StatusBadge from "../components/StatusBadge";
 import { Button, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import { rmmGet, rmmPost } from "./api";
+import { platformLabel } from "./definition";
 import RmmErrorBanner, { isRmmError } from "./RmmErrorBanner";
 import type { CatalogItem, CatalogParam, ExecuteResponse, PreviewResponse } from "./types";
 
@@ -48,6 +49,7 @@ const isExpired = (e: unknown) => e instanceof ApiError && (e.status === 409 || 
 export default function ActionDialog({ onDone, onClose, ...target }: ActionTarget & { onDone: (result: ActionResult) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const skippedId = useId();
   const [contentId, setContentId] = useState("");
   const [values, setValues] = useState<Values>({});
   const [submitted, setSubmitted] = useState(false);
@@ -175,6 +177,7 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
                     <p className="flex flex-wrap items-center gap-2 text-sm">
                       <b className="font-medium">{item.title}</b>
                       <span className="text-slate-500">{item.capability}</span>
+                      {!!item.platforms?.length && <span className="text-slate-500">Runs on {item.platforms.map(platformLabel).join(", ")}</span>}
                       {item.reversible && <StatusBadge tone="info">Reversible</StatusBadge>}
                     </p>
                     {item.params.map((p) => {
@@ -216,6 +219,14 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
                     <ul className="max-h-40 overflow-y-auto text-slate-700">
                       {preview.devices.map((d) => <li key={d.device_id}>{d.hostname}</li>)}
                     </ul>
+                    {!!preview.skipped?.length && (
+                      <div className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                        <p id={skippedId} className="font-medium">{preview.skipped.length === 1 ? "1 device is" : `${preview.skipped.length} devices are`} left out</p>
+                        <ul aria-labelledby={skippedId} className="max-h-40 overflow-y-auto">
+                          {preview.skipped.map((d) => <li key={d.device_id}>{d.hostname}: {d.reason}</li>)}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
               </>

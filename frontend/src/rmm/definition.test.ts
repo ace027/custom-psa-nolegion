@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, problems, setParam, toDefinition } from "./definition";
-import { LIST } from "./definition.fixtures";
+import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, forNewDraft, problems, setParam, toDefinition } from "./definition";
+import { LIST, PLATFORM_LIST } from "./definition.fixtures";
 import type { ActionDefinition, ActionStep, CatalogParam } from "./types";
 
 const step = (block: string, args: ActionStep["args"] = {}): ActionStep => ({ block, args, retries: 0, on_fail: "abort" });
@@ -33,6 +33,40 @@ describe("problems", () => {
     ["a value nothing captured", { steps: [step("service.query", { name: { snapshot: "service.query" } })] }, "steps.0.args.name"],
   ] as [string, Partial<ActionDefinition>, string][])("reports %s", (_, over, path) => {
     expect(problems(valid(over), LIST)[path]).toBeTruthy();
+  });
+});
+
+describe("platforms", () => {
+  const ready = { platforms: ["linux"], min_agent_version: "0.2.0" };
+  it("are asked for only when the RMM knows them", () => {
+    expect(problems(valid(ready), PLATFORM_LIST)).toEqual({});
+    expect(problems(valid({ ...ready, platforms: [] }), PLATFORM_LIST)).toEqual({ platforms: "Choose at least one." });
+    expect(problems(valid({ ...ready, platforms: undefined }), PLATFORM_LIST)).toEqual({ platforms: "Choose at least one." });
+    expect(problems(valid(), LIST)).toEqual({});
+  });
+
+  it.each([
+    ["0.1.9", "Enter 0.2.0 or later."],
+    ["0.2.0-rc.1", "Enter 0.2.0 or later."],
+    ["0.2", "Enter a version, such as 0.2.0."],
+    ["", "Enter a version, such as 0.2.0."],
+    ["0.2.0", undefined],
+    ["0.10.0", undefined],
+    ["1.0.0-rc.1", undefined],
+  ])("checks the agent version %s", (min_agent_version, message) => {
+    expect(problems(valid({ ...ready, min_agent_version }), PLATFORM_LIST).min_agent_version).toBe(message);
+  });
+
+  it("raise only a version that is too old in a new draft", () => {
+    expect(forNewDraft(blankDefinition(), PLATFORM_LIST).min_agent_version).toBe("0.2.0");
+    expect(forNewDraft(valid({ min_agent_version: "0.10.0" }), PLATFORM_LIST).min_agent_version).toBe("0.10.0");
+    expect(forNewDraft(blankDefinition(), LIST)).toEqual(blankDefinition());
+  });
+
+  it("are not added to a definition that has none, and survive a broken value", () => {
+    expect("platforms" in cleaned(toDefinition({ id: "a.b" }))).toBe(false);
+    expect(toDefinition({ platforms: "windows" }).platforms).toEqual([]);
+    expect(toDefinition({ platforms: ["linux", 3] }).platforms).toEqual(["linux"]);
   });
 });
 

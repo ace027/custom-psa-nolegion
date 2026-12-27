@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import { rmmGet, rmmPutBytes } from "../../rmm/api";
+import { platformLabel } from "../../rmm/definition";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import type { CatalogItem, RmmCatalogEntry } from "../../rmm/types";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
@@ -65,7 +66,7 @@ export default function RmmCatalog() {
                 <li key={c.content_id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
                   <span className="font-medium">{c.title}</span>
                   <span className="flex gap-3 text-slate-600">
-                    v{c.version} · {c.capability}
+                    v{c.version} · {c.capability}{!!c.platforms?.length && ` · ${c.platforms.map(platformLabel).join(", ")}`}
                     <Link className="text-blue-700 hover:underline" aria-label={`Write a new version of ${c.title}`} to={`/rmm/admin/catalog/drafts/new?from=${c.content_id}`}>New version</Link>
                   </span>
                 </li>
