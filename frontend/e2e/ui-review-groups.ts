@@ -94,6 +94,7 @@ export const GROUPS: Record<string, Group> = {
       { slug: "inventory", label: "Inventory", path: "/procurement/inventory" },
       { slug: "markup", label: "Markup rules", path: "/procurement/markup" },
       { slug: "warranty", label: "Warranty report", path: "/warranty" },
+      { slug: "security", label: "Security", path: "/security" },
       { slug: "opportunity-detail", label: "Opportunity detail (first open deal)", path: "/crm/pipeline", open: 'a[href^="/crm/opportunities/"]' },
       { slug: "quote-detail", label: "Quote detail (first listed)", path: "/quotes", open: 'a[href^="/quotes/"]:not([href^="/quotes/rates"]):not([href^="/quotes/surveys/"])' },
       { slug: "survey", label: "Site survey (first listed)", path: "/quotes", open: 'a[href^="/quotes/surveys/"]' },
