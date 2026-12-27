@@ -1229,6 +1229,33 @@ export interface SecurityFinding {
   os_ends: string | null;
   accepted: RiskAcceptance | null;
 }
+export const securityTabs = (org: string) => [
+  { label: "Devices", to: org ? `/security?org=${org}` : "/security" },
+  { label: "NIST self-assessment", to: org ? `/security/assessment?org=${org}` : "/security/assessment" },
+];
+export type ComplianceStatus = "met" | "partly" | "not_met" | "not_applicable";
+export const COMPLIANCE_LABEL: Record<ComplianceStatus, string> = { met: "Met", partly: "Partly met", not_met: "Not met", not_applicable: "Not applicable" };
+export interface ComplianceControl {
+  control: string;
+  family: string;
+  text: string;
+  status: ComplianceStatus | null;
+  owner: string;
+  note: string;
+  evidence: string;
+  answered_by: string | null;
+  answered_at: string | null;
+  hints: { check: string; label: string; problems: number | null; accepted: number; not_measured: number | null }[];
+}
+export interface Assessment {
+  source_url: string;
+  devices: number;
+  measured_at: string | null;
+  out_of_date: boolean;
+  total: number;
+  counts: Record<string, number>;
+  controls: ComplianceControl[];
+}
 /** Counts only: the portal never lists which devices are weak. null = not measured. */
 export interface PortalSecurity {
   as_of: string | null;

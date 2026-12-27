@@ -2468,6 +2468,27 @@ class SecurityTicket(Base):
     cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ComplianceAnswer(Base):
+    """A person's answer to one security requirement for one client. No row: not assessed."""
+
+    __tablename__ = "compliance_answers"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    framework: Mapped[str] = mapped_column(String(40), nullable=False)
+    control: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    owner: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    answered_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    answered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    author: Mapped[User] = relationship(foreign_keys=[answered_by], lazy="selectin")
+
+
 class KnownWeakness(Base):
     """An entry of the public CISA list of weaknesses that attackers are known to use. Replaced as a
     whole by known_weaknesses; the same for every client."""

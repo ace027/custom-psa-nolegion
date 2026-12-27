@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityCheck, SecurityFinding, SecurityOverview, SecurityUnmeasured, api, isSettingCheck, securityCheckText } from "../api";
+import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityCheck, SecurityFinding, SecurityOverview, SecurityUnmeasured, api, isSettingCheck, securityCheckText, securityTabs } from "../api";
 import { can, useMe } from "../auth";
 import { clientRoute } from "../clientScope";
 import ConfirmInline from "../components/ConfirmInline";
@@ -144,7 +144,7 @@ export default function SecurityPage() {
   const synced = d?.rmm_measured ? <span title={fmtDateTime(d.rmm_synced_at)}>RMM data from {fmtRelative(d.rmm_synced_at)}.</span> : "";
   return (
     <div className="space-y-4">
-      <PageHeader title="Security" subtitle={d && <>{d.totals.devices} {d.totals.devices === 1 ? "device" : "devices"}. {synced}</>} />
+      <PageHeader title="Security" tabs={securityTabs(f.org)} subtitle={d && <>{d.totals.devices} {d.totals.devices === 1 ? "device" : "devices"}. {synced}</>} />
       {d && !d.rmm_connected && <p role="status" className={notice}>No RMM is connected, so alerts, check-ins and agent coverage are not measured.</p>}
       {d?.rmm_connected && !d.rmm_measured && <p role="status" className={notice}>The RMM has not finished a sync yet, so alerts, check-ins and agent coverage are not measured.</p>}
       {d?.rmm_measured && !d.alerts_on && <p role="status" className={notice}>Alerts are turned off for the RMM in Integrations, so open alerts are not measured.</p>}
