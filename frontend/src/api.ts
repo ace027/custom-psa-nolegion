@@ -985,6 +985,50 @@ export interface WarrantyReport {
   counts: Record<WarrantyState, number>;
   rows: Asset[];
 }
+export type SecurityCheck = "alerts" | "silent" | "unmanaged" | "warranty";
+export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
+  alerts: "Open alerts",
+  silent: "Not checking in",
+  unmanaged: "Without our agent",
+  warranty: "Warranty expired",
+};
+export const ALERT_SEVERITY_LABEL: Record<string, string> = { CRITICAL: "Critical", MAJOR: "Major", MODERATE: "Moderate", MINOR: "Minor", NONE: "None" };
+/** null = not measured, which is not the same as no problems. */
+export interface PostureCounts {
+  devices: number;
+  managed: number | null;
+  alerts: number | null;
+  silent: number | null;
+  unmanaged: number | null;
+  silent_unknown: number | null;
+  warranty: number | null;
+  warranty_unknown: number;
+}
+export interface SecurityOverview {
+  rmm_connected: boolean;
+  rmm_measured: boolean;
+  alerts_on: boolean;
+  alert_min_severity: string | null;
+  rmm_synced_at: string | null;
+  rmm_stale: boolean;
+  silent_after_days: number;
+  totals: PostureCounts;
+  clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
+}
+export interface SecurityFinding {
+  check: SecurityCheck;
+  organization_id: number;
+  organization_name: string;
+  asset_id: number;
+  asset_name: string;
+  asset_kind: string;
+  rmm_device_id: string | null;
+  severity: string | null;
+  message: string | null;
+  ticket_id: number | null;
+  since: string | null;
+  warranty_end: string | null;
+}
 export interface PortalAssets {
   as_of: string;
   total: number;
