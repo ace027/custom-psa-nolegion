@@ -47,7 +47,8 @@ PROCUREMENT_WRITE = "procurement:write"  # edit those, receive stock, deliver to
 RMM_VIEW = "rmm:view"  # read RMM devices, runs and audit through the proxy (own delegated token)
 RMM_ACT = "rmm:act"  # run actions, approve devices, enrollment tokens in the RMM
 RMM_ADMIN = "rmm:admin"  # RMM webhooks, catalog, agent revocation and rollout (admins)
-# remote shell as SYSTEM or root; without it only as the signed-in Windows user (admin, tech)
+# remote shell as SYSTEM or root, live tools and script actions; without it only a shell as the
+# signed-in Windows user (admin, tech)
 RMM_SHELL_SYSTEM = "rmm:shell_system"
 
 # API keys can never carry these, whatever the owner's role (the RMM proxy always acts with a
