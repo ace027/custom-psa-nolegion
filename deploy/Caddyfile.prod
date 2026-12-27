@@ -1,0 +1,9 @@
+# Production: the server kit's HTTPS server is the only thing that reaches this one, so the address
+# and scheme it reports are the visitor's.
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+import /etc/caddy/site.caddy

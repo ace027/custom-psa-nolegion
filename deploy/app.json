@@ -1,0 +1,40 @@
+{
+  "needs_kit": 1,
+  "compose": "compose.prod.yaml",
+  "port": 80,
+  "images": ["psa-api", "psa-web"],
+  "database": {
+    "service": "db",
+    "user": "psa_owner",
+    "name": "psa"
+  },
+  "snapshot_volumes": ["pgdata"],
+  "backup_volumes": ["attachments"],
+  "one_shot": ["migrate"],
+  "optional_services": ["clamav"],
+  "trial_services": ["api"],
+  "trial_checks": [
+    ["proxy", "caddy", "validate", "--config", "/etc/caddy/Caddyfile"]
+  ],
+  "first_install": [
+    ["migrate", "python", "-m", "app.bootstrap_admin"]
+  ],
+  "settings": [
+    {"name": "OWNER_DB_PASSWORD", "make": "hex:24"},
+    {"name": "APP_DB_PASSWORD", "make": "hex:24"},
+    {"name": "SESSION_SECRET", "make": "hex:32"},
+    {"name": "CREDENTIALS_KEY", "make": "fernet"},
+    {"name": "PUBLIC_URL", "value": "https://{host}"},
+    {"name": "BOOTSTRAP_ADMIN_EMAIL", "ask": "Sign-in address of the first administrator", "pattern": "[^@\\s']+@[^@\\s']+\\.[^@\\s']+", "required": true},
+    {"name": "ENTRA_TENANT_ID", "ask": "Microsoft tenant ID", "pattern": "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "required": true},
+    {"name": "ENTRA_CLIENT_ID", "ask": "Application (client) ID of the PSA's staff sign-in app in Entra", "pattern": "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "required": true},
+    {"name": "ENTRA_CLIENT_SECRET", "ask": "Client secret of that app", "secret": true, "required": true},
+    {"name": "RMM_WS_ORIGIN", "ask": "Address of the RMM for remote sessions, such as wss://rmm.example.com (can wait)", "pattern": "wss://[A-Za-z0-9.-]+(:\\d+)?"},
+    {"name": "MAIL_MAILBOX", "ask": "Support mailbox that becomes tickets (can wait; the PSA then sends no email)", "pattern": "[^@\\s']+@[^@\\s']+\\.[^@\\s']+", "only_on_request": true},
+    {"name": "GRAPH_TENANT_ID", "ask": "Mail app: Microsoft tenant ID", "pattern": "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "only_on_request": true},
+    {"name": "GRAPH_CLIENT_ID", "ask": "Mail app: application (client) ID", "pattern": "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "only_on_request": true},
+    {"name": "GRAPH_CLIENT_SECRET", "ask": "Mail app: client secret", "secret": true, "only_on_request": true},
+    {"name": "PORTAL_ENTRA_CLIENT_ID", "ask": "Client portal sign-in app: application (client) ID", "pattern": "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "only_on_request": true},
+    {"name": "PORTAL_ENTRA_CLIENT_SECRET", "ask": "Client portal sign-in app: client secret", "secret": true, "only_on_request": true}
+  ]
+}
