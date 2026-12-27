@@ -216,3 +216,25 @@ def test_a_device_listed_both_live_and_merged_counts_as_merged(
     vendors[i["id"]].assets[CID] = [state_dev("d1"), state_dev("d1", "merged")]
     run_sync(i["id"])
     assert states(owner) == [("PC-1", True, ["d1"])]
+
+
+def test_a_sync_keeps_what_the_rmm_reports_about_the_device(admin, make_org, vendors, owner):  # noqa: F811
+    link(owner, make_org("Acme Corp"))
+    reported = {
+        "os_family": "windows",
+        "os_version": "11",
+        "status": "active",
+        "agent_status": "active",
+        "agent_version": "1.4.0",
+        "offline_since": None,
+    }
+    record = rmm_dev("d1", "PC-1")
+    record.extra = {**reported, "site_id": "s1"}
+    i = connect_rmm(admin, vendors, [record])
+    run_sync(i["id"])
+    data = owner.execute(text("SELECT data FROM asset_sources")).scalar_one()
+    assert {k: data.get(k) for k in reported} == reported and "site_id" not in data
+    record.extra["offline_since"] = "2026-01-02T03:05:00Z"
+    assert run_sync(i["id"])["changed"] == 1
+    data = owner.execute(text("SELECT data FROM asset_sources")).scalar_one()
+    assert data["offline_since"] == "2026-01-02T03:05:00Z"
