@@ -933,6 +933,19 @@ class MailStatusOut(BaseModel):
     outbound_pending: int
     outbound_failed: int
     tickets_needing_triage: int
+    inbound_set_aside: int  # emails the worker gave up on, waiting for an admin
+
+
+class SetAsideMailOut(ORM):
+    id: int
+    status: str  # quarantined | retry_requested
+    from_email: str | None
+    subject: str | None
+    received_at: datetime | None
+    error: str
+    attempts: int
+    first_failed_at: datetime
+    last_failed_at: datetime
 
 
 class NamePatch(BaseModel):

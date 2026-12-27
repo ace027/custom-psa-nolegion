@@ -17,7 +17,6 @@ When an item ships, take it off this list; what was built is described in the ot
 - Ticket split, and moving notes in a merge (links and close-as-duplicate are built; notes and time stay where they were written)
 - Ticket templates: a new ticket pre-filled from a saved one (canned responses are built)
 - Rendering (sanitized) HTML email bodies and inline images
-- Poison-message quarantine for unreadable inbound mail (currently retried every cycle)
 - Multiple inbound mailboxes mapped to queues
 - Delta-query mail sync (current design: poll unread in Inbox)
 - Notifications: daily digest (Teams webhooks, new-ticket alerts by automation rule, and escalation on SLA breach are built)

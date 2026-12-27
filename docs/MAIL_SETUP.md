@@ -125,8 +125,11 @@ Then `docker compose up -d worker`. Open **Settings → Mailbox connector** in t
 - **No automatic acknowledgement email** is sent (avoids loops); it's in `docs/BACKLOG.md`.
 - **Spoofing**: the PSA trusts the `From` address that Exchange Online delivered. Keep your Microsoft 365
   anti-spoofing (SPF/DKIM/DMARC enforcement) enabled; that is what stops a forged `From` header, not the PSA.
-- **A message the PSA cannot process** stays unread in the inbox, is retried every cycle, and is counted in
-  the connector's *last error*. Fix the cause, or move the message out of the Inbox to unblock it.
+- **A message the PSA cannot process** is tried on 5 polls, even if someone opens it in the mailbox meanwhile, and counted in the connector's *last
+  error*. After that it is set aside: marked read in the mailbox (never moved or deleted) and listed under
+  Settings > Mail and calendar, with a notice on the admin dashboard. There, **Try again** has the worker process it once
+  more, and **Dismiss** takes it off the list. Failures caused by an outage (Graph, network, database, disk)
+  do not use up the 5 tries; such a message is only set aside if it still fails 24 hours later.
 
 ## Troubleshooting
 | Symptom | Likely cause |

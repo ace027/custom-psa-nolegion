@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
+from app import os_support
+from tests.conftest import biz_today
 from tests.test_asset_sync import iso, setup_rmm
 from tests.test_integrations import connect
 from tests.test_rmm_alerts import configure, poll
@@ -93,10 +95,62 @@ def test_without_an_rmm_the_agent_checks_are_not_measured(admin, synced):
     admin.patch(f"/api/v1/integrations/{synced[1]['id']}", json={"enabled": False})
     o = overview(admin)
     assert o["rmm_connected"] is False and o["rmm_stale"] is False
-    for key in ("managed", "alerts", "silent", "unmanaged"):
+    for key in ("managed", "alerts", "os", "os_ending", "os_unknown", "silent", "unmanaged"):
         assert o["totals"][key] is None and o["clients"][0][key] is None
     assert o["totals"]["warranty"] == 1
     assert {r["check"] for r in findings(admin)} == {"warranty"}
+
+
+def set_os(owner, name, version, family="windows"):
+    owner.execute(
+        text(
+            "UPDATE asset_sources s SET data = s.data || jsonb_build_object('os_family', "
+            "CAST(:f AS text), 'os_version', CAST(:v AS text)) "
+            "FROM assets a WHERE a.id = s.asset_id AND a.name = :n"
+        ),
+        {"f": family, "v": version, "n": name},
+    )
+
+
+def test_os_is_not_measured_until_the_rmm_reports_it(admin, synced):
+    t = overview(admin)["totals"]
+    assert (t["os"], t["os_ending"], t["os_unknown"]) == (None, None, 3)
+
+
+def test_the_os_the_rmm_syncs_is_what_the_check_reads(admin, synced):
+    _, i, v = synced
+    device = dev("1", "PC-OK", "SER-GOOD-001", last_seen=ago(1))
+    device.extra = {
+        "os_family": "windows",
+        "os_version": "Windows Server 2012 R2 Standard  (build 9600)",
+        "status": "active",
+        "agent_status": "active",
+    }
+    v.assets["7"] = [device]
+    run_sync(i["id"])
+    assert [r["asset_name"] for r in findings(admin, check="os")] == ["PC-OK"]
+
+
+def test_unsupported_and_soon_unsupported_windows(admin, synced, owner, monkeypatch):
+    soon = {26100: (biz_today() - timedelta(days=1), biz_today() + timedelta(days=30))}
+    monkeypatch.setattr(os_support, "_CLIENT", soon)
+    set_os(owner, "PC-OK", "Windows 10 Pro 24H2 (build 26100)")
+    set_os(owner, "PC-QUIET", "Windows 10 Enterprise 24H2 (build 26100)")
+    set_os(owner, "PC-NEVER", "Debian 13", family="linux")
+    t = overview(admin)["totals"]
+    assert (t["os"], t["os_ending"], t["os_unknown"]) == (1, 1, 1)
+    ended = findings(admin, check="os")
+    assert [r["asset_name"] for r in ended] == ["PC-OK"]
+    assert ended[0]["os_version"] == "Windows 10 Pro 24H2 (build 26100)"
+    assert ended[0]["os_ends"] == iso(-1)
+    assert [r["asset_name"] for r in findings(admin, check="os_ending")] == ["PC-QUIET"]
+
+
+def test_support_lasts_through_its_last_day(admin, synced, owner, monkeypatch):
+    monkeypatch.setattr(os_support, "_CLIENT", {26100: (biz_today(), biz_today())})
+    set_os(owner, "PC-OK", "Windows 10 Pro 24H2 (build 26100)")
+    t = overview(admin)["totals"]
+    assert (t["os"], t["os_ending"]) == (0, 1)
 
 
 def test_alerts_are_not_measured_while_alerts_are_off(admin, synced):
@@ -121,7 +175,7 @@ def test_an_rmm_that_never_finished_a_sync_is_not_measured(admin, make_org, vend
     o = overview(admin)
     assert (o["rmm_connected"], o["rmm_measured"], o["rmm_stale"]) == (True, False, False)
     assert o["totals"]["devices"] == 1
-    for key in ("managed", "alerts", "silent", "silent_unknown", "unmanaged"):
+    for key in ("managed", "alerts", "os", "os_ending", "silent", "silent_unknown", "unmanaged"):
         assert o["totals"][key] is None, key
     assert findings(admin) == []
 
@@ -134,7 +188,7 @@ def test_a_client_with_nothing_the_check_can_look_at_is_not_measured(
     add_hudu(admin, vendors, other, [dev("h1", "SRV-DOC", "SER-HUDU-001", kind="server")])
     c = next(c for c in overview(admin)["clients"] if c["organization_name"] == "Paper Co")
     assert (c["managed"], c["unmanaged"], c["warranty_unknown"]) == (0, 1, 1)
-    assert (c["alerts"], c["silent"], c["warranty"]) == (None, None, None)
+    assert (c["alerts"], c["os"], c["silent"], c["warranty"]) == (None, None, None, None)
 
 
 def test_a_client_whose_part_of_the_sync_keeps_failing_is_marked_old(admin, synced, owner):
