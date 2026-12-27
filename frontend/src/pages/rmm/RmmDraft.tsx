@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -7,7 +7,7 @@ import PageHeader from "../../components/PageHeader";
 import { ErrorState, Skeleton } from "../../components/States";
 import StatusBadge from "../../components/StatusBadge";
 import { rmmDelete, rmmGet, rmmPost, rmmPut } from "../../rmm/api";
-import { AUTONOMY_LABEL, blankDefinition, cleaned, DRAFT_STATE, problems, setParam, STAGES, toDefinition } from "../../rmm/definition";
+import { AUTONOMY_LABEL, blankDefinition, cleaned, DRAFT_STATE, forNewDraft, platformLabel, problems, setParam, STAGES, toDefinition } from "../../rmm/definition";
 import NumberInput from "../../rmm/NumberInput";
 import ParamEditor from "../../rmm/ParamEditor";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
@@ -35,6 +35,7 @@ function Editor({ id, from }: { id?: string; from: string | null }) {
   const [edit, setEdit] = useState<{ definition: ActionDefinition; revision?: number } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const platformsId = useId();
 
   const blocks = useQuery({ queryKey: ["rmm", "catalog-blocks"], queryFn: () => rmmGet<ActionBlockList>("catalog/blocks"), staleTime: 300_000 });
   const draftQ = useQuery({ queryKey: key, queryFn: () => rmmGet<ActionDraft>(`catalog/drafts/${encodeURIComponent(id!)}`), enabled: !!id });
@@ -112,7 +113,9 @@ function Editor({ id, from }: { id?: string; from: string | null }) {
     return <div className="space-y-3"><PageHeader title="Action" breadcrumb={crumb} /><Skeleton lines={6} /></div>;
 
   const list = blocks.data;
-  const def = dirty ? edit!.definition : draft ? toDefinition(draft.definition) : from ? toDefinition(fromQ.data!.definition) : blankDefinition();
+  const def = dirty ? edit!.definition : draft ? toDefinition(draft.definition) : forNewDraft(from ? toDefinition(fromQ.data!.definition) : blankDefinition(), list);
+  const chosen = def.platforms ?? [];
+  const platforms = list.platforms && [...new Set([...list.platforms, ...chosen])];
   const change = (definition: ActionDefinition) => {
     save.reset();
     submit.reset();
@@ -174,9 +177,23 @@ function Editor({ id, from }: { id?: string; from: string | null }) {
             <Field label="Time limit (seconds)" required error={errors.timeout_s}>
               <NumberInput value={def.timeout_s} onChange={(timeout_s) => set({ timeout_s })} />
             </Field>
-            <Field label="Oldest agent version" required error={errors.min_agent_version}>
+            <Field label="Oldest agent version" required error={errors.min_agent_version} hint={list.limits.lowest_min_agent_version && `${list.limits.lowest_min_agent_version} or later. Devices with an older agent cannot run the action.`}>
               <input className={inputCls} value={def.min_agent_version} onChange={(e) => set({ min_agent_version: e.target.value })} />
             </Field>
+            {platforms && (
+              <fieldset aria-describedby={platformsId} className="min-w-0 text-sm">
+                <legend className="font-medium">Runs on <span aria-hidden="true" className="text-red-600">*</span></legend>
+                <div className="flex flex-wrap gap-x-4">
+                  {platforms.map((p) => (
+                    <label key={p} className="flex min-h-11 items-center gap-2 sm:min-h-9">
+                      <input type="checkbox" checked={chosen.includes(p)} onChange={(e) => set({ platforms: platforms.filter((x) => (x === p ? e.target.checked : chosen.includes(x))) })} />
+                      {platformLabel(p)}
+                    </label>
+                  ))}
+                </div>
+                <p id={platformsId} className={errors.platforms ? "text-xs text-red-700" : "text-xs text-slate-500"}>{errors.platforms ?? "Other devices are refused before anything is sent to them."}</p>
+              </fieldset>
+            )}
             <Field label="Can be undone" hint="Yes only if the undo steps put everything back. Nothing checks this for you.">
               <select className={inputCls} value={String(def.reversible)} onChange={(e) => set({ reversible: e.target.value === "true" })}>
                 <option value="true">Yes</option>

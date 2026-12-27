@@ -27,6 +27,8 @@ CASES = [
     ("finalize", "POST", "/invoices/1/finalize", {"admin", "billing"}),
     ("payments", "GET", "/payments", FINANCE),
     ("payments", "POST", "/payments", {"admin", "billing"}),
+    ("bank import", "POST", "/payments/bank-import/preview", {"admin", "billing"}),
+    ("bank import", "POST", "/payments/bank-import", {"admin", "billing"}),
     ("receivables", "GET", "/receivables", FINANCE),
     ("notices", "GET", "/billing-notices", FINANCE),
     ("statements", "GET", "/organizations/{org}/statements", FINANCE),

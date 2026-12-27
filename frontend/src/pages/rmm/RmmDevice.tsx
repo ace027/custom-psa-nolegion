@@ -14,6 +14,7 @@ import { useRmmLive } from "../../rmm/live";
 import RecordingPlayer from "../../rmm/RecordingPlayer";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import RmmShell from "../../rmm/RmmShell";
+import RmmTools from "../../rmm/RmmTools";
 import ShellDialog, { rmmStatusQuery } from "../../rmm/ShellDialog";
 import Sparkline from "../../rmm/Sparkline";
 import { SHELL_OPEN_ACTION, type ActionRun, type CatalogItem, type RmmAuditItem, type RmmDeviceDetail, type RmmEvent, type RmmMetrics, type RmmPage, type RunItem, type RunStatus } from "../../rmm/types";
@@ -33,7 +34,13 @@ const POLL_MAX_MS = 10 * 60_000;
 const RUN_TONE: Record<RunStatus, Tone> = { queued: "info", succeeded: "success", failed: "danger", rolled_back: "warning", rejected: "danger", expired: "neutral" };
 const runLabel = (s: string): string => { const t = s.replace("_", " "); return t[0].toUpperCase() + t.slice(1); };
 
-const brief = (v: unknown): string => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v));
+// The RMM sends "hidden": true in place of registry data to anyone but an admin.
+const showHidden = (_: string, v: unknown) => {
+  if (typeof v !== "object" || v === null || (v as { hidden?: unknown }).hidden !== true) return v;
+  const { hidden: _hidden, ...rest } = v as Record<string, unknown>;
+  return { ...rest, data: "hidden, admins only" };
+};
+const brief = (v: unknown): string => (v == null ? "—" : typeof v === "string" ? v : JSON.stringify(v, showHidden));
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -48,6 +55,8 @@ const sessionOf = (a: RmmAuditItem): string | null => {
   const sid = (a.detail as { session_id?: unknown } | null)?.session_id;
   return typeof sid === "string" ? sid : null;
 };
+/** A live tools session has no terminal to record; its changes are in the audit. */
+const isTools = (a: RmmAuditItem) => (a.detail as { shell?: unknown } | null)?.shell === "tools";
 
 function RunRow({ run, title }: { run: RunItem; title: string }) {
   const [open, setOpen] = useState(false);
@@ -163,9 +172,10 @@ function DevicePage({ id }: { id: string }) {
   const titles = new Map((catalog.data ?? []).map((c) => [c.content_id, c.title]));
   const runRows = runs.data?.pages.flatMap((p) => p.items) ?? [];
   const scan = useMutation({ mutationFn: () => rmmPost<{ cmd_id: string }>(`devices/${id}/inventory-scan`) });
-  const [shellDialog, setShellDialog] = useState(false);
+  const [shellDialog, setShellDialog] = useState<"shell" | "tools" | null>(null);
   const [session, setSession] = useState<{ session_id: string; ws_url: string } | null>(null);
-  const rmmStatus = useQuery({ ...rmmStatusQuery, enabled: !!session });
+  const [tools, setTools] = useState<typeof session>(null);
+  const rmmStatus = useQuery({ ...rmmStatusQuery, enabled: !!session || !!tools });
   // The audit has no agent filter, so this pages through the client's shell.open rows and keeps this device's.
   const shells = useInfiniteQuery({
     queryKey: ["rmm", "shell-sessions", d?.client_id],
@@ -216,6 +226,7 @@ function DevicePage({ id }: { id: string }) {
   const isAdmin = can(me, "rmm:admin");
   const canSystem = can(me, "rmm:shell_system");
   const canShell = live && canAct && (canSystem || d.os_family.toLowerCase() === "windows"); // elsewhere every shell has full access
+  const canTools = live && canAct && canSystem && d.os_family.toLowerCase() === "windows"; // always with full access
   const canMerge = isAdmin && duplicate && !!otherId;
   const canRemove = isAdmin && d.status === "active" && (!!d.offline_since || !live);
   const otherLink = other.data && <Link className="text-blue-700 hover:underline" to={`/rmm/devices/${otherId}`}>{other.data.hostname}</Link>;
@@ -270,7 +281,8 @@ function DevicePage({ id }: { id: string }) {
           {d.status === "pending_review" && canAct && <Button type="button" disabled={act.isPending} onClick={() => act.mutate(`devices/${d.id}/approve`)}>Approve</Button>}
           {duplicate && canAct && <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("reject")}>Reject</Button>}
           {live && canAct && <Button type="button" onClick={() => setActing(true)}>Run action</Button>}
-          {canShell && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog(true)}>Open shell</Button>}
+          {canShell && <Button type="button" variant="secondary" disabled={!!session} onClick={() => setShellDialog("shell")}>Open shell</Button>}
+          {canTools && <Button type="button" variant="secondary" disabled={!!tools} onClick={() => setShellDialog("tools")}>Live tools</Button>}
           {canAct && !gone && <Button type="button" variant="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan inventory</Button>}
           {live && isAdmin && (
             <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setConfirm("revoke")}>Revoke agent</Button>
@@ -309,6 +321,16 @@ function DevicePage({ id }: { id: string }) {
         />
       )}
 
+      {tools && rmmStatus.data?.ws_base && (
+        <RmmTools
+          key={tools.session_id}
+          wsBase={rmmStatus.data.ws_base}
+          wsUrl={tools.ws_url}
+          sessionId={tools.session_id}
+          onClose={() => { setTools(null); qc.invalidateQueries({ queryKey: ["rmm", "shell-sessions", d.client_id] }); }}
+        />
+      )}
+
       {d.agent && (
         <Card title="Shell sessions">
           <RmmErrorBanner error={recording.error} />
@@ -324,7 +346,7 @@ function DevicePage({ id }: { id: string }) {
                     <span className="text-slate-500">{fmt(a.at)}</span>
                     <span>by {a.actor}</span>
                     <span className="break-all font-mono text-xs text-slate-600">{sid}</span>
-                    {canAct && (
+                    {isTools(a) ? <span className="text-slate-500 sm:ml-auto">Live tools, no recording</span> : canAct && (
                       <span className="flex flex-wrap gap-2 sm:ml-auto">
                         <Button type="button" variant="secondary" aria-label={`Play recording ${sid}`} onClick={() => setPlaying(sid)}>
                           Play recording
@@ -448,8 +470,9 @@ function DevicePage({ id }: { id: string }) {
           agentId={d.agent.id}
           osFamily={d.os_family}
           canSystem={canSystem}
-          onClose={() => setShellDialog(false)}
-          onOpened={(s) => { setShellDialog(false); setSession(s); }}
+          tools={shellDialog === "tools"}
+          onClose={() => setShellDialog(null)}
+          onOpened={(s) => { setShellDialog(null); (shellDialog === "tools" ? setTools : setSession)(s); }}
         />
       )}
       {playing && <RecordingPlayer sessionId={playing} onClose={() => setPlaying(null)} />}

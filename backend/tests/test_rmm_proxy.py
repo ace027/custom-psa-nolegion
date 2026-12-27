@@ -486,6 +486,8 @@ def test_admins_and_techs_may_open_any_shell(login, rmm, role, run_as):
         b'{"shell": "cmd", "run_as": null}',
         b'{"shell": "cmd", "run_as": "User"}',
         b'{"shell": "cmd", "run_as": "user", "run_as": "system"}',
+        b'{"shell": "tools", "run_as": "user"}',  # the live tools have full access regardless
+        b'{"shell": "cmd", "run_as": "user", "shell": "tools"}',
         b'["user"]',
         b"not json",
         b"",

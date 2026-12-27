@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as rmmApi from "../../rmm/api";
-import { LIST } from "../../rmm/definition.fixtures";
+import { LIST, PLATFORM_LIST } from "../../rmm/definition.fixtures";
 import RmmDraft from "./RmmDraft";
 import RmmDrafts from "./RmmDrafts";
 
@@ -86,6 +86,36 @@ describe("RmmDraft", () => {
     await screen.findByDisplayValue("Stop a service");
     press("Save draft");
     await waitFor(() => expect(sent("POST catalog/drafts")[0].definition).toEqual(DEFINITION));
+  });
+
+  it("asks an RMM that knows platforms for them, and raises the agent version", async () => {
+    const { platforms: _, ...old } = DEFINITION;
+    const { sent } = setup("/new?from=cid-2", DRAFT, { "GET catalog/blocks": [200, PLATFORM_LIST], "GET catalog/cid-2": [200, { definition: old }] });
+    await screen.findByDisplayValue("0.2.0");
+    const group = within(screen.getByRole("group", { name: /^Runs on/ }));
+    fireEvent.click(group.getByLabelText("macOS"));
+    fireEvent.click(group.getByLabelText("Windows"));
+    fireEvent.click(group.getByLabelText("Linux"));
+    fireEvent.click(group.getByLabelText("macOS"));
+    press("Save draft");
+    await waitFor(() => expect(sent("POST catalog/drafts")[0].definition).toMatchObject({ platforms: ["windows", "linux"], min_agent_version: "0.2.0" }));
+  });
+
+  it("marks a saved draft that has no platforms", async () => {
+    const { sent } = setup("/d1", { ...DRAFT, definition: { ...DEFINITION, platforms: undefined } }, { "GET catalog/blocks": [200, PLATFORM_LIST] });
+    await screen.findByDisplayValue("Stop a service");
+    press("Submit for signing");
+    screen.getByText("Choose at least one.");
+    screen.getByText("Enter 0.2.0 or later.");
+    expect(sent("POST catalog/drafts/d1/submit")).toEqual([]);
+  });
+
+  it("does not mention platforms to an older RMM", async () => {
+    const { sent } = setup("/new");
+    await screen.findByDisplayValue("0.1.0");
+    expect(screen.queryByText(/Runs on/)).toBeNull();
+    press("Save draft");
+    await waitFor(() => expect(sent("POST catalog/drafts")[0].definition).not.toHaveProperty("platforms"));
   });
 
   it("saves unsaved changes with the revision it read, then submits the new one", async () => {

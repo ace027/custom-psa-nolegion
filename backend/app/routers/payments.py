@@ -2,10 +2,11 @@
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import credits
+from app import bank_import, credits
 from app import payment_repo as prepo
 from app import payments as svc
 from app import permissions as P
+from app.bank_import_schemas import BankCsvIn, BankImportIn, BankImportOut, BankPreviewOut
 from app.deps import Ctx, require
 from app.schemas import (
     ApplicationOut,
@@ -89,6 +90,27 @@ def list_payments(
 )
 def create_payment(body: PaymentIn, ctx: Ctx = require(P.PAYMENT_WRITE)):
     return _detail(ctx, svc.create_payment(ctx, body.model_dump()))
+
+
+@router.post(
+    "/payments/bank-import/preview",
+    response_model=BankPreviewOut,
+    responses={409: {"model": ErrorOut}},
+    summary="Read a bank CSV and suggest a client and invoice per deposit (records nothing)",
+)
+def preview_bank_csv(body: BankCsvIn, ctx: Ctx = require(P.PAYMENT_WRITE)):
+    return bank_import.preview(ctx, body.csv_text)
+
+
+@router.post(
+    "/payments/bank-import",
+    response_model=BankImportOut,
+    status_code=201,
+    responses=ERR,
+    summary="Record the checked deposits as payments, all or nothing",
+)
+def import_bank_rows(body: BankImportIn, ctx: Ctx = require(P.PAYMENT_WRITE)):
+    return bank_import.import_rows(ctx, body.model_dump()["rows"])
 
 
 @router.get(

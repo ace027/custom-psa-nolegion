@@ -147,6 +147,11 @@ drafts, checks them and assigns versions. The PSA stores nothing and never handl
    your hardware key. Setup and warnings: `docs/runbooks/action-signing.md` in the RMM repository.
 4. **Publish** the signed file on the same page. The RMM checks the signature.
 
+An action lists the platforms it runs on and the oldest agent it needs, both limited by what the RMM
+allows for new actions. The RMM refuses to run it on any other device, and a bulk preview lists the
+devices left out and why. The form asks for platforms only when the RMM offers them, so it also works
+with an RMM older than that.
+
 A submitted draft can be taken back or rejected with a reason; it must then be submitted and signed
 again. All calls go through the PSA proxy and are audited as `rmm.proxy`, without bodies. An RMM
 older than its draft API answers 404 on these pages; uploading a signed file still works.
@@ -167,6 +172,12 @@ open), `GET shell-sessions/{id}/recording` (asciicast, passed through as a downl
 signed-in technician's own `me` path). The terminal itself connects from the browser straight to
 the RMM at `ws_base` + the `ws_url` from the open step. The only RMM credential the browser ever
 holds is that 60 s single-use `ws_ticket`; the RMM bearer token stays in the PSA.
+
+**Live tools** (services, processes and registry of a Windows device) use the same key, grant and
+socket with `"shell": "tools"`. They always run with full access, so they need `rmm:shell_system`.
+They have no recording: the RMM's audit log keeps each change with the content before and after,
+registry values included, so treat it as sensitive. They need an RMM and agent with this feature;
+an older agent ends the session and the page shows its reason.
 
 #### Owner setup (once)
 1. **RMM manifest:** sign an RMM manifest whose `console_rp_id` is the PSA's host (the host of

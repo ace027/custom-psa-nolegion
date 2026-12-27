@@ -175,6 +175,11 @@ Recording a payment: Billing > Payments (or *Record payment* on an invoice or a 
 Pick the client, enter the amount, then *Auto-apply, oldest first* or type amounts per invoice; the
 form tells you how much will be kept as credit. To use credit later: Payments > details > *Apply credit*.
 
+**Import from bank** (Billing > Payments): choose the CSV your bank gives you. The PSA lists the deposits and suggests a client and invoice from the invoice number, client name and amount. Only strong matches start ticked (an invoice number, or name plus exact amount, for one invoice). You check the list and confirm; all ticked payments are recorded, or none.
+- Withdrawals are ignored: a minus sign, or a column that says debit. Rows it cannot read are listed, never dropped silently. Dates are read as US month/day/year or year-month-day.
+- Loading the same file again marks what is already recorded, by date, amount and reference. Two identical deposits in one file count as two. A payment typed in by hand with the same amount within 5 days is pointed out, not blocked.
+- The reference is the check number, or the bank's description when there is none; like any reference, it shows on client statements. The file is not stored.
+
 The invoice PDF is the document you issued and does not change when payments arrive (no PAID stamp or
 running balance); a *statement* (below) shows the current position.
 

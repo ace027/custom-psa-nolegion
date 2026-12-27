@@ -400,12 +400,15 @@ def _map(r: httpx.Response) -> Response:
 
 def _user_shell_body(body: bytes | None) -> bytes | None:
     """The grant body if it asks for a shell as the signed-in user, else None (the RMM's default
-    is SYSTEM). Rebuilt from what was checked, so a repeated key cannot say something else."""
+    is SYSTEM, and the live tools always run as SYSTEM). Rebuilt from what was checked, so a
+    repeated key cannot say something else."""
     try:
         grant = json.loads(body or b"null")
     except ValueError:
         return None
     if not isinstance(grant, dict) or grant.get("run_as") != "user":
+        return None
+    if grant.get("shell") == "tools":
         return None
     return json.dumps(grant).encode()
 

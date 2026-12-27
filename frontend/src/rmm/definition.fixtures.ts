@@ -13,3 +13,10 @@ export const LIST: ActionBlockList = {
   ],
   limits: { max_steps: 3, max_retries: 3, max_timeout_s: 900, max_params: 2, default_max_len: 256, max_string_len: 4096 },
 };
+
+/** The same from an RMM that knows platforms. */
+export const PLATFORM_LIST: ActionBlockList = {
+  ...LIST,
+  platforms: ["windows", "linux", "macos"],
+  limits: { ...LIST.limits, lowest_min_agent_version: "0.2.0" },
+};
