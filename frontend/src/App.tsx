@@ -50,6 +50,7 @@ import ApiKeys from "./pages/ApiKeys";
 import Automation from "./pages/Automation";
 import Webhooks from "./pages/Webhooks";
 import Integrations from "./pages/Integrations";
+import CompliancePage from "./pages/CompliancePage";
 import SecurityPage from "./pages/SecurityPage";
 import WarrantyReport from "./pages/WarrantyReport";
 import OnCall from "./pages/OnCall";
@@ -377,6 +378,7 @@ function StaffApp() {
           </>
         )}
         <Route path="/warranty" element={can(me, "report:read") ? <WarrantyReport /> : <Navigate to="/" replace />} />
+        <Route path="/security/assessment" element={can(me, "org:read") ? <CompliancePage /> : <Navigate to="/" replace />} />
         <Route path="/security" element={can(me, "org:read") ? <SecurityPage /> : <Navigate to="/" replace />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<AdminLayout />}>

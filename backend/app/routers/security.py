@@ -3,13 +3,16 @@ history."""
 
 from fastapi import APIRouter, Query, Response
 
+from app import compliance, security_report, security_tickets
 from app import permissions as P
 from app import security_posture as svc
 from app import security_records as records
-from app import security_report, security_tickets
 from app.deps import Ctx, require
 from app.schemas import ErrorOut
 from app.security_schemas import (
+    AssessmentOut,
+    ComplianceAnswerIn,
+    ComplianceAnswerOut,
     RiskAcceptanceIn,
     RiskAcceptanceOut,
     SecurityDayOut,
@@ -135,4 +138,27 @@ def report_pdf(report_id: int, ctx: Ctx = require(P.ORG_READ)):
         row.document,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{security_report.filename(row)}"'},
+    )
+
+
+# ---- self-assessment ----
+@router.get(
+    "/assessment",
+    response_model=AssessmentOut,
+    responses=ERR,
+    summary="One client's own assessment against NIST SP 800-171 Revision 2",
+)
+def assessment(organization_id: int, ctx: Ctx = require(P.ORG_READ)):
+    return compliance.assessment(ctx, organization_id)
+
+
+@router.put(
+    "/assessment/{control}",
+    response_model=ComplianceAnswerOut,
+    responses=ERR,
+    summary="Answer one requirement; a null status takes the answer back",
+)
+def answer(control: str, body: ComplianceAnswerIn, ctx: Ctx = require(P.RISK_ACCEPT)):
+    return compliance.answer(
+        ctx, body.organization_id, control, body.model_dump(exclude={"organization_id"})
     )

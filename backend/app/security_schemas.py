@@ -152,3 +152,51 @@ class SecurityReportOut(BaseModel):
     quarter: date | None  # the quarter it was made for on its own; None = a person asked for it
     created_by_name: str | None
     score: int | None
+
+
+ComplianceStatus = Literal["met", "partly", "not_met", "not_applicable"]
+Words = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+
+
+class ComplianceHintOut(BaseModel):
+    """What a device check shows. It never decides an answer; null means not measured."""
+
+    check: str
+    label: str
+    problems: int | None
+    accepted: int
+    not_measured: int | None
+
+
+class ComplianceAnswerIn(BaseModel):
+    organization_id: int
+    status: ComplianceStatus | None  # None takes the answer back
+    owner: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    note: Words = ""
+    evidence: Words = ""
+
+
+class ComplianceAnswerOut(BaseModel):
+    status: ComplianceStatus | None
+    owner: str
+    note: str
+    evidence: str
+    answered_by: str | None
+    answered_at: datetime | None
+
+
+class ComplianceControlOut(ComplianceAnswerOut):
+    control: str
+    family: str
+    text: str
+    hints: list[ComplianceHintOut]
+
+
+class AssessmentOut(BaseModel):
+    source_url: str
+    devices: int
+    measured_at: datetime | None
+    out_of_date: bool
+    total: int
+    counts: dict[str, int]
+    controls: list[ComplianceControlOut]

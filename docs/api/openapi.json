@@ -1210,6 +1210,63 @@
         "title": "AppointmentWindow",
         "type": "object"
       },
+      "AssessmentOut": {
+        "properties": {
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/ComplianceControlOut"
+            },
+            "title": "Controls",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_url",
+          "devices",
+          "measured_at",
+          "out_of_date",
+          "total",
+          "counts",
+          "controls"
+        ],
+        "title": "AssessmentOut",
+        "type": "object"
+      },
       "AssetDetailOut": {
         "properties": {
           "conflict": {
@@ -3394,6 +3451,258 @@
           "original_number"
         ],
         "title": "CloseDuplicateIn",
+        "type": "object"
+      },
+      "ComplianceAnswerIn": {
+        "properties": {
+          "evidence": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "owner": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Owner",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "met",
+                  "partly",
+                  "not_met",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "organization_id",
+          "status"
+        ],
+        "title": "ComplianceAnswerIn",
+        "type": "object"
+      },
+      "ComplianceAnswerOut": {
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "met",
+                  "partly",
+                  "not_met",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "owner",
+          "note",
+          "evidence",
+          "answered_by",
+          "answered_at"
+        ],
+        "title": "ComplianceAnswerOut",
+        "type": "object"
+      },
+      "ComplianceControlOut": {
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By"
+          },
+          "control": {
+            "title": "Control",
+            "type": "string"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/ComplianceHintOut"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "met",
+                  "partly",
+                  "not_met",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "owner",
+          "note",
+          "evidence",
+          "answered_by",
+          "answered_at",
+          "control",
+          "family",
+          "text",
+          "hints"
+        ],
+        "title": "ComplianceControlOut",
+        "type": "object"
+      },
+      "ComplianceHintOut": {
+        "description": "What a device check shows. It never decides an answer; null means not measured.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "not_measured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Measured"
+          },
+          "problems": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problems"
+          }
+        },
+        "required": [
+          "check",
+          "label",
+          "problems",
+          "accepted",
+          "not_measured"
+        ],
+        "title": "ComplianceHintOut",
         "type": "object"
       },
       "Conflict": {
@@ -48911,6 +49220,140 @@
           }
         },
         "summary": "Stop accepting a risk, so the problem counts again",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/assessment": {
+      "get": {
+        "operationId": "assessment_api_v1_security_assessment_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "title": "Organization Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One client's own assessment against NIST SP 800-171 Revision 2",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/assessment/{control}": {
+      "put": {
+        "operationId": "answer_api_v1_security_assessment__control__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control",
+            "required": true,
+            "schema": {
+              "title": "Control",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplianceAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer one requirement; a null status takes the answer back",
         "tags": [
           "security"
         ]
