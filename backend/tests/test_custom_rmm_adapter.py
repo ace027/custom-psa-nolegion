@@ -143,7 +143,12 @@ def test_list_assets_paginates_and_maps_devices():
                 "status": "online",
                 "site_id": "s1",
                 "merged_into": None,
-                "agent": {"last_seen": "2026-01-02T03:04:05Z", "status": "revoked"},
+                "offline_since": "2026-01-02T03:05:00Z",
+                "agent": {
+                    "last_seen": "2026-01-02T03:04:05Z",
+                    "status": "revoked",
+                    "version": "1.4.0",
+                },
                 "updated_at": "2025-01-01T00:00:00Z",
             },
             {"id": "d2", "hostname": "PC-2", "agent": None, "updated_at": "2025-01-01T00:00:00Z"},
@@ -165,7 +170,9 @@ def test_list_assets_paginates_and_maps_devices():
         "status": "online",
         "site_id": "s1",
         "merged_into": None,
+        "offline_since": "2026-01-02T03:05:00Z",
         "agent_status": "revoked",
+        "agent_version": "1.4.0",
     }
     reqs = api(calls)
     assert reqs[0].url.params["client_id"] == "guid-1" and reqs[0].url.params["limit"] == "200"
