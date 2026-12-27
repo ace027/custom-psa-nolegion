@@ -1047,7 +1047,11 @@ export interface WarrantyReport {
   counts: Record<WarrantyState, number>;
   rows: Asset[];
 }
-export type SecurityCheck = "alerts" | "os" | "os_ending" | "silent" | "unmanaged" | "warranty";
+/** Settings the RMM agent reads on each Windows device. */
+export const SETTING_CHECKS = ["updates", "encryption", "antivirus", "firewall", "administrators", "remote_desktop", "smb1", "uac", "secure_boot", "tpm"] as const;
+export type SettingCheck = (typeof SETTING_CHECKS)[number];
+export const isSettingCheck = (c: string | undefined): c is SettingCheck => SETTING_CHECKS.some((s) => s === c);
+export type SecurityCheck = "alerts" | "os" | "os_ending" | "silent" | "unmanaged" | "warranty" | SettingCheck;
 export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
   alerts: "Open alerts",
   os: "Unsupported Windows",
@@ -1055,12 +1059,23 @@ export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
   silent: "Not checking in",
   unmanaged: "Without our agent",
   warranty: "Warranty expired",
+  updates: "Missing security updates",
+  encryption: "Drive not protected by BitLocker",
+  antivirus: "Antivirus off or out of date",
+  firewall: "Firewall off",
+  administrators: "Many administrators",
+  remote_desktop: "Remote Desktop without sign-in first",
+  smb1: "SMB 1 on",
+  uac: "User Account Control off",
+  secure_boot: "Secure Boot off",
+  tpm: "TPM missing",
 };
 /** The label inside a sentence: "unsupported Windows". */
-export const securityCheckText = (c: SecurityCheck) => SECURITY_CHECK_LABEL[c][0].toLowerCase() + SECURITY_CHECK_LABEL[c].slice(1);
+export const securityCheckText = (c: SecurityCheck) => (NAMES.includes(c) ? SECURITY_CHECK_LABEL[c] : SECURITY_CHECK_LABEL[c][0].toLowerCase() + SECURITY_CHECK_LABEL[c].slice(1));
+const NAMES: SecurityCheck[] = ["remote_desktop", "smb1", "uac", "secure_boot", "tpm"]; // start with a name
 export const ALERT_SEVERITY_LABEL: Record<string, string> = { CRITICAL: "Critical", MAJOR: "Major", MODERATE: "Moderate", MINOR: "Minor", NONE: "None" };
 /** null = not measured, which is not the same as no problems. */
-export interface PostureCounts {
+export interface PostureCounts extends Record<SettingCheck, number | null> {
   devices: number;
   managed: number | null;
   alerts: number | null;
@@ -1072,6 +1087,8 @@ export interface PostureCounts {
   silent_unknown: number | null;
   warranty: number | null;
   warranty_unknown: number;
+  /** Devices with our agent whose setting is not known, per setting. null = nothing was measured. */
+  settings_unknown: Partial<Record<SettingCheck, number>> | null;
   /** Problems someone accepted, per check. They are not in the counts above. */
   accepted: Partial<Record<SecurityCheck, number>>;
 }
@@ -1099,6 +1116,14 @@ export interface SecurityOverview {
   os_dates_stale: boolean;
   totals: PostureCounts;
   clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
+}
+export interface SecurityUnmeasured {
+  organization_id: number;
+  organization_name: string;
+  asset_id: number;
+  asset_name: string;
+  rmm_device_id: string | null;
+  reason: string;
 }
 export interface SecurityFinding {
   check: SecurityCheck;

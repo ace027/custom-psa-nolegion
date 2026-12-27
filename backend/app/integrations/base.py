@@ -13,7 +13,12 @@ DEVICE_FIELDS = (
     "agent_status",
     "agent_version",
     "offline_since",
+    "security",
+    "patches",
 )
+# Read by separate calls. When one fails its key is left out, and the sync keeps the last answer;
+# None means the RMM has no answer for the device.
+SEPARATE_FIELDS = ("security", "patches")
 SEVERITIES = ("NONE", "MINOR", "MODERATE", "MAJOR", "CRITICAL")
 
 

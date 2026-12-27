@@ -109,6 +109,8 @@ def device_handler(calls, pages, statuses=None):
             )
         if "status" in req.url.params:  # the merged and archived listings
             return httpx.Response(200, json={"items": []})
+        if req.url.path != "/api/v1/devices":  # an RMM without the security and patch routes
+            return httpx.Response(404)
         code = statuses.pop(0) if len(statuses) > 1 else statuses[0]
         return httpx.Response(code, json=pages.pop(0) if len(pages) > 1 else pages[0])
 
@@ -173,6 +175,8 @@ def test_list_assets_paginates_and_maps_devices():
         "offline_since": "2026-01-02T03:05:00Z",
         "agent_status": "revoked",
         "agent_version": "1.4.0",
+        "security": None,
+        "patches": None,
     }
     reqs = api(calls)
     assert reqs[0].url.params["client_id"] == "guid-1" and reqs[0].url.params["limit"] == "200"
@@ -202,6 +206,8 @@ def status_handler(calls, answers):
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.host == LOGIN:
             return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        if req.url.path != "/api/v1/devices":
+            return httpx.Response(404)
         calls.append(req)
         status = req.url.params.get("status")
         item = {"id": status or "live", "hostname": "PC-1", "status": status}
@@ -223,6 +229,68 @@ def test_list_assets_treats_a_400_for_a_hidden_status_as_empty():
         "g"
     )
     assert [a.external_id for a in got] == ["live"]
+
+
+SECURITY, PATCHES = "/api/v1/security-status", "/api/v1/patch-status"
+CHECKS = {"uac": {"value": True, "error": None}}
+
+
+def answers(calls, by_path):
+    """Two devices, and `by_path` as (status, body) for the routes read once per client."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == LOGIN:
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        calls.append(req)
+        if req.url.path in by_path:
+            code, body = by_path[req.url.path]
+            return httpx.Response(code, json=body)
+        hidden = "status" in req.url.params
+        items = [] if hidden else [{"id": i, "hostname": f"PC-{i}"} for i in ("d1", "d2")]
+        return httpx.Response(200, json={"items": items})
+
+    return handler
+
+
+def test_security_settings_and_missing_updates_are_read_once_per_client():
+    calls = []
+    scan = {"missing_security": 2, "restart_required": False, "oldest_security_released_at": None}
+    by_path = {
+        SECURITY: (
+            200,
+            {
+                "items": [
+                    {"device_id": "d1", "checked_at": "2026-12-01T00:00:00Z", "checks": CHECKS},
+                    {"device_id": "d2", "checked_at": None, "checks": None},
+                ]
+            },
+        ),
+        PATCHES: (
+            200,
+            {
+                "items": [
+                    {"device_id": "d1", "windows_scanned_at": "2026-12-02T00:00:00Z", **scan},
+                    # never scanned: its 0 must not be kept as a count
+                    {"device_id": "d2", "windows_scanned_at": None, **scan, "missing_security": 0},
+                ]
+            },
+        ),
+    }
+    d1, d2 = client(answers(calls, by_path)).list_assets("g")
+    assert d1.extra["security"] == {"checked_at": "2026-12-01T00:00:00Z", "checks": CHECKS}
+    assert d1.extra["patches"] == {"scanned_at": "2026-12-02T00:00:00Z", **scan}
+    assert (d2.extra["security"], d2.extra["patches"]) == (None, None)
+    assert d1.as_data()["security"]["checks"] == CHECKS
+    for path in (SECURITY, PATCHES):
+        asked = [r for r in calls if r.url.path == path]
+        assert [r.url.params["client_id"] for r in asked] == ["g"]
+
+
+@pytest.mark.parametrize("answer", [(403, {}), (500, {}), (200, ["not a page"])])
+def test_a_failed_settings_call_leaves_the_key_out_and_keeps_the_devices(answer):
+    got = client(answers([], {SECURITY: answer, PATCHES: (404, {})})).list_assets("g")
+    assert [a.external_id for a in got] == ["d1", "d2"]
+    assert "security" not in got[0].as_data() and got[0].as_data()["patches"] is None
 
 
 def test_action_title_finds_the_catalog_item():

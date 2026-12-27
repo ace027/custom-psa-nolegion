@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SECURITY_CHECK_LABEL, SecurityCheck, SecurityDay, api } from "../api";
+import { SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityCheck, SecurityDay, api } from "../api";
 import DataTable, { Column } from "../components/DataTable";
 import { ErrorState, Skeleton } from "../components/States";
 import { fmtDate } from "../format";
@@ -28,6 +28,7 @@ export default function SecurityHistory({ orgId }: { orgId: string }) {
     const label = `${SECURITY_CHECK_LABEL[k]}: ${points[0].avg} on ${fmtDate(points[0].t, "UTC")}, ${points[points.length - 1].avg} on ${fmtDate(points[points.length - 1].t, "UTC")}`;
     return <Sparkline points={points} label={label} />;
   };
+  const rows = [...CHECKS, ...SETTING_CHECKS.filter((k) => days.some((d) => d[k] !== null))];
   const cols: Column<SecurityCheck>[] = [
     { key: "check", header: "Problem", cell: (k) => SECURITY_CHECK_LABEL[k] },
     { key: "first", header: fmtDate(first?.day, "UTC"), numeric: true, cell: (k) => value(first, k) },
@@ -44,7 +45,7 @@ export default function SecurityHistory({ orgId }: { orgId: string }) {
         <p className="text-sm text-slate-600">Counts are saved once a day. The trend shows here after the second day.</p>
       ) : (
         <>
-          <DataTable caption="Security history" columns={cols} rows={CHECKS} rowKey={(k) => k} />
+          <DataTable caption="Security history" columns={cols} rows={rows} rowKey={(k) => k} />
           <p className="mt-2 text-sm text-slate-500">The line includes accepted risks, so it only drops when a problem is gone. Days that were not measured are left out.</p>
         </>
       )}
