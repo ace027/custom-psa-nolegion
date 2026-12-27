@@ -53,9 +53,30 @@ def run(command: list[str] | str, seconds: int) -> int:
     try:
         return process.wait(seconds)
     except subprocess.TimeoutExpired:
-        # With its children: an installer that still runs would disturb the next one.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)])
+        try:
+            for name in family(process.pid, processes()):
+                print("  still running:", name, flush=True)
+        finally:
+            # With its children: an installer that still runs would disturb the next one.
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)])
         raise Failed(f"not finished after {seconds} seconds: {command}") from None
+
+
+def processes() -> list[dict]:
+    query = "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name"
+    shell = ["powershell", "-NoProfile", "-Command", f"ConvertTo-Json @({query})"]
+    out = subprocess.run(shell, capture_output=True, timeout=60, check=True).stdout
+    return json.loads(out)
+
+
+def family(pid: int, running: list[dict]) -> list[str]:
+    """The names of this process and of all it started. The last one is what the others wait for."""
+    ids = [pid]
+    for parent in ids:
+        children = [p["ProcessId"] for p in running if p["ParentProcessId"] == parent]
+        ids += [i for i in children if i not in ids]  # Windows uses numbers again
+    names = {p["ProcessId"]: p["Name"] for p in running}
+    return [names[i] for i in ids if i in names]
 
 
 def quiet(uninstall: str) -> str:

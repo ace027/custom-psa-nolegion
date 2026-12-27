@@ -123,20 +123,27 @@ def test_an_uninstaller_without_a_silent_command_is_made_silent(registered, sile
     assert load("rule_evidence").quiet(registered) == silent
 
 
-def test_what_does_not_finish_is_stopped(monkeypatch):
+def test_what_does_not_finish_is_named_and_stopped(monkeypatch, capsys):
     script = load("rule_evidence")
     stopped = []
-    monkeypatch.setattr(script.subprocess, "run", lambda command: stopped.append(command[:3]))
-    process = []
-    real = script.subprocess.Popen
-    monkeypatch.setattr(
-        script.subprocess, "Popen", lambda c: process.append(real(c)) or process[-1]
-    )
-    with pytest.raises(script.Failed, match="not finished after 0"):
-        script.run(["sleep", "30"], 0)
-    process[0].kill()
-    process[0].wait()
-    assert stopped == [["taskkill", "/T", "/F"]]
+
+    class Hangs:
+        pid = 7
+
+        def wait(self, seconds):
+            raise script.subprocess.TimeoutExpired("setup", seconds)
+
+    monkeypatch.setattr(script.subprocess, "Popen", lambda c: Hangs())
+    monkeypatch.setattr(script.subprocess, "run", stopped.append)
+    # In no order, and with one that has nothing to do with it.
+    running = [(9, 8, "agent"), (1, 0, "other"), (8, 7, "setup"), (7, 1, "winget")]
+    listed = [{"ProcessId": i, "ParentProcessId": p, "Name": n} for i, p, n in running]
+    monkeypatch.setattr(script, "processes", lambda: listed)
+    with pytest.raises(script.Failed, match="not finished after 5"):
+        script.run("setup", 5)
+    names = [line.split(": ")[1] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert names == ["winget", "setup", "agent"]
+    assert stopped == [["taskkill", "/T", "/F", "/PID", "7"]]
 
 
 def test_evidence_needs_a_rule(run, tmp_path):

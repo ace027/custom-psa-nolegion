@@ -49,6 +49,12 @@ jobs:
       # repositories use its actions (Settings, Actions, General, Access).
       - id: reader
         uses: ace027/custom-rmm/.github/actions/list-programs@d736c59b740815de0fa5ad8bf250f1245de4030c
+      # Firefox's installer and uninstaller start firefox.exe in the background and wait for it, and
+      # here it sometimes never ends. Windows now starts a command that does nothing in its place.
+      - name: Keep Firefox from starting
+        run: >
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution
+          Options\firefox.exe" /v Debugger /d "cmd.exe /c rem" /f
       - name: Sample rule (tests this job)
         if: needs.changed.outputs.sample == 'true'
         env:
