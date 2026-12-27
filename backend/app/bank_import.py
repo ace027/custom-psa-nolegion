@@ -19,6 +19,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import func, select
 
 from app import payment_repo as prepo
+from app.bank_import_schemas import MAX_CENTS
 from app.billing import today
 from app.deps import Ctx
 from app.errors import Conflict
@@ -29,6 +30,7 @@ from app.payments import create_payment
 IMPORT_LOCK = 7_310_002  # pg_advisory_xact_lock key: one import at a time
 MAX_DEPOSITS = 1000
 SIMILAR_DAYS = 5
+EARLIEST = date(2000, 1, 1)  # some systems write 0001-01-01 for "no date"
 
 DATE_COLS = ("date", "posting date", "posted date", "post date", "transaction date")
 AMOUNT_COLS = ("amount", "transaction amount")
@@ -45,6 +47,9 @@ REFERENCE_COLS = (
     "reference no.",
 )
 CHECK_COLS = REFERENCE_COLS[:5]
+TYPE_COLS = ("type", "transaction type", "tran type", "trans type")  # "ACH Debit", "DEBIT_CARD"
+# Control characters and stray surrogates: Postgres and JSON refuse them
+UNPRINTABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
 
 
 # ---- reading the file ------------------------------------------------------------------
@@ -66,7 +71,7 @@ def _parse_cents(raw: str) -> int | None:
     s = raw.strip().replace("$", "").replace(",", "").replace(" ", "")
     negative = s.startswith(("-", "(")) or s.endswith("-")
     s = s.strip("()+-")
-    if not re.fullmatch(r"\d*\.?\d*", s):
+    if len(s) > 20 or not re.fullmatch(r"\d*\.?\d*", s):
         return None
     try:
         cents = Decimal(s) * 100
@@ -77,9 +82,29 @@ def _parse_cents(raw: str) -> int | None:
     return -int(cents) if negative else int(cents)
 
 
+def _is_direction_col(name: str) -> bool:
+    """'Credit Debit Indicator', 'DR/CR', 'Debit or Credit': says which way the money went."""
+    words = set(_words(name).split())
+    return bool(words & {"debit", "dr", "d"}) and bool(words & {"credit", "cr", "c"})
+
+
+def _direction(exact: list[str], types: list[str]) -> str | None:
+    """'in', 'out', 'unclear', or None when the row does not say. A cell that is just Debit or
+    Credit settles it; otherwise the words of a type such as 'ACH Debit' do."""
+    said = {_words(x) for x in exact + types}
+    out, into = bool(said & {"debit", "dr", "d"}), bool(said & {"credit", "cr", "c"})
+    if not out and not into:
+        words = set(" ".join(_words(x) for x in types).split())
+        out = bool(words & {"debit", "dr", "withdrawal"})
+        into = bool(words & {"credit", "cr", "deposit", "refund", "reversal"})
+    if out and into:
+        return "unclear"
+    return "out" if out else "in" if into else None
+
+
 def parse(text: str, on: date) -> tuple[list[dict], list[dict], int]:
     """-> (deposits, rows that could not be read, count of withdrawals)."""
-    reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""))
+    reader = csv.reader(io.StringIO(UNPRINTABLE.sub("", text.lstrip("\ufeff")), newline=""))
     try:
         rows = [(reader.line_num, row) for row in reader]
     except csv.Error as e:
@@ -97,6 +122,11 @@ def parse(text: str, on: date) -> tuple[list[dict], list[dict], int]:
         )
     money_col = c if c is not None else a
     desc_col, ref_col = _find(header, DESCRIPTION_COLS), _find(header, REFERENCE_COLS)
+    # With separate credit and debit columns, the column itself says which way the money went
+    type_cols = [i for i, h in enumerate(header) if c is None and h in TYPE_COLS]
+    exact_cols = [
+        i for i, h in enumerate(header) if c is None and (h == "details" or _is_direction_col(h))
+    ]
     is_check_col = ref_col is not None and header[ref_col] in CHECK_COLS
 
     deposits, skipped, withdrawals = [], [], 0
@@ -113,14 +143,25 @@ def parse(text: str, on: date) -> tuple[list[dict], list[dict], int]:
             withdrawals += 1
             continue
         cents, when = _parse_cents(raw), _parse_date(cell(d))
+        way = _direction([cell(i) for i in exact_cols], [cell(i) for i in type_cols])
+        problem = None
         if cents is None:
-            skipped.append({"line": line, "reason": f"Amount not understood: {raw or 'empty'}"})
-        elif cents <= 0:
+            problem = f"Amount not understood: {raw[:40] or 'empty'}"
+        elif cents <= 0 or way == "out":
             withdrawals += 1
+            continue
+        elif way == "unclear":
+            problem = "The row says both debit and credit"
+        elif cents > MAX_CENTS:
+            problem = f"Amount too large: {raw[:40]}"
         elif when is None:
-            skipped.append({"line": line, "reason": f"Date not understood: {cell(d) or 'empty'}"})
+            problem = f"Date not understood: {cell(d)[:40] or 'empty'}"
+        elif when < EARLIEST:
+            problem = f"Date too old: {when.isoformat()}"
         elif when > on:
-            skipped.append({"line": line, "reason": f"Dated in the future: {when.isoformat()}"})
+            problem = f"Dated in the future: {when.isoformat()}"
+        if problem:
+            skipped.append({"line": line, "reason": problem})
         else:
             description, number = " ".join(cell(desc_col).split()), cell(ref_col)
             check = (is_check_col and number) or re.search(r"\bche(ck|que)\b", description, re.I)

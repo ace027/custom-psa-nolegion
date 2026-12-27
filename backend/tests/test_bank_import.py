@@ -79,6 +79,57 @@ def test_reads_deposits_and_reports_what_it_could_not_read(biller, org):
     assert [s["line"] for s in p["skipped"]] == [4, 5, 6]
 
 
+@pytest.mark.parametrize(
+    "header,out,into",
+    [
+        ("Credit Debit Indicator", "Debit", "Credit"),
+        ("Debit/Credit", "DR", "CR"),
+        ("D/C", "D", "C"),
+        ("Transaction Type", "Debit", "Credit"),
+        ("Type", "ACH_DEBIT", "ACH_CREDIT"),
+        ("Type", "ATM Withdrawal", "ACH"),
+        ("Details", "DEBIT", "Debit card refund from Acme"),  # free text does not decide
+    ],
+)
+def test_a_column_that_says_debit_makes_it_a_withdrawal(biller, org, header, out, into):
+    text = csv_of(
+        f"11/03/2026,250.00,{out},ACME CORP",
+        f"11/04/2026,100.00,{into},ACME CORP",
+        header=f"Posting Date,Transaction Amount,{header},Description",
+    )
+    p = preview(biller, text)
+    assert ([d["amount_cents"] for d in p["deposits"]], p["withdrawals"]) == ([10000], 1)
+    assert p["skipped"] == []
+
+
+def test_the_direction_column_outranks_the_type_and_conflicts_are_listed(biller, org):
+    text = csv_of(
+        "11/03/2026,10.00,Credit,Debit card,Refund",
+        "11/04/2026,20.00,Debit,ACH,Rent",
+        "11/05/2026,30.00,,Debit card refund,Refund",
+        header="Date,Amount,Credit Debit Indicator,Type,Description",
+    )
+    p = preview(biller, text)
+    assert ([d["line"] for d in p["deposits"]], p["withdrawals"]) == ([2], 1)
+    assert p["skipped"] == [{"line": 4, "reason": "The row says both debit and credit"}]
+
+
+def test_an_odd_row_never_fails_the_file(biller, org):
+    text = csv_of(
+        "0001-01-01,No date,5.00",
+        "11/03/2026,Over the limit,1000000000.01",
+        f"11/03/2026,Digits,{'9' * 5000}",
+        "11/03/2026,Rent,-1000000000.01",
+        "11/04/2026,AC\x00ME\x07 CORP,100.00",
+    )
+    p = preview(biller, text)
+    assert [s["line"] for s in p["skipped"]] == [2, 3, 4] and p["withdrawals"] == 1
+    assert all(len(s["reason"]) < 100 for s in p["skipped"])
+    [d] = p["deposits"]
+    assert d["description"] == "ACME CORP"
+    assert record(biller, row(d, org)).status_code == 201
+
+
 def test_other_bank_layouts(biller, org):
     summary = "Summary,,,\nBeginning balance,,10.00,\n\n"
     p = preview(

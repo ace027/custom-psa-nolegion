@@ -176,7 +176,7 @@ Pick the client, enter the amount, then *Auto-apply, oldest first* or type amoun
 form tells you how much will be kept as credit. To use credit later: Payments > details > *Apply credit*.
 
 **Import from bank** (Billing > Payments): choose the CSV your bank gives you. The PSA lists the deposits and suggests a client and invoice from the invoice number, client name and amount. Only strong matches start ticked (an invoice number, or name plus exact amount, for one invoice). You check the list and confirm; all ticked payments are recorded, or none.
-- Withdrawals are ignored. Rows it cannot read are listed, never dropped silently. Dates are read as US month/day/year or year-month-day.
+- Withdrawals are ignored: a minus sign, or a column that says debit. Rows it cannot read are listed, never dropped silently. Dates are read as US month/day/year or year-month-day.
 - Loading the same file again marks what is already recorded, by date, amount and reference. Two identical deposits in one file count as two. A payment typed in by hand with the same amount within 5 days is pointed out, not blocked.
 - The reference is the check number, or the bank's description when there is none; like any reference, it shows on client statements. The file is not stored.
 

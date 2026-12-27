@@ -10,6 +10,9 @@ from app.schemas import PaymentMethod
 Match = Literal["invoice_number", "name_and_amount", "amount", "name", "none"]
 
 
+MAX_CENTS = 1_000_000_000_00
+
+
 class BankCsvIn(BaseModel):
     csv_text: str = Field(min_length=1, max_length=2_000_000)
 
@@ -57,7 +60,7 @@ class BankPreviewOut(BaseModel):
 
 class BankRowIn(BaseModel):
     organization_id: int
-    amount_cents: int = Field(gt=0, le=1_000_000_000_00)
+    amount_cents: int = Field(gt=0, le=MAX_CENTS)
     received_on: date
     method: PaymentMethod
     reference: str = Field(max_length=200)
