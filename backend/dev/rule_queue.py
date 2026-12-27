@@ -28,7 +28,7 @@ def record(cve: str) -> str:
 
 def waiting(entries: list[dict]) -> list[dict]:
     rules, _ = software_rules.read()
-    seen = {r.cve for r in rules}
+    seen = {r.cve for r in rules.values()}
     left = [
         e
         for e in entries

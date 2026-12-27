@@ -6,13 +6,15 @@ machine with the agent's own reader and keeps the programs under the rule's name
 rule's evidence. A committed evidence file must say exactly the same, so nobody can write one by
 hand that differs from a real install.
 
-    python dev/rule_evidence.py --reader list_programs.exe FOLDER [CVE ...]
+    python dev/rule_evidence.py --reader list_programs.exe FOLDER [NAME ...]
 
-FOLDER holds `rules` and `evidence`. The job log shows each evidence file as the machine saw it,
-ready to copy, whether it agrees with the committed one or not."""
+FOLDER holds `rules` and `evidence`; a NAME is a file in them, without .json. The job log shows each
+evidence file as the machine saw it, ready to copy, whether it agrees with the committed one or
+not."""
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -23,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from app import software_rules as sr
 
 INSTALL_SECONDS = 900
+REMOVE_SECONDS = 180  # longer means that a window waits for a click
 SETTLE_SECONDS = 90
 
 
@@ -41,8 +44,57 @@ def programs(reader: str) -> set[sr.Program]:
 def winget(*args: str) -> int:
     command = ["winget", *args, "--exact", "--source", "winget", "--silent"]
     command += ["--accept-source-agreements", "--disable-interactivity"]
-    print("$", *command, flush=True)
-    return subprocess.run(command, timeout=INSTALL_SECONDS).returncode
+    return run(command, REMOVE_SECONDS if args[0] == "uninstall" else INSTALL_SECONDS)
+
+
+def run(command: list[str] | str, seconds: int) -> int:
+    print("$", command if isinstance(command, str) else " ".join(command), flush=True)
+    process = subprocess.Popen(command)
+    try:
+        return process.wait(seconds)
+    except subprocess.TimeoutExpired:
+        # With its children: an installer that still runs would disturb the next one.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)])
+        raise Failed(f"not finished after {seconds} seconds: {command}") from None
+
+
+def quiet(uninstall: str) -> str:
+    """The registered uninstall command, made silent. Windows also accepts a path with spaces that
+    has no quotes around it; Popen would not."""
+    if not uninstall.startswith('"') and (
+        m := re.match(r"(.+?\.exe)(?=\s|$)(.*)", uninstall, re.I)
+    ):
+        uninstall = f'"{m[1]}"{m[2]}'
+    return f"{uninstall} /S"
+
+
+def loud_uninstallers(names: set[str]) -> list[str]:
+    """The uninstall commands of these programs that winget would start with a window, because the
+    program registered no silent one."""
+    import winreg
+
+    path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    found = []
+    for root, view in (
+        (winreg.HKEY_LOCAL_MACHINE, winreg.KEY_WOW64_64KEY),
+        (winreg.HKEY_LOCAL_MACHINE, winreg.KEY_WOW64_32KEY),
+        (winreg.HKEY_CURRENT_USER, 0),
+    ):
+        try:
+            parent = winreg.OpenKey(root, path, 0, winreg.KEY_READ | view)
+        except FileNotFoundError:
+            continue
+        for n in range(winreg.QueryInfoKey(parent)[0]):
+            key = winreg.OpenKey(parent, winreg.EnumKey(parent, n))
+            values = {}
+            for i in range(winreg.QueryInfoKey(key)[1]):
+                name, value, _ = winreg.EnumValue(key, i)
+                values[name] = value
+            command = values.get("UninstallString")
+            silent = values.get("QuietUninstallString") or values.get("WindowsInstaller")
+            if str(values.get("DisplayName")).strip() in names and command and not silent:
+                found.append(command)
+    return found
 
 
 def covered(rule: sr.Rule, found: set[sr.Program]) -> tuple[sr.Program, ...]:
@@ -52,8 +104,12 @@ def covered(rule: sr.Rule, found: set[sr.Program]) -> tuple[sr.Program, ...]:
 
 def remove(rule: sr.Rule, package: str, reader: str) -> set[sr.Program]:
     """Uninstall, and return what is left. Some uninstallers finish after they have returned."""
-    if covered(rule, programs(reader)):
-        winget("uninstall", "--id", package)
+    if here := covered(rule, programs(reader)):
+        # /S is what most of them use. One that ignores it runs into the time limit.
+        for command in (loud := loud_uninstallers({p.name for p in here})):
+            run(quiet(command), REMOVE_SECONDS)
+        if not loud:
+            winget("uninstall", "--id", package)
     deadline = time.monotonic() + SETTLE_SECONDS
     while covered(rule, left := programs(reader)):
         if time.monotonic() > deadline:
@@ -93,33 +149,32 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("cves", nargs="*")
+    parser.add_argument("names", nargs="*")
     args = parser.parse_args()
     rules, evidence = sr.read(args.folder)
-    by_cve = {r.cve: r for r in rules}
     failed = []
-    for cve in args.cves or sorted(by_cve):
-        rule = by_cve.get(cve)
+    for name in args.names or sorted(rules):
+        rule = rules.get(name)
         if rule is None or rule.not_applicable:
-            problem = "evidence without a rule that needs it" if cve in evidence else None
+            problem = "evidence without a rule that needs it" if name in evidence else None
         else:
             try:
                 seen = record(rule, args.reader)
             except (Failed, subprocess.SubprocessError) as e:
                 problem = str(e)
             else:
-                print(f"evidence/{cve}.json:\n{seen.model_dump_json(indent=2)}")
+                print(f"evidence/{name}.json:\n{seen.model_dump_json(indent=2)}")
                 if not sr.proves(rule, seen):
                     problem = "these installs do not prove the rule"
-                elif cve not in evidence:
+                elif name not in evidence:
                     problem = "no evidence committed yet; copy the file above"
-                elif evidence[cve] != seen:
+                elif evidence[name] != seen:
                     problem = "the committed evidence differs from the file above"
                 else:
                     problem = None
-        print(f"{cve}: {problem or 'ok'}", flush=True)
+        print(f"{name}: {problem or 'ok'}", flush=True)
         if problem:
-            failed.append(cve)
+            failed.append(name)
     return 1 if failed else 0
 
 

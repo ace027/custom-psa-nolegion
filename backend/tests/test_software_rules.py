@@ -158,13 +158,14 @@ def test_only_proven_rules_are_used(tmp_path, monkeypatch):
     def seen(version):
         return program(version).model_dump()
 
-    def add(n, bad, good):
-        cve = f"CVE-2026-000{n}"
-        one = {"cve": cve, "affected": [{"fixed": "2.4"}], "tests": RULE["tests"][:1]}
-        write(tmp_path, "rules", cve, RULE | one)
+    def add(n, bad, good, **more):
+        name = f"CVE-2026-000{n}"
+        cve = name.split(".")[0]
+        one = more | {"cve": cve, "affected": [{"fixed": "2.4"}], "tests": RULE["tests"][:1]}
+        write(tmp_path, "rules", name, RULE | one)
         if bad:
             pair = {"affected": [seen(bad)], "fixed": [seen(good)]}
-            write(tmp_path, "evidence", cve, {"installs": [pair]})
+            write(tmp_path, "evidence", name, {"installs": [pair]})
 
     add(1, "2.3", "2.4")
     add(2, None, None)
@@ -173,6 +174,10 @@ def test_only_proven_rules_are_used(tmp_path, monkeypatch):
     add(5, "2.3", "next")  # can't tell that the fixed install is fine
     skipped = {"cve": "CVE-2026-0006", "source": "https://a.test/", "not_applicable": "A router"}
     write(tmp_path, "rules", "CVE-2026-0006", skipped)
+    # Two programs with their own fixed versions: the entry is finished when both are proven.
+    for name, bad in (("7.a", "2.3"), ("7.b", "2.3"), ("8.a", "2.3"), ("8.b", None)):
+        add(name, bad, "2.4")
+    add(9, "2.3", "2.4", missing="Contoso Mail")  # used, but not finished
     rules, evidence = sr.read(tmp_path)
     monkeypatch.setattr(sr, "read", lambda: (rules, evidence))
     sr.active.cache_clear()
@@ -180,8 +185,8 @@ def test_only_proven_rules_are_used(tmp_path, monkeypatch):
         used, done = sr.active()
     finally:
         sr.active.cache_clear()
-    assert [r.cve for r in used] == ["CVE-2026-0001"]
-    assert done == {"CVE-2026-0001", "CVE-2026-0006"}
+    assert [r.cve[-1] for r in used] == ["1", "7", "7", "8", "9"]
+    assert done == {"CVE-2026-0001", "CVE-2026-0006", "CVE-2026-0007"}
 
 
 def test_a_file_under_another_entrys_name_is_refused(tmp_path):
@@ -190,12 +195,17 @@ def test_a_file_under_another_entrys_name_is_refused(tmp_path):
         sr.read(tmp_path)
 
 
+def test_a_file_name_without_a_plain_program_is_refused(tmp_path):
+    write(tmp_path, "rules", f"{RULE['cve']}.Zip x", RULE)
+    with pytest.raises(ValueError, match="is about CVE-2026-0001"):
+        sr.read(tmp_path)
+
+
 @pytest.mark.parametrize("folder", [sr.DIR, Path(__file__).parent / "software_rule_sample"])
 def test_the_rules_in_the_repository_hold(folder):
     """Reads every file, so a bad one fails here. Evidence must belong to a rule and prove it."""
     rules, evidence = sr.read(folder)
-    by_cve = {r.cve: r for r in rules}
-    wrong = [c for c, e in evidence.items() if c not in by_cve or not sr.proves(by_cve[c], e)]
+    wrong = [n for n, e in evidence.items() if n not in rules or not sr.proves(rules[n], e)]
     assert wrong == []
     sr.not_programs()
 
