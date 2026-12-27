@@ -19162,6 +19162,24 @@
         "title": "TaskPatch",
         "type": "object"
       },
+      "TechnicianOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TechnicianOut",
+        "type": "object"
+      },
       "TestOut": {
         "properties": {
           "error": {
@@ -43874,6 +43892,31 @@
           }
         },
         "summary": "Proxy an update to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/technicians": {
+      "get": {
+        "operationId": "technicians_api_v1_rmm_technicians_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TechnicianOut"
+                  },
+                  "title": "Response Technicians Api V1 Rmm Technicians Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Names behind the technician ids the RMM records",
         "tags": [
           "rmm"
         ]

@@ -270,3 +270,66 @@ export interface RmmCatalogEntry {
   capability: string;
   new: boolean;
 }
+
+// Writing actions (custom-rmm rmm-api drafts.rs and rmm-recipe definition.rs).
+export type ActionArg = { lit: string | number | boolean | null } | { param: string } | { snapshot: string };
+
+export interface ActionStep {
+  block: string;
+  args: Record<string, ActionArg>;
+  retries: number;
+  on_fail: "abort" | "continue";
+}
+
+export type StageKey = "precheck" | "steps" | "verify" | "rollback";
+
+/** The definition being written. Numbers are null while their field is empty. */
+export interface ActionDefinition extends Record<StageKey, ActionStep[]> {
+  id: string;
+  title: string;
+  capability: string;
+  reversible: boolean;
+  max_autonomy: number;
+  min_agent_version: string;
+  timeout_s: number | null;
+  params: CatalogParam[];
+}
+
+export interface ActionBlock {
+  name: string;
+  capability: string;
+  args: { name: string; kind: "string" | "int" | "bool"; required: boolean }[];
+  produces_snapshot: boolean;
+}
+
+export interface ActionBlockList {
+  blocks: ActionBlock[];
+  capabilities: { name: string; block_capabilities: string[]; enabled: boolean }[];
+  limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number };
+}
+
+export type DraftState = "draft" | "submitted" | "published";
+
+export interface ActionDraftItem {
+  id: string;
+  action_id: string;
+  title: string;
+  state: DraftState;
+  revision: number;
+  version: number | null;
+  content_id: string | null;
+  author: string;
+  updated_by: string;
+  reject_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActionDraft extends ActionDraftItem {
+  definition: unknown; // any JSON object: read it with toDefinition()
+}
+
+export interface RmmTechnician {
+  id: string;
+  name: string;
+}

@@ -135,6 +135,22 @@ RMM calls through the PSA proxy answer with these codes in the JSON body:
 | `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx), or its answer was over 50 MiB. |
 | `rmm_not_configured` | 409 | No enabled RMM integration (also returned by `/auth/rmm/connect`). |
 
+### Writing RMM actions
+Admins (`rmm:admin`) write catalog actions under RMM > Action catalog > Drafts. The RMM keeps the
+drafts, checks them and assigns versions. The PSA stores nothing and never handles a signing key.
+
+1. **New action**, or **New version** on a signed one. The blocks, groups and limits in the form come
+   from the RMM (`GET catalog/blocks`). Do not put secrets in an action: parameter values and output
+   are kept with each run, where every technician can read them.
+2. **Submit for signing** freezes the action and its version.
+3. **Download request**, then run the command shown (`rmm-sign review ...`) on your own computer with
+   your hardware key. Setup and warnings: `docs/runbooks/action-signing.md` in the RMM repository.
+4. **Publish** the signed file on the same page. The RMM checks the signature.
+
+A submitted draft can be taken back or rejected with a reason; it must then be submitted and signed
+again. All calls go through the PSA proxy and are audited as `rmm.proxy`, without bodies. An RMM
+older than its draft API answers 404 on these pages; uploading a signed file still works.
+
 ### Remote shell and hardware keys (Phase 31)
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
 hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.

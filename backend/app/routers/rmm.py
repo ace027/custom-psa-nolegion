@@ -25,7 +25,16 @@ from app.errors import NotFound
 from app.integrations import registry
 from app.integrations.base import VendorError
 from app.integrations.custom_rmm import RmmHttpError, RmmResponseTooLarge
-from app.models import Asset, AssetSource, Integration, Organization, Site, Ticket, TicketRmmRun
+from app.models import (
+    Asset,
+    AssetSource,
+    Integration,
+    Organization,
+    Site,
+    Ticket,
+    TicketRmmRun,
+    User,
+)
 from app.permissions import has_permission
 from app.routers.auth import RMM_CONNECT_URL, _enabled_rmm
 
@@ -94,6 +103,19 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
     _route("POST", "webhooks/deliveries/{id}/replay", P.RMM_ADMIN),
     _route("GET", "catalog", P.RMM_ACT),  # technicians pick actions from it (Phase 30)
     _route("PUT", "catalog", P.RMM_ADMIN),
+    # writing an action (unsigned); it runs nowhere until signed offline and uploaded above
+    _route("GET", "catalog/blocks", P.RMM_ADMIN),
+    _route("GET", "catalog/drafts", P.RMM_ADMIN),
+    _route("POST", "catalog/drafts", P.RMM_ADMIN),
+    _route("GET", "catalog/drafts/{id}", P.RMM_ADMIN),
+    _route("PUT", "catalog/drafts/{id}", P.RMM_ADMIN),
+    _route("DELETE", "catalog/drafts/{id}", P.RMM_ADMIN),
+    _route("POST", "catalog/drafts/{id}/validate", P.RMM_ADMIN),
+    _route("POST", "catalog/drafts/{id}/submit", P.RMM_ADMIN),
+    _route("POST", "catalog/drafts/{id}/withdraw", P.RMM_ADMIN),
+    _route("POST", "catalog/drafts/{id}/reject", P.RMM_ADMIN),
+    _route("GET", "catalog/drafts/{id}/signing-request", P.RMM_ADMIN),
+    _route("GET", "catalog/{id}", P.RMM_ADMIN),  # one signed definition with its steps
     _route("GET", "admin/agents", P.RMM_ADMIN),
     _route("GET", "admin/rollout", P.RMM_ADMIN),
 ]
@@ -114,6 +136,11 @@ class ContextClientOut(BaseModel):
 
 class ContextOut(BaseModel):
     clients: list[ContextClientOut]
+
+
+class TechnicianOut(BaseModel):
+    id: str  # the Entra object id, which the RMM uses as the actor
+    name: str
 
 
 class RefOut(BaseModel):
@@ -161,6 +188,20 @@ def context(ctx: Ctx = require(P.RMM_VIEW)):
             for o in orgs
         ]
     }
+
+
+@router.get(
+    "/rmm/technicians",
+    response_model=list[TechnicianOut],
+    summary="Names behind the technician ids the RMM records",
+)
+def technicians(ctx: Ctx = require(P.RMM_ADMIN)):
+    rows = ctx.db.execute(
+        select(User.entra_oid, User.display_name)
+        .where(User.entra_oid.is_not(None))
+        .order_by(User.id)
+    )
+    return [{"id": oid, "name": name} for oid, name in rows]
 
 
 @router.get(

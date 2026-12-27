@@ -25,7 +25,9 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     let message = res.statusText;
     try {
       const body = await res.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      // The PSA answers {detail}; the RMM, behind the proxy, answers {error}.
+      const detail = body.detail ?? body.error;
+      if (detail !== undefined) message = typeof detail === "string" ? detail : JSON.stringify(detail);
     } catch {
       /* not JSON */
     }

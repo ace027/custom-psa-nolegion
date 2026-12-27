@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import PageHeader from "../../components/PageHeader";
 import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import { rmmGet, rmmPutBytes } from "../../rmm/api";
@@ -8,6 +9,13 @@ import type { CatalogItem, RmmCatalogEntry } from "../../rmm/types";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
 
 const KEY = ["rmm", "catalog"];
+export const CATALOG_TABS = [
+  { label: "Signed actions", to: "/rmm/admin/catalog" },
+  { label: "Drafts", to: "/rmm/admin/catalog/drafts" },
+];
+export const NewActionLink = () => (
+  <Link to="/rmm/admin/catalog/drafts/new" className="rounded-lg bg-blue-600 px-3 py-1.5 text-center text-sm font-medium text-on-accent hover:bg-blue-700">New action</Link>
+);
 
 export default function RmmCatalog() {
   const qc = useQueryClient();
@@ -28,7 +36,7 @@ export default function RmmCatalog() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Action catalog" subtitle="Signed action definitions technicians can run on devices" />
+      <PageHeader title="Action catalog" subtitle="Signed action definitions technicians can run on devices" tabs={CATALOG_TABS} actions={<NewActionLink />} />
       <RmmErrorBanner error={q.error ?? upload.error} />
       <form
         className="space-y-3 rounded-lg border border-slate-200 bg-surface p-3"
@@ -40,7 +48,7 @@ export default function RmmCatalog() {
         </Field>
         {upload.error && !isRmmError(upload.error) && <ErrorMsg error={upload.error} />}
         {r && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{r.new ? `Stored ${r.id} v${r.version}` : `${r.id} v${r.version} was already stored`}</p>}
-        <Button type="submit" disabled={!file || upload.isPending}>{upload.isPending ? "Uploading…" : "Upload"}</Button>
+        <Button type="submit" variant="secondary" disabled={!file || upload.isPending}>{upload.isPending ? "Uploading…" : "Upload"}</Button>
       </form>
       {q.error && !isRmmError(q.error) ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -56,7 +64,10 @@ export default function RmmCatalog() {
               {list.map((c) => (
                 <li key={c.content_id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
                   <span className="font-medium">{c.title}</span>
-                  <span className="text-slate-600">v{c.version} · {c.capability}</span>
+                  <span className="flex gap-3 text-slate-600">
+                    v{c.version} · {c.capability}
+                    <Link className="text-blue-700 hover:underline" aria-label={`Write a new version of ${c.title}`} to={`/rmm/admin/catalog/drafts/new?from=${c.content_id}`}>New version</Link>
+                  </span>
                 </li>
               ))}
             </ul>
