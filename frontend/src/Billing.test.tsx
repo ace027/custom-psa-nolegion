@@ -63,6 +63,26 @@ describe("invoice page", () => {
     expect(screen.getByRole("button", { name: "Discard draft" })).toBeInTheDocument();
   });
 
+  it("offers the client's two tax rates and leaves an unchanged line's tax alone", async () => {
+    go("/billing/invoices/5", {
+      "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/invoices/5": json(invoice()), "PATCH /api/v1/invoice-lines/11": json({}),
+      "/api/v1/organizations/1/billing": json({ payment_terms_days: 30, tax_rate_bp: 825, product_tax_rate_bp: 600, do_not_remind: false, late_fees_enabled: false, rates: [] }),
+    });
+    const edit = async () => fireEvent.click(await screen.findByRole("button", { name: /^Edit Managed/ }));
+    const sent = () => calls().filter(([, i]) => i?.method === "PATCH").map(([, i]) => JSON.parse(String(i?.body)));
+    await edit();
+    const pick = await screen.findByRole("combobox", { name: /^Managed.* taxable$/ });
+    expect(pick).toHaveValue("services");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).not.toHaveProperty("taxable");
+    await edit();
+    fireEvent.change(await screen.findByRole("combobox", { name: /^Managed.* taxable$/ }), { target: { value: "products" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toMatchObject({ taxable: true, tax_as: "products" });
+  });
+
   it("finalizes a draft only after an in-page confirmation naming invoice, client and amount", async () => {
     go("/billing/invoices/5", {
       "/api/v1/auth/me": json(me("billing", BILL)), "/api/v1/invoices/5": json(invoice()),

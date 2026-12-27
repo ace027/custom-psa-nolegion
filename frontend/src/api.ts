@@ -608,6 +608,7 @@ export interface InvoiceNumbering {
 export interface OrgBilling {
   payment_terms_days: number;
   tax_rate_bp: number;
+  product_tax_rate_bp?: number | null; // null = same as tax_rate_bp
   do_not_remind: boolean;
   late_fees_enabled: boolean;
   auto_send_billing_emails: boolean;

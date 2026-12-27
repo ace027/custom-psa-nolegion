@@ -105,7 +105,7 @@ def create_memo(ctx: Ctx, data: dict) -> CreditMemo:
     computed = []
     for i, ln in enumerate(lines, start=1):
         qty = to_qty(ln["quantity"])
-        rate = org.tax_rate_bp if ln.get("taxable") else 0
+        rate = org.tax_bp(bool(ln.get("taxable")), ln.get("tax_as") or "services")
         amount, tax = line_amounts(qty, ln["unit_price_cents"], rate)
         if qty <= 0 or amount <= 0:
             raise Conflict(f"Line {i} rounds to zero; enter a positive quantity and price")

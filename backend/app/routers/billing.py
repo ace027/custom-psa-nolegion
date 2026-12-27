@@ -65,6 +65,7 @@ def _org_billing(ctx: Ctx, org_id: int) -> OrgBillingOut:
     return OrgBillingOut(
         payment_terms_days=org.payment_terms_days,
         tax_rate_bp=org.tax_rate_bp,
+        product_tax_rate_bp=org.product_tax_rate_bp,
         do_not_remind=org.do_not_remind,
         late_fees_enabled=org.late_fees_enabled,
         auto_send_billing_emails=org.auto_send_billing_emails,

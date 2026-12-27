@@ -117,6 +117,8 @@ def update_org_billing(ctx: Ctx, org_id: int, data: dict) -> Organization:
     before = audit.snapshot(org)
     data = dict(data)
     set_auto_send(org, data.pop("auto_send_billing_emails", None))
+    if "product_tax_rate_bp" in data:  # null is a real choice here: the same rate as the rest
+        org.product_tax_rate_bp = data.pop("product_tax_rate_bp")
     _apply(org, {k: v for k, v in data.items() if v is not None})
     ctx.db.flush()
     ctx.db.refresh(org)
@@ -611,7 +613,7 @@ def _pull_time(
             f"{label} ({wt.name}, hours)",
             hours(minutes),
             rate,
-            org.tax_rate_bp if wt.taxable else 0,
+            org.tax_bp(wt.taxable),
         )
         for e in items:
             e.invoice_line_id = line.id
@@ -627,7 +629,7 @@ def _pull_charges(ctx: Ctx, invoice: Invoice, org: Organization, through: date) 
             charge.description,
             charge.quantity,
             charge.unit_price_cents,
-            org.tax_rate_bp if charge.taxable else 0,
+            org.tax_bp(charge.taxable, "products"),
         )
         charge.invoice_line_id = line.id
 
@@ -647,7 +649,7 @@ def _pull_expenses(ctx: Ctx, invoice: Invoice, org: Organization, through: date)
             text,
             Decimal(1),
             marked_up(e.amount_cents, e.markup_bp),
-            org.tax_rate_bp if e.taxable else 0,
+            org.tax_bp(e.taxable, "products"),
         )
         e.invoice_line_id = line.id
 
@@ -773,7 +775,7 @@ def _pull_agreements(
         if a.quantity == 0:
             warnings.append(f"Agreement '{a.name}' has quantity 0 and was not billed")
             continue
-        rate = org.tax_rate_bp if a.taxable else 0
+        rate = org.tax_bp(a.taxable)
         line = _add_line(
             ctx,
             invoice,
@@ -820,7 +822,7 @@ def _fee_line(ctx: Ctx, invoice: Invoice, org: Organization, project: Project) -
         f"Project: {project.name} (fixed fee)",
         Decimal(1),
         project.fixed_fee_cents,
-        org.tax_rate_bp if project.taxable else 0,
+        org.tax_bp(project.taxable),
         project_id=project.id,
     )
     project.fixed_fee_invoice_line_id = line.id
@@ -889,7 +891,7 @@ def _bill_tm_time(
         t = tickets.get(items[0].ticket_id)
         label = f"Ticket #{t.number}: {t.subject}" if t else f"Ticket {items[0].ticket_id}"
         description = f"{label} ({wt.name}, hours)"
-        tax_rate = org.tax_rate_bp if wt.taxable else 0
+        tax_rate = org.tax_bp(wt.taxable)
         qty = hours(minutes)
         amount = line_amounts(qty, rate, tax_rate)[0]
         if amount <= remaining:
@@ -1097,7 +1099,7 @@ def add_manual_line(ctx: Ctx, invoice_id: int, data: dict) -> InvoiceLine:
     if invoice is None:
         raise NotFound("Invoice not found")
     _require_draft(invoice)
-    rate = invoice.organization.tax_rate_bp if data["taxable"] else 0
+    rate = invoice.organization.tax_bp(data["taxable"], data.get("tax_as") or "services")
     line = _add_line(
         ctx,
         invoice,
@@ -1136,8 +1138,13 @@ def update_line(ctx: Ctx, line_id: int, data: dict) -> InvoiceLine:
     for key in ("description", "unit_price_cents"):
         if data.get(key) is not None:
             setattr(line, key, data[key])
-    if data.get("taxable") is not None:  # one rule for every line: the client's rate, or none
-        line.tax_rate_bp = invoice.organization.tax_rate_bp if data["taxable"] else 0
+    if data.get("taxable") is not None:  # one of the client's rates, or none; never typed in
+        org = invoice.organization
+        tax_as = data.get("tax_as")
+        if tax_as is None:  # not said: keep the product rate where the line already has it
+            has_product_rate = line.tax_rate_bp > 0 and line.tax_rate_bp == org.product_tax_rate_bp
+            tax_as = "products" if line.kind == "product" or has_product_rate else "services"
+        line.tax_rate_bp = org.tax_bp(data["taxable"], tax_as)
     if data.get("quantity") is not None:
         line.quantity = to_qty(data["quantity"])
     if line.kind != "manual" and (line.quantity <= 0 or line.unit_price_cents < 0):

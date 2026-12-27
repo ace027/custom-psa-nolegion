@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
-import { CreditMemo, CreditMemoDetail, Invoice, Organization, OrgBilling, Page, api } from "../../api";
+import { CreditMemo, CreditMemoDetail, Invoice, Organization, Page, api } from "../../api";
 import { can, useMe } from "../../auth";
-import { clientApiPath } from "../../clientScope";
 import ConfirmInline from "../../components/ConfirmInline";
 import DataTable, { Column } from "../../components/DataTable";
 import Money from "../../components/Money";
@@ -15,8 +14,9 @@ import { useToast } from "../../components/Toast";
 import { fmtDate } from "../../format";
 import { money, parseMoney, percent } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
+import TaxChoice, { NO_TAX, useTaxRates } from "./TaxChoice";
 
-const blankLine = { description: "", quantity: "1", price: "", taxable: false };
+const blankLine = { description: "", quantity: "1", price: "", ...NO_TAX };
 
 export default function CreditMemos() {
   const { data: me } = useMe();
@@ -68,15 +68,16 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
     queryFn: () => api<Page<Invoice>>(`/invoices?organization_id=${orgId}&payment_status=open&limit=200`),
   });
   // The tax rate is only quoted to the user; the server works out the tax and returns the total.
-  const billing = useQuery({ queryKey: ["org-billing", orgId], enabled: !!orgId, queryFn: () => api<OrgBilling>(clientApiPath(Number(orgId), "billing")) });
+  const rates = useTaxRates(orgId ? Number(orgId) : null);
   const setLine = (i: number, patch: Partial<typeof blankLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const entered = lines.reduce((s, l) => s + Math.round((parseMoney(l.price) ?? 0) * (Number(l.quantity) || 0)), 0);
-  const bp = billing.data?.tax_rate_bp;
+  const productBp = rates?.product_tax_rate_bp ?? null;
+  const bp = productBp === null || productBp === rates?.tax_rate_bp ? rates?.tax_rate_bp : undefined; // undefined = no single rate to quote
   const creditNote = bp === 0
     ? `Credit ${money(entered)}. This client's tax rate is 0%, so no tax applies`
     : `Credit ${money(entered)} plus tax at the client's rate${bp ? ` (${percent(bp)})` : ""} where lines are taxable`;
   const who = orgs.data?.items.find((o) => String(o.id) === orgId)?.name ?? "the client";
-  const parsed = () => lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), taxable: l.taxable }));
+  const parsed = () => lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price_cents: parseMoney(l.price), taxable: l.taxable, tax_as: l.tax_as }));
   const check = () => {
     if (!orgId) return "Choose a client";
     if (parsed().some((l) => !l.description || !l.unit_price_cents || l.unit_price_cents <= 0)) return "Every line needs a description and a positive price";
@@ -111,7 +112,7 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
                   <td className="py-1 pr-2"><input aria-label={`Line ${i + 1} description`} className={inputCls} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
                   <td className="pr-2"><input aria-label={`Line ${i + 1} quantity`} className={`${inputCls} text-right tabular-nums`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
                   <td className="pr-2"><input aria-label={`Line ${i + 1} unit price ($)`} inputMode="decimal" className={`${inputCls} text-right tabular-nums`} value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} /></td>
-                  <td><input type="checkbox" aria-label={`Line ${i + 1} taxable`} checked={l.taxable} onChange={(e) => setLine(i, { taxable: e.target.checked })} /></td>
+                  <td><TaxChoice bare label={`Line ${i + 1} taxable`} value={l} onChange={({ taxable, tax_as }) => setLine(i, { taxable, tax_as })} rates={rates} /></td>
                   <td>{lines.length > 1 && <button type="button" aria-label={`Remove line ${i + 1}`} className="min-h-11 px-2 text-slate-500 hover:text-red-700 sm:min-h-0" onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button>}</td>
                 </tr>
               ))}

@@ -33,6 +33,17 @@ def _qty(q) -> str:
     return text or "0"
 
 
+def tax_by_rate(lines) -> list[list[str]]:
+    """One total per rate, only when the document mixes rates."""
+    totals: dict[int, int] = {}
+    for line in lines:
+        if line.tax_rate_bp:
+            totals[line.tax_rate_bp] = totals.get(line.tax_rate_bp, 0) + line.tax_cents
+    if len(totals) < 2:
+        return []
+    return [[f"Tax at {bp / 100:g}%", format_money(c)] for bp, c in sorted(totals.items())]
+
+
 def render_invoice_pdf(invoice: Invoice, lines: list[InvoiceLine], settings: Settings) -> bytes:
     """Final invoices render from their frozen snapshots; drafts from live data + DRAFT mark."""
     final = invoice.status in ("final", "void") and invoice.number is not None
@@ -142,9 +153,11 @@ def render_invoice_pdf(invoice: Invoice, lines: list[InvoiceLine], settings: Set
         )
     )
     story.append(Spacer(1, 10))
+    by_rate = tax_by_rate(lines)
     totals = [
         ["Subtotal", format_money(invoice.subtotal_cents)],
-        ["Tax", format_money(invoice.tax_cents)],
+        *by_rate,
+        ["Total tax" if by_rate else "Tax", format_money(invoice.tax_cents)],
         ["Total due", format_money(invoice.total_cents)],
     ]
     story.append(
@@ -154,7 +167,7 @@ def render_invoice_pdf(invoice: Invoice, lines: list[InvoiceLine], settings: Set
                 for a, b in totals
             ],
             colWidths=[5.6 * inch, 1.4 * inch],
-            style=[("LINEABOVE", (0, 2), (-1, 2), 0.8, colors.black)],
+            style=[("LINEABOVE", (0, -1), (-1, -1), 0.8, colors.black)],
         )
     )
     if invoice.memo:

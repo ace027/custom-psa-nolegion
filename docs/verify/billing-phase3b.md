@@ -10,3 +10,4 @@
 8. **Payments**: record a $100.00 payment with $40.00 applied. In its details record a $60.00 refund (check #, reason). Expect unapplied $0; a $60.01 refund is refused. Money applied to an invoice cannot be refunded until you undo that application.
 9. Void the refund (reason): the $60.00 is available again. Try voiding the payment while a refund is live: refused.
 10. **Audit log** shows `credit_memo.create/apply/void` and `payment.refund/refund_void`.
+- [ ] On a client's Billing card, choose *Different rate for products* and set it. Put a taxable product charge and a taxable agreement on one invoice: each line shows its own rate, and the PDF totals the tax for each rate and then together. Clear the choice: new lines use the one rate, the draft keeps what it had
