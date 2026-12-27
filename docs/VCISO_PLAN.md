@@ -133,6 +133,7 @@ Each step is one or more small PRs.
 
 ### 6.5 Phase 5: software risk and workflow
 - **Installed software** collected by the agent and compared with free public lists: the CISA Known Exploited Vulnerabilities catalogue first, then the NIST vulnerability database. A copy is downloaded on a schedule, so an outage there never affects a page.
+- **Checks drafted with AI.** A daily run reads the newest entries, works out which apps and versions are affected, and drafts a read-only check. A check counts only after it was tested on an affected and a fixed version and reviewed. The AI never runs on client devices and never sees client data, and the page works without it.
 - Finding to ticket (one open ticket per finding, like RMM alerts), risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
 
 ### 6.6 What the vendors would have supplied that we cannot collect yet
