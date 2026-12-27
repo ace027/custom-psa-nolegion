@@ -1,4 +1,4 @@
-"""Setup wizard steps (plan 19-03): create or connect the portal SSO and Mail & Calendar app
+"""Setup wizard steps: create or connect the portal SSO and Mail & Calendar app
 registrations, verify every registration, and revoke the admin consent when done.
 
 Graph calls use the admin's one-time consent token (app/onboarding_auth.py). A new client secret

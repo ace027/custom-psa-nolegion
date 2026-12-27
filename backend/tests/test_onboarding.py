@@ -1,4 +1,4 @@
-"""Setup wizard steps (plan 19-03) against fake Microsoft Graph and Key Vault endpoints."""
+"""Setup wizard steps against fake Microsoft Graph and Key Vault endpoints."""
 
 import base64
 import json
