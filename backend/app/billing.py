@@ -621,11 +621,15 @@ def _pull_time(
     return warnings
 
 
+# Tickets that the software makes get a fixed title; the ticket number says which one it is
+_LINE_TITLES = {"rmm": "Monitoring alert", "security": "Security work"}
+
+
 def _ticket_label(ticket: Ticket | None, ticket_id: int) -> str:
     """How an invoice line names a ticket."""
     if ticket is None:
         return f"Ticket {ticket_id}"
-    title = "Security work" if ticket.source == "security" else ticket.subject
+    title = _LINE_TITLES.get(ticket.source, ticket.subject)
     return f"Ticket #{ticket.number}: {title}"
 
 
