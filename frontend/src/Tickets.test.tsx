@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -219,5 +219,85 @@ describe("tickets list", () => {
     list("/tickets", "pending");
     expect((await screen.findAllByText("Loading…")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/No tickets/)).not.toBeInTheDocument();
+  });
+});
+
+describe("custom fields and links on the list", () => {
+  const FIELDS = [
+    { id: 1, ticket_type_id: 7, name: "Laptop", field_type: "dropdown", options: ["Dell", "HP"], required: true, client_visible: false, position: 1, archived_at: null },
+    { id: 2, ticket_type_id: 7, name: "Needs VPN", field_type: "checkbox", options: null, required: false, client_visible: false, position: 2, archived_at: null },
+    { id: 3, ticket_type_id: 7, name: "Seats", field_type: "number", options: null, required: false, client_visible: false, position: 3, archived_at: null },
+  ];
+  function open(path: string, items: unknown[] = []) {
+    const urls: string[] = [];
+    const posts: unknown[] = [];
+    const handlers: Record<string, () => Response> = {
+      ...base,
+      "/api/v1/auth/me": json(perms("tech", [...READ, "ticket:write"])),
+      "/api/v1/ticket-types": json([{ id: 7, name: "New hire", archived_at: null }]),
+      "/api/v1/ticket-types/7/fields": json(FIELDS),
+      "/api/v1/organizations?limit=200&include_archived=false&q=": json({ items: [{ id: 1, name: "Acme", status: "active", archived_at: null }], total: 1, limit: 200, offset: 0 }),
+    };
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      urls.push(url);
+      if (init?.method === "POST") { posts.push(JSON.parse(String(init.body))); return Promise.resolve(json(ticket({ id: 42 }), 201)()); }
+      if (url.startsWith("/api/v1/tickets?")) return Promise.resolve(json({ items, total: items.length, limit: 50, offset: 0 })());
+      return Promise.resolve(handlers[url]?.() ?? new Response("{}", { status: 404 }));
+    }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>);
+    const filters = () => new URLSearchParams(urls.filter((u) => u.startsWith("/api/v1/tickets?")).at(-1)?.split("?")[1]).getAll("custom_field");
+    return { posts, filters };
+  }
+
+  it("filters by the chosen type's fields, and drops them when the type changes", async () => {
+    const { filters } = open("/tickets");
+    await screen.findByRole("option", { name: "New hire" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "7" } });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Laptop" }), { target: { value: "HP" } });
+    await waitFor(() => expect(filters()).toEqual(["1:HP"]));
+    fireEvent.change(screen.getByRole("combobox", { name: "Needs VPN" }), { target: { value: "false" } });
+    await waitFor(() => expect(filters()).toEqual(["1:HP", "2:false"]));
+    fireEvent.change(screen.getByRole("combobox", { name: "Laptop" }), { target: { value: "" } });
+    await waitFor(() => expect(filters()).toEqual(["2:false"]));
+    fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "" } });
+    await waitFor(() => expect(filters()).toEqual([]));
+  });
+
+  it("reads field filters from the URL and ignores a broken value", async () => {
+    const good = open(`/tickets?type=7&fields=${encodeURIComponent('{"3":"5"}')}`);
+    expect(await screen.findByRole("spinbutton", { name: "Seats" })).toHaveValue(5);
+    expect(good.filters()).toEqual(["3:5"]);
+    cleanup();
+    const bad = open("/tickets?type=7&fields=oops");
+    await screen.findByRole("spinbutton", { name: "Seats" });
+    expect(bad.filters()).toEqual([]);
+  });
+
+  it("asks for the type's fields on a new ticket and enforces the required one", async () => {
+    const { posts } = open("/tickets?new=1");
+    const dialog = within(await screen.findByRole("dialog", { name: "New ticket" }));
+    await dialog.findByRole("option", { name: "Acme" });
+    fireEvent.change(dialog.getByLabelText(/Client/), { target: { value: "1" } });
+    fireEvent.change(dialog.getByLabelText(/Subject/), { target: { value: "Starter" } });
+    fireEvent.change(await dialog.findByLabelText("Type"), { target: { value: "7" } });
+    const laptop = await dialog.findByLabelText(/Laptop/);
+    fireEvent.change(dialog.getByLabelText("Seats"), { target: { value: "2" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Create ticket" }));
+    expect(await dialog.findByText("This is required.")).toBeInTheDocument();
+    expect(posts).toHaveLength(0);
+    fireEvent.change(laptop, { target: { value: "HP" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Create ticket" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ type_id: 7, custom_values: { "1": "HP", "3": 2 } });
+  });
+
+  it("shows linked tickets and rolls children up to a count", async () => {
+    const l = (relation: string, n: number, status = "open") => ({ relation, ticket_id: n, number: 10000 + n, subject: `T${n}`, status, status_name: status });
+    open("/tickets", [ticket({ links: [l("related", 1), l("parent", 2), l("child", 3), l("child", 4, "closed")] })]);
+    expect(await screen.findByRole("link", { name: "#10001" })).toHaveAttribute("href", "/tickets/1");
+    expect(screen.getByRole("columnheader", { name: "Linked tickets" })).toBeInTheDocument();
+    expect(screen.getByText(/Child of/)).toHaveTextContent("Child of #10002");
+    expect(screen.getByText("2 child tickets, 1 open")).toBeInTheDocument();
   });
 });

@@ -300,7 +300,7 @@ function TicketTypesCard() {
   const current = types.data?.find((x) => x.id === open);
   return (
     <Card title="Ticket types and custom fields">
-      <p className="mb-2 text-sm text-slate-600">A type (for example New hire) carries its own extra fields. Required fields are enforced when a ticket gets the type. Fields can be hidden but never deleted, so old tickets keep their answers.</p>
+      <p className="mb-2 text-sm text-slate-600">A type (for example New hire) carries its own extra fields. Required fields are enforced when a ticket gets the type. Fields can be hidden but never deleted, so old tickets keep their answers. Clients can choose a type on the portal once it has a field marked Show to client, and see and fill in only those fields.</p>
       <SettingsList
         items={types.data ?? []}
         getName={(x) => x.name}

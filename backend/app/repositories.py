@@ -225,10 +225,11 @@ def list_tickets(
     offset,
     status_id=None,
     type_id=None,
+    conditions=(),
     sort="updated",
     descending=True,
 ):
-    stmt = _ticket_stmt(scope)
+    stmt = _ticket_stmt(scope).where(*conditions)
     if statuses:
         stmt = stmt.where(Ticket.status.in_(statuses))
     if status_id is not None:
