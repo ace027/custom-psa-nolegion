@@ -38,8 +38,8 @@ SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # WebAuthn credential id: at most 1023 bytes, unpadded base64url
 CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,1364}")
 SHELL_GRANT = re.compile(r"agents/[^/]+/shell")
-# changes which devices exist, so the PSA assets are synced soon after
-DEVICE_CHANGE = re.compile(r"devices/[^/]+/(merge|archive)")
+# changes which devices are live, so the PSA assets are synced soon after
+DEVICE_CHANGE = re.compile(r"devices/[^/]+/(merge|archive|reject)|agents/[^/]+/revoke")
 
 
 def _route(method: str, spec: str, permission: str) -> tuple[str, re.Pattern, str]:

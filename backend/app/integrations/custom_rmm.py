@@ -228,15 +228,29 @@ class RmmClient:
             raise VendorError("RMM returned an unreadable action run")
         return body
 
+    def action_title(self, content_id: str) -> str | None:
+        """The title of a catalog action, or None when the RMM no longer lists it."""
+        r = self._get("/api/v1/catalog")
+        if r.status_code != 200:
+            raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for catalog")
+        try:
+            items = r.json()
+        except ValueError as exc:
+            raise VendorError("RMM returned an unreadable catalog") from exc
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, dict) and item.get("content_id") == content_id:
+                return str(item["title"]) if item.get("title") else None
+        return None
+
     def list_clients(self) -> list[RemoteClient]:
         """The PSA's linked organizations as (rmm_client_id, name); no RMM call is made."""
         return [RemoteClient(external_id=str(i), name=n) for i, n in self._organizations]
 
     def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
-        """The plain device list, then the merged and archived devices it hides."""
+        """The plain device list, then the rejected, merged and archived devices it hides."""
         return [
             ra
-            for status in (None, "merged", "archived")
+            for status in (None, "rejected", "merged", "archived")
             for ra in self._list_devices(client_external_id, status)
         ]
 

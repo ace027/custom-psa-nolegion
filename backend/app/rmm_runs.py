@@ -3,8 +3,8 @@
 start() runs a catalog action on the ticket's RMM device with the technician's own delegated
 token and links the run to the ticket. finalize() records the outcome once, with one
 non-billable automation time entry for the technician and an internal note; it is reached from
-the action_run.finished webhook and from refresh_ticket() (the ticket's run list), both reading
-the run with the app token.
+the action_run.finished webhook, from refresh_ticket() (the ticket's run list) and from the
+worker's refresh_due(), all reading the run with the app token.
 """
 
 import json
@@ -30,6 +30,9 @@ from app.scope import Scope
 
 FINAL = frozenset({"succeeded", "failed", "rolled_back", "rejected", "expired"})
 REFRESH_AFTER = timedelta(seconds=30)
+SWEEP_AFTER = timedelta(minutes=2)  # the webhook normally finishes a run well before this
+SWEEP_WITHIN = timedelta(days=7)
+SWEEP_BATCH = 50
 OUTCOME = {
     "succeeded": "succeeded",
     "failed": "failed",
@@ -248,28 +251,50 @@ def finalize(db, row: TicketRmmRun, run: dict, now: datetime) -> bool:
 
 
 def refresh_ticket(db, ticket_id: int, now: datetime) -> None:
-    """Finalize the ticket's runs still queued after 30 s from the RMM (app token). A row another
-    transaction holds (the webhook) is skipped; an RMM failure leaves the rest for next time."""
-    rows = db.scalars(
+    """Finalize the ticket's runs still queued after 30 s from the RMM (app token)."""
+    _refresh(
+        db,
+        now,
+        select(TicketRmmRun)
+        .where(TicketRmmRun.ticket_id == ticket_id, TicketRmmRun.created_at < now - REFRESH_AFTER)
+        .order_by(TicketRmmRun.id),
+    )
+
+
+def refresh_due(db, now: datetime) -> int:
+    """Worker: finalize runs whose webhook never came. The RMM sends none for a run that expired
+    because the agent was offline, and a delivery can be lost. Returns how many were finalized."""
+    return _refresh(
+        db,
+        now,
         select(TicketRmmRun)
         .where(
-            TicketRmmRun.ticket_id == ticket_id,
-            TicketRmmRun.status == "queued",
-            TicketRmmRun.created_at < now - REFRESH_AFTER,
+            TicketRmmRun.created_at < now - SWEEP_AFTER,
+            TicketRmmRun.created_at > now - SWEEP_WITHIN,
         )
-        .order_by(TicketRmmRun.id)
-        .with_for_update(skip_locked=True)
+        .order_by(TicketRmmRun.id.desc())
+        .limit(SWEEP_BATCH),
+    )
+
+
+def _refresh(db, now: datetime, stmt) -> int:
+    """Finalize the queued runs `stmt` selects. A row another transaction holds (the webhook) is
+    skipped; an RMM failure leaves the rest for next time."""
+    rows = db.scalars(
+        stmt.where(TicketRmmRun.status == "queued").with_for_update(skip_locked=True)
     ).all()
     if not rows:
-        return
+        return 0
     integration = _enabled_rmm(db)
     if integration is None:
-        return
+        return 0
+    done = 0
     try:
         client = registry.build_adapter(integration)
         for row in rows:
             run = client.get_action_run(row.cmd_id)
             if run is not None:
-                finalize(db, row, run, now)
+                done += finalize(db, row, run, now)
     except VendorError:
-        return
+        pass
+    return done

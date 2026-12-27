@@ -210,17 +210,31 @@ def status_handler(calls, answers):
     return handler
 
 
-def test_list_assets_includes_merged_and_archived_devices_of_the_client():
+def test_list_assets_includes_the_hidden_devices_of_the_client():
     calls = []
     got = client(status_handler(calls, {})).list_assets("g")
-    assert [a.external_id for a in got] == ["live", "merged", "archived"]
-    assert [r.url.params.get("status") for r in calls] == [None, "merged", "archived"]
+    assert [a.external_id for a in got] == ["live", "rejected", "merged", "archived"]
+    assert [r.url.params.get("status") for r in calls] == [None, "rejected", "merged", "archived"]
     assert all(r.url.params["client_id"] == "g" for r in calls)
 
 
 def test_list_assets_treats_a_400_for_a_hidden_status_as_empty():
-    got = client(status_handler([], {"merged": 400, "archived": 400})).list_assets("g")
+    got = client(status_handler([], {"rejected": 400, "merged": 400, "archived": 400})).list_assets(
+        "g"
+    )
     assert [a.external_id for a in got] == ["live"]
+
+
+def test_action_title_finds_the_catalog_item():
+    items = [{"content_id": "c1", "title": "Restart spooler"}, {"content_id": "c2"}, "bad"]
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == LOGIN:
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        return httpx.Response(200 if req.url.path == "/api/v1/catalog" else 404, json=items)
+
+    c = client(handler)
+    assert [c.action_title(i) for i in ("c1", "c2", "c3")] == ["Restart spooler", None, None]
 
 
 @pytest.mark.parametrize("status, code", [(None, 400), ("merged", 500), ("archived", 403)])
