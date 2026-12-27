@@ -315,10 +315,12 @@ def test_the_page_says_how_much_of_the_public_list_was_looked_at(admin, monkeypa
     assert (got["rules"], got["listed"], got["not_looked_at"]) == (0, 3, 2)
     assert datetime.fromisoformat(got["list_copied_at"]) == NOW
     assert got["list_stale"] is False
-    monkeypatch.setattr(software_rules, "not_programs", lambda: {("V", "Other"): "A router"})
+    monkeypatch.setattr(software_rules, "not_programs", lambda: ({("V", "Other")}, set()))
     assert overview(admin)["software_rules"]["not_looked_at"] == 2
-    monkeypatch.setattr(software_rules, "not_programs", lambda: {("V", "P"): "A router"})
+    monkeypatch.setattr(software_rules, "not_programs", lambda: ({("V", "P")}, set()))
     assert overview(admin)["software_rules"]["not_looked_at"] == 0
+    monkeypatch.setattr(software_rules, "not_programs", lambda: ({("V", "P")}, {cves[1]}))
+    assert overview(admin)["software_rules"]["not_looked_at"] == 1
     with dbmod.new_session() as db:
         db.execute(update(KnownWeakness).values(fetched_at=NOW - timedelta(days=4)))
         db.commit()
