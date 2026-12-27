@@ -985,9 +985,11 @@ export interface WarrantyReport {
   counts: Record<WarrantyState, number>;
   rows: Asset[];
 }
-export type SecurityCheck = "alerts" | "silent" | "unmanaged" | "warranty";
+export type SecurityCheck = "alerts" | "os" | "os_ending" | "silent" | "unmanaged" | "warranty";
 export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
   alerts: "Open alerts",
+  os: "Unsupported Windows",
+  os_ending: "Windows support ending soon",
   silent: "Not checking in",
   unmanaged: "Without our agent",
   warranty: "Warranty expired",
@@ -998,6 +1000,9 @@ export interface PostureCounts {
   devices: number;
   managed: number | null;
   alerts: number | null;
+  os: number | null;
+  os_ending: number | null;
+  os_unknown: number | null;
   silent: number | null;
   unmanaged: number | null;
   warranty: number;
@@ -1008,6 +1013,9 @@ export interface SecurityOverview {
   rmm_synced_at: string | null;
   rmm_stale: boolean;
   silent_after_days: number;
+  os_ending_days: number;
+  os_dates_reviewed_on: string;
+  os_dates_stale: boolean;
   totals: PostureCounts;
   clients: (PostureCounts & { organization_id: number; organization_name: string })[];
 }
@@ -1024,6 +1032,8 @@ export interface SecurityFinding {
   ticket_id: number | null;
   since: string | null;
   warranty_end: string | null;
+  os_version: string | null;
+  os_ends: string | null;
 }
 export interface PortalAssets {
   as_of: string;
