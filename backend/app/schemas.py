@@ -1504,7 +1504,15 @@ class CreditMemoLineIn(BaseModel):
     unit_price_cents: int = Field(gt=0, le=1_000_000_00)
     taxable: bool = False
     tax_as: TaxAs | None = Field(
-        default=None, description="Which of the client's rates a taxable line gets"
+        default=None,
+        description="Which of the client's rates a taxable line gets, when no invoice is named",
+    )
+    tax_rate_bp: int | None = Field(
+        default=None,
+        ge=1,
+        le=10000,
+        description="Which of the named invoice's rates a taxable line gets; "
+        "needed only when that invoice has more than one",
     )
 
 

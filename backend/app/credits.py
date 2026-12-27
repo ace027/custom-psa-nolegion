@@ -22,7 +22,7 @@ from app.billing import today
 from app.credit_memo_pdf import render_credit_memo_pdf
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
-from app.models import CreditMemo, CreditMemoApplication, CreditMemoLine, Refund
+from app.models import CreditMemo, CreditMemoApplication, CreditMemoLine, Organization, Refund
 from app.money import line_amounts, to_qty
 from app.payments import _apply as _apply_payment
 from app.payments import _balance, _final_invoice, _flush, _require_reason, void_application
@@ -86,6 +86,26 @@ def _apply(ctx: Ctx, memo: CreditMemo, inv, amount: int) -> CreditMemoApplicatio
     return application
 
 
+def _line_rate(ln: dict, org: Organization, invoice_rates: list[int] | None) -> int:
+    """The tax rate of a credit line: one the corrected invoice charged, whatever the client's
+    rates are today. Without an invoice, one of the client's rates."""
+    picked = ln.get("tax_rate_bp")
+    if invoice_rates is None:
+        if picked is not None:
+            raise Conflict("Name the invoice this corrects to use one of its tax rates")
+        return org.tax_bp(bool(ln.get("taxable")), ln.get("tax_as") or "services")
+    if not ln.get("taxable"):
+        return 0
+    if not invoice_rates:
+        raise Conflict("The invoice this corrects charged no tax, so its credit cannot be taxable")
+    if picked is None and len(invoice_rates) == 1:
+        return invoice_rates[0]
+    if picked not in invoice_rates:
+        rates = ", ".join(f"{bp / 100:g}%" for bp in invoice_rates)
+        raise Conflict(f"Choose a tax rate the invoice charged: {rates}")
+    return picked
+
+
 def create_memo(ctx: Ctx, data: dict) -> CreditMemo:
     org = repo.get_organization(ctx.db, ctx.scope, data["organization_id"])
     if org is None:
@@ -102,10 +122,14 @@ def create_memo(ctx: Ctx, data: dict) -> CreditMemo:
     lines = data.get("lines") or []
     if not lines:
         raise Conflict("A credit memo needs at least one line")
+    invoice_rates = None
+    if related is not None:
+        charged = brepo.invoice_lines(ctx.db, ctx.scope, related.id)
+        invoice_rates = sorted({ln.tax_rate_bp for ln in charged if ln.tax_rate_bp})
     computed = []
     for i, ln in enumerate(lines, start=1):
         qty = to_qty(ln["quantity"])
-        rate = org.tax_bp(bool(ln.get("taxable")), ln.get("tax_as") or "services")
+        rate = _line_rate(ln, org, invoice_rates)
         amount, tax = line_amounts(qty, ln["unit_price_cents"], rate)
         if qty <= 0 or amount <= 0:
             raise Conflict(f"Line {i} rounds to zero; enter a positive quantity and price")

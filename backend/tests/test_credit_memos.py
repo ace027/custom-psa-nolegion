@@ -599,3 +599,43 @@ def test_pdf_shows_lines_the_corrected_invoice_and_live_applications_only(biller
     assert b"VOID" in r.content
     assert b"issued twice" not in r.content and b"Billed in error" not in r.content
     assert biller.get("/api/v1/credit-memos/999999/pdf").status_code == 404
+
+
+# ---- tax follows the invoice being corrected ----
+def test_a_correction_uses_the_invoice_rate_after_the_client_rate_changes(biller, org, company):
+    inv = invoice_with_tax(biller, org)  # 8.25%
+    biller.patch(f"/api/v1/organizations/{org}/billing", json={"tax_rate_bp": 900})
+    fixed = memo(biller, org, 10000, taxable=True, invoice_id=inv["id"])
+    assert fixed.status_code == 201 and fixed.json()["tax_cents"] == 825
+    assert memo(biller, org, 10000, taxable=True).json()["tax_cents"] == 900  # names no invoice
+    assert memo(biller, org, 10000, invoice_id=inv["id"]).json()["tax_cents"] == 0
+
+
+def test_an_untaxed_invoice_gets_no_taxable_credit(biller, org, company):
+    inv = invoice_with_tax(biller, org, taxable=False)
+    r = memo(biller, org, taxable=True, invoice_id=inv["id"])
+    assert r.status_code == 409 and "charged no tax" in r.text
+    assert memo(biller, org, invoice_id=inv["id"]).status_code == 201
+
+
+def test_an_invoice_with_two_rates_needs_a_choice(biller, org, company):
+    biller.patch(
+        f"/api/v1/organizations/{org}/billing",
+        json={"tax_rate_bp": 825, "product_tax_rate_bp": 600},
+    )
+    body = {"organization_id": org, "include_unbilled": False}
+    inv = biller.post("/api/v1/invoices", json=body).json()
+    for tax_as in ("services", "products"):
+        line = {"description": "x", "unit_price_cents": 10000, "taxable": True, "tax_as": tax_as}
+        biller.post(f"/api/v1/invoices/{inv['id']}/lines", json=line)
+    assert biller.post(f"/api/v1/invoices/{inv['id']}/finalize", json={}).status_code == 200
+
+    def credit(invoice_id=inv["id"], **tax):
+        line = {"description": "x", "unit_price_cents": 10000, "taxable": True, **tax}
+        return memo(biller, org, lines=[line], invoice_id=invoice_id)
+
+    for refused in (credit(), credit(tax_rate_bp=700), credit(None, tax_rate_bp=600)):
+        assert refused.status_code == 409
+    assert "6%, 8.25%" in credit().text
+    assert credit(tax_rate_bp=600).json()["tax_cents"] == 600
+    assert credit(tax_rate_bp=825).json()["tax_cents"] == 825

@@ -11,3 +11,4 @@
 9. Void the refund (reason): the $60.00 is available again. Try voiding the payment while a refund is live: refused.
 10. **Audit log** shows `credit_memo.create/apply/void` and `payment.refund/refund_void`.
 - [ ] On a client's Billing card, choose *Different rate for products* and set it. Put a taxable product charge and a taxable agreement on one invoice: each line shows its own rate, and the PDF totals the tax for each rate and then together. Clear the choice: new lines use the one rate, the draft keeps what it had
+- [ ] Finalize an invoice with tax, then change the client's tax rate. Issue a credit memo that names the invoice: its taxable line uses the invoice's old rate. A memo that names no invoice uses the new one

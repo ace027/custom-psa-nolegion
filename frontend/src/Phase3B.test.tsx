@@ -85,6 +85,35 @@ describe("credit memos", () => {
     expect(await screen.findByText(/Issued CM-2026-0001 for Acme: \$153.68 including tax/)).toBeInTheDocument(); // total from the server
   });
 
+  it("uses the rates of the invoice it corrects", async () => {
+    const posts: string[] = [];
+    const line = (id: number, bp: number) => ({ id, kind: "manual", description: "x", quantity: "1", unit_price_cents: 100, amount_cents: 100, tax_rate_bp: bp, tax_cents: 0 });
+    mount("/billing/credit-memos", {
+      "/api/v1/credit-memos": (init) => {
+        if (init?.method === "POST") { posts.push(String(init.body)); return new Response(JSON.stringify(memo), { status: 201 }); }
+        return new Response(JSON.stringify({ items: [], total: 0, limit: 100, offset: 0 }));
+      },
+      "/api/v1/invoices/9": json({ id: 9, lines: [line(1, 700), line(2, 0), line(3, 550), line(4, 700)] }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Issue credit memo" }));
+    await screen.findByRole("option", { name: "Acme" });
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Billed in error" } });
+    fireEvent.change(screen.getByLabelText("Line 1 description"), { target: { value: "Correction" } });
+    fireEvent.change(screen.getByLabelText("Line 1 unit price ($)"), { target: { value: "10" } });
+    fireEvent.click(screen.getByLabelText("Line 1 taxable")); // ticked before the invoice is chosen
+    await screen.findByRole("option", { name: "INV-2026-0042" });
+    fireEvent.change(screen.getByLabelText(/^Corrects invoice/), { target: { value: "9" } });
+    expect(await screen.findByRole("option", { name: "5.5%" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Issue credit memo" }));
+    expect(await screen.findByText("Choose a tax rate for every taxable line")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Line 1 taxable"), { target: { value: "700" } });
+    fireEvent.click(screen.getByRole("button", { name: "Issue credit memo" }));
+    fireEvent.click(within(await screen.findByRole("group", { name: "Confirm" })).getByRole("button", { name: "Issue credit memo" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(JSON.parse(posts[0])).toMatchObject({ invoice_id: 9, lines: [{ taxable: true, tax_rate_bp: 700 }] });
+  });
+
   it("says no tax applies for a 0% client", async () => {
     mount("/billing/credit-memos", {
       "/api/v1/credit-memos": json({ items: [], total: 0, limit: 100, offset: 0 }),

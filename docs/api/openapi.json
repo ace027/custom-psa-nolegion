@@ -4154,8 +4154,22 @@
                 "type": "null"
               }
             ],
-            "description": "Which of the client's rates a taxable line gets",
+            "description": "Which of the client's rates a taxable line gets, when no invoice is named",
             "title": "Tax As"
+          },
+          "tax_rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the named invoice's rates a taxable line gets; needed only when that invoice has more than one",
+            "title": "Tax Rate Bp"
           },
           "taxable": {
             "default": false,
