@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, problems, setParam, toDefinition } from "./definition";
+import { LIST } from "./definition.fixtures";
+import type { ActionDefinition, ActionStep, CatalogParam } from "./types";
+
+const step = (block: string, args: ActionStep["args"] = {}): ActionStep => ({ block, args, retries: 0, on_fail: "abort" });
+const param = (name: string, over: Partial<CatalogParam> = {}): CatalogParam => ({ name, kind: "string", required: true, enum_values: [], ...over });
+const valid = (over: Partial<ActionDefinition> = {}): ActionDefinition => ({
+  ...blankDefinition(), id: "service.stop-one", title: "Stop", capability: "service", params: [param("svc")],
+  steps: [step("service.stop", { name: { param: "svc" }, timeout_s: { lit: 30 } })], ...over,
+});
+
+describe("problems", () => {
+  it("accepts a complete action", () => expect(problems(valid(), LIST)).toEqual({}));
+
+  it("names every empty field of a new action", () => {
+    expect(Object.keys(problems(blankDefinition(), LIST)).sort()).toEqual(["capability", "id", "steps", "title"]);
+  });
+
+  it.each([
+    ["an id of one word", { id: "spooler" }, "id"],
+    ["a time over the limit", { timeout_s: 901 }, "timeout_s"],
+    ["silent use of an action that cannot be undone", { max_autonomy: 3 }, "max_autonomy"],
+    ["two parameters of one name", { params: [param("svc"), param("svc")] }, "params.0.name"],
+    ["a choice without choices", { params: [param("svc", { kind: "enum", enum_values: [" "] })] }, "params.0.enum_values"],
+    ["limits the wrong way round", { params: [param("svc"), param("n", { kind: "int", min: 5, max: 1 })] }, "params.1.max"],
+    ["too many steps", { precheck: [step("files.restore"), step("files.restore"), step("files.restore")] }, "steps"],
+    ["an unknown block", { precheck: [step("disk.wipe")] }, "precheck.0.block"],
+    ["a block of another group", { capability: "files.write" }, "steps.0.block"],
+    ["an empty text", { steps: [step("service.stop", { name: { lit: " " }, timeout_s: { lit: 1 } })] }, "steps.0.args.name"],
+    ["a missing number", { steps: [step("service.stop", { name: { lit: "x" }, timeout_s: { lit: null } })] }, "steps.0.args.timeout_s"],
+    ["a parameter of another type", { steps: [step("service.stop", { name: { lit: "x" }, timeout_s: { param: "svc" } })] }, "steps.0.args.timeout_s"],
+    ["a value nothing captured", { steps: [step("service.query", { name: { snapshot: "service.query" } })] }, "steps.0.args.name"],
+  ] as [string, Partial<ActionDefinition>, string][])("reports %s", (_, over, path) => {
+    expect(problems(valid(over), LIST)[path]).toBeTruthy();
+  });
+});
+
+describe("definition helpers", () => {
+  it("offers captured values only to later steps", () => {
+    const d = valid({ precheck: [step("service.query"), step("files.restore")] });
+    expect(capturedBefore(d, "precheck", 0, LIST.blocks)).toEqual([]);
+    expect(capturedBefore(d, "precheck", 1, LIST.blocks)).toEqual(["service.query"]);
+    expect(capturedBefore(d, "rollback", 0, LIST.blocks)).toEqual(["service.query"]);
+  });
+
+  it("renames a parameter in the steps that use it, but not while two share a name", () => {
+    const used = (d: ActionDefinition) => d.steps[0].args.name;
+    expect(used(setParam(valid(), 0, param("service")))).toEqual({ param: "service" });
+    const two = valid({ params: [param("svc"), param("other")] });
+    const clash = setParam(two, 1, param("svc"));
+    expect(used(clash)).toEqual({ param: "svc" });
+    expect(used(setParam(clash, 1, param("svc2")))).toEqual({ param: "svc" });
+  });
+
+  it("keeps fields it does not know, drops the version and survives a broken draft", () => {
+    const d = toDefinition({ version: 4, platforms: ["windows"], steps: [{ block: "x", note: "n" }, 7], params: "?" });
+    expect(d).toMatchObject({ platforms: ["windows"], params: [], steps: [{ block: "x", note: "n", args: {}, retries: 0, on_fail: "abort" }] });
+    expect("version" in d).toBe(false);
+    expect(toDefinition(null)).toEqual(blankDefinition());
+  });
+
+  it("keeps matching values when the block changes", () => {
+    const [query, stop] = LIST.blocks;
+    expect(argsFor(stop, query, { name: { lit: "Spooler" } })).toEqual({ name: { lit: "Spooler" }, timeout_s: { lit: null } });
+    expect(argsFor(undefined, stop, { name: { lit: "x" } })).toEqual({});
+  });
+
+  it("drops empty choices and outer spaces, never a step's value", () => {
+    const d = cleaned(valid({ title: " Stop ", params: [param("svc", { kind: "enum", enum_values: ["a ", "", "b"] })], steps: [step("service.query", { name: { lit: " x " } })] }));
+    expect(d.title).toBe("Stop");
+    expect(d.params[0].enum_values).toEqual(["a", "b"]);
+    expect(d.steps[0].args.name).toEqual({ lit: " x " });
+  });
+
+  it("writes argument names as words", () => expect([argLabel("timeout_s"), argLabel("root")]).toEqual(["Timeout (seconds)", "Root"]));
+});
