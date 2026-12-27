@@ -235,9 +235,10 @@ def read(folder: Path = DIR) -> tuple[list[Rule], dict[str, Evidence]]:
 @lru_cache
 def not_programs(folder: Path = DIR) -> dict[tuple[str, str], str]:
     """The reason for each vendor and product that is no Windows program."""
-    groups = TypeAdapter(list[NotPrograms]).validate_json(
-        (folder / "not_programs.json").read_bytes()
-    )
+    file = folder / "not_programs.json"
+    if not file.exists():  # then nothing is left out of what waits
+        return {}
+    groups = TypeAdapter(list[NotPrograms]).validate_json(file.read_bytes())
     return {(p.vendor, p.product): g.reason for g in groups for p in g.products}
 
 

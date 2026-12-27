@@ -198,3 +198,12 @@ def test_the_rules_in_the_repository_hold(folder):
     wrong = [c for c, e in evidence.items() if c not in by_cve or not sr.proves(by_cve[c], e)]
     assert wrong == []
     sr.not_programs()
+
+
+def test_products_that_are_no_programs(tmp_path):
+    assert sr.not_programs(tmp_path) == {}
+    folder = tmp_path / "list"
+    folder.mkdir()
+    group = {"reason": "Router firmware", "products": [{"vendor": "V", "product": "P"}]}
+    (folder / "not_programs.json").write_text(json.dumps([group]))
+    assert sr.not_programs(folder) == {("V", "P"): "Router firmware"}
