@@ -48,7 +48,7 @@ Billing > Monthly runs
 2. Read the **warnings** at the top of the run, then open each invoice: check quantities (users/devices changed?), mid-month changes, credits owed. Edit lines, add manual lines, remove lines, add a memo. Use the PDF download to see exactly what the client will get.
 3. **Mark reviewed.** *Any* later change to a draft in the run undoes the review, so what you finalize is what you reviewed.
 4. **Finalize all invoices.** All-or-nothing: if any invoice can't be finalized (e.g. a negative total), nothing is finalized and no numbers are used. Fix it and try again.
-5. Send the PDFs to clients yourself (emailing invoices from the PSA is not built; see the backlog).
+5. Send the invoices: prepare an email for each client and approve it, or let opted-in clients get theirs automatically (see the email sections below).
 
 Made a mistake before finalizing? **Cancel run**: its drafts are discarded, all time and charges are released, and the month is free to run again.
 Made a mistake after finalizing? **Void** the invoice (a reason is required), then create a one-off invoice (Billing > Invoices > New one-off invoice) to reissue. The month stays "run"; you never run it twice.
@@ -276,4 +276,4 @@ Hardware and other goods you buy for a client are tracked in Procurement (see `d
 ## Not built (by design or deferred)
 Automatic sending only for opted-in clients, no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments
 are *recorded by hand*, nothing is charged or reconciled with a bank), at most two tax rates per
-client, for services and for products (no per-state/jurisdiction tax), no credit memo PDF or portal view. See `docs/BACKLOG.md`.
+client, for services and for products (no per-state/jurisdiction tax). See `docs/BACKLOG.md`.
