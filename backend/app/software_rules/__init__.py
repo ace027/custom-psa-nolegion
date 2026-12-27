@@ -2,9 +2,9 @@
 
 One file per entry of the public list: `rules/<CVE>.json` says which programs and versions are
 affected, or why the entry has nothing to do with Windows programs. `evidence/<CVE>.json` holds what
-the agent's own reader saw after real installs: an affected and a fixed version for each range. It
-is recorded by a CI job or a named person, never by whoever drafted the rule, and never copied from a
-client's program list. A rule without evidence is not used.
+the agent's own reader saw after real installs: an affected and a fixed version for each range.
+Evidence is recorded by a CI job or a named person, never by whoever drafted the rule, and never
+copied from a client's program list. A rule without evidence is not used.
 
 A version or publisher that can't be compared is never taken for a safe one."""
 
