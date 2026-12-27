@@ -3071,6 +3071,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -3082,9 +3093,42 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -3138,9 +3182,45 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
           "rmm_stale": {
             "title": "Rmm Stale",
             "type": "boolean"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
           },
           "silent": {
             "anyOf": [
@@ -3164,6 +3244,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -3174,6 +3287,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -3201,6 +3325,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -4928,6 +5063,29 @@
             "title": "Reimbursable",
             "type": "boolean"
           },
+          "reimbursed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reimbursed On"
+          },
+          "reimbursement_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reimbursement Reference"
+          },
           "taxable": {
             "title": "Taxable",
             "type": "boolean"
@@ -4986,6 +5144,8 @@
           "ticket_id",
           "invoiced",
           "voided_at",
+          "reimbursed_on",
+          "reimbursement_reference",
           "receipts"
         ],
         "title": "ExpenseOut",
@@ -11745,6 +11905,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -11756,9 +11927,42 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -11804,6 +12008,42 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
+          },
           "silent": {
             "anyOf": [
               {
@@ -11826,6 +12066,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -11836,6 +12109,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -11863,6 +12147,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted"
@@ -14832,6 +15127,18 @@
             "title": "Amount Cents",
             "type": "integer"
           },
+          "application_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Refund money that paid an invoice: the invoice owes this amount again",
+            "title": "Application Id"
+          },
           "method": {
             "enum": [
               "check",
@@ -14975,6 +15282,110 @@
           "void_reason"
         ],
         "title": "RefundOut",
+        "type": "object"
+      },
+      "ReimbursementIn": {
+        "properties": {
+          "expense_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Expense Ids",
+            "type": "array"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "reimbursed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reimbursed On"
+          }
+        },
+        "required": [
+          "expense_ids"
+        ],
+        "title": "ReimbursementIn",
+        "type": "object"
+      },
+      "ReimbursementListOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count",
+          "total_cents"
+        ],
+        "title": "ReimbursementListOut",
+        "type": "object"
+      },
+      "ReimbursementResultOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total_cents"
+        ],
+        "title": "ReimbursementResultOut",
+        "type": "object"
+      },
+      "ReimbursementUndoIn": {
+        "properties": {
+          "expense_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Expense Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expense_ids"
+        ],
+        "title": "ReimbursementUndoIn",
         "type": "object"
       },
       "ReminderIn": {
@@ -15417,15 +15828,34 @@
             "type": "integer"
           },
           "check": {
-            "enum": [
-              "os",
-              "os_ending",
-              "silent",
-              "unmanaged",
-              "warranty"
+            "anyOf": [
+              {
+                "enum": [
+                  "os",
+                  "os_ending",
+                  "silent",
+                  "unmanaged",
+                  "warranty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "updates",
+                  "encryption",
+                  "antivirus",
+                  "firewall",
+                  "administrators",
+                  "remote_desktop",
+                  "smb1",
+                  "uac",
+                  "secure_boot",
+                  "tpm"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Check",
-            "type": "string"
+            "title": "Check"
           },
           "expires_on": {
             "format": "date",
@@ -17000,6 +17430,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -17011,6 +17452,17 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -17019,6 +17471,28 @@
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -17064,6 +17538,42 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
+          },
           "silent": {
             "anyOf": [
               {
@@ -17086,6 +17596,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -17096,6 +17639,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -17123,6 +17677,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -17156,16 +17721,38 @@
             "type": "string"
           },
           "check": {
-            "enum": [
-              "alerts",
-              "os",
-              "os_ending",
-              "silent",
-              "unmanaged",
-              "warranty"
+            "anyOf": [
+              {
+                "const": "alerts",
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "os",
+                  "os_ending",
+                  "silent",
+                  "unmanaged",
+                  "warranty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "updates",
+                  "encryption",
+                  "antivirus",
+                  "firewall",
+                  "administrators",
+                  "remote_desktop",
+                  "smb1",
+                  "uac",
+                  "secure_boot",
+                  "tpm"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Check",
-            "type": "string"
+            "title": "Check"
           },
           "message": {
             "anyOf": [
@@ -17371,6 +17958,51 @@
           "clients"
         ],
         "title": "SecurityOverviewOut",
+        "type": "object"
+      },
+      "SecurityUnmeasuredOut": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rmm_device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Device Id"
+          }
+        },
+        "required": [
+          "organization_id",
+          "organization_name",
+          "asset_id",
+          "asset_name",
+          "rmm_device_id",
+          "reason"
+        ],
+        "title": "SecurityUnmeasuredOut",
         "type": "object"
       },
       "SendResult": {
@@ -43392,6 +44024,223 @@
         ]
       }
     },
+    "/api/v1/reimbursements": {
+      "get": {
+        "operationId": "list_reimbursements_api_v1_reimbursements_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reimbursed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Reimbursed",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Expenses owed to people (approved weeks), or already reimbursed; at most 500 listed",
+        "tags": [
+          "expenses"
+        ]
+      },
+      "post": {
+        "operationId": "mark_reimbursed_api_v1_reimbursements_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReimbursementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record that expenses were paid back, all or none (moves no money)",
+        "tags": [
+          "expenses"
+        ]
+      }
+    },
+    "/api/v1/reimbursements/undo": {
+      "post": {
+        "operationId": "undo_reimbursed_api_v1_reimbursements_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReimbursementUndoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo a reimbursement recorded by mistake: the expenses are owed again",
+        "tags": [
+          "expenses"
+        ]
+      }
+    },
     "/api/v1/reports/aging": {
       "get": {
         "operationId": "aging_report_api_v1_reports_aging_get",
@@ -45932,6 +46781,88 @@
           }
         },
         "summary": "Security problem counts per client (null means not measured)",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/unmeasured": {
+      "get": {
+        "operationId": "unmeasured_api_v1_security_unmeasured_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "check",
+            "required": true,
+            "schema": {
+              "title": "Check",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityUnmeasuredOut"
+                  },
+                  "title": "Response Unmeasured Api V1 Security Unmeasured Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Devices with our agent whose security setting is not known, with the reason",
         "tags": [
           "security"
         ]
@@ -50355,6 +51286,18 @@
               "title": "To",
               "type": "string"
             }
+          },
+          {
+            "description": "Also list expenses already reimbursed, with a Reimbursed on column",
+            "in": "query",
+            "name": "include_reimbursed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list expenses already reimbursed, with a Reimbursed on column",
+              "title": "Include Reimbursed",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -50397,7 +51340,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Payroll CSV: reimbursable expenses (cost, in dollars) from approved weeks",
+        "summary": "Payroll CSV: reimbursable expenses (at cost) from approved weeks, not yet paid",
         "tags": [
           "expenses"
         ]

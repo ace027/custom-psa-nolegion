@@ -900,6 +900,11 @@ class Expense(TimestampMixin, Base):
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"))
     invoice_line_id: Mapped[int | None] = mapped_column(ForeignKey("invoice_lines.id"))
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set together when an admin records that the person was paid back (app/reimbursements.py)
+    reimbursed_on: Mapped[date | None] = mapped_column(Date)
+    reimbursed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reimbursed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reimbursement_reference: Mapped[str | None] = mapped_column(String(100))
     category: Mapped["ExpenseCategory | None"] = relationship()  # not joined: rows get FOR UPDATE
 
 

@@ -76,6 +76,9 @@ CASES = [
     ("audit log", "GET", "/audit", SERVICE),
     ("timesheet approval", "GET", "/timesheets", SERVICE),
     ("timesheet approval", "POST", "/timesheet/approve", SERVICE),
+    ("reimbursements", "GET", "/reimbursements", SERVICE),
+    ("reimbursements", "POST", "/reimbursements", SERVICE),
+    ("reimbursements", "POST", "/reimbursements/undo", SERVICE),
     ("time-off approval", "POST", "/time-off/1/approve", SERVICE),
     ("API keys", "GET", "/api-keys", {"admin"}),
 ]

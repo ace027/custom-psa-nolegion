@@ -47,6 +47,7 @@ SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # WebAuthn credential id: at most 1023 bytes, unpadded base64url
 CRED_ID = re.compile(r"[A-Za-z0-9_-]{22,1364}")
 SHELL_GRANT = re.compile(r"agents/[^/]+/shell")
+ACTION_RUN = re.compile(r"agents/[^/]+/actions|bulk-actions(/preview)?")
 # changes which devices are live, so the PSA assets are synced soon after
 DEVICE_CHANGE = re.compile(r"devices/[^/]+/(merge|archive|reject)|agents/[^/]+/revoke")
 
@@ -65,6 +66,11 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "devices/{id}",
             "devices/{id}/events",
             "devices/{id}/metrics",
+            # missing updates, approvals and schedules
+            "devices/{id}/updates",
+            "clients/{id}/updates",
+            "clients/{id}/patch-policies",
+            "patch-status",
             "action-runs",
             "action-runs/{id}",
             "audit",
@@ -78,6 +84,7 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "bulk-actions/preview",
             "bulk-actions",
             "devices/{id}/inventory-scan",
+            "devices/{id}/update-scan",
             "devices/{id}/approve",
             "devices/{id}/reject",
             "enrollment-tokens",
@@ -89,6 +96,9 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "technicians/me/credentials/register/finish",
         )
     ),
+    _route("PUT", "clients/{id}/update-decisions", P.RMM_ACT),
+    _route("PUT", "clients/{id}/patch-policies", P.RMM_ADMIN),
+    _route("DELETE", "clients/{id}/patch-policies", P.RMM_ADMIN),
     _route("GET", "shell-sessions/{id}/recording", P.RMM_ACT),  # asciicast, audited
     _route("GET", "technicians/me/credentials", P.RMM_ACT),
     _route("DELETE", "technicians/me/credentials/{cred}", P.RMM_ACT),
@@ -316,7 +326,10 @@ def _forward(
     permission: str,
     body: bytes | None,
     content_type: str,
+    check_action: object = None,
 ) -> Response:
+    """Send the request as the user. `check_action` is the content id of an action whose kind must
+    be looked up first, because the user may not run scripts."""
     db = ctx.db
     integration = _enabled_rmm(db)
     if integration is None:
@@ -339,20 +352,33 @@ def _forward(
             # commit even on RmmConsentRequired (keeps the deleted stale row) and after a rotation
             db.commit()
 
-    try:
-        r = client.request_as_user(
-            token(False), method, rmm_path, params, body, content_type=content_type
-        )
-        if r.status_code == 401:  # expired or revoked: one forced refresh, one retry
+    def send(method: str, path: str, params: list, body: bytes | None) -> httpx.Response | None:
+        try:
             r = client.request_as_user(
-                token(True), method, rmm_path, params, body, content_type=content_type
+                token(False), method, path, params, body, content_type=content_type
             )
-    except (httpx.HTTPError, RmmResponseTooLarge) as exc:
-        # no query string or token in the log line
-        logger.warning(
-            "rmm proxy failed method=%s path=%s err=%s", method, rmm_path, type(exc).__name__
-        )
-        r = None
+            if r.status_code == 401:  # expired or revoked: one forced refresh, one retry
+                r = client.request_as_user(
+                    token(True), method, path, params, body, content_type=content_type
+                )
+            return r
+        except (httpx.HTTPError, RmmResponseTooLarge) as exc:
+            # no query string or token in the log line
+            logger.warning(
+                "rmm proxy failed method=%s path=%s err=%s", method, path, type(exc).__name__
+            )
+            return None
+
+    if check_action is not None:
+        found = send("GET", "/api/v1/catalog", [], None)
+        if found is None:
+            raise _err(502, "rmm_unavailable")
+        answer = _map(found)
+        if answer.status_code != 200:
+            return answer
+        rmm_runs.allowed_item(ctx, json.loads(answer.body or b"null"), check_action)
+
+    r = send(method, rmm_path, params, body)
     if permission != P.RMM_VIEW:
         status = r.status_code if r is not None else None
         audit.record(
@@ -413,6 +439,19 @@ def _user_shell_body(body: bytes | None) -> bytes | None:
     return json.dumps(grant).encode()
 
 
+def _action_body(body: bytes | None) -> tuple[bytes, str]:
+    """The body of an action run and the content id it names. Rebuilt from what was read, so a
+    repeated key cannot name another action."""
+    try:
+        run = json.loads(body or b"null")
+    except ValueError:
+        run = None
+    content_id = run.get("definition_content_id") if isinstance(run, dict) else None
+    if not isinstance(content_id, str):
+        raise HTTPException(422, "Unknown catalog item")
+    return json.dumps(run).encode(), content_id
+
+
 async def _proxy(request: Request, path: str, ctx: Ctx) -> Response:
     method = request.method
 
@@ -434,8 +473,12 @@ async def _proxy(request: Request, path: str, ctx: Ctx) -> Response:
             body = _user_shell_body(body)
             if body is None:
                 check(P.RMM_SHELL_SYSTEM)
+    check_action = None
+    if method == "POST" and ACTION_RUN.fullmatch(path):
+        if not has_permission(ctx.user.role, P.RMM_SHELL_SYSTEM):
+            body, check_action = _action_body(body)
     return await run_in_threadpool(
-        _forward, ctx, request, method, path, permission, body, content_type
+        _forward, ctx, request, method, path, permission, body, content_type, check_action
     )
 
 

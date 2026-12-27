@@ -13,7 +13,7 @@ const TABS = [
 
 /** Live services, processes and registry of one device, over one session. */
 export default function RmmTools({ wsBase, wsUrl, sessionId, onClose }: { wsBase: string; wsUrl: string; sessionId: string; onClose: () => void }) {
-  const { status, call, close } = useToolsSession(wsBase, wsUrl);
+  const { status, changing, call, close } = useToolsSession(wsBase, wsUrl);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("services");
   const { Tool } = TABS.find((t) => t.key === tab)!;
   return (
@@ -36,8 +36,10 @@ export default function RmmTools({ wsBase, wsUrl, sessionId, onClose }: { wsBase
                 key={t.key}
                 type="button"
                 aria-pressed={tab === t.key}
+                disabled={changing && tab !== t.key} // leaving would hide the answer
+                title={changing && tab !== t.key ? "Wait for the device to answer your change" : undefined}
                 onClick={() => setTab(t.key)}
-                className={`min-h-11 rounded-t px-3 py-1.5 text-sm sm:min-h-0 ${tab === t.key ? "border-b-2 border-blue-600 font-medium" : "text-slate-600 hover:bg-slate-100"}`}
+                className={`min-h-11 rounded-t px-3 py-1.5 text-sm sm:min-h-0 ${tab === t.key ? "border-b-2 border-blue-600 font-medium" : "text-slate-600 enabled:hover:bg-slate-100 disabled:opacity-50"}`}
               >
                 {t.label}
               </button>

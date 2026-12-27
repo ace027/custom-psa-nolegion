@@ -21,13 +21,14 @@ const PREVIEW = {
 };
 
 type Call = { path: string; method: string; body: unknown };
-function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202, ticketStatus = 201 }: { catalog?: unknown[]; preview?: unknown; executeStatus?: number; ticketStatus?: number } = {}) {
+function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202, ticketStatus = 201, perms = ["rmm:act"] }: { perms?: string[]; catalog?: unknown[]; preview?: unknown; executeStatus?: number; ticketStatus?: number } = {}) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
     const method = init?.method ?? "GET";
     calls.push({ path, method, body: init?.body ? JSON.parse(init.body as string) : null });
     const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
+    if (path === "/auth/me") return json({ id: 1, permissions: perms });
     if (path === "/rmm/proxy/catalog") return json(catalog);
     if (path === "/rmm/proxy/bulk-actions/preview") return json(preview);
     if (path === "/rmm/proxy/bulk-actions") return executeStatus === 202 ? json({ bulk_id: "b1", count: 2, agent_ids: ["a1", "a2"] }, 202) : json({ detail: "token expired" }, executeStatus);
@@ -90,6 +91,22 @@ describe("ActionDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run action" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ cmd_id: "cmd-1" }));
     expect(posts(calls)).toEqual([{ path: "/rmm/proxy/agents/a1/actions", method: "POST", body: { definition_content_id: "cid-restart", params: { service: "spooler", timeout: 5, force: true, mode: "hard" } } }]);
+  });
+
+  it("offers scripts only to someone who may open a full-access shell", async () => {
+    const catalog = [CLEAN, { ...CLEAN, content_id: "cid-script", title: "Fix profile", capability: "script" }];
+    setup({ mode: "device", agentId: "a1" }, { catalog });
+    await screen.findByRole("option", { name: "Clear temp" });
+    expect(screen.queryByRole("option", { name: "Fix profile" })).toBeNull();
+    cleanup();
+    setup({ mode: "device", agentId: "a1" }, { catalog, perms: ["rmm:act", "rmm:shell_system"] });
+    await screen.findByRole("option", { name: "Fix profile" });
+  });
+
+  it("leaves out the actions that only the update schedule may run", async () => {
+    setup({ mode: "device", agentId: "a1" }, { catalog: [CLEAN, { ...CLEAN, content_id: "cid-patch", title: "Install updates", capability: "patch" }] });
+    await screen.findByRole("option", { name: "Clear temp" });
+    expect(screen.queryByRole("option", { name: "Install updates" })).toBeNull();
   });
 
   it("rejects an int outside its range", async () => {

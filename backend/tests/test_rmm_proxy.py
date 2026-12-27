@@ -149,6 +149,24 @@ def test_catalog_upload_refuses_json(login, rmm):
     assert rmm.calls == []
 
 
+def test_who_may_read_decide_on_and_schedule_updates(login, rmm):
+    reads = ["devices/d1/updates", "clients/c1/updates", "clients/c1/patch-policies"]
+    tech, admin = login("tech"), login("admin")
+    for path in [*reads, "patch-status"]:
+        assert tech.get(f"{BASE}/{path}").status_code == 200
+    assert tech.post(f"{BASE}/devices/d1/update-scan").status_code == 200
+    assert tech.put(f"{BASE}/clients/c1/update-decisions", json={}).status_code == 200
+    rmm.calls.clear()
+    policies = f"{BASE}/clients/c1/patch-policies"
+    assert tech.put(policies, json={}).status_code == 403
+    assert tech.delete(policies).status_code == 403
+    assert rmm.calls == []
+    assert admin.put(policies, json={"enabled": False}).status_code == 200
+    assert admin.delete(policies, params={"site_id": "s1"}).status_code == 200
+    assert [c[1] for c in rmm.calls] == ["PUT", "DELETE"]
+    assert rmm.calls[1][3] == [("site_id", "s1")]
+
+
 CONTENT = "ab" * 32  # a hex SHA-256, the longest id a path may carry
 DRAFT = "catalog/drafts/11111111-1111-1111-1111-111111111111"
 DRAFT_ROUTES = [
@@ -510,6 +528,85 @@ def test_a_manager_may_open_a_shell_as_the_signed_in_user(login, rmm):
     assert r.status_code == 200
     [call] = rmm.calls
     assert call[4] == b'{"shell": "cmd", "run_as": "user"}'
+
+
+RUNS = ["agents/a1/actions", "bulk-actions/preview", "bulk-actions"]
+CATALOG = json.dumps(
+    [
+        {"content_id": "plain", "capability": "service"},
+        {"content_id": "script", "capability": "script"},
+        {"content_id": "unclear"},
+    ]
+).encode()
+
+
+def run_body(content_id):
+    return {"definition_content_id": content_id, "params": {"name": "Spooler"}}
+
+
+@pytest.mark.parametrize("path", RUNS)
+@pytest.mark.parametrize("content_id, status", [("script", 403), ("unclear", 403), ("new", 422)])
+def test_a_manager_cannot_run_a_script_or_an_unknown_action(
+    login, rmm, owner, path, content_id, status
+):
+    rmm.answer(resp(200, CATALOG))
+    r = login("manager").post(f"{BASE}/{path}", json=run_body(content_id))
+    assert r.status_code == status
+    assert [c[1:3] for c in rmm.calls] == [("GET", "/api/v1/catalog")]
+    denied = owner.execute(text("SELECT detail::text FROM audit_log WHERE action = 'auth.denied'"))
+    assert [("rmm:shell_system" in d) for d in denied.scalars()] == [True] * (status == 403)
+
+
+@pytest.mark.parametrize("path", RUNS)
+def test_a_manager_may_run_other_actions(login, rmm, path):
+    rmm.answer(resp(200, CATALOG), resp(202))
+    r = login("manager").post(f"{BASE}/{path}", json=run_body("plain"))
+    assert r.status_code == 202
+    assert [c[1:3] for c in rmm.calls] == [("GET", "/api/v1/catalog"), ("POST", f"/api/v1/{path}")]
+    assert json.loads(rmm.calls[1][4]) == run_body("plain")
+
+
+@pytest.mark.parametrize("role", ["admin", "tech"])
+@pytest.mark.parametrize("path", RUNS)
+def test_admins_and_techs_run_scripts_without_a_lookup(login, rmm, role, path):
+    assert login(role).post(f"{BASE}/{path}", json=run_body("script")).status_code == 200
+    assert [c[1:3] for c in rmm.calls] == [("POST", f"/api/v1/{path}")]
+
+
+def test_a_manager_cannot_hide_a_script_behind_a_repeated_key(login, rmm):
+    rmm.answer(resp(200, CATALOG), resp(202))
+    body = b'{"definition_content_id": "script", "definition_content_id": "plain"}'
+    r = login("manager").post(
+        f"{BASE}/agents/a1/actions", content=body, headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 202
+    assert rmm.calls[1][4] == b'{"definition_content_id": "plain"}'
+
+
+@pytest.mark.parametrize("body", [b"", b"[]", b"{}", b"{", b'{"definition_content_id": ["plain"]}'])
+def test_a_manager_must_name_the_action(login, rmm, body):
+    r = login("manager").post(
+        f"{BASE}/bulk-actions", content=body, headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 422 and rmm.calls == []
+
+
+@pytest.mark.parametrize(
+    "answer, status",
+    [
+        (httpx.ConnectError("down"), 502),
+        (resp(500), 502),
+        (resp(403), 403),
+        (resp(404, b"{}"), 404),
+        (resp(204, b""), 204),
+        (resp(200, b"null"), 422),
+    ],
+)
+def test_nothing_runs_for_a_manager_when_the_catalog_cannot_be_read(login, rmm, answer, status):
+    rmm.answer(answer)
+    r = login("manager").post(f"{BASE}/agents/a1/actions", json=run_body("plain"))
+    assert r.status_code == status
+    assert {c[1] for c in rmm.calls} == {"GET"}
 
 
 def test_shell_open_audit_detail_has_no_ticket(login, rmm, owner):

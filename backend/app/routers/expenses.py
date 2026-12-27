@@ -8,9 +8,20 @@ from fastapi.responses import FileResponse, Response
 
 from app import expenses as svc
 from app import permissions as P
+from app import reimbursements as reimb
 from app import reports as rpt
 from app.deps import Ctx, require
-from app.schemas import ErrorOut, ExpenseIn, ExpenseOut, ExpensePatch, ReceiptOut
+from app.schemas import (
+    ErrorOut,
+    ExpenseIn,
+    ExpenseOut,
+    ExpensePatch,
+    ReceiptOut,
+    ReimbursementIn,
+    ReimbursementListOut,
+    ReimbursementResultOut,
+    ReimbursementUndoIn,
+)
 
 router = APIRouter(tags=["expenses"])
 ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
@@ -117,18 +128,57 @@ def download_receipt(receipt_id: int, ctx: Ctx = require(P.TIME_WRITE)):
 @router.get(
     "/timesheets/expenses.csv",
     responses=ERR,
-    summary="Payroll CSV: reimbursable expenses (cost, in dollars) from approved weeks",
+    summary="Payroll CSV: reimbursable expenses (at cost) from approved weeks, not yet paid",
 )
 def reimbursement_csv(
     start: date = Query(alias="from"),
     end: date = Query(alias="to"),
+    include_reimbursed: bool = Query(
+        False, description="Also list expenses already reimbursed, with a Reimbursed on column"
+    ),
     ctx: Ctx = require(P.TIMESHEET_APPROVE),
 ):
-    rows = svc.reimbursement_rows(ctx, start, end)
-    rpt.record_export(ctx, "payroll-expenses", {"from": start, "to": end}, len(rows))
+    rows = reimb.csv_rows(ctx, start, end, include_reimbursed)
+    params = {"from": start, "to": end, "include_reimbursed": include_reimbursed}
+    rpt.record_export(ctx, "payroll-expenses", params, len(rows))
     header = ["Employee", "Email", "Date", "Category", "Description", "Miles", "Reimburse"]
     return Response(
-        rpt.to_csv(header, rows, {6}),
+        rpt.to_csv(header + ["Reimbursed on"] * include_reimbursed, rows, {6}),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="expenses-{start}-{end}.csv"'},
     )
+
+
+@router.get(
+    "/reimbursements",
+    response_model=ReimbursementListOut,
+    responses=ERR,
+    summary="Expenses owed to people (approved weeks), or already reimbursed; at most 500 listed",
+)
+def list_reimbursements(
+    reimbursed: bool = False,
+    start: date | None = Query(None, alias="from"),
+    end: date | None = Query(None, alias="to"),
+    ctx: Ctx = require(P.TIMESHEET_APPROVE),
+):
+    return reimb.listing(ctx, reimbursed, start, end)
+
+
+@router.post(
+    "/reimbursements",
+    response_model=ReimbursementResultOut,
+    responses=ERR,
+    summary="Record that expenses were paid back, all or none (moves no money)",
+)
+def mark_reimbursed(body: ReimbursementIn, ctx: Ctx = require(P.TIMESHEET_APPROVE)):
+    return reimb.mark(ctx, body.expense_ids, body.reimbursed_on, body.reference)
+
+
+@router.post(
+    "/reimbursements/undo",
+    response_model=ReimbursementResultOut,
+    responses=ERR,
+    summary="Undo a reimbursement recorded by mistake: the expenses are owed again",
+)
+def undo_reimbursed(body: ReimbursementUndoIn, ctx: Ctx = require(P.TIMESHEET_APPROVE)):
+    return reimb.undo(ctx, body.expense_ids)

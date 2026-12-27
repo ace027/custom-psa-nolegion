@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SecurityCheck, SecurityFinding, SecurityOverview, api, securityCheckText } from "../api";
+import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityCheck, SecurityFinding, SecurityOverview, SecurityUnmeasured, api, isSettingCheck, securityCheckText } from "../api";
 import { can, useMe } from "../auth";
 import { clientRoute } from "../clientScope";
 import ConfirmInline from "../components/ConfirmInline";
@@ -17,10 +17,11 @@ import { useAllOrgs } from "../lookups";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import AcceptRiskForm from "./AcceptRiskForm";
 import SecurityHistory from "./SecurityHistory";
+import SecuritySettings, { NotMeasured } from "./SecuritySettings";
 
 const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
-const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"];
-const NOT_MEASURED = ["Disk encryption", "Antivirus", "Firewall", "Missing updates", "Local administrators", "Software vulnerabilities"];
+const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty", ...SETTING_CHECKS];
+const NOT_MEASURED = ["known weaknesses in installed software", "network equipment", "services open to the internet", "Microsoft 365 settings", "leaked passwords", "Mac and Linux settings"];
 const SEVERITY_TONE: Record<string, Tone> = { CRITICAL: "danger", MAJOR: "danger", MODERATE: "warning" };
 const notice = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800";
 const link = "text-blue-700 hover:underline";
@@ -73,7 +74,7 @@ export default function SecurityPage() {
     ...CHECKS.map((k): Column<Client> => ({ key: k, header: SECURITY_CHECK_LABEL[k], numeric: true, cell: (c) => count(c, k, c) })),
   ];
 
-  const device = (r: SecurityFinding) =>
+  const device = (r: SecurityFinding | SecurityUnmeasured) =>
     r.rmm_device_id && can(me, "rmm:view") ? <Link className={link} to={`/rmm/devices/${encodeURIComponent(r.rmm_device_id)}`}>{r.asset_name}</Link> : r.asset_name;
   const detail = (r: SecurityFinding) => {
     if (r.check === "alerts")
@@ -87,6 +88,7 @@ export default function SecurityPage() {
     if (r.check === "os_ending") return `${r.os_version}: support ends ${fmtDate(r.os_ends, "UTC")}`;
     if (r.check === "silent") return <span title={fmtDateTime(r.since)}>Last checked in {fmtRelative(r.since)}</span>;
     if (r.check === "unmanaged") return `Documented since ${fmtDate(r.since)}, no agent`;
+    if (isSettingCheck(r.check)) return r.message;
     return `Ended ${fmtDate(r.warranty_end, "UTC")}`;
   };
   const findingCols: Column<SecurityFinding>[] = [
@@ -115,7 +117,7 @@ export default function SecurityPage() {
 
   const what = (r: SecurityFinding) => `${securityCheckText(r.check)} on ${r.asset_name}`;
   const acceptedTotal = Object.values(d?.totals.accepted ?? {}).reduce((a, n) => a + n, 0);
-  const unmeasured = d ? (check ? [check] : CHECKS).filter((c) => d.totals[c] === null) : [];
+  const unmeasured = d ? (check ? [check] : [...CHECKS, ...SETTING_CHECKS]).filter((c) => d.totals[c] === null) : [];
   const oldClients = d && !d.rmm_stale ? d.clients.filter((c) => c.rmm_stale).map((c) => c.organization_name) : [];
   const synced = d?.rmm_measured ? <span title={fmtDateTime(d.rmm_synced_at)}>RMM data from {fmtRelative(d.rmm_synced_at)}.</span> : "";
   return (
@@ -197,9 +199,11 @@ export default function SecurityPage() {
           {!listing && (
             <DataTable caption="Security problems by client" columns={clientCols} rows={d.clients} rowKey={(c) => c.organization_id} empty="No active clients." />
           )}
+          {isSettingCheck(check) && <NotMeasured check={check} orgQs={orgQs} device={device} />}
+          {!check && <SecuritySettings counts={d.totals} onPick={(k) => set({ check: k })} />}
           {f.org && <SecurityHistory orgId={f.org} />}
           <Card title="Not measured yet">
-            <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ").toLowerCase()}.</p>
+            <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ")}.</p>
           </Card>
         </>
       )}

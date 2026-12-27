@@ -25,6 +25,7 @@ from app.integrations import registry
 from app.integrations.base import VendorError
 from app.integrations.custom_rmm import RmmHttpError
 from app.models import AssetSource, Integration, Ticket, TicketRmmRun, TimeEntry, WorkType
+from app.permissions import RMM_SHELL_SYSTEM, has_permission
 from app.routers.auth import _enabled_rmm
 from app.scope import Scope
 
@@ -98,6 +99,34 @@ def _as_user(
     return data
 
 
+def allowed_item(ctx: Ctx, catalog, content_id) -> dict:
+    """The catalog item to run. A script action does whatever its text says with the agent's full
+    rights, so running one takes the same permission as a full-access shell. A run names only the
+    content id, so this must see the RMM's catalog: an unknown id is refused."""
+    items = catalog.get("items") if isinstance(catalog, dict) else catalog
+    item = next(
+        (
+            i
+            for i in (items if isinstance(items, list) else [])
+            if isinstance(i, dict) and i.get("content_id") == content_id
+        ),
+        None,
+    )
+    if item is None:
+        raise HTTPException(422, "Unknown catalog item")
+    # an item that does not say what it is counts as a script
+    if item.get("capability", "script") == "script" and not has_permission(
+        ctx.user.role, RMM_SHELL_SYSTEM
+    ):
+        audit.record_auth_event(
+            "auth.denied",
+            user_id=ctx.user.id,
+            detail={"permission": RMM_SHELL_SYSTEM, "definition": content_id},
+        )
+        raise HTTPException(403, "Not permitted")
+    return item
+
+
 def start(
     ctx: Ctx, ticket_id: int, definition_content_id: str, params: dict, now: datetime
 ) -> TicketRmmRun:
@@ -135,17 +164,7 @@ def start(
         hostname = device["hostname"]
 
     catalog = _as_user(ctx, integration, client, "GET", "catalog")
-    items = catalog.get("items") if isinstance(catalog, dict) else catalog
-    item = next(
-        (
-            i
-            for i in (items if isinstance(items, list) else [])
-            if isinstance(i, dict) and i.get("content_id") == definition_content_id
-        ),
-        None,
-    )
-    if item is None:
-        raise HTTPException(422, "Unknown catalog item")
+    item = allowed_item(ctx, catalog, definition_content_id)
     title = str(item.get("title") or definition_content_id)
 
     answer = _as_user(

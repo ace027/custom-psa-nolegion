@@ -1,7 +1,7 @@
 """Business hours per client
 
 Revision ID: 0057
-Revises: 0054
+Revises: 0056
 
 A client's hours are versioned: a change ends the row in force and adds a new one, and rows are
 never deleted. A ticket keeps the row its SLA clock started on (tickets.business_hours_id), so
@@ -15,7 +15,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0057"
-down_revision = "0054"
+down_revision = "0056"
 APP_ROLE = "psa_app"
 NOW = sa.text("now()")
 TABLE = "client_business_hours"

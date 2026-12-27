@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 const me = { id: 1, email: "u@example.com", display_name: "Una", role: "tech", permissions: ["org:read", "ticket:read", "rmm:view"] };
-const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2, accepted: {} };
+const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2, accepted: {},
+  updates: 1, encryption: 2, antivirus: 0, firewall: 0, administrators: 0, remote_desktop: 0, smb1: 0, uac: 0, secure_boot: 0, tpm: 0, settings_unknown: { encryption: 1 } };
 const overview = (over = {}, c = {}) => ({
   rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false,
   totals: { ...counts, ...c }, clients: [{ organization_id: 3, organization_name: "Acme", rmm_stale: false, ...counts, ...c }], ...over,
@@ -132,9 +133,42 @@ describe("security page", () => {
     expect(within(table).queryByRole("img", { name: /Open alerts/ })).toBeNull();
   });
 
+  it("does not show accepting a risk as a drop in the history", async () => {
+    const day = (d: string, over = {}) => ({ day: d, ...counts, ...over });
+    go("/security?org=3", {
+      "/api/v1/security/overview?organization_id=3": overview(),
+      "/api/v1/security/findings?organization_id=3": [],
+      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 3 }), day("2026-12-02", { silent: 1, accepted: { silent: 2 } })],
+    });
+    const table = await screen.findByRole("table", { name: "Security history" });
+    expect(within(table).getByText("+ 2 accepted")).toBeInTheDocument();
+    expect(within(table).getByRole("img", { name: "Not checking in: 3 on Tue 1 Dec 2026, 3 on Wed 2 Dec 2026" })).toBeInTheDocument();
+  });
+
   it("warns when the sync is out of date and lists what nothing checks", async () => {
     go("/security", { "/api/v1/security/overview": overview({ rmm_stale: true }) });
     expect(await screen.findByText(/sync is out of date/)).toBeInTheDocument();
-    expect(screen.getByText(/disk encryption, antivirus/)).toBeInTheDocument();
+    expect(screen.getByText(/known weaknesses in installed software/)).toBeInTheDocument();
+  });
+
+  it("lists a device setting's problems, and the devices not measured with the reason", async () => {
+    const pc2 = { organization_id: 3, organization_name: "Acme", asset_id: 9, asset_name: "PC-2", rmm_device_id: null, reason: "The agent has not sent this yet" };
+    go("/security", {
+      "/api/v1/security/overview": overview(),
+      "/api/v1/security/findings?check=encryption": [finding({ check: "encryption", severity: null, ticket_id: null, since: null, message: "BitLocker protection is suspended" })],
+      "/api/v1/security/unmeasured?check=encryption": [pc2],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "2 with drive not protected by BitLocker" }));
+    expect(await screen.findByText("BitLocker protection is suspended")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Devices not measured" });
+    expect(within(table).getByText("PC-2")).toBeInTheDocument();
+    expect(within(table).getByText("The agent has not sent this yet")).toBeInTheDocument();
+  });
+
+  it("shows a setting no device has sent as not measured, never as zero", async () => {
+    go("/security", { "/api/v1/security/overview": overview({}, { tpm: null, settings_unknown: { tpm: 2 } }) });
+    const row = within(await screen.findByRole("table", { name: "Device settings" })).getByText("TPM missing").closest("tr")!;
+    expect(within(row).getByText("Not measured")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "2 not measured for TPM missing" })).toBeInTheDocument();
   });
 });
