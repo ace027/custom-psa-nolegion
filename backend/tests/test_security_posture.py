@@ -117,6 +117,20 @@ def test_os_is_not_measured_until_the_rmm_reports_it(admin, synced):
     assert (t["os"], t["os_ending"], t["os_unknown"]) == (None, None, 3)
 
 
+def test_the_os_the_rmm_syncs_is_what_the_check_reads(admin, synced):
+    _, i, v = synced
+    device = dev("1", "PC-OK", "SER-GOOD-001", last_seen=ago(1))
+    device.extra = {
+        "os_family": "windows",
+        "os_version": "Windows Server 2012 R2 Standard  (build 9600)",
+        "status": "active",
+        "agent_status": "active",
+    }
+    v.assets["7"] = [device]
+    run_sync(i["id"])
+    assert [r["asset_name"] for r in findings(admin, check="os")] == ["PC-OK"]
+
+
 def test_unsupported_and_soon_unsupported_windows(admin, synced, owner, monkeypatch):
     soon = {26100: (biz_today() - timedelta(days=1), biz_today() + timedelta(days=30))}
     monkeypatch.setattr(os_support, "_CLIENT", soon)
