@@ -173,6 +173,19 @@ def test_device_without_agent_is_409_and_unknown_catalog_item_is_422(login, env,
     assert owner.execute(text("SELECT count(*) FROM ticket_rmm_runs")).scalar() == 0
 
 
+@pytest.mark.parametrize(
+    "role, definition, status",
+    [("manager", DEF, 403), ("manager", "plain", 201), ("tech", DEF, 201)],
+)
+def test_a_script_needs_the_full_access_shell_permission(login, env, role, definition, status):
+    env.catalog = [
+        {"content_id": DEF, "title": "Fix it", "capability": "script"},
+        {"content_id": "plain", "title": "Restart", "capability": "service"},
+    ]
+    assert start(login(role), env.ticket, definition).status_code == status
+    assert ("POST" in {c[1] for c in env.calls}) == (status == 201)
+
+
 @pytest.mark.parametrize("role", ["billing", "read_only"])
 def test_roles_without_rmm_act_are_refused(login, env, role):
     assert start(login(role), env.ticket).status_code == 403

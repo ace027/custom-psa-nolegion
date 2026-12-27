@@ -156,6 +156,12 @@ A submitted draft can be taken back or rejected with a reason; it must then be s
 again. All calls go through the PSA proxy and are audited as `rmm.proxy`, without bodies. An RMM
 older than its draft API answers 404 on these pages; uploading a signed file still works.
 
+**Script actions** (capability `script`) run any PowerShell text with the agent's full rights, so
+running one also needs `rmm:shell_system`, as a full-access shell does. Managers don't hold it. For
+someone without it, the PSA first looks the action up in the RMM catalog and refuses a script, an
+unknown action, or any run while the catalog can't be read. One check (`rmm_runs.allowed_item`)
+covers single runs, bulk previews, bulk runs and runs from a ticket.
+
 ### Remote shell and hardware keys (Phase 31)
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
 hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.
