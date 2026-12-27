@@ -172,9 +172,16 @@ may be installed. The RMM keeps all of it; the PSA stores nothing.
   `rmm:act`): approve, decline or defer for a whole client, up to 200 updates at once.
 - **Schedules** (`clients/{id}/patch-policies`, read `rmm:view`, change `rmm:admin`): days, time,
   restarts and what is approved without a person. A site's schedule replaces the client's there.
+  App updates have their own switch. It is off by default and unproven, because Microsoft does not
+  support winget under the account the agent runs as.
+- **History** (`GET clients/{id}/patch-runs`, `GET patch-runs/{id}`, `rmm:view`): what was installed on
+  each device, and what failed.
 
-Installing isn't available yet, and the page says so. Actions in the RMM's `patch` group are left out
-of the run dialogs, because the RMM only runs them from a schedule.
+A schedule installs nothing until an admin presses "Start installing on this schedule"
+(`confirm_install`). That button appears once the RMM reports `install_ready`; until then the page says
+that installing isn't available and why. Switching a schedule off ends the confirmation, and a site's
+schedule needs its own. Actions in the RMM's `patch` group are left out of the run dialogs, because the
+RMM only runs them from a schedule.
 
 ### Remote shell and hardware keys (Phase 31)
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
@@ -224,14 +231,18 @@ The webhook on the RMM needs these event types:
 
 - `device.created`, `device.updated`, `device.online`, `device.offline`
 - `action_run.queued`, `action_run.updated`, `action_run.finished`
+- `patch_run.finished` (an RMM that installs updates)
 - `ticket.requested`
 
-With alerts turned on for the integration, `ticket.requested` opens a ticket for:
+With alerts turned on for the integration, `ticket.requested` and `patch_run.finished` open a ticket
+for:
 
 - **A device offline for 5 minutes.** It clears when the device is back.
 - **A failed action** (failed or rolled back), one ticket per device and action. A repeat failure
   counts on the open ticket. At most 25 of these open per hour, so a bulk action that fails
   everywhere does not flood the queue. An action started from a ticket is reported on that ticket.
+- **Updates that failed to install**, one ticket per device, also at most 25 per hour. It clears when a
+  later window installs everything. Updates skipped because the window ended open no ticket.
 
 The RMM cannot change the event types of an existing webhook. If yours was created earlier with
 fewer types, delete it, create it again with all of the above, and save the **new secret** in the

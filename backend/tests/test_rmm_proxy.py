@@ -151,6 +151,7 @@ def test_catalog_upload_refuses_json(login, rmm):
 
 def test_who_may_read_decide_on_and_schedule_updates(login, rmm):
     reads = ["devices/d1/updates", "clients/c1/updates", "clients/c1/patch-policies"]
+    reads += ["clients/c1/patch-runs", "patch-runs/r1"]
     tech, admin = login("tech"), login("admin")
     for path in [*reads, "patch-status"]:
         assert tech.get(f"{BASE}/{path}").status_code == 200

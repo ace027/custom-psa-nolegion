@@ -66,10 +66,12 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
             "devices/{id}",
             "devices/{id}/events",
             "devices/{id}/metrics",
-            # missing updates, approvals and schedules
+            # missing updates, approvals, schedules and installations
             "devices/{id}/updates",
             "clients/{id}/updates",
             "clients/{id}/patch-policies",
+            "clients/{id}/patch-runs",
+            "patch-runs/{id}",
             "patch-status",
             "action-runs",
             "action-runs/{id}",

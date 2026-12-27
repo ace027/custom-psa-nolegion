@@ -46,9 +46,11 @@ TOLERANCE_SECONDS = 300
 SECRET_PREFIX = "whsec_"
 DEVICE_PATH = re.compile(r"^/api/v1/devices/([0-9a-f-]{36})$")
 RUN_PATH = re.compile(r"^/api/v1/action-runs/([0-9a-f-]{36})$")
+PATCH_RUN_PATH = re.compile(r"^/api/v1/patch-runs/([0-9a-f-]{36})$")
 LIVE_TYPE = re.compile(r"(device|action_run)\.[a-z_]{1,40}")
 EVENT_RETENTION = timedelta(days=7)
 ACTION_PREFIX = "action:"  # condition key of a failed action; offline devices use "offline:"
+PATCH_PREFIX = "patch:"  # condition key of a failed installation of updates
 MAX_ID = 2**63 - 1  # BIGINT: a larger path id must look unknown, not fail in the database
 
 
@@ -176,11 +178,87 @@ def _open_alert(
     return "opened" if res.created else "repeated" if res.repeated else "ignored"
 
 
+def _too_many(ctx: Ctx, integration: Integration, prefix: str, now: datetime) -> bool:
+    """Whether this kind of failure opened its share of tickets in the last hour."""
+    recent = ctx.db.scalar(
+        select(func.count())
+        .select_from(RmmAlert)
+        .where(
+            RmmAlert.integration_id == integration.id,
+            RmmAlert.condition_key.startswith(prefix),
+            RmmAlert.first_seen_at > now - timedelta(hours=1),
+        )
+    )
+    return recent >= rmm_alerts.MAX_NEW_TICKETS_PER_POLL
+
+
+def _clear_rule(s: dict) -> str:
+    rule = s["alert_clear_rule"]
+    return rule if rule in rmm_alerts.CLEAR_RULES else rmm_alerts.DEFAULTS["alert_clear_rule"]
+
+
+def _patch_message(run: dict, updates: list) -> str:
+    failed = [u for u in updates if isinstance(u, dict) and u.get("outcome") == "failed"]
+    names = [
+        f"{u.get('title') or u.get('key')}" + (f" ({u['error']})" if u.get("error") else "")
+        for u in failed[:5]
+    ]
+    if len(failed) > 5:
+        names.append(f"{len(failed) - 5} more")
+    count = f" for {len(failed)} of {len(updates)}" if failed else ""
+    details = [d for d in ("; ".join(names), run.get("error")) if d]
+    return ": ".join([f"Installing updates failed{count}", *(str(d) for d in details)])
+
+
+def _patch_run_finished(
+    ctx: Ctx, integration: Integration, run_id: str, s: dict, now: datetime
+) -> str:
+    """patch_run.finished: one ticket per device while installing its updates fails. A later run
+    that installs everything clears it. Updates left for lack of time are no failure: the next
+    window takes them."""
+    body = registry.build_adapter(integration).get_patch_run(run_id)
+    if body is None:
+        return "ignored"
+    run, updates = body["run"], body.get("updates") or []
+    device_id = _uuid(run.get("device_id"))
+    if device_id is None:
+        return "ignored"
+    key = f"{PATCH_PREFIX}{device_id}"
+    if run.get("status") == "succeeded":
+        row = ctx.db.scalar(
+            select(RmmAlert).where(
+                RmmAlert.integration_id == integration.id,
+                RmmAlert.condition_key == key,
+                RmmAlert.state == "open",
+            )
+        )
+        if row is None:
+            return "ignored"
+        rmm_alerts._clear(ctx, row, _clear_rule(s), now, rmm_alerts.PollResult())
+        return "cleared"
+    stopped = run.get("status") == "partial" and (run.get("failed_count") or run.get("error"))
+    if run.get("status") != "failed" and not stopped:
+        return "ignored"
+    if _too_many(ctx, integration, PATCH_PREFIX, now):
+        log.warning("too many failed-update tickets this hour; none opened for run %s", run_id)
+        return "ignored"
+    alert = RemoteAlert(
+        external_id=run_id,  # the RMM may report the end of one run twice
+        device_external_id=device_id,
+        condition_key=key,
+        severity="MODERATE",
+        message=_patch_message(run, updates),
+        created_at=now,
+    )
+    return _open_alert(ctx, integration, alert, s["alert_min_severity"], now)
+
+
 def _action_failed(
     ctx: Ctx, integration: Integration, event: dict, cmd_id: str, minimum: str, now: datetime
 ) -> str:
     """ticket.requested for a failed action run: one ticket per device and action. A run started
-    from a ticket is reported on that ticket instead (see _run_finished)."""
+    from a ticket is reported on that ticket instead (see _run_finished), and one that installs
+    updates by _patch_run_finished."""
     adapter = registry.build_adapter(integration)
     run = adapter.get_action_run(cmd_id)
     if run is None or run.get("status") not in ("failed", "rolled_back"):
@@ -193,19 +271,13 @@ def _action_failed(
         rmm_runs.lock_device_runs(ctx.db, device_id)
     if ctx.db.scalar(select(TicketRmmRun.id).where(TicketRmmRun.cmd_id == cmd_id)) is not None:
         return "ignored"
-    recent = ctx.db.scalar(
-        select(func.count())
-        .select_from(RmmAlert)
-        .where(
-            RmmAlert.integration_id == integration.id,
-            RmmAlert.condition_key.startswith(ACTION_PREFIX),
-            RmmAlert.first_seen_at > now - timedelta(hours=1),
-        )
-    )
-    if recent >= rmm_alerts.MAX_NEW_TICKETS_PER_POLL:  # a bulk action failing everywhere
+    if _too_many(ctx, integration, ACTION_PREFIX, now):  # a bulk action failing everywhere
         log.warning("too many failed-action tickets this hour; none opened for run %s", cmd_id)
         return "ignored"
-    title = adapter.action_title(content_id) or "RMM action"
+    item = adapter.catalog_item(content_id) or {}
+    if item.get("capability") == "patch":
+        return "ignored"
+    title = item.get("title") or "RMM action"
     outcome = rmm_runs.OUTCOME[run["status"]]
     reason = f": {run['reason']}" if run.get("reason") else ""
     alert = RemoteAlert(
@@ -220,20 +292,24 @@ def _action_failed(
 
 
 def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime) -> str:
-    """Act on a verified, first-seen event: 'opened', 'repeated', 'finished', 'requested' or
-    'ignored'. A VendorError propagates so the receiver answers 503 and the RMM retries."""
+    """Act on a verified, first-seen event: 'opened', 'repeated', 'cleared', 'finished',
+    'requested' or 'ignored'. A VendorError propagates so the receiver answers 503 and the RMM
+    retries."""
     data = event.get("data")
     url = data.get("url") if isinstance(data, dict) else None
     if event.get("type") == "action_run.finished":
         return _run_finished(ctx, integration, url, now)
     if event.get("type") == "device.created":
         return _request_sync(ctx, integration, now)
-    if event.get("type") != "ticket.requested" or not isinstance(url, str):
+    if event.get("type") not in ("ticket.requested", "patch_run.finished"):
         return "ignored"
     s = rmm_alerts.settings(integration)
-    if s["alerts_enabled"] is not True:
+    if s["alerts_enabled"] is not True or not isinstance(url, str):
         return "ignored"
     path = urlparse(url).path
+    if event.get("type") == "patch_run.finished":
+        m = PATCH_RUN_PATH.match(path)
+        return _patch_run_finished(ctx, integration, m.group(1), s, now) if m else "ignored"
     if m := RUN_PATH.match(path):
         return _action_failed(ctx, integration, event, m.group(1), s["alert_min_severity"], now)
     m = DEVICE_PATH.match(path)
@@ -277,9 +353,9 @@ def _publish(db: Session, event: dict) -> None:
 
 
 def _over(ctx: Ctx, adapter, row: RmmAlert) -> bool:
-    """Whether an open alert no longer holds: its device is back, or, for a failed action (which
-    nothing in the RMM ever clears), its ticket is done."""
-    if row.condition_key.startswith(ACTION_PREFIX):
+    """Whether an open alert no longer holds: its device is back, or, for a failed action or
+    installation (whose state cannot be asked for), its ticket is done."""
+    if row.condition_key.startswith((ACTION_PREFIX, PATCH_PREFIX)):
         ticket = ctx.db.get(Ticket, row.ticket_id) if row.ticket_id else None
         return ticket is None or ticket.status in rmm_alerts.DONE
     return _offline_since(adapter.get_device(row.device_external_id)) is None
@@ -301,11 +377,7 @@ def recheck_due(ctx: Ctx, now: datetime) -> None:
         checked = s.get("rmm_alerts_checked_at")
         if checked and datetime.fromisoformat(checked) > now - timedelta(minutes=minutes):
             continue
-        rule = (
-            s["alert_clear_rule"]
-            if s["alert_clear_rule"] in rmm_alerts.CLEAR_RULES
-            else rmm_alerts.DEFAULTS["alert_clear_rule"]
-        )
+        rule = _clear_rule(s)
         rows = ctx.db.scalars(
             select(RmmAlert)
             .where(RmmAlert.integration_id == i.id, RmmAlert.state == "open")

@@ -73,12 +73,48 @@ export interface PatchPolicyInput {
   auto_classifications: string[];
   auto_after_days: number;
   auto_apps: string[];
+  /** Missing from an RMM that cannot install; such an RMM refuses it too. */
+  winget_enabled?: boolean;
 }
 export interface PatchPolicy extends PatchPolicyInput {
   updated_by: string | null;
   updated_at: string;
   window_starts_at: string | null;
   window_ends_at: string | null;
+  /** On, but installs nothing until an admin confirms it. */
+  needs_confirmation?: boolean;
+  install_confirmed_at?: string | null;
+  install_confirmed_by?: string | null;
+}
+export interface PatchPolicies {
+  items: PatchPolicy[];
+  /** Whether the RMM can install at all. Missing from an RMM without installing. */
+  install_ready?: boolean;
+  install_blocked?: string | null;
+}
+export type RunStatus = "queued" | "running" | "succeeded" | "partial" | "failed" | "expired";
+export interface PatchRun {
+  id: string;
+  client_id: string;
+  device_id: string;
+  hostname: string;
+  cmd_id: string | null;
+  status: RunStatus;
+  window_starts_at: string;
+  window_ends_at: string;
+  restart_allowed: boolean;
+  restart: "none" | "pending" | "restarting" | null;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  update_count: number;
+  installed_count: number;
+  failed_count: number;
+}
+export type UpdateOutcome = "installed" | "failed" | "skipped" | "not_needed";
+export interface PatchRunDetail {
+  run: PatchRun;
+  updates: { source: string; key: string; title: string; outcome: UpdateOutcome | null; error: string | null }[];
 }
 
 /** The most updates one decision may name. */
@@ -101,6 +137,21 @@ export const STATE: Record<UpdateState, { label: string; tone: Tone }> = {
   declined: { label: "Declined", tone: "danger" },
   deferred: { label: "Deferred", tone: "info" },
 };
+export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
+  queued: { label: "Waiting for the device", tone: "info" },
+  running: { label: "Installing", tone: "info" },
+  succeeded: { label: "Done", tone: "success" },
+  partial: { label: "Partly installed", tone: "warning" },
+  failed: { label: "Failed", tone: "danger" },
+  expired: { label: "Never started", tone: "warning" },
+};
+export const OUTCOME: Record<UpdateOutcome, { label: string; tone: Tone }> = {
+  installed: { label: "Installed", tone: "success" },
+  failed: { label: "Failed", tone: "danger" },
+  skipped: { label: "Skipped, no time left", tone: "warning" },
+  not_needed: { label: "No longer needed", tone: "neutral" },
+};
+export const RESTART: Record<NonNullable<PatchRun["restart"]>, string> = { none: "Not needed", pending: "Still needed", restarting: "Restarted" };
 /** The decision that still counts: a deferral that has run out does not. */
 export const decisionOf = (u: Pick<ClientUpdate, "decision" | "defer_until">): Decision | null =>
   u.decision === "deferred" && u.defer_until && Date.parse(u.defer_until) <= Date.now() ? null : (u.decision ?? null);
@@ -126,13 +177,15 @@ export function deviceState(s: PatchStatus): { label: string; tone: Tone } {
   return s.windows_scanned_at && s.winget_scanned_at ? { label: "Up to date", tone: "success" } : { label: "Partly scanned", tone: "warning" };
 }
 
-export const blankPolicy = (site_id: string | null): PatchPolicyInput => ({
+export const blankPolicy = (site_id: string | null, canWinget: boolean): PatchPolicyInput => ({
   site_id, enabled: false, days: [], start_time: "22:00", duration_minutes: 120,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", restart: "never", auto_classifications: [], auto_after_days: 7, auto_apps: [],
+  ...(canWinget ? { winget_enabled: false } : {}),
 });
 
 /** Only what the RMM takes, without what it adds. */
 export const policyInput = (p: PatchPolicy): PatchPolicyInput => ({
   site_id: p.site_id, enabled: p.enabled, days: p.days, start_time: p.start_time, duration_minutes: p.duration_minutes, timezone: p.timezone,
   restart: p.restart, auto_classifications: p.auto_classifications, auto_after_days: p.auto_after_days, auto_apps: p.auto_apps,
+  ...(p.winget_enabled === undefined ? {} : { winget_enabled: p.winget_enabled }),
 });

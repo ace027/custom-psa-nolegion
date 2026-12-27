@@ -31,6 +31,8 @@ class FakeDevices:
         self.error: Exception | None = None
         self.run: dict | None = None
         self.title: str | None = "Restart spooler"
+        self.capability = "service"
+        self.patch: dict | None = None
 
     def get_device(self, device_id):
         if self.error:
@@ -42,8 +44,13 @@ class FakeDevices:
             raise self.error
         return self.run
 
-    def action_title(self, content_id):
-        return self.title
+    def catalog_item(self, content_id):
+        return {"title": self.title, "capability": self.capability}
+
+    def get_patch_run(self, run_id):
+        if self.error:
+            raise self.error
+        return self.patch
 
 
 def body(msg_id="evt_1", type_="ticket.requested", url=f"/api/v1/devices/{DEV}"):
@@ -330,6 +337,15 @@ def test_failed_action_tickets_are_capped_per_hour(hook, env, owner, monkeypatch
     assert len(tickets(owner)) == 2
 
 
+def resolve_tickets(owner):
+    owner.execute(
+        text(
+            "UPDATE tickets SET status = 'resolved', resolved_at = now(), status_id ="
+            " (SELECT id FROM ticket_statuses WHERE behavior = 'resolved' LIMIT 1)"
+        )
+    )
+
+
 def test_a_failed_action_alert_clears_only_when_its_ticket_is_done(hook, env, owner):
     env.run = FAILED
     deliver(hook, env.iid, url=RUN_URL)
@@ -337,12 +353,7 @@ def test_a_failed_action_alert_clears_only_when_its_ticket_is_done(hook, env, ow
     now = datetime.now(UTC) + timedelta(minutes=10)
     recheck(env.iid, now)
     assert alerts(owner) == [("open", 1)] and tickets(owner)[0][2] == "new"
-    owner.execute(
-        text(
-            "UPDATE tickets SET status = 'resolved', resolved_at = now(), status_id ="
-            " (SELECT id FROM ticket_statuses WHERE behavior = 'resolved' LIMIT 1)"
-        )
-    )
+    resolve_tickets(owner)
     recheck(env.iid, now + timedelta(minutes=10))
     assert alerts(owner) == [("cleared", 1)]
 
@@ -367,3 +378,90 @@ def test_a_new_device_during_a_sync_is_retried(hook, env, owner):
         db.rollback()
     assert deliver(hook, env.iid, type_="device.created").json() == {"status": "ok"}
     assert sync_requested(owner)
+
+
+PATCH = {"type_": "patch_run.finished", "url": "/api/v1/patch-runs/" + CMD}
+
+
+def patch_run(status, *outcomes, error=None):
+    updates = [
+        {"key": str(n), "title": f"KB{n}", "outcome": o, "error": "0x80240022" if n == 1 else None}
+        for n, o in enumerate(outcomes, 1)
+    ]
+    failed = outcomes.count("failed")
+    run = {"device_id": DEV, "status": status, "error": error, "failed_count": failed}
+    return {"run": run, "updates": updates}
+
+
+def test_failed_updates_open_one_ticket_until_a_later_run_installs_them(hook, env, owner):
+    env.patch = patch_run("partial", "failed", "installed", "failed")
+    assert deliver(hook, env.iid, **PATCH).json() == {"status": "ok"}
+    assert [tuple(t) for t in tickets(owner)] == [
+        (
+            "[RMM] PC-1: Installing updates failed for 2 of 3: KB1 (0x80240022); KB3",
+            "rmm",
+            "new",
+        )
+    ]
+    deliver(hook, env.iid, "evt_2", **PATCH)  # the end of one run, reported twice
+    assert alerts(owner) == [("open", 1)]
+    other = {**PATCH, "url": f"/api/v1/patch-runs/{DEV}"}
+    env.patch = patch_run("failed", error="the device did not report how it ended")
+    deliver(hook, env.iid, "evt_3", **other)
+    assert alerts(owner) == [("open", 2)] and len(tickets(owner)) == 1
+    env.patch = patch_run("succeeded", "installed")
+    assert deliver(hook, env.iid, "evt_4", **other).json() == {"status": "ok"}
+    assert alerts(owner) == [("cleared", 2)] and tickets(owner)[0][2] == "resolved"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        None,
+        patch_run("succeeded", "installed"),
+        patch_run("partial", "installed", "skipped"),  # the next window takes the rest
+        patch_run("running", None),
+    ],
+)
+def test_an_installation_without_a_failure_opens_no_ticket(hook, env, owner, run):
+    env.patch = run
+    assert deliver(hook, env.iid, **PATCH).json() == {"status": "ignored"}
+    assert tickets(owner) == []
+
+
+def test_patch_run_events_need_alerts_and_the_rmm(hook, env, admin, owner):
+    env.patch = patch_run("failed", "failed")
+    env.error = VendorError("RMM down")
+    assert deliver(hook, env.iid, **PATCH).status_code == 503
+    env.error = None
+    url = "/api/v1/patch-runs/x/../y"
+    assert deliver(hook, env.iid, type_="patch_run.finished", url=url).json()["status"] == "ignored"
+    admin.patch(
+        f"/api/v1/integrations/{env.iid}", json={"config": configured(alerts_enabled=False)}
+    )
+    assert deliver(hook, env.iid, "evt_2", **PATCH).json() == {"status": "ignored"}
+    assert tickets(owner) == []
+
+
+def test_failed_update_tickets_are_capped_per_hour(hook, env, owner, monkeypatch):
+    monkeypatch.setattr(rmm_webhooks.rmm_alerts, "MAX_NEW_TICKETS_PER_POLL", 0)
+    env.patch = patch_run("failed", "failed")
+    assert deliver(hook, env.iid, **PATCH).json() == {"status": "ignored"}
+
+
+def test_an_install_action_that_fails_is_left_to_the_patch_run_event(hook, env, owner):
+    env.run, env.capability = FAILED, "patch"
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
+    assert tickets(owner) == []
+
+
+def test_recheck_clears_a_failed_installation_once_its_ticket_is_done(hook, env, owner):
+    env.patch = patch_run("failed", "failed")
+    deliver(hook, env.iid, **PATCH)
+    now = datetime.now(UTC)
+    env.device = {"id": DEV, "offline_since": None}
+    recheck(env.iid, now + timedelta(minutes=10))
+    assert alerts(owner) == [("open", 1)]
+    resolve_tickets(owner)
+    recheck(env.iid, now + timedelta(minutes=20))
+    assert alerts(owner) == [("cleared", 1)]
