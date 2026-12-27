@@ -125,8 +125,30 @@ Then `docker compose up -d worker`. Open **Settings → Mailbox connector** in t
 - **No automatic acknowledgement email** is sent (avoids loops); it's in `docs/BACKLOG.md`.
 - **Spoofing**: the PSA trusts the `From` address that Exchange Online delivered. Keep your Microsoft 365
   anti-spoofing (SPF/DKIM/DMARC enforcement) enabled; that is what stops a forged `From` header, not the PSA.
-- **A message the PSA cannot process** stays unread in the inbox, is retried every cycle, and is counted in
-  the connector's *last error*. Fix the cause, or move the message out of the Inbox to unblock it.
+- **A message the PSA cannot process** is tried on 5 polls, even if someone opens it in the mailbox meanwhile, and counted in the connector's *last
+  error*. After that it is set aside: marked read in the mailbox (never moved or deleted) and listed under
+  Settings > Mail and calendar, with a notice on the admin dashboard. There, **Try again** has the worker process it once
+  more, and **Dismiss** takes it off the list. Failures caused by an outage (Graph, network, database, disk)
+  do not use up the 5 tries; such a message is only set aside if it still fails 24 hours later.
+
+## Malware scanning
+Files that arrive by email or are uploaded in the client portal are checked by a ClamAV container (`clamav` in
+`docker-compose.yml`). It is free, runs on your own server and sends no files anywhere; it only downloads
+signature updates. It is on by default and uses about 1.5 GB of memory.
+
+- A new file shows **Checking for malware** and cannot be downloaded until the worker has had it scanned,
+  normally within a minute. The ticket itself is created straight away.
+- A file with malware is marked **Malware found** and stays blocked for staff and clients (audit log:
+  `attachment.scan_infected`). It is not deleted.
+- A file the scanner cannot check 5 times in a row is marked **Could not be checked** and is blocked too. This
+  can happen when the server is short of memory. An admin can press **Scan again** on the ticket.
+- Files stored before scanning was turned on stay downloadable while the worker works through them.
+- If the scanner is down, new files wait and Settings > Mail and calendar says so. The first start downloads the
+  signatures, which can take several minutes.
+- To turn scanning off, set `CLAMAV_HOST=` (empty) and `CLAMAV_REPLICAS=0` in `.env` and run
+  `docker compose up -d`. Files that were never checked become downloadable; infected ones stay blocked.
+- It is off on Azure: `deploy/azure` does not include the scanner. ClamAV misses some malware, so keep endpoint protection
+  on staff computers. Expense receipts are not scanned.
 
 ## Troubleshooting
 | Symptom | Likely cause |

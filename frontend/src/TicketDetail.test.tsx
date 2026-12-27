@@ -87,6 +87,36 @@ describe("ticket detail layout", () => {
     expect(document.body.textContent).not.toMatch(/\d{1,2}:\d{2}:\d{2}/);
   });
 
+  it("shows why a file is blocked by the malware scan instead of a link", async () => {
+    const file = { size_bytes: 10, scan_signature: null };
+    run({ "GET /api/v1/tickets/7/attachments": () => json([
+      { ...file, id: 1, filename: "new.zip", scan_status: "pending" },
+      { ...file, id: 2, filename: "bad.zip", scan_status: "infected", scan_signature: "Eicar-Test" },
+      { ...file, id: 3, filename: "odd.zip", scan_status: "failed" },
+      { ...file, id: 4, filename: "ok.txt", scan_status: "clean" },
+      { ...file, id: 5, filename: "old.txt", scan_status: "not_scanned" },
+    ]) });
+    expect(await screen.findByText("Checking for malware")).toBeInTheDocument();
+    expect(screen.getByText("Malware found, download blocked (Eicar-Test)")).toBeInTheDocument();
+    expect(screen.getByText("Could not be checked for malware, download blocked")).toBeInTheDocument();
+    for (const name of ["new.zip", "bad.zip", "odd.zip"]) expect(screen.getByText(name).closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "ok.txt" })).toHaveAttribute("href", "/api/v1/attachments/4/download");
+    expect(screen.getByRole("link", { name: "old.txt" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Scan again" })).toBeNull(); // admins only
+  });
+
+  it("lets an admin scan a file again that could not be checked", async () => {
+    let scan_status = "failed";
+    const calls = run({
+      "GET /api/v1/auth/me": () => json({ ...ME, role: "admin", permissions: [...STAFF, "config:manage"] }),
+      "GET /api/v1/tickets/7/attachments": () => json([{ id: 3, filename: "odd.zip", size_bytes: 10, scan_status, scan_signature: null }]),
+      "POST /api/v1/attachments/3/rescan": () => { scan_status = "pending"; return json({}); },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Scan again" }));
+    expect(await screen.findByText("Checking for malware")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST" && c.path === "/api/v1/attachments/3/rescan")).toBe(true);
+  });
+
   it("says 'No description' when there is none", async () => {
     run({}, ticket({ description: "" }));
     expect(await screen.findByText("No description")).toBeInTheDocument();

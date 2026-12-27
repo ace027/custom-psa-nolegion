@@ -19,4 +19,6 @@ docker-compose.sandbox.yml
 dist/
 coverage/
 .vite/
+# files written by the API, the worker and the test suite when run locally
+backend/data/
 frontend/ui-review/

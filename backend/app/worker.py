@@ -183,6 +183,24 @@ def alert_jobs() -> None:
         log.exception("rmm alert re-check failed")
 
 
+def rmm_run_jobs() -> None:
+    """Finish ticket-linked RMM runs whose webhook never arrived. A failure never raises."""
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app.rmm_runs import refresh_due
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            n = refresh_due(db, datetime.now(UTC))
+            db.commit()
+        if n:
+            log.info("finished %d RMM run(s) without a webhook", n)
+    except Exception:
+        log.exception("rmm run jobs failed")
+
+
 def webhook_jobs() -> None:
     """Send due webhook deliveries (signed, with retries). A failure never raises."""
     from app import db as dbmod
@@ -196,6 +214,18 @@ def webhook_jobs() -> None:
             log.info("webhook deliveries: %s", counts)
     except Exception:
         log.exception("webhook jobs failed")
+
+
+def scan_jobs() -> None:
+    """Have new attachments checked for malware. A failure never raises."""
+    from app import malware
+
+    try:
+        counts = malware.run_cycle()
+        if counts:
+            log.info("attachment malware scan: %s", counts)
+    except Exception:
+        log.exception("attachment malware scan failed")
 
 
 def retention_jobs() -> None:
@@ -314,12 +344,14 @@ def main(argv: list[str]) -> int:
         )
         while not _stop:
             heartbeat(None)
+            scan_jobs()
             billing_jobs()
             report_jobs()
             notify_jobs()
             integration_jobs()
             rmm_push_jobs()
             alert_jobs()
+            rmm_run_jobs()
             webhook_jobs()
             retention_jobs()
             security_jobs()
@@ -335,6 +367,7 @@ def main(argv: list[str]) -> int:
     while not _stop:
         client_notice_jobs()
         run_cycle(client, s.mail_mailbox)
+        scan_jobs()
         calendar_jobs(client)
         billing_jobs()
         report_jobs()
@@ -342,6 +375,7 @@ def main(argv: list[str]) -> int:
         integration_jobs()
         rmm_push_jobs()
         alert_jobs()
+        rmm_run_jobs()
         webhook_jobs()
         retention_jobs()
         security_jobs()

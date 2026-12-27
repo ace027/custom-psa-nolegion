@@ -1,6 +1,6 @@
 """Credit memos: numbered, immutable credits applied to invoices or kept as client credit."""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app import credits as svc
 from app import payment_repo as prepo
@@ -97,6 +97,26 @@ def get_memo(memo_id: int, ctx: Ctx = require(P.INVOICE_READ)):
     if memo is None:
         raise HTTPException(404, "Credit memo not found")
     return _detail(ctx, memo)
+
+
+@router.get(
+    "/credit-memos/{memo_id}/pdf",
+    response_class=Response,
+    responses=ERR,
+    summary="Download the credit memo as a PDF (voided memos are watermarked)",
+)
+def memo_pdf(memo_id: int, ctx: Ctx = require(P.INVOICE_READ)):
+    memo = prepo.get_memo(ctx.db, ctx.scope, memo_id)
+    if memo is None:
+        raise HTTPException(404, "Credit memo not found")
+    return Response(
+        svc.memo_pdf(ctx, memo),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{memo.number}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post(

@@ -15,11 +15,13 @@ import logging
 import re
 import uuid
 from collections.abc import Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import crypto, live, rmm_alerts, rmm_runs
@@ -28,7 +30,14 @@ from app.asset_sync import REMOVED, safe_error
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import RemoteAlert, VendorError
-from app.models import Integration, Organization, RmmAlert, RmmWebhookEvent, TicketRmmRun
+from app.models import (
+    Integration,
+    Organization,
+    RmmAlert,
+    RmmWebhookEvent,
+    Ticket,
+    TicketRmmRun,
+)
 from app.scope import Scope
 
 log = logging.getLogger("psa.rmm_webhooks")
@@ -39,6 +48,7 @@ DEVICE_PATH = re.compile(r"^/api/v1/devices/([0-9a-f-]{36})$")
 RUN_PATH = re.compile(r"^/api/v1/action-runs/([0-9a-f-]{36})$")
 LIVE_TYPE = re.compile(r"(device|action_run)\.[a-z_]{1,40}")
 EVENT_RETENTION = timedelta(days=7)
+ACTION_PREFIX = "action:"  # condition key of a failed action; offline devices use "offline:"
 MAX_ID = 2**63 - 1  # BIGINT: a larger path id must look unknown, not fail in the database
 
 
@@ -134,18 +144,100 @@ def _run_finished(ctx: Ctx, integration: Integration, url, now: datetime) -> str
     return "finished" if run is not None and rmm_runs.finalize(ctx.db, row, run, now) else "ignored"
 
 
+@contextmanager
+def _short_wait(ctx: Ctx, busy: str):
+    """Wait at most 2 s for a lock (the RMM gives up on a delivery after 5 s); past that a 503
+    makes the RMM deliver the event again."""
+    try:
+        ctx.db.execute(text("SET LOCAL lock_timeout = '2s'"))
+        yield
+        ctx.db.execute(text("SET LOCAL lock_timeout = DEFAULT"))
+    except OperationalError as exc:
+        raise VendorError(busy) from exc
+
+
+def _request_sync(ctx: Ctx, integration: Integration, now: datetime) -> str:
+    """device.created: have the worker sync the assets on its next cycle. A sync that is running
+    holds the row; a 503 then makes the RMM retry, so the new device is not missed."""
+    with _short_wait(ctx, "An asset sync is running"):
+        integration.sync_requested_at = now
+        ctx.db.flush()
+    return "requested"
+
+
+def _open_alert(
+    ctx: Ctx, integration: Integration, alert: RemoteAlert, minimum: str, now: datetime
+) -> str:
+    res = rmm_alerts.PollResult()
+    order = rmm_alerts.SEVERITY_ORDER
+    rmm_alerts._apply_alert(
+        ctx, integration, alert, now, order.get(minimum, order["MODERATE"]), res
+    )
+    return "opened" if res.created else "repeated" if res.repeated else "ignored"
+
+
+def _action_failed(
+    ctx: Ctx, integration: Integration, event: dict, cmd_id: str, minimum: str, now: datetime
+) -> str:
+    """ticket.requested for a failed action run: one ticket per device and action. A run started
+    from a ticket is reported on that ticket instead (see _run_finished)."""
+    adapter = registry.build_adapter(integration)
+    run = adapter.get_action_run(cmd_id)
+    if run is None or run.get("status") not in ("failed", "rolled_back"):
+        return "ignored"
+    device_id, content_id = _uuid(run.get("device_id")), run.get("definition_content_id")
+    if device_id is None or not isinstance(content_id, str):
+        return "ignored"  # an older RMM that does not name the device
+    # An action can fail before the ticket that started it has saved the run: wait for that.
+    with _short_wait(ctx, "An action is being started on this device"):
+        rmm_runs.lock_device_runs(ctx.db, device_id)
+    if ctx.db.scalar(select(TicketRmmRun.id).where(TicketRmmRun.cmd_id == cmd_id)) is not None:
+        return "ignored"
+    recent = ctx.db.scalar(
+        select(func.count())
+        .select_from(RmmAlert)
+        .where(
+            RmmAlert.integration_id == integration.id,
+            RmmAlert.condition_key.startswith(ACTION_PREFIX),
+            RmmAlert.first_seen_at > now - timedelta(hours=1),
+        )
+    )
+    if recent >= rmm_alerts.MAX_NEW_TICKETS_PER_POLL:  # a bulk action failing everywhere
+        log.warning("too many failed-action tickets this hour; none opened for run %s", cmd_id)
+        return "ignored"
+    title = adapter.action_title(content_id) or "RMM action"
+    outcome = rmm_runs.OUTCOME[run["status"]]
+    reason = f": {run['reason']}" if run.get("reason") else ""
+    alert = RemoteAlert(
+        external_id=str(event.get("id") or cmd_id),
+        device_external_id=device_id,
+        condition_key=f"{ACTION_PREFIX}{device_id}:{content_id}",
+        severity="MODERATE",
+        message=f"Action {title} {outcome}{reason}",
+        created_at=now,
+    )
+    return _open_alert(ctx, integration, alert, minimum, now)
+
+
 def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime) -> str:
-    """Act on a verified, first-seen event: 'opened', 'repeated', 'finished' or 'ignored'. A
-    VendorError from the RMM propagates so the receiver answers 503 and the RMM retries."""
+    """Act on a verified, first-seen event: 'opened', 'repeated', 'finished', 'requested' or
+    'ignored'. A VendorError propagates so the receiver answers 503 and the RMM retries."""
     data = event.get("data")
     url = data.get("url") if isinstance(data, dict) else None
     if event.get("type") == "action_run.finished":
         return _run_finished(ctx, integration, url, now)
-    if event.get("type") != "ticket.requested":
+    if event.get("type") == "device.created":
+        return _request_sync(ctx, integration, now)
+    if event.get("type") != "ticket.requested" or not isinstance(url, str):
         return "ignored"
-    m = DEVICE_PATH.match(urlparse(url).path) if isinstance(url, str) else None
     s = rmm_alerts.settings(integration)
-    if m is None or s["alerts_enabled"] is not True:
+    if s["alerts_enabled"] is not True:
+        return "ignored"
+    path = urlparse(url).path
+    if m := RUN_PATH.match(path):
+        return _action_failed(ctx, integration, event, m.group(1), s["alert_min_severity"], now)
+    m = DEVICE_PATH.match(path)
+    if m is None:
         return "ignored"
     device_id = m.group(1)
     device = registry.build_adapter(integration).get_device(device_id)
@@ -160,12 +252,7 @@ def handle_event(ctx: Ctx, integration: Integration, event: dict, now: datetime)
         message=f"Device offline since {device['offline_since']}",
         created_at=since,
     )
-    res = rmm_alerts.PollResult()
-    minimum = rmm_alerts.SEVERITY_ORDER.get(
-        s["alert_min_severity"], rmm_alerts.SEVERITY_ORDER["MODERATE"]
-    )
-    rmm_alerts._apply_alert(ctx, integration, alert, now, minimum, res)
-    return "opened" if res.created else "repeated" if res.repeated else "ignored"
+    return _open_alert(ctx, integration, alert, s["alert_min_severity"], now)
 
 
 def _uuid(value) -> str | None:
@@ -189,8 +276,17 @@ def _publish(db: Session, event: dict) -> None:
         live.publish(db, event["type"], m.group(1), resource_id, org_id)
 
 
+def _over(ctx: Ctx, adapter, row: RmmAlert) -> bool:
+    """Whether an open alert no longer holds: its device is back, or, for a failed action (which
+    nothing in the RMM ever clears), its ticket is done."""
+    if row.condition_key.startswith(ACTION_PREFIX):
+        ticket = ctx.db.get(Ticket, row.ticket_id) if row.ticket_id else None
+        return ticket is None or ticket.status in rmm_alerts.DONE
+    return _offline_since(adapter.get_device(row.device_external_id)) is None
+
+
 def recheck_due(ctx: Ctx, now: datetime) -> None:
-    """Worker: clear open alerts of devices that are back online, then prune old event rows."""
+    """Worker: clear open alerts that are over (see _over), then prune old event rows."""
     for i in ctx.db.scalars(
         select(Integration)
         .where(Integration.kind == "rmm", Integration.enabled.is_(True))
@@ -219,7 +315,7 @@ def recheck_due(ctx: Ctx, now: datetime) -> None:
             if rows:
                 adapter = registry.build_adapter(i)
                 for row in rows:
-                    if _offline_since(adapter.get_device(row.device_external_id)) is None:
+                    if _over(ctx, adapter, row):
                         rmm_alerts._clear(ctx, row, rule, now, rmm_alerts.PollResult())
         except VendorError as exc:
             i.alerts_last_error = safe_error(exc)[:2000]

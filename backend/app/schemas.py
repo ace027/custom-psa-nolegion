@@ -591,6 +591,8 @@ class AttachmentOut(ORM):
     created_at: datetime
     source: str = "email"
     uploaded_by_name: str | None = None
+    scan_status: str  # not_scanned | pending | clean | infected | failed
+    scan_signature: str | None
 
 
 class LookupOut(ORM):
@@ -933,6 +935,22 @@ class MailStatusOut(BaseModel):
     outbound_pending: int
     outbound_failed: int
     tickets_needing_triage: int
+    scanner_enabled: bool
+    scanner_checked_at: datetime | None
+    scanner_error: str | None
+    inbound_set_aside: int  # emails the worker gave up on, waiting for an admin
+
+
+class SetAsideMailOut(ORM):
+    id: int
+    status: str  # quarantined | retry_requested
+    from_email: str | None
+    subject: str | None
+    received_at: datetime | None
+    error: str
+    attempts: int
+    first_failed_at: datetime
+    last_failed_at: datetime
 
 
 class NamePatch(BaseModel):
@@ -1728,6 +1746,21 @@ class PortalInvoiceDetail(PortalInvoiceOut):
     tax_cents: int
     lines: list[PortalLineOut]
     payments: list[PortalPaymentOut]
+
+
+class PortalCreditUse(BaseModel):
+    invoice_id: int
+    invoice_number: str
+    amount_cents: int
+
+
+class PortalCreditMemoOut(BaseModel):
+    id: int
+    number: str
+    memo_date: date
+    total_cents: int
+    remaining_cents: int  # credit not yet applied to an invoice
+    applied_to: list[PortalCreditUse]
 
 
 class PortalTicketOut(BaseModel):

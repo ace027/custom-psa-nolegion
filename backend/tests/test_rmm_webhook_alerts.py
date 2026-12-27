@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db as dbmod
-from app import rmm_webhooks
+from app import rmm_runs, rmm_webhooks
 from app.deps import Ctx
 from app.integrations import registry
 from app.integrations.base import VendorError
@@ -30,6 +30,7 @@ class FakeDevices:
         self.device: dict | None = {"id": DEV, "offline_since": OFFLINE}
         self.error: Exception | None = None
         self.run: dict | None = None
+        self.title: str | None = "Restart spooler"
 
     def get_device(self, device_id):
         if self.error:
@@ -40,6 +41,9 @@ class FakeDevices:
         if self.error:
             raise self.error
         return self.run
+
+    def action_title(self, content_id):
+        return self.title
 
 
 def body(msg_id="evt_1", type_="ticket.requested", url=f"/api/v1/devices/{DEV}"):
@@ -264,3 +268,102 @@ def test_action_run_finished_for_an_unknown_cmd_id_is_ignored(hook, env, owner, 
     r = deliver(hook, env.iid, type_="action_run.finished", url=f"/api/v1/action-runs/{other}")
     assert r.json() == {"status": "ignored"}
     assert run_state(owner) == ("queued", False)
+
+
+RUN_URL = f"/api/v1/action-runs/{CMD}"
+FAILED = {"cmd_id": CMD, "status": "failed", "device_id": DEV, "definition_content_id": "ab12"}
+
+
+def test_a_failed_action_opens_one_ticket_per_device_and_action(hook, env, owner):
+    env.run = {**FAILED, "reason": "exit 1"}
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ok"}
+    assert [tuple(t) for t in tickets(owner)] == [
+        ("[RMM] PC-1: Action Restart spooler failed: exit 1", "rmm", "new")
+    ]
+    deliver(hook, env.iid, "evt_2", url=RUN_URL)
+    assert len(tickets(owner)) == 1 and alerts(owner) == [("open", 2)]
+    env.run, env.title = {**FAILED, "status": "rolled_back", "definition_content_id": "cd34"}, None
+    deliver(hook, env.iid, "evt_3", url=RUN_URL)
+    assert tickets(owner)[1][0] == "[RMM] PC-1: Action RMM action failed and was rolled back"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        None,
+        {**FAILED, "status": "succeeded"},
+        {"cmd_id": CMD, "status": "failed"},  # an RMM that does not name the device yet
+        {**FAILED, "device_id": "aaaaaaaa-0000-0000-0000-0000000000ff"},  # no such asset
+    ],
+)
+def test_a_run_that_cannot_be_ticketed_is_ignored(hook, env, owner, run):
+    env.run = run
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
+    assert tickets(owner) == []
+
+
+def test_a_failed_run_started_from_a_ticket_opens_no_second_ticket(hook, env, owner, make_user):
+    linked_run(owner, make_user)
+    env.run = FAILED
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
+    assert len(tickets(owner)) == 1
+
+
+def test_a_failed_run_waits_for_the_ticket_that_is_starting_it(hook, env, owner, make_user):
+    env.run = FAILED
+    with dbmod.new_session() as db:
+        rmm_runs.lock_device_runs(db, DEV)  # started in the RMM, not saved here yet
+        assert deliver(hook, env.iid, url=RUN_URL).status_code == 503
+        linked_run(owner, make_user)
+    assert deliver(hook, env.iid, url=RUN_URL).json() == {"status": "ignored"}
+    assert len(tickets(owner)) == 1
+
+
+def test_failed_action_tickets_are_capped_per_hour(hook, env, owner, monkeypatch):
+    monkeypatch.setattr(rmm_webhooks.rmm_alerts, "MAX_NEW_TICKETS_PER_POLL", 1)
+    env.run = FAILED
+    deliver(hook, env.iid, url=RUN_URL)
+    env.run = {**FAILED, "definition_content_id": "cd34"}
+    assert deliver(hook, env.iid, "evt_2", url=RUN_URL).json() == {"status": "ignored"}
+    owner.execute(text("UPDATE rmm_alerts SET first_seen_at = now() - interval '2 hours'"))
+    assert deliver(hook, env.iid, "evt_3", url=RUN_URL).json() == {"status": "ok"}
+    assert len(tickets(owner)) == 2
+
+
+def test_a_failed_action_alert_clears_only_when_its_ticket_is_done(hook, env, owner):
+    env.run = FAILED
+    deliver(hook, env.iid, url=RUN_URL)
+    env.device = {"id": DEV, "offline_since": None}  # online: says nothing about the action
+    now = datetime.now(UTC) + timedelta(minutes=10)
+    recheck(env.iid, now)
+    assert alerts(owner) == [("open", 1)] and tickets(owner)[0][2] == "new"
+    owner.execute(
+        text(
+            "UPDATE tickets SET status = 'resolved', resolved_at = now(), status_id ="
+            " (SELECT id FROM ticket_statuses WHERE behavior = 'resolved' LIMIT 1)"
+        )
+    )
+    recheck(env.iid, now + timedelta(minutes=10))
+    assert alerts(owner) == [("cleared", 1)]
+
+
+def sync_requested(owner):
+    return owner.execute(text("SELECT sync_requested_at IS NOT NULL FROM integrations")).scalar()
+
+
+def test_a_new_device_requests_a_sync(hook, env, owner):
+    deliver(hook, env.iid, type_="device.updated")
+    assert not sync_requested(owner)
+    assert deliver(hook, env.iid, "evt_2", type_="device.created").json() == {"status": "ok"}
+    assert sync_requested(owner)
+
+
+def test_a_new_device_during_a_sync_is_retried(hook, env, owner):
+    with dbmod.new_session() as db:
+        dbmod.set_org_scope(db, "all")
+        db.get(Integration, env.iid).sync_requested_at = None
+        db.execute(text("UPDATE integrations SET status = 'ok'"))  # a running sync holds the row
+        assert deliver(hook, env.iid, type_="device.created").status_code == 503
+        db.rollback()
+    assert deliver(hook, env.iid, type_="device.created").json() == {"status": "ok"}
+    assert sync_requested(owner)

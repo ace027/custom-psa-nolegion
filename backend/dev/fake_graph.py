@@ -180,6 +180,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"value": [m for m in INBOX if not m["isRead"]]})
         if re.search(r"/messages/[^/]+/attachments", self.path):
             return self._send(200, {"value": []})
+        m = re.search(r"/messages/([^/?]+)(?:\?|$)", self.path)
+        found = next((x for x in INBOX if m and x["id"] == m.group(1)), None)
+        if found:
+            return self._send(200, found)
         self._send(404, {"error": "unrouted"})
 
     def do_DELETE(self):

@@ -4,9 +4,11 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 
 from app import config_services as svc
+from app import malware
 from app import permissions as P
 from app import repositories as repo
 from app.deps import Ctx, require
+from app.mail import quarantine
 from app.models import (
     CannedResponse,
     Category,
@@ -34,6 +36,7 @@ from app.schemas import (
     QueueIn,
     QueueOut,
     QueuePatch,
+    SetAsideMailOut,
     SettingsOut,
     SettingsPatch,
 )
@@ -190,4 +193,37 @@ def mail_status(ctx: Ctx = require(P.CONFIG_MANAGE)):
             .select_from(Ticket)
             .where(Ticket.organization_id.is_(None), Ticket.status.in_(repo.OPEN_STATUSES))
         ),
+        scanner_enabled=malware.enabled(),
+        scanner_checked_at=st.scanner_checked_at,
+        scanner_error=st.scanner_error,
+        inbound_set_aside=quarantine.count_set_aside(ctx.db),
     )
+
+
+@router.get(
+    "/mail/set-aside",
+    response_model=list[SetAsideMailOut],
+    summary="Inbound emails the worker could not process and set aside (admin)",
+)
+def list_set_aside_mail(ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return quarantine.list_set_aside(ctx)
+
+
+@router.post(
+    "/mail/set-aside/{failure_id}/retry",
+    response_model=SetAsideMailOut,
+    responses=ERR,
+    summary="Have the worker try a set-aside email once more on its next poll (admin)",
+)
+def retry_set_aside_mail(failure_id: int, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return quarantine.request_retry(ctx, failure_id)
+
+
+@router.post(
+    "/mail/set-aside/{failure_id}/dismiss",
+    response_model=SetAsideMailOut,
+    responses=ERR,
+    summary="Take a set-aside email off the list; it stays in the mailbox (admin)",
+)
+def dismiss_set_aside_mail(failure_id: int, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return quarantine.dismiss(ctx, failure_id)

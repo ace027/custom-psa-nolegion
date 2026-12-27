@@ -282,6 +282,27 @@ def memo_applications(db: Session, scope: Scope, memo_id: int, active_only=False
     return list(db.execute(stmt.order_by(CreditMemoApplication.id)).scalars())
 
 
+def memo_applied_invoices(db: Session, scope: Scope, memo_ids: list[int]):
+    """Live applications of these memos as (memo id, invoice id, invoice number, cents)."""
+    if not memo_ids:
+        return []
+    stmt = scope.apply(
+        select(
+            CreditMemoApplication.memo_id,
+            Invoice.id,
+            Invoice.number,
+            CreditMemoApplication.amount_cents,
+        )
+        .join(Invoice, Invoice.id == CreditMemoApplication.invoice_id)
+        .where(
+            CreditMemoApplication.memo_id.in_(memo_ids),
+            CreditMemoApplication.voided_at.is_(None),
+        ),
+        CreditMemoApplication.organization_id,
+    )
+    return list(db.execute(stmt.order_by(CreditMemoApplication.id)))
+
+
 def memo_applications_for_invoice(db: Session, scope: Scope, invoice_id: int):
     stmt = scope.apply(
         select(CreditMemoApplication).where(CreditMemoApplication.invoice_id == invoice_id),

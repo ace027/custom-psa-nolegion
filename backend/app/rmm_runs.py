@@ -3,8 +3,8 @@
 start() runs a catalog action on the ticket's RMM device with the technician's own delegated
 token and links the run to the ticket. finalize() records the outcome once, with one
 non-billable automation time entry for the technician and an internal note; it is reached from
-the action_run.finished webhook and from refresh_ticket() (the ticket's run list), both reading
-the run with the app token.
+the action_run.finished webhook, from refresh_ticket() (the ticket's run list) and from the
+worker's refresh_due(), all reading the run with the app token.
 """
 
 import json
@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import audit, rmm_tokens, timesheets
 from app import db as dbmod
@@ -30,6 +30,9 @@ from app.scope import Scope
 
 FINAL = frozenset({"succeeded", "failed", "rolled_back", "rejected", "expired"})
 REFRESH_AFTER = timedelta(seconds=30)
+SWEEP_AFTER = timedelta(minutes=2)  # the webhook normally finishes a run well before this
+SWEEP_WITHIN = timedelta(days=7)
+SWEEP_BATCH = 50
 OUTCOME = {
     "succeeded": "succeeded",
     "failed": "failed",
@@ -55,17 +58,28 @@ def _token(ctx: Ctx, integration: Integration, force: bool) -> str:
         dbmod.set_org_scope(ctx.db, ctx.scope.rls_value())
 
 
-def _as_user(ctx: Ctx, integration: Integration, client, method: str, path: str, body=None):
+def lock_device_runs(db, device_id: str) -> None:
+    """Held to the end of the transaction by whoever starts a ticket's run on the device and by the
+    webhook for a failed one, so the webhook never looks for a run that is not saved yet."""
+    key = func.hashtextextended(f"rmm-run:{device_id}", 0)
+    db.execute(select(func.pg_advisory_xact_lock(key)))
+
+
+def _as_user(
+    ctx: Ctx, integration: Integration, client, method: str, path: str, body=None, lock_device=None
+):
     """One RMM call as the signed-in user: one forced token refresh on 401, the JSON answer on
     2xx. RMM 401/403/5xx raise RmmHttpError, network failures VendorError, and any other 4xx
-    passes through with the RMM's body."""
+    passes through with the RMM's message. `lock_device` takes that device's run lock just before
+    the call; getting the token commits, which would release an earlier one."""
     raw = json.dumps(body).encode() if body is not None else None
     r = None
     for force in (False, True):
+        token = _token(ctx, integration, force)
+        if lock_device is not None:
+            lock_device_runs(ctx.db, lock_device)
         try:
-            r = client.request_as_user(
-                _token(ctx, integration, force), method, f"/api/v1/{path}", [], raw
-            )
+            r = client.request_as_user(token, method, f"/api/v1/{path}", [], raw)
         except httpx.HTTPError as exc:
             raise VendorError(f"RMM request failed: {type(exc).__name__}") from exc
         if r.status_code != 401:
@@ -79,7 +93,8 @@ def _as_user(ctx: Ctx, integration: Integration, client, method: str, path: str,
     except ValueError as exc:
         raise VendorError("RMM returned an unreadable answer") from exc
     if r.status_code >= 300:
-        raise HTTPException(r.status_code, data)
+        message = data.get("error") if isinstance(data, dict) else None
+        raise HTTPException(r.status_code, message if isinstance(message, str) else data)
     return data
 
 
@@ -140,6 +155,7 @@ def start(
         "POST",
         f"agents/{agent_id}/actions",
         {"definition_content_id": definition_content_id, "params": params},
+        lock_device=device_id,
     )
     cmd_id = answer.get("cmd_id") if isinstance(answer, dict) else None
     if not isinstance(cmd_id, str) or not cmd_id:
@@ -248,28 +264,50 @@ def finalize(db, row: TicketRmmRun, run: dict, now: datetime) -> bool:
 
 
 def refresh_ticket(db, ticket_id: int, now: datetime) -> None:
-    """Finalize the ticket's runs still queued after 30 s from the RMM (app token). A row another
-    transaction holds (the webhook) is skipped; an RMM failure leaves the rest for next time."""
-    rows = db.scalars(
+    """Finalize the ticket's runs still queued after 30 s from the RMM (app token)."""
+    _refresh(
+        db,
+        now,
+        select(TicketRmmRun)
+        .where(TicketRmmRun.ticket_id == ticket_id, TicketRmmRun.created_at < now - REFRESH_AFTER)
+        .order_by(TicketRmmRun.id),
+    )
+
+
+def refresh_due(db, now: datetime) -> int:
+    """Worker: finalize runs whose webhook never came. The RMM sends none for a run that expired
+    because the agent was offline, and a delivery can be lost. Returns how many were finalized."""
+    return _refresh(
+        db,
+        now,
         select(TicketRmmRun)
         .where(
-            TicketRmmRun.ticket_id == ticket_id,
-            TicketRmmRun.status == "queued",
-            TicketRmmRun.created_at < now - REFRESH_AFTER,
+            TicketRmmRun.created_at < now - SWEEP_AFTER,
+            TicketRmmRun.created_at > now - SWEEP_WITHIN,
         )
-        .order_by(TicketRmmRun.id)
-        .with_for_update(skip_locked=True)
+        .order_by(TicketRmmRun.id.desc())
+        .limit(SWEEP_BATCH),
+    )
+
+
+def _refresh(db, now: datetime, stmt) -> int:
+    """Finalize the queued runs `stmt` selects. A row another transaction holds (the webhook) is
+    skipped; an RMM failure leaves the rest for next time."""
+    rows = db.scalars(
+        stmt.where(TicketRmmRun.status == "queued").with_for_update(skip_locked=True)
     ).all()
     if not rows:
-        return
+        return 0
     integration = _enabled_rmm(db)
     if integration is None:
-        return
+        return 0
+    done = 0
     try:
         client = registry.build_adapter(integration)
         for row in rows:
             run = client.get_action_run(row.cmd_id)
             if run is not None:
-                finalize(db, row, run, now)
+                done += finalize(db, row, run, now)
     except VendorError:
-        return
+        pass
+    return done

@@ -9,7 +9,7 @@ function setup(patches: string[]) {
     if (init?.method === "PATCH") patches.push(String(init.body));
     const body = path === "/api/v1/auth/me" ? { id: 1, email: "a@x.com", display_name: "A", role: "admin", permissions: ["config:manage"] }
       : path === "/api/v1/settings" ? { accounting_mailbox: "old@x.com", auto_ack_enabled: false, auto_ack_subject: "Got it #{ticket_number}", auto_ack_body: "Hi {{contact_name}}", escalation_email: null, escalation_bump_priority: false, csat_enabled: false, notify_staff: true }
-      : path === "/api/v1/mail/status" ? { configured: true, mailbox: "support@x.com", accounting_mailbox: null, last_send_error: "Access denied for accounting@x.com", last_send_error_at: "2026-01-02T10:00:00Z" }
+      : path === "/api/v1/mail/status" ? { configured: true, mailbox: "support@x.com", accounting_mailbox: null, scanner_enabled: true, scanner_error: "The malware scanner cannot be reached", last_send_error: "Access denied for accounting@x.com", last_send_error_at: "2026-01-02T10:00:00Z" }
       : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
   }));
@@ -40,6 +40,7 @@ describe("Mail and calendar settings", () => {
   it("shows the worker status with a next step, and the SLA address warning", async () => {
     setup([]);
     expect(await screen.findByText("Worker not running")).toBeTruthy();
+    expect(screen.getByText("Scanner not reachable")).toBeTruthy();
     expect(screen.getByText(/Ask whoever runs the server to start it/)).toBeTruthy();
     expect(screen.getByText("SLA breaches are not emailed to anyone until an address is set.")).toBeTruthy();
   });
@@ -60,6 +61,30 @@ describe("Mail and calendar settings", () => {
     const subject = (await screen.findByLabelText("Subject")) as HTMLInputElement;
     fireEvent.click(within(screen.getByRole("group", { name: "Insert into Subject" })).getByRole("button", { name: "{{ticket_number}}" }));
     await waitFor(() => expect(subject.value).toContain("{{ticket_number}}"));
+  });
+
+  it("lists set-aside emails, retries one and dismisses one after confirming", async () => {
+    const posts: string[] = [];
+    const row = { status: "quarantined", from_email: "pat@acme.com", received_at: null, error: "Graph error 400", attempts: 5, first_failed_at: "2026-01-02T10:00:00Z", last_failed_at: "2026-01-02T10:05:00Z" };
+    setup([]);
+    const base = fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push(url);
+      if (url.startsWith("/api/v1/mail/set-aside")) return Promise.resolve(new Response(JSON.stringify([{ ...row, id: 1, subject: "Broken one" }, { ...row, id: 2, subject: null, status: "retry_requested" }])));
+      return base(url, init);
+    }));
+    cleanup();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MailCalendarSettings /></QueryClientProvider>);
+    expect(await screen.findByText("Broken one")).toBeTruthy();
+    expect(screen.getByText("(no subject)")).toBeTruthy();
+    expect(screen.getByText("Trying again on the next poll")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(posts).toEqual(["/api/v1/mail/set-aside/1/retry"]));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Dismiss" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(posts).toHaveLength(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss email" }));
+    await waitFor(() => expect(posts).toEqual(["/api/v1/mail/set-aside/1/retry", "/api/v1/mail/set-aside/1/dismiss"]));
   });
 
   it("opens the mail setup guide in a panel", async () => {

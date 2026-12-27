@@ -1,4 +1,5 @@
 import { ApiError } from "../api";
+import { saveFile } from "./api";
 
 export type CastEvent = { t: number; type: "o" | "r"; data: string };
 export type Cast = { cols: number; rows: number; duration: number; events: CastEvent[] };
@@ -61,12 +62,5 @@ export async function fetchRecording(sessionId: string): Promise<Blob> {
 
 /** Saves a fetched recording as <session_id>.cast. */
 export function saveRecording(sessionId: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${sessionId}.cast`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  saveFile(`${sessionId}.cast`, blob);
 }

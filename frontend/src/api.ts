@@ -25,7 +25,9 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     let message = res.statusText;
     try {
       const body = await res.json();
-      message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      // The PSA answers {detail}; the RMM, behind the proxy, answers {error}.
+      const detail = body.detail ?? body.error;
+      if (detail !== undefined) message = typeof detail === "string" ? detail : JSON.stringify(detail);
     } catch {
       /* not JSON */
     }
@@ -342,7 +344,10 @@ export interface Attachment {
   size_bytes: number;
   source?: string;
   uploaded_by_name?: string | null;
+  scan_status?: ScanStatus;
+  scan_signature?: string | null;
 }
+export type ScanStatus = "not_scanned" | "pending" | "clean" | "infected" | "failed";
 export interface Lookup {
   id: number;
   name: string;
@@ -436,6 +441,21 @@ export interface MailStatus {
   outbound_pending: number;
   outbound_failed: number;
   tickets_needing_triage: number;
+  inbound_set_aside: number;
+  scanner_enabled: boolean;
+  scanner_checked_at: string | null;
+  scanner_error: string | null;
+}
+export interface SetAsideMail {
+  id: number;
+  status: "quarantined" | "retry_requested";
+  from_email: string | null;
+  subject: string | null;
+  received_at: string | null;
+  error: string;
+  attempts: number;
+  first_failed_at: string;
+  last_failed_at: string;
 }
 
 // ---- Phase 3: contracts and invoicing (money = integer cents) ----
@@ -763,6 +783,7 @@ export interface PortalAttachment {
   filename: string;
   size_bytes: number;
   created_at: string;
+  scan_status?: ScanStatus;
 }
 export const PORTAL_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PORTAL_UPLOAD_EXTENSIONS = ["txt", "log", "csv", "pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "eml", "msg"];
@@ -783,6 +804,14 @@ export interface PortalInvoiceDetail extends PortalInvoice {
   tax_cents: number;
   lines: { description: string; quantity: string; unit_price_cents: number; amount_cents: number; tax_cents: number }[];
   payments: { received_on: string; amount_cents: number }[];
+}
+export interface PortalCreditMemo {
+  id: number;
+  number: string;
+  memo_date: string;
+  total_cents: number;
+  remaining_cents: number;
+  applied_to: { invoice_id: number; invoice_number: string; amount_cents: number }[];
 }
 export interface PortalTicket {
   id: number;

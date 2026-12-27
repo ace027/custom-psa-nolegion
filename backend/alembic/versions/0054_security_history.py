@@ -1,7 +1,7 @@
 """Security posture history and accepted risks
 
-Revision ID: 0052
-Revises: 0051
+Revision ID: 0054
+Revises: 0053
 
 Both tables are client-scoped with forced RLS. security_snapshots holds one row per client and day;
 its counts are JSON so a new check needs no migration. risk_acceptances rows are never deleted:
@@ -13,8 +13,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision = "0052"
-down_revision = "0051"
+revision = "0054"
+down_revision = "0053"
 APP_ROLE = "psa_app"
 NOW = sa.text("now()")
 

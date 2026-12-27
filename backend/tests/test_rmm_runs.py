@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app import db as dbmod
-from app import rmm_runs, rmm_tokens
+from app import rmm_runs, rmm_tokens, worker
 from app.deps import Ctx
 from app.errors import NotFound
 from app.integrations import registry
@@ -126,6 +126,36 @@ def test_start_stores_a_queued_row_and_a_note_with_the_users_token(login, env, o
     listed = tech.get(f"/api/v1/tickets/{env.ticket}/rmm-runs")
     assert listed.status_code == 200 and [x["cmd_id"] for x in listed.json()] == [CMD]
     assert env.reads == []  # younger than 30 s: no refresh
+
+
+@pytest.mark.parametrize("refreshes", [False, True])
+def test_the_device_is_locked_until_the_run_is_saved(login, env, monkeypatch, refreshes):
+    free = []
+
+    def request(token, method, path, params, body):
+        if method != "POST":
+            return FakeRmm.request_as_user(env, token, method, path, params, body)
+        with dbmod.new_session() as db:
+            key = func.hashtextextended(f"rmm-run:{DEV}", 0)
+            free.append(db.scalar(select(func.pg_try_advisory_xact_lock(key))))
+        if refreshes and len(free) == 1:
+            return httpx.Response(401, content=b"")  # the token refresh commits
+        return httpx.Response(202, json={"cmd_id": CMD})
+
+    monkeypatch.setattr(env, "request_as_user", request)
+    assert start(login("tech"), env.ticket).status_code == 201
+    assert free == [False] * (2 if refreshes else 1)
+
+
+def test_an_rmm_refusal_keeps_its_message(login, env, monkeypatch):
+    def request(token, method, path, params, body):
+        if method == "POST":
+            return httpx.Response(422, json={"error": "name: required but missing"})
+        return FakeRmm.request_as_user(env, token, method, path, params, body)
+
+    monkeypatch.setattr(env, "request_as_user", request)
+    r = start(login("tech"), env.ticket)
+    assert r.status_code == 422 and r.json() == {"detail": "name: required but missing"}
 
 
 def test_ticket_without_rmm_asset_is_409(login, env, owner):
@@ -271,3 +301,19 @@ def test_rmm_401_twice_and_missing_consent_are_consent_required(login, env):
         "connect_url": "/api/v1/auth/rmm/connect",
     }
     assert env.calls == []
+
+
+@pytest.mark.parametrize(
+    "age, final", [("1 minute", False), ("20 minutes", True), ("8 days", False)]
+)
+def test_the_worker_finishes_a_run_whose_webhook_never_came(login, env, owner, age, final):
+    start(login("tech"), env.ticket)
+    owner.execute(
+        text("UPDATE ticket_rmm_runs SET created_at = now() - CAST(:a AS interval)"), {"a": age}
+    )
+    env.run = {"status": "expired", "finished_at": None}
+    worker.rmm_run_jobs()
+    status = owner.execute(text("SELECT status FROM ticket_rmm_runs")).scalar()
+    assert status == ("expired" if final else "queued")
+    assert entries(owner) == []
+    assert ("expired before the agent ran it" in notes(owner)[-1]) is final

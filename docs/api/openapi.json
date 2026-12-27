@@ -1582,6 +1582,21 @@
             "title": "Id",
             "type": "integer"
           },
+          "scan_signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Signature"
+          },
+          "scan_status": {
+            "title": "Scan Status",
+            "type": "string"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -1613,7 +1628,9 @@
           "filename",
           "content_type",
           "size_bytes",
-          "created_at"
+          "created_at",
+          "scan_status",
+          "scan_signature"
         ],
         "title": "AttachmentOut",
         "type": "object"
@@ -7102,6 +7119,10 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "inbound_set_aside": {
+            "title": "Inbound Set Aside",
+            "type": "integer"
+          },
           "last_error": {
             "anyOf": [
               {
@@ -7195,6 +7216,33 @@
             "title": "Outbound Pending",
             "type": "integer"
           },
+          "scanner_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanner Checked At"
+          },
+          "scanner_enabled": {
+            "title": "Scanner Enabled",
+            "type": "boolean"
+          },
+          "scanner_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanner Error"
+          },
           "tickets_needing_triage": {
             "title": "Tickets Needing Triage",
             "type": "integer"
@@ -7226,7 +7274,11 @@
           "messages_ingested",
           "outbound_pending",
           "outbound_failed",
-          "tickets_needing_triage"
+          "tickets_needing_triage",
+          "scanner_enabled",
+          "scanner_checked_at",
+          "scanner_error",
+          "inbound_set_aside"
         ],
         "title": "MailStatusOut",
         "type": "object"
@@ -10296,6 +10348,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "scan_status": {
+            "title": "Scan Status",
+            "type": "string"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -10305,7 +10361,8 @@
           "id",
           "filename",
           "size_bytes",
-          "created_at"
+          "created_at",
+          "scan_status"
         ],
         "title": "PortalAttachmentOut",
         "type": "object"
@@ -10353,6 +10410,71 @@
           }
         },
         "title": "PortalContactPatch",
+        "type": "object"
+      },
+      "PortalCreditMemoOut": {
+        "properties": {
+          "applied_to": {
+            "items": {
+              "$ref": "#/components/schemas/PortalCreditUse"
+            },
+            "title": "Applied To",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "memo_date": {
+            "format": "date",
+            "title": "Memo Date",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "remaining_cents": {
+            "title": "Remaining Cents",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "memo_date",
+          "total_cents",
+          "remaining_cents",
+          "applied_to"
+        ],
+        "title": "PortalCreditMemoOut",
+        "type": "object"
+      },
+      "PortalCreditUse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "integer"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "invoice_number",
+          "amount_cents"
+        ],
+        "title": "PortalCreditUse",
         "type": "object"
       },
       "PortalFieldOut": {
@@ -16595,6 +16717,83 @@
         "title": "SendResult",
         "type": "object"
       },
+      "SetAsideMailOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "first_failed_at": {
+            "format": "date-time",
+            "title": "First Failed At",
+            "type": "string"
+          },
+          "from_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_failed_at": {
+            "format": "date-time",
+            "title": "Last Failed At",
+            "type": "string"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from_email",
+          "subject",
+          "received_at",
+          "error",
+          "attempts",
+          "first_failed_at",
+          "last_failed_at"
+        ],
+        "title": "SetAsideMailOut",
+        "type": "object"
+      },
       "SettingsOut": {
         "properties": {
           "accounting_mailbox": {
@@ -19253,6 +19452,24 @@
           }
         },
         "title": "TaskPatch",
+        "type": "object"
+      },
+      "TechnicianOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TechnicianOut",
         "type": "object"
       },
       "TestOut": {
@@ -25034,7 +25251,69 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Download an attachment (always as a download, never inline)",
+        "summary": "Download an attachment (always as a download; 409 while blocked by the malware scan)",
+        "tags": [
+          "tickets"
+        ]
+      }
+    },
+    "/api/v1/attachments/{attachment_id}/rescan": {
+      "post": {
+        "operationId": "rescan_attachment_api_v1_attachments__attachment_id__rescan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan an attachment again that could not be checked for malware (admin)",
         "tags": [
           "tickets"
         ]
@@ -28304,6 +28583,61 @@
           }
         },
         "summary": "Apply unapplied credit memo value to a finalized invoice",
+        "tags": [
+          "credit-memos"
+        ]
+      }
+    },
+    "/api/v1/credit-memos/{memo_id}/pdf": {
+      "get": {
+        "operationId": "memo_pdf_api_v1_credit_memos__memo_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "required": true,
+            "schema": {
+              "title": "Memo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download the credit memo as a PDF (voided memos are watermarked)",
         "tags": [
           "credit-memos"
         ]
@@ -32976,6 +33310,155 @@
         ]
       }
     },
+    "/api/v1/mail/set-aside": {
+      "get": {
+        "operationId": "list_set_aside_mail_api_v1_mail_set_aside_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetAsideMailOut"
+                  },
+                  "title": "Response List Set Aside Mail Api V1 Mail Set Aside Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Inbound emails the worker could not process and set aside (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/mail/set-aside/{failure_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_set_aside_mail_api_v1_mail_set_aside__failure_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "failure_id",
+            "required": true,
+            "schema": {
+              "title": "Failure Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetAsideMailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take a set-aside email off the list; it stays in the mailbox (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/mail/set-aside/{failure_id}/retry": {
+      "post": {
+        "operationId": "retry_set_aside_mail_api_v1_mail_set_aside__failure_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "failure_id",
+            "required": true,
+            "schema": {
+              "title": "Failure Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetAsideMailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Have the worker try a set-aside email once more on its next poll (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
     "/api/v1/mail/status": {
       "get": {
         "operationId": "mail_status_api_v1_mail_status_get",
@@ -36141,6 +36624,92 @@
           }
         },
         "summary": "Download a file attached through the portal (always as a download)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/credit-memos": {
+      "get": {
+        "operationId": "credit_memos_api_v1_portal_credit_memos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortalCreditMemoOut"
+                  },
+                  "title": "Response Credit Memos Api V1 Portal Credit Memos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Your credit memos and the invoices they were applied to (billing contacts)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/credit-memos/{memo_id}/pdf": {
+      "get": {
+        "operationId": "credit_memo_pdf_api_v1_portal_credit_memos__memo_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "required": true,
+            "schema": {
+              "title": "Memo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a credit memo PDF (billing contacts)",
         "tags": [
           "portal"
         ]
@@ -43677,6 +44246,31 @@
           }
         },
         "summary": "Proxy an update to the RMM as you",
+        "tags": [
+          "rmm"
+        ]
+      }
+    },
+    "/api/v1/rmm/technicians": {
+      "get": {
+        "operationId": "technicians_api_v1_rmm_technicians_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TechnicianOut"
+                  },
+                  "title": "Response Technicians Api V1 Rmm Technicians Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Names behind the technician ids the RMM records",
         "tags": [
           "rmm"
         ]

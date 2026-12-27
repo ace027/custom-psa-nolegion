@@ -100,6 +100,13 @@ describe("portal attachments", () => {
     expect(await screen.findByRole("button", { name: "screenshot.png" })).toBeInTheDocument();
   });
 
+  it("does not offer a file that is blocked by the malware scan", async () => {
+    const extra = { "/api/v1/portal/tickets/3/attachments": json([{ ...atts[0], scan_status: "infected" }]) };
+    portal("/portal/tickets/3", h("open", extra));
+    expect(await screen.findByText("Malware found, download blocked")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "screenshot.png" })).toBeNull();
+  });
+
   it("shows loading text before the list arrives", async () => {
     portal("/portal/tickets/3", h());
     expect(await screen.findByText("Loading files…")).toBeInTheDocument();

@@ -47,6 +47,12 @@ function openAllPages() {
 }
 
 describe("role dashboards", () => {
+  it("tells an admin about emails that were set aside", async () => {
+    go("/dashboard", "admin", ADMIN, { "/api/v1/dashboard": json({ ...board, counts: { ...board.counts, mail_set_aside: 2 } }) });
+    const alert = await screen.findByText(/2 incoming emails could not be turned into a ticket/);
+    expect(within(alert).getByRole("link", { name: "Review" })).toHaveAttribute("href", "/admin/settings/mail");
+  });
+
   it("shows a technician My week but not Business", async () => {
     go("/dashboard", "tech", TECH);
     expect(await screen.findByRole("heading", { name: "My week" })).toBeInTheDocument();

@@ -10,14 +10,13 @@ When an item ships, take it off this list; what was built is described in the ot
 - Portal follow-ups: online card/ACH payment
 - Integrations: Microsoft 365 sync (users and licences)
 - Security features: compliance evidence tracking, vCISO reporting
-- Attachment malware scanning
+- Malware scanning on Azure (`deploy/azure` has no ClamAV container yet, so it is off there; it needs about 3 GB of memory, which costs money) and for expense receipts
 - Entra group to role mapping
 - Multiple business-hours calendars (per client or per priority)
 - Custom ticket workflows: rules for which status may follow which (named statuses are built)
 - Ticket split, and moving notes in a merge (links and close-as-duplicate are built; notes and time stay where they were written)
 - Ticket templates: a new ticket pre-filled from a saved one (canned responses are built)
 - Rendering (sanitized) HTML email bodies and inline images
-- Poison-message quarantine for unreadable inbound mail (currently retried every cycle)
 - Multiple inbound mailboxes mapped to queues
 - Delta-query mail sync (current design: poll unread in Inbox)
 - Notifications: daily digest (Teams webhooks, new-ticket alerts by automation rule, and escalation on SLA breach are built)
@@ -38,7 +37,5 @@ When an item ships, take it off this list; what was built is described in the ot
 - Merge-style combined view of a duplicate's notes
 - Expenses: mark expenses "reimbursed" (paid) so a payroll export cannot repay one; removing a wrongly uploaded receipt (receipts are append-only today); per-category GL codes; receipt OCR; a billing user's view of billable expenses
 - Timesheets: an admin's page to view and fix another person's week; reminders for unsubmitted weeks; overtime / pay-period rules (the CSV gives actual hours per day only)
-
-- Credit memo PDF and a client-portal view of credit memos (credit memos and refunds themselves are built).
 
 - Late fees (built, applied by hand): no automatic apply, no fee on a schedule other than the per-invoice cap, no per-client override of the rule, no late-fee tax option (fees are non-taxable). Add only if asked.

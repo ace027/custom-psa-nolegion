@@ -36,7 +36,8 @@ Layouts not listed are never imported (Hudu also holds documents and application
 - **Disagreements:** if two systems give different warranty end dates, the owner's value is used and the device shows **sources disagree** so a tech can look.
 - **Warranty status** is derived when you look: expired, expiring within 30 / 60 / 90 days, in warranty, or unknown. It is never stored.
 - **Retired, not deleted:** a device the vendor stops reporting is marked retired after 30 days (`retire_after_days` in the integration's config). It comes back automatically if it reappears. The database does not let the app delete assets.
-- **Merged or removed in the RMM:** the RMM decides. The asset is retired at once and stays retired while Hudu still lists it, until the RMM reports the device live again. When a duplicate is merged, its Hudu record moves to the original device's asset, unless the original already has one. Tickets and history stay on the duplicate's asset.
+- **New devices:** a `device.created` event from the RMM starts a sync on the next worker cycle.
+- **Merged, rejected, revoked or removed in the RMM:** the RMM decides. The asset is retired at once and stays retired while Hudu still lists it, until the RMM reports the device live again. When a duplicate is merged, its Hudu record moves to the original device's asset, unless the original already has one. Tickets and history stay on the duplicate's asset.
 - **Corrections survive syncs.** A tech's corrected warranty date (with a reason) is kept separately and always wins; "Undo" returns to the vendor's value. Changes are audited, as are vendor warranty-date changes.
 - **A failed sync changes nothing.** If the vendor is down, credentials are bad, or one client's fetch fails, existing data is untouched and the run shows the error. Other clients still sync.
 
@@ -134,6 +135,22 @@ RMM calls through the PSA proxy answer with these codes in the JSON body:
 | `rmm_unavailable` | 502 | The RMM could not be reached or failed (5xx), or its answer was over 50 MiB. |
 | `rmm_not_configured` | 409 | No enabled RMM integration (also returned by `/auth/rmm/connect`). |
 
+### Writing RMM actions
+Admins (`rmm:admin`) write catalog actions under RMM > Action catalog > Drafts. The RMM keeps the
+drafts, checks them and assigns versions. The PSA stores nothing and never handles a signing key.
+
+1. **New action**, or **New version** on a signed one. The blocks, groups and limits in the form come
+   from the RMM (`GET catalog/blocks`). Do not put secrets in an action: parameter values and output
+   are kept with each run, where every technician can read them.
+2. **Submit for signing** freezes the action and its version.
+3. **Download request**, then run the command shown (`rmm-sign review ...`) on your own computer with
+   your hardware key. Setup and warnings: `docs/runbooks/action-signing.md` in the RMM repository.
+4. **Publish** the signed file on the same page. The RMM checks the signature.
+
+A submitted draft can be taken back or rejected with a reason; it must then be submitted and signed
+again. All calls go through the PSA proxy and are audited as `rmm.proxy`, without bodies. An RMM
+older than its draft API answers 404 on these pages; uploading a signed file still works.
+
 ### Remote shell and hardware keys (Phase 31)
 Technicians open a shell on a device from the PSA. Each shell is co-signed with the technician's
 hardware key (WebAuthn) on the PSA page, so the RMM must trust the PSA as its console.
@@ -177,6 +194,13 @@ The webhook on the RMM needs these event types:
 - `device.created`, `device.updated`, `device.online`, `device.offline`
 - `action_run.queued`, `action_run.updated`, `action_run.finished`
 - `ticket.requested`
+
+With alerts turned on for the integration, `ticket.requested` opens a ticket for:
+
+- **A device offline for 5 minutes.** It clears when the device is back.
+- **A failed action** (failed or rolled back), one ticket per device and action. A repeat failure
+  counts on the open ticket. At most 25 of these open per hour, so a bulk action that fails
+  everywhere does not flood the queue. An action started from a ticket is reported on that ticket.
 
 The RMM cannot change the event types of an existing webhook. If yours was created earlier with
 fewer types, delete it, create it again with all of the above, and save the **new secret** in the
