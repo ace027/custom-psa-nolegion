@@ -184,7 +184,7 @@ RMM integration in the PSA. Until then, deliveries signed with the new secret ar
 the RMM retries them.
 
 ## Not in Phase 1
-Vulnerabilities (ConnectSecure), compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).
+Vulnerabilities, compliance scores, scoring, PTA reports, tickets from findings, warranty-expiry emails, write-back to any vendor. See [VCISO_PLAN.md](VCISO_PLAN.md).
 
 ## Decisions taken when building (change them if wrong)
 These were assumptions in the plan (section 8). Building went ahead on them being right:

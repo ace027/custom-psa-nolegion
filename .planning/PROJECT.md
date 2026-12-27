@@ -47,7 +47,7 @@ Staff of a 1-10 technician MSP (admins, technicians, billing, read-only) and the
 - Online card/ACH payments or any payment-processor integration (payments stay recorded by hand)
 - Multiple tax rates per client (one rate per client stays until a real case appears)
 - Data import from Autotask/HaloPSA/ConnectWise
-- vCISO phases 2-5 (blocked on ConnectSecure and Compliance Scorecard details)
+- Third-party security vendors (ConnectSecure, Compliance Scorecard). vCISO phases 2-5 are hand built from RMM and PSA data: docs/VCISO_PLAN.md
 - Outlook inbound sync, Graph change notifications/webhooks, recurring appointments
 - Paid calendar libraries (e.g. FullCalendar Premium)
 - New RMM capabilities in the PSA integration (patching, monitors/policies, script library, script.run); a separate RMM web UI; replacing the RMM's hardware-key co-signature
