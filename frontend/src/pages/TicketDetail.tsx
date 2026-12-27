@@ -10,6 +10,7 @@ import { money } from "../money";
 import { CustomFieldInput } from "../components/CustomFields";
 import ConfirmInline from "../components/ConfirmInline";
 import PageHeader from "../components/PageHeader";
+import { scanBlock, scanPoll } from "../components/scanStatus";
 import { Skeleton } from "../components/States";
 import { fmtDateTime } from "../format";
 import { Button, Card, ErrorMsg, Field, SlaBadge, inputCls } from "../ui";
@@ -33,7 +34,7 @@ export default function TicketDetail() {
   const ticket = useQuery({ queryKey: ["ticket", id], queryFn: () => api<Ticket>(`/tickets/${id}`) });
   const notes = useQuery({ queryKey: ["notes", id], queryFn: () => api<Note[]>(`/tickets/${id}/notes`) });
   const time = useQuery({ queryKey: ["time", id], queryFn: () => api<TimeEntry[]>(`/tickets/${id}/time`) });
-  const files = useQuery({ queryKey: ["files", id], queryFn: () => api<Attachment[]>(`/tickets/${id}/attachments`) });
+  const files = useQuery({ queryKey: ["files", id], queryFn: () => api<Attachment[]>(`/tickets/${id}/attachments`), refetchInterval: (q) => scanPoll(q.state.data) });
 
   const t = ticket.data;
   const assetId = t?.asset_id ?? null;
@@ -116,10 +117,17 @@ export default function TicketDetail() {
               <ul className="text-sm">
                 {files.data!.map((a) => (
                   <li key={a.id}>
-                    <a className="text-blue-700 hover:underline" href={`/api/v1/attachments/${a.id}/download`}>
-                      {a.filename}
-                    </a>{" "}
+                    {scanBlock(a.scan_status) ? <span>{a.filename}</span> : (
+                      <a className="text-blue-700 hover:underline" href={`/api/v1/attachments/${a.id}/download`}>
+                        {a.filename}
+                      </a>
+                    )}{" "}
                     <span className="text-slate-500">({Math.ceil(a.size_bytes / 1024)} KB)</span>
+                    {scanBlock(a.scan_status) && (
+                      <span className={`ml-1 ${a.scan_status === "pending" ? "text-slate-500" : "font-medium text-red-700"}`}>
+                        {scanBlock(a.scan_status)}{a.scan_signature && ` (${a.scan_signature})`}
+                      </span>
+                    )}
                     {a.source === "portal" && (
                       <>
                         {" "}<span className="rounded bg-purple-50 px-1.5 py-0.5 text-xs text-purple-700">Portal</span>

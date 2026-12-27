@@ -14,6 +14,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "user.create": "added a user",
   "user.update": "updated a user",
   "user.notification_prefs": "changed email alerts",
+  "attachment.scan_infected": "found malware in an attachment",
+  "attachment.scan_failed": "could not check an attachment for malware",
   "email.set_aside": "set aside an email that could not be read",
   "email.set_aside_retry": "asked for a set-aside email to be tried again",
   "email.set_aside_dismiss": "dismissed a set-aside email",

@@ -1582,6 +1582,21 @@
             "title": "Id",
             "type": "integer"
           },
+          "scan_signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Signature"
+          },
+          "scan_status": {
+            "title": "Scan Status",
+            "type": "string"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -1613,7 +1628,9 @@
           "filename",
           "content_type",
           "size_bytes",
-          "created_at"
+          "created_at",
+          "scan_status",
+          "scan_signature"
         ],
         "title": "AttachmentOut",
         "type": "object"
@@ -7191,6 +7208,33 @@
             "title": "Outbound Pending",
             "type": "integer"
           },
+          "scanner_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanner Checked At"
+          },
+          "scanner_enabled": {
+            "title": "Scanner Enabled",
+            "type": "boolean"
+          },
+          "scanner_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanner Error"
+          },
           "tickets_needing_triage": {
             "title": "Tickets Needing Triage",
             "type": "integer"
@@ -7223,6 +7267,9 @@
           "outbound_pending",
           "outbound_failed",
           "tickets_needing_triage",
+          "scanner_enabled",
+          "scanner_checked_at",
+          "scanner_error",
           "inbound_set_aside"
         ],
         "title": "MailStatusOut",
@@ -10293,6 +10340,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "scan_status": {
+            "title": "Scan Status",
+            "type": "string"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -10302,7 +10353,8 @@
           "id",
           "filename",
           "size_bytes",
-          "created_at"
+          "created_at",
+          "scan_status"
         ],
         "title": "PortalAttachmentOut",
         "type": "object"
@@ -24876,7 +24928,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Download an attachment (always as a download, never inline)",
+        "summary": "Download an attachment (always as a download; 409 while blocked by the malware scan)",
         "tags": [
           "tickets"
         ]

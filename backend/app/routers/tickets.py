@@ -9,7 +9,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import InstrumentedAttribute
 
-from app import custom_fields, hudu_articles, ticket_links
+from app import custom_fields, hudu_articles, malware, ticket_links
 from app import permissions as P
 from app import repositories as repo
 from app import ticket_services as svc
@@ -326,12 +326,13 @@ def list_attachments(ticket_id: int, ctx: Ctx = require(P.TICKET_READ)):
     "/attachments/{attachment_id}/download",
     response_class=FileResponse,
     responses=ERR,
-    summary="Download an attachment (always as a download, never inline)",
+    summary="Download an attachment (always as a download; 409 while blocked by the malware scan)",
 )
 def download_attachment(attachment_id: int, ctx: Ctx = require(P.TICKET_READ)):
     att = repo.get_attachment(ctx.db, ctx.scope, attachment_id)
     if att is None:
         raise HTTPException(404, "Attachment not found")
+    malware.ensure_downloadable(att)
     base = Path(get_settings().attachments_dir).resolve()
     path = (base / att.storage_key).resolve()
     if base not in path.parents or not path.is_file():  # path-traversal guard

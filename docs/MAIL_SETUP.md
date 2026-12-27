@@ -131,6 +131,25 @@ Then `docker compose up -d worker`. Open **Settings → Mailbox connector** in t
   more, and **Dismiss** takes it off the list. Failures caused by an outage (Graph, network, database, disk)
   do not use up the 5 tries; such a message is only set aside if it still fails 24 hours later.
 
+## Malware scanning
+Files that arrive by email or are uploaded in the client portal are checked by a ClamAV container (`clamav` in
+`docker-compose.yml`). It is free, runs on your own server and sends no files anywhere; it only downloads
+signature updates. It is on by default and uses about 1.5 GB of memory.
+
+- A new file shows **Checking for malware** and cannot be downloaded until the worker has had it scanned,
+  normally within a minute. The ticket itself is created straight away.
+- A file with malware is marked **Malware found** and stays blocked for staff and clients (audit log:
+  `attachment.scan_infected`). It is not deleted.
+- A file the scanner cannot check 5 times in a row is marked **Could not be checked** and is blocked too. Files that
+  came by email are still in the mailbox.
+- Files stored before scanning was turned on stay downloadable while the worker works through them.
+- If the scanner is down, new files wait and Settings > Mail and calendar says so. The first start downloads the
+  signatures, which can take several minutes.
+- To turn scanning off, set `CLAMAV_HOST=` (empty) and `CLAMAV_REPLICAS=0` in `.env` and run
+  `docker compose up -d`. Waiting files become downloadable; infected ones stay blocked.
+- It is off on Azure: `deploy/azure` does not include the scanner. ClamAV misses some malware, so keep endpoint protection
+  on staff computers. Expense receipts are not scanned.
+
 ## Troubleshooting
 | Symptom | Likely cause |
 |---|---|

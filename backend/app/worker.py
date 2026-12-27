@@ -196,6 +196,18 @@ def webhook_jobs() -> None:
         log.exception("webhook jobs failed")
 
 
+def scan_jobs() -> None:
+    """Have new attachments checked for malware. A failure never raises."""
+    from app import malware
+
+    try:
+        counts = malware.run_cycle()
+        if counts:
+            log.info("attachment malware scan: %s", counts)
+    except Exception:
+        log.exception("attachment malware scan failed")
+
+
 def retention_jobs() -> None:
     """Purge old automation runs and webhook deliveries, at most once every RETENTION_EVERY
     seconds. Windows come from AUTOMATION_RUNS_RETENTION_DAYS (30) and
@@ -290,6 +302,7 @@ def main(argv: list[str]) -> int:
         )
         while not _stop:
             heartbeat(None)
+            scan_jobs()
             billing_jobs()
             report_jobs()
             notify_jobs()
@@ -310,6 +323,7 @@ def main(argv: list[str]) -> int:
     while not _stop:
         client_notice_jobs()
         run_cycle(client, s.mail_mailbox)
+        scan_jobs()
         calendar_jobs(client)
         billing_jobs()
         report_jobs()

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { PORTAL_MAX_UPLOAD_BYTES, PORTAL_UPLOAD_EXTENSIONS, PortalAttachment, api } from "../api";
+import { scanBlock, scanPoll } from "../components/scanStatus";
 import { Card, ErrorMsg } from "../ui";
 import { DownloadStatus, useDownload } from "./ExportButton";
 import { pDateTime } from "./portalFormat";
@@ -23,14 +24,18 @@ export function checkFile(file: { name: string; size: number }): string | null {
 
 function AttachmentRow({ a }: { a: PortalAttachment }) {
   const d = useDownload("Download");
+  const blocked = scanBlock(a.scan_status);
   return (
     <li className="py-1.5">
       <div className="flex items-center justify-between">
-        <button type="button" className="text-blue-700 hover:underline disabled:opacity-60" disabled={d.busy} onClick={() => d.run(`/api/v1/portal/attachments/${a.id}/download`, a.filename)}>
-          {d.busy ? "Downloading…" : a.filename}
-        </button>
+        {blocked ? <span>{a.filename}</span> : (
+          <button type="button" className="text-blue-700 hover:underline disabled:opacity-60" disabled={d.busy} onClick={() => d.run(`/api/v1/portal/attachments/${a.id}/download`, a.filename)}>
+            {d.busy ? "Downloading…" : a.filename}
+          </button>
+        )}
         <span className="text-slate-500">{Math.ceil(a.size_bytes / 1024)} KB · {pDateTime(a.created_at)}</span>
       </div>
+      {blocked && <p className={a.scan_status === "pending" ? "text-slate-500" : "text-red-700"}>{blocked}</p>}
       <DownloadStatus error={d.error} />
     </li>
   );
@@ -95,7 +100,7 @@ export function AttachControl({ ticketId }: { ticketId: number }) {
 
 /** Files already on the ticket. */
 export function AttachmentList({ ticketId }: { ticketId: number }) {
-  const list = useQuery({ queryKey: key(ticketId), queryFn: () => api<PortalAttachment[]>(`/portal/tickets/${ticketId}/attachments`) });
+  const list = useQuery({ queryKey: key(ticketId), queryFn: () => api<PortalAttachment[]>(`/portal/tickets/${ticketId}/attachments`), refetchInterval: (q) => scanPoll(q.state.data) });
   return (
     <Card title="Files">
       <ErrorMsg error={list.error} />

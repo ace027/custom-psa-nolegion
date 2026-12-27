@@ -43,9 +43,11 @@ services:
       CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
       DEV_LOGIN_ENABLED: "false"
       ATTACHMENTS_DIR: /data/attachments
+      # Checks attachments for malware. CLAMAV_HOST= (empty) in .env turns scanning off.
+      CLAMAV_HOST: ${CLAMAV_HOST-clamav}
     volumes:
       - "${RMM_CA_FILE:-/dev/null}:/run/rmm-ca.pem:ro"
-      - attachments:/data/attachments:ro   # the API only serves downloads; the worker writes
+      - attachments:/data/attachments   # written here for portal uploads and expense receipts
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -73,11 +75,31 @@ services:
       GRAPH_LOGIN_URL: ${GRAPH_LOGIN_URL:-https://login.microsoftonline.com}
       CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
       ATTACHMENTS_DIR: /data/attachments
+      # Checks attachments for malware. CLAMAV_HOST= (empty) in .env turns scanning off.
+      CLAMAV_HOST: ${CLAMAV_HOST-clamav}
     volumes:
       - "${RMM_CA_FILE:-/dev/null}:/run/rmm-ca.pem:ro"
       - attachments:/data/attachments
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  clamav:
+    # Malware scanner for ticket attachments; downloads its own signature updates. Uses roughly
+    # 1.5 GB of memory. On a small server set CLAMAV_REPLICAS=0 and CLAMAV_HOST= in .env.
+    # Not published: clamd has no authentication, so only this network may reach it.
+    image: clamav/clamav:1.4   # long-term support release, supported until August 2027
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"   # half the memory during a signature update
+    volumes:
+      - clamav_db:/var/lib/clamav
+    mem_limit: 3g
+    deploy:
+      replicas: ${CLAMAV_REPLICAS:-1}
+    # The PSA works without the scanner (files wait), so a slow first signature download must not
+    # fail `docker compose up --wait`. The worker reports the scanner's health in Settings.
+    healthcheck:
+      disable: true
 
   proxy:
     build: ./frontend
@@ -99,3 +121,4 @@ volumes:
   pgdata:
   caddy_data:
   attachments:
+  clamav_db:
