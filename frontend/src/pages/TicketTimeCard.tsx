@@ -126,9 +126,10 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
                 <select className={inputCls} value={f.user_id} onChange={(e) => setF({ ...f, user_id: Number(e.target.value) })}>
                   <option value={meId}>Me</option>
                   {lk.techs.filter((u) => u.id !== meId).map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
+                  {lk.formerTechs.map((u) => <option key={u.id} value={u.id}>{u.display_name} (inactive)</option>)}
                 </select>
               </Field>
-              <Field label="Work date"><input className={inputCls} type="date" value={f.work_date} title="Empty means today" onChange={(e) => setF({ ...f, work_date: e.target.value })} /></Field>
+              <Field label="Work date"><input className={inputCls} type="date" required={lk.formerTechs.some((u) => u.id === f.user_id)} value={f.work_date} title="Empty means today" onChange={(e) => setF({ ...f, work_date: e.target.value })} /></Field>
             </>
           )}
           <Field label="Work type">

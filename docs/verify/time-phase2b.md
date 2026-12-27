@@ -12,6 +12,7 @@ Approval is for payroll and records only. Billing runs ignore it completely.
 8. A tech and a billing user get 403 on approve, return, the queue and the CSV.
 9. Audit log: `timesheet.submit/approve/return` and `report.export` (payroll-hours).
 10. **Correct someone's week (admins).** On **My timesheet** choose the person, or click their name in the approval queue. An open or returned week can be edited straight away: **Edit** or **Void** an entry, or add internal time. Missing ticket time is added on the ticket (**Log for** and **Work date**). A submitted or approved week needs **Return to correct** and a reason first. Then **Submit week** for them and approve it. The audit log names the admin.
+    The person sees what an admin added, changed or voided in a list under that week. For someone inactive, an admin can still add time, but must choose the date.
 11. Time on an invoice, or partly covered by a block on one, cannot be edited or voided, even in a returned week. To change it, void the invoice first. Correcting ticket time that is not invoiced yet changes what the client is billed for it.
 12. If a corrected week was already exported for payroll, export it again after approving it.
 13. Automation time is not hours worked: it is left out of the queue's hours and the payroll CSV.

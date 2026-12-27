@@ -7,7 +7,7 @@ import { can, useMe } from "../auth";
 import ConfirmInline from "../components/ConfirmInline";
 import PageHeader from "../components/PageHeader";
 import StatusBadge, { Tone } from "../components/StatusBadge";
-import { fmtDate, fmtDuration } from "../format";
+import { fmtDate, fmtDateTime, fmtDuration } from "../format";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import usePhone, { NARROW } from "../components/usePhone";
 import useUrlState from "../components/useUrlState";
@@ -227,6 +227,19 @@ export default function Timesheet() {
             )}
           </Card>
         </>
+      )}
+      {!!s?.changes?.length && (
+        <Card title={other ? "Changes made by an admin" : "Changes an admin made to your time"}>
+          <ul className="space-y-1 text-sm">
+            {s.changes.map((c, i) => (
+              <li key={i}>
+                {c.by} {c.action} {c.label} on {fmtDate(`${c.work_date}T00:00:00`)}
+                {c.action === "changed" && c.minutes_before !== null && c.minutes_before !== c.minutes_after ? `: ${fmtDuration(c.minutes_before)} to ${fmtDuration(c.minutes_after)}` : ` (${fmtDuration(c.minutes_after)})`}
+                <span className="text-slate-500"> · {fmtDateTime(c.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
       {!other && can(me, "timesheet:approve") && <><Approvals /><Reimbursements today={iso(new Date())} /></>}
       <Card title="Internal time">

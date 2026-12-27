@@ -23262,6 +23262,63 @@
         "title": "TimerStopOut",
         "type": "object"
       },
+      "TimesheetChangeOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "changed",
+              "voided"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minutes_after": {
+            "title": "Minutes After",
+            "type": "integer"
+          },
+          "minutes_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Before"
+          },
+          "work_date": {
+            "format": "date",
+            "title": "Work Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "action",
+          "label",
+          "work_date",
+          "minutes_before",
+          "minutes_after"
+        ],
+        "title": "TimesheetChangeOut",
+        "type": "object"
+      },
       "TimesheetDayOut": {
         "properties": {
           "billable_minutes": {
@@ -23399,6 +23456,13 @@
             "title": "Billable Minutes",
             "type": "integer"
           },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TimesheetChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/TimesheetDayOut"
@@ -23473,7 +23537,8 @@
           "internal_minutes",
           "automation_minutes",
           "days",
-          "entries"
+          "entries",
+          "changes"
         ],
         "title": "TimesheetOut",
         "type": "object"
