@@ -2,18 +2,26 @@
 
 One file per entry of the public list: `rules/<CVE>.json` says which programs and versions are
 affected, or why the entry has nothing to do with Windows programs. `evidence/<CVE>.json` holds what
-the agent's own reader saw after a real install of an affected and of a fixed version. It is
-recorded by a CI job or a named person, never by whoever drafted the rule, and never copied from a
+the agent's own reader saw after real installs: an affected and a fixed version for each range. It
+is recorded by a CI job or a named person, never by whoever drafted the rule, and never copied from a
 client's program list. A rule without evidence is not used.
 
-A version that can't be compared is never taken for a safe one."""
+A version or publisher that can't be compared is never taken for a safe one."""
 
 import re
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 DIR = Path(__file__).parent
 CVE = re.compile(r"CVE-\d{4}-\d{4,12}")
@@ -50,9 +58,15 @@ class Program(_Strict):
     version: str | None = None
     publisher: str | None = None
 
+    @field_validator("publisher")
+    @classmethod
+    def _tidy(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
 
 class Pattern(_Strict):
-    """Both must match, so another publisher's program with a similar name does not."""
+    """Both must match, so another publisher's program with a similar name does not. A publisher
+    that changed its name needs a second pattern."""
 
     name: Text
     publisher: Text
@@ -95,12 +109,17 @@ class Rule(_Strict):
                 raise ValueError("an entry that does not apply has no programs or versions")
         elif not self.programs or not self.affected:
             raise ValueError("a rule needs programs and affected versions")
+        for before, after in pairwise(self.affected):
+            if (parse_version(after.start) or ()) < parse_version(before.fixed):
+                raise ValueError("ranges must be in order and must not overlap")
         return self
 
-    def covers(self, p: Program) -> bool:
-        return any(
-            _matches(w.name, p.name) and _matches(w.publisher, p.publisher) for w in self.programs
-        )
+    def covers(self, p: Program) -> bool | None:
+        """None when the name matches but Windows shows no publisher."""
+        named = [w for w in self.programs if _matches(w.name, p.name)]
+        if named and p.publisher is None:
+            return None
+        return any(_matches(w.publisher, p.publisher) for w in named)
 
     def fixed_in(self, version: tuple[int, ...]) -> str | None:
         """The version that fixes this one; None when it is not affected."""
@@ -110,10 +129,14 @@ class Rule(_Strict):
         return None
 
 
-class Evidence(_Strict):
-    recorded_by: Text
+class Pair(_Strict):
     affected: Program
     fixed: Program
+
+
+class Evidence(_Strict):
+    recorded_by: Text
+    installs: Annotated[tuple[Pair, ...], Field(min_length=1)]
 
 
 class Finding(_Strict):
@@ -124,16 +147,23 @@ class Finding(_Strict):
 
 
 class Result(_Strict):
-    """`unclear`: a rule covers the program but its version can't be compared."""
+    """`unclear`: the program may be affected, but its version can't be compared or Windows shows
+    no publisher for it."""
 
     affected: tuple[Finding, ...] = ()
     unclear: tuple[Finding, ...] = ()
 
 
 def proves(rule: Rule, evidence: Evidence) -> bool:
-    """The rule flags the affected install, and not the fixed one although it covers it."""
-    bad, good = check([rule], [evidence.affected]), check([rule], [evidence.fixed])
-    return bool(bad.affected) and rule.covers(evidence.fixed) and good == Result()
+    """Each range flags an affected install, and no fixed install is flagged although the rule
+    covers it."""
+    flagged = set()
+    for pair in evidence.installs:
+        bad, good = check([rule], [pair.affected]), check([rule], [pair.fixed])
+        if not bad.affected or not rule.covers(pair.fixed) or good != Result():
+            return False
+        flagged.add(bad.affected[0].fixed)
+    return flagged == {r.fixed for r in rule.affected}
 
 
 def check(rules: list[Rule], programs: list[Program]) -> Result:
@@ -141,13 +171,14 @@ def check(rules: list[Rule], programs: list[Program]) -> Result:
     for p in programs:
         version = parse_version(p.version)
         for rule in rules:
-            if not rule.covers(p):
+            covered = rule.covers(p)
+            if covered is False:
                 continue
             fixed = rule.fixed_in(version) if version is not None else None
             if version is not None and fixed is None:
                 continue
             found = Finding(cve=rule.cve, program=p.name, version=p.version, fixed=fixed)
-            (unclear if version is None else affected).append(found)
+            (affected if covered and version is not None else unclear).append(found)
     return Result(affected=tuple(affected), unclear=tuple(unclear))
 
 

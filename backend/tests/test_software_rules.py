@@ -71,12 +71,43 @@ def test_a_version_that_cannot_be_compared_is_unclear_not_safe():
     [
         program("1.0", name="My Contoso Zip 2"),
         program("1.0", publisher="Fabrikam"),
-        program("1.0", publisher=None),
         program("1.0", name="Contoso Zipper"),
     ],
 )
 def test_other_programs_are_not_covered(other):
     assert sr.check([rule()], [other]) == sr.Result()
+
+
+@pytest.mark.parametrize("publisher", [None, "", "  "])
+def test_a_missing_publisher_is_unclear_not_safe(publisher):
+    result = sr.check([rule()], [program(v, publisher=publisher) for v in ("1.0", "beta", "2.4")])
+    assert result.affected == ()
+    assert [(f.version, f.fixed) for f in result.unclear] == [("1.0", "2.4"), ("beta", None)]
+    other = program("1.0", name="Fabrikam Zip", publisher=publisher)
+    assert sr.check([rule()], [other]) == sr.Result()
+
+
+def test_spaces_around_names_do_not_matter():
+    exact = rule(programs=[{"name": "Contoso Zip", "publisher": "Contoso Ltd."}])
+    spaced = program("1.0 ", name=" Contoso Zip ", publisher=" Contoso Ltd.\u00a0")
+    assert sr.check([exact], [spaced]).affected
+
+
+def test_evidence_must_prove_every_range_with_a_publisher():
+    def proven(*pairs, **kw):
+        installs = [
+            {"affected": program(bad, **kw).model_dump(), "fixed": program(good).model_dump()}
+            for bad, good in pairs
+        ]
+        evidence = {"recorded_by": "CI", "installs": installs}
+        return sr.proves(rule(), sr.Evidence.model_validate(evidence))
+
+    assert proven(("2.3", "2.4"), ("3.0", "3.1.2"))
+    assert not proven(("2.3", "2.4"))
+    assert not proven(("2.3", "2.4"), ("3.0", "3.1"))
+    assert not proven(("2.3", "2.4"), ("3.0", "3.1.2"), publisher=None)
+    with pytest.raises(ValidationError):
+        proven()
 
 
 def test_case_does_not_matter_and_signs_are_not_patterns():
@@ -99,6 +130,8 @@ def test_case_does_not_matter_and_signs_are_not_patterns():
         {"affected": [{"fixed": "next"}]},
         {"affected": [{"start": "x", "fixed": "2"}]},
         {"affected": [{"start": "2.0", "fixed": "2"}]},
+        {"affected": [{"fixed": "2"}, {"fixed": "3"}]},
+        {"affected": [{"start": "3", "fixed": "4"}, {"start": "1", "fixed": "2"}]},
         {"not_applicable": "A router"},
         {"run": "cmd.exe"},
     ],
@@ -119,10 +152,10 @@ def test_only_proven_rules_are_used(tmp_path, monkeypatch):
 
     def add(n, bad, good):
         cve = f"CVE-2026-000{n}"
-        write(tmp_path, "rules", cve, RULE | {"cve": cve})
+        write(tmp_path, "rules", cve, RULE | {"cve": cve, "affected": [{"fixed": "2.4"}]})
         if bad:
-            proof = {"recorded_by": "CI", "affected": seen(bad), "fixed": seen(good)}
-            write(tmp_path, "evidence", cve, proof)
+            pair = {"affected": seen(bad), "fixed": seen(good)}
+            write(tmp_path, "evidence", cve, {"recorded_by": "CI", "installs": [pair]})
 
     add(1, "2.3", "2.4")
     add(2, None, None)
