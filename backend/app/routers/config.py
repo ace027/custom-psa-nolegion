@@ -1,12 +1,13 @@
 """Editable configuration (admin) plus read access for everyone who can see tickets."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 from sqlalchemy import func, select
 
 from app import config_services as svc
-from app import malware
+from app import invoice_numbers, logos, malware
 from app import permissions as P
 from app import repositories as repo
+from app.billing import today
 from app.deps import Ctx, require
 from app.mail import quarantine
 from app.models import (
@@ -26,6 +27,8 @@ from app.schemas import (
     CannedOut,
     CannedPatch,
     ErrorOut,
+    InvoiceNumberingIn,
+    InvoiceNumberingOut,
     LookupOut,
     MailStatusOut,
     NameIn,
@@ -156,6 +159,60 @@ def get_settings_(ctx: Ctx = require(P.TICKET_READ)):
 )
 def patch_settings(body: SettingsPatch, ctx: Ctx = require(P.CONFIG_MANAGE)):
     return svc.update_settings(ctx, body.model_dump(exclude_unset=True))
+
+
+@router.get(
+    "/settings/invoice-numbering",
+    response_model=InvoiceNumberingOut,
+    summary="Invoice number format and the next number (admin)",
+)
+def get_invoice_numbering(ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return invoice_numbers.current(ctx, today(ctx).year)
+
+
+@router.put(
+    "/settings/invoice-numbering",
+    response_model=InvoiceNumberingOut,
+    responses=ERR,
+    summary="Change the format of new invoice numbers, or skip ahead (admin)",
+)
+def put_invoice_numbering(body: InvoiceNumberingIn, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    return invoice_numbers.update(ctx, today(ctx).year, body.format, body.next_number)
+
+
+@router.get(
+    "/settings/logo",
+    response_class=Response,
+    responses=ERR,
+    summary="The company logo as a PNG",
+)
+def get_logo(ctx: Ctx = require(P.TICKET_READ)):
+    return Response(
+        logos.current(ctx).data,
+        media_type="image/png",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"},
+    )
+
+
+@router.put(
+    "/settings/logo",
+    response_model=SettingsOut,
+    responses=ERR,
+    summary="Set the logo on new invoices: send a PNG or JPEG (up to 2 MB) as the body (admin)",
+)
+async def put_logo(request: Request, ctx: Ctx = require(P.CONFIG_MANAGE)):
+    logos.save(ctx, await request.body())
+    return repo.get_settings_row(ctx.db)
+
+
+@router.delete(
+    "/settings/logo",
+    status_code=204,
+    summary="Stop printing a logo; finalized invoices keep theirs (admin)",
+)
+def delete_logo(ctx: Ctx = require(P.CONFIG_MANAGE)):
+    logos.remove(ctx)
+    return Response(status_code=204)
 
 
 @router.get(

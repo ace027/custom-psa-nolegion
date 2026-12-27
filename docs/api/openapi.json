@@ -6537,6 +6537,59 @@
         "title": "InvoiceIn",
         "type": "object"
       },
+      "InvoiceNumberingIn": {
+        "properties": {
+          "format": {
+            "description": "For example INV-{YYYY}-{NNNN}",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Format",
+            "type": "string"
+          },
+          "next_number": {
+            "anyOf": [
+              {
+                "maximum": 99999999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave out to carry on counting",
+            "title": "Next Number"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "InvoiceNumberingIn",
+        "type": "object"
+      },
+      "InvoiceNumberingOut": {
+        "properties": {
+          "example": {
+            "title": "Example",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "next_number": {
+            "title": "Next Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "next_number",
+          "example"
+        ],
+        "title": "InvoiceNumberingOut",
+        "type": "object"
+      },
       "InvoiceOut": {
         "properties": {
           "balance_cents": {
@@ -18507,6 +18560,17 @@
             "title": "Late Fee Percent Bp",
             "type": "integer"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "mileage_rate_cents": {
             "title": "Mileage Rate Cents",
             "type": "integer"
@@ -18643,6 +18707,7 @@
           "appointment_emails_enabled",
           "company_name",
           "company_address",
+          "logo_id",
           "invoice_footer",
           "timezone",
           "business_days",
@@ -47542,6 +47607,171 @@
           }
         },
         "summary": "Change business hours, billing increment or SLA settings (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/settings/invoice-numbering": {
+      "get": {
+        "operationId": "get_invoice_numbering_api_v1_settings_invoice_numbering_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumberingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Invoice number format and the next number (admin)",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "put_invoice_numbering_api_v1_settings_invoice_numbering_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceNumberingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumberingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change the format of new invoice numbers, or skip ahead (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/settings/logo": {
+      "delete": {
+        "operationId": "delete_logo_api_v1_settings_logo_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop printing a logo; finalized invoices keep theirs (admin)",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "get": {
+        "operationId": "get_logo_api_v1_settings_logo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "The company logo as a PNG",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "put_logo_api_v1_settings_logo_put",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set the logo on new invoices: send a PNG or JPEG (up to 2 MB) as the body (admin)",
         "tags": [
           "configuration"
         ]

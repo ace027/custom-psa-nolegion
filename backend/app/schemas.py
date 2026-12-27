@@ -867,6 +867,7 @@ class SettingsOut(ORM):
     appointment_emails_enabled: bool
     company_name: str | None
     company_address: str | None
+    logo_id: int | None  # changes with the logo; the picture is at /settings/logo
     invoice_footer: str | None
     timezone: str
     business_days: list[int]
@@ -875,6 +876,19 @@ class SettingsOut(ORM):
     billing_increment_minutes: int
     sla_at_risk_percent: int
     default_markup_bp: int
+
+
+class InvoiceNumberingIn(BaseModel):
+    format: str = Field(min_length=1, max_length=40, description="For example INV-{YYYY}-{NNNN}")
+    next_number: int | None = Field(
+        default=None, ge=1, le=99_999_999, description="Leave out to carry on counting"
+    )
+
+
+class InvoiceNumberingOut(BaseModel):
+    format: str
+    next_number: int
+    example: str  # the next invoice's number, if it is dated this year
 
 
 class SettingsPatch(BaseModel):

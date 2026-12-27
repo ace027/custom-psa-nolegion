@@ -433,6 +433,7 @@ export interface AppSettings {
   auto_prepare_statements: boolean;
   auto_send_billing_emails: boolean;
   auto_send_delay_hours: number;
+  logo_id: number | null;
   reminder_min_gap_days: number;
   late_fee_percent_bp: number;
   late_fee_flat_cents: number;
@@ -598,6 +599,11 @@ export interface WorkTypeBilling {
   taxable: boolean;
   block_covered: boolean;
   archived_at: string | null;
+}
+export interface InvoiceNumbering {
+  format: string;
+  next_number: number;
+  example: string;
 }
 export interface OrgBilling {
   payment_terms_days: number;
