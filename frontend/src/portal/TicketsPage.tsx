@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { PortalTicket, api } from "../api";
+import { ApiError, PortalTicket, PortalTicketType, api } from "../api";
+import { CustomFieldInputs, FieldValues, fieldError } from "../components/CustomFields";
 import DataTable, { Column } from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import Panel from "../components/Panel";
@@ -30,6 +31,13 @@ export default function Tickets() {
   const list = useQuery({ queryKey: ["portal", "tickets"], queryFn: () => api<PortalTicket[]>("/portal/tickets") });
   const [f, setF] = useState({ subject: "", description: "" });
   const [creating, setCreating] = useState(false);
+  const [typeId, setTypeId] = useState("");
+  const [values, setValues] = useState<FieldValues>({});
+  const [submitted, setSubmitted] = useState(false);
+  const typesQuery = useQuery({ queryKey: ["portal", "ticket-types"], enabled: creating, queryFn: () => api<PortalTicketType[]>("/portal/ticket-types") });
+  const types = Array.isArray(typesQuery.data) ? typesQuery.data : [];
+  const defs = types.find((x) => String(x.id) === typeId)?.fields ?? [];
+  const chooseType = (id: string) => { setTypeId(id); setValues({}); setSubmitted(false); };
   const [showClosed, setShowClosed] = useState(false);
   const [menu, setMenu] = useState(false);
   const nav = useNavigate();
@@ -41,8 +49,8 @@ export default function Tickets() {
     if (denied) showToast({ message: `You do not have access to ${denied}. Ask your account contact if you need it.` });
   }, [denied, showToast]);
   const open = useMutation({
-    mutationFn: () => api<PortalTicket>("/portal/tickets", { method: "POST", json: f }),
-    onSuccess: (t) => { setF({ subject: "", description: "" }); qc.invalidateQueries({ queryKey: ["portal", "tickets"] }); nav(`/portal/tickets/${t.id}`); },
+    mutationFn: () => api<PortalTicket>("/portal/tickets", { method: "POST", json: { ...f, ...(typeId && { type_id: Number(typeId), custom_values: values }) } }),
+    onSuccess: (t) => { setF({ subject: "", description: "" }); chooseType(""); qc.invalidateQueries({ queryKey: ["portal", "tickets"] }); nav(`/portal/tickets/${t.id}`); },
   });
 
   const all = list.data ?? [];
@@ -62,11 +70,20 @@ export default function Tickets() {
       <PageHeader title="Tickets" actions={newTicket} />
       {creating && (
         <Panel title="New ticket" onClose={() => setCreating(false)}>
-          <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); open.mutate(); }}>
+          <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); setSubmitted(true); if (!defs.some((d) => fieldError(d, values[d.id]))) open.mutate(); }}>
             <Field label="Subject"><input className={inputCls} required minLength={3} maxLength={200} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
             <Field label="What is happening?"><textarea className={inputCls} required rows={5} maxLength={10000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+            {types.length > 0 && (
+              <Field label="Type of request">
+                <select className={inputCls} value={typeId} onChange={(e) => chooseType(e.target.value)}>
+                  <option value="">General</option>
+                  {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </Field>
+            )}
+            <CustomFieldInputs defs={defs} values={values} onChange={setValues} showErrors={submitted} />
             <Button type="submit" disabled={open.isPending}>{open.isPending ? "Opening…" : "Open ticket"}</Button>
-            {open.isError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">We could not send your request. Check your connection and try again.</p>}
+            {open.isError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{open.error instanceof ApiError && open.error.status === 409 ? open.error.message : "We could not send your request. Check your connection and try again."}</p>}
           </form>
         </Panel>
       )}

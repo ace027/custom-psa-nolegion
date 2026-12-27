@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Organization, Page, Ticket, api } from "../api";
+import { CustomFieldDef, Organization, Page, Ticket, api } from "../api";
+import { CustomFieldInputs, FieldValues, fieldError } from "../components/CustomFields";
+import { useLookups } from "../lookups";
 import { Button, ErrorMsg, Field, inputCls } from "../ui";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
@@ -17,17 +19,28 @@ function Dialog({ onClose, defaultOrganizationId }: { onClose: () => void; defau
   const qc = useQueryClient();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const [nt, setNt] = useState({ organization_id: defaultOrganizationId ? String(defaultOrganizationId) : "", subject: "", description: "" });
+  const [nt, setNt] = useState({ organization_id: defaultOrganizationId ? String(defaultOrganizationId) : "", subject: "", description: "", type_id: "" });
+  const [values, setValues] = useState<FieldValues>({});
   const [submitted, setSubmitted] = useState(false);
   const orgs = useQuery({
     queryKey: ["orgs", "", false],
     queryFn: () => api<Page<Organization>>("/organizations?limit=200&include_archived=false&q="),
   });
+  const { ticketTypes } = useLookups();
+  const fields = useQuery({
+    queryKey: ["type-fields", nt.type_id],
+    enabled: !!nt.type_id,
+    queryFn: () => api<CustomFieldDef[]>(`/ticket-types/${nt.type_id}/fields`),
+  });
+  const defs = nt.type_id ? fields.data ?? [] : [];
   const create = useMutation({
     mutationFn: () =>
       api<Ticket>("/tickets", {
         method: "POST",
-        json: { organization_id: Number(nt.organization_id), subject: nt.subject.trim(), description: nt.description || null },
+        json: {
+          organization_id: Number(nt.organization_id), subject: nt.subject.trim(), description: nt.description || null,
+          ...(nt.type_id && { type_id: Number(nt.type_id), custom_values: values }),
+        },
       }),
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["tickets"] });
@@ -66,7 +79,7 @@ function Dialog({ onClose, defaultOrganizationId }: { onClose: () => void; defau
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!errors.organization_id && !errors.subject) create.mutate();
+    if (!errors.organization_id && !errors.subject && !defs.some((d) => fieldError(d, values[d.id]))) create.mutate();
   };
 
   return (
@@ -93,10 +106,19 @@ function Dialog({ onClose, defaultOrganizationId }: { onClose: () => void; defau
           <Field label="Description">
             <textarea className={inputCls} rows={5} value={nt.description} onChange={(e) => setNt({ ...nt, description: e.target.value })} />
           </Field>
-          <ErrorMsg error={create.error} />
+          {ticketTypes.length > 0 && (
+            <Field label="Type">
+              <select className={inputCls} value={nt.type_id} onChange={(e) => { setNt({ ...nt, type_id: e.target.value }); setValues({}); }}>
+                <option value="">None</option>
+                {ticketTypes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <CustomFieldInputs defs={defs} values={values} onChange={setValues} showErrors={submitted} />
+          <ErrorMsg error={create.error ?? fields.error} />
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={create.isPending}>Create ticket</Button>
+            <Button type="submit" disabled={create.isPending || fields.isLoading}>Create ticket</Button>
           </div>
         </form>
       </div>

@@ -17,7 +17,8 @@ Sign in as an admin. Seed data is fine; nothing here needs live mail.
 4. Enter an impossible date or a dropdown value by API (`PATCH /api/v1/tickets/{id}` with a bad `custom_values`): 409 with a plain message.
 5. Change the ticket to another type, then back: the earlier answers return. Set type to None: the card hides the fields, but `GET /api/v1/tickets/{id}` still shows the stored values.
 6. Archive "Laptop": it disappears from the ticket, values stay in the database. Restore it: it comes back.
-7. Ticket list: the **Type** filter (shown once a type exists) narrows the list.
-8. Portal: sign in as the ticket's contact. The ticket shows **Details → Manager** only (not the other fields, and not empty ones).
-9. As a tech: you can fill values, but cannot create or change types and fields (403). As read-only: cannot edit values either.
-10. Audit page: `ticket_type.*`, `custom_field.*` and `ticket.update` entries exist for the above.
+7. Ticket list: the **Type** filter (shown once a type exists) narrows the list. With New hire chosen, a filter appears for each of its fields; combine two, reload, and the filters are still set.
+8. **New ticket**: choose New hire; its fields appear and Start date is required.
+9. Portal: sign in as the ticket's contact. The ticket shows **Details → Manager** only (not the other fields, and not empty ones). **New ticket** there offers *Type of request* with New hire, and asks only for Manager.
+10. As a tech: you can fill values, but cannot create or change types and fields (403). As read-only: cannot edit values either.
+11. Audit page: `ticket_type.*`, `custom_field.*` and `ticket.update` entries exist for the above.

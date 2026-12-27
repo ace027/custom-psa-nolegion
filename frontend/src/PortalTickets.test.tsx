@@ -57,6 +57,27 @@ describe("portal tickets", () => {
     await waitFor(() => expect(calls.some((c) => c.startsWith("POST /api/v1/portal/tickets") && c.includes("Printer down"))).toBe(true));
     expect(await screen.findByRole("heading", { name: /#10007 Subject 7/ })).toBeInTheDocument();
   });
+
+  it("asks for the chosen type's fields and shows why the server refused", async () => {
+    const calls: string[] = [];
+    go("/portal/tickets", {
+      ...list([]),
+      "/api/v1/portal/ticket-types": json([{ id: 7, name: "New hire", fields: [{ id: 1, name: "Manager", field_type: "text", options: null, required: true }] }]),
+      "POST /api/v1/portal/tickets": json({ detail: "You have opened a lot of tickets today" }, 409),
+    }, calls);
+    const posts = () => calls.filter((c) => c.startsWith("POST /api/v1/portal/tickets"));
+    fireEvent.click(await screen.findAllByRole("button", { name: "New ticket" }).then((b) => b[0]));
+    fireEvent.change(await screen.findByLabelText("Type of request"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText(/Subject/), { target: { value: "New starter" } });
+    fireEvent.change(screen.getByLabelText(/What is happening/), { target: { value: "Monday" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open ticket" }));
+    expect(await screen.findByText("This is required.")).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/Manager/), { target: { value: "Ann" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open ticket" }));
+    expect(await screen.findByText("You have opened a lot of tickets today")).toBeInTheDocument();
+    expect(posts()[0]).toContain('"type_id":7,"custom_values":{"1":"Ann"}');
+  });
 });
 
 describe("portal ticket detail", () => {

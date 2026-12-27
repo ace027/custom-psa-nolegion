@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { BulkResult, Page, Ticket, api } from "../api";
+import { BulkResult, CustomFieldDef, Page, Ticket, api } from "../api";
 import { can, useMe } from "../auth";
 import FilterBar from "../components/FilterBar";
 import PageHeader from "../components/PageHeader";
@@ -18,7 +18,7 @@ export default function Tickets() {
   const qc = useQueryClient();
   const lk = useLookups();
   const [f, setU, reset] = useUrlState({
-    q: "", status: "open", queue: "", type: "", assignee: "", priority: "", triage: false, unscheduled: false,
+    q: "", status: "open", queue: "", type: "", fields: "", assignee: "", priority: "", triage: false, unscheduled: false,
     sort: "updated", descending: true, page: 1, new: false,
   });
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -29,6 +29,8 @@ export default function Tickets() {
   else if (f.status !== "all") params.set("status_id", f.status);
   if (f.queue) params.set("queue_id", f.queue);
   if (f.type) params.set("type_id", f.type);
+  const fieldFilters = parseFieldFilters(f.type ? f.fields : "");
+  for (const [id, v] of Object.entries(fieldFilters)) params.append("custom_field", `${id}:${v}`);
   if (f.priority) params.set("priority_id", f.priority);
   if (f.assignee === "me" && me) params.set("assignee_id", String(me.id));
   if (f.assignee === "none") params.set("unassigned", "true");
@@ -36,6 +38,11 @@ export default function Tickets() {
   if (f.unscheduled) params.set("unscheduled", "true");
   const list = useQuery({ queryKey: ["tickets", params.toString()], queryFn: () => api<Page<Ticket>>(`/tickets?${params}`) });
 
+  const fields = useQuery({
+    queryKey: ["type-fields", f.type],
+    enabled: !!f.type,
+    queryFn: () => api<CustomFieldDef[]>(`/ticket-types/${f.type}/fields`),
+  });
   const set = (p: Parameters<typeof setU>[0]) => {
     setU({ page: 1, ...p });
     setSelected(new Set());
@@ -45,13 +52,18 @@ export default function Tickets() {
     if (!n.delete(id)) n.add(id);
     setSelected(n);
   };
+  const setField = (id: number, value: string) => {
+    const next: Record<string, string> = { ...fieldFilters, [id]: value };
+    if (!value.trim()) delete next[id];
+    set({ fields: Object.keys(next).length ? JSON.stringify(next) : "" });
+  };
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const canWrite = can(me, "ticket:write");
-  const activeCount = [f.status !== "open", f.queue, f.type, f.priority, f.assignee, f.triage, f.unscheduled].filter(Boolean).length;
+  const activeCount = [f.status !== "open", f.queue, f.type, f.priority, f.assignee, f.triage, f.unscheduled, ...Object.keys(fieldFilters)].filter(Boolean).length;
   const select = (label: string, key: "queue" | "type" | "priority" | "assignee", opts: { id: number | string; name: string }[], any = "Any") => (
     <Field label={label}>
-      <select className={inputCls} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+      <select className={inputCls} value={f[key]} onChange={(e) => set({ [key]: e.target.value, ...(key === "type" && { fields: "" }) })}>
         <option value="">{any}</option>
         {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
@@ -73,6 +85,9 @@ export default function Tickets() {
           </Field>
           {select("Queue", "queue", lk.queues)}
           {lk.ticketTypes.length > 0 && select("Type", "type", lk.ticketTypes)}
+          {f.type && Array.isArray(fields.data) && fields.data.map((d) => (
+            <Field key={d.id} label={d.name}><FieldFilter def={d} value={fieldFilters[d.id] ?? ""} onChange={(v) => setField(d.id, v)} /></Field>
+          ))}
           {select("Priority", "priority", lk.priorities)}
           <Field label="Assignee">
             <select className={inputCls} value={f.assignee} onChange={(e) => set({ assignee: e.target.value })}>
@@ -115,6 +130,29 @@ export default function Tickets() {
       <NewTicketDialog open={f.new} onClose={() => setU({ new: false })} />
     </div>
   );
+}
+
+/** The `fields` URL value: {"<field id>": "<value>"}. Anything else (a hand-edited link) means no filter. */
+function parseFieldFilters(raw: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(raw || "{}");
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
+  } catch {
+    return {};
+  }
+}
+
+function FieldFilter({ def: d, value, onChange, ...rest }: { def: CustomFieldDef; value: string; onChange: (value: string) => void }) {
+  const options = d.field_type === "checkbox" ? [["true", "Yes"], ["false", "No"]] : d.field_type === "dropdown" ? (d.options ?? []).map((o) => [o, o]) : null;
+  if (options)
+    return (
+      <select {...rest} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Any</option>
+        {options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </select>
+    );
+  return <input {...rest} className={inputCls} type={d.field_type === "text" ? "text" : d.field_type} step="any" value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function BulkBar({ ids, onDone }: { ids: number[]; onDone: () => void }) {
