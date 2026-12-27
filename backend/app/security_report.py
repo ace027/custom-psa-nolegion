@@ -1,13 +1,24 @@
-"""One client's security summary in the client's words, for the portal.
+"""One client's security summary in the client's words, for the portal and the report.
 
 It holds counts and never a device's name: a list of weak devices is the most damaging thing to
 leak. It always says what was not measured, so "no problems" never reads as "all is well"."""
 
-from app import os_support, security_score
+import logging
+from datetime import UTC, date, datetime
+
+from sqlalchemy import select
+
+from app import audit, os_support, security_score
+from app import repositories as repo
 from app import security_posture as posture
 from app import security_settings as settings
+from app.billing import today
 from app.deps import Ctx
 from app.errors import NotFound
+from app.models import Organization, SecurityReport
+from app.security_report_pdf import render_security_report
+
+log = logging.getLogger("psa.security")
 
 LABELS = {
     "os": "Windows version that Microsoft no longer supports",
@@ -78,3 +89,101 @@ def summary(ctx: Ctx, organization_id: int) -> dict:
         "checks": [_row(k, c) for k in LABELS],
         "not_measured": list(NOT_MEASURED),
     }
+
+
+def make(ctx: Ctx, organization_id: int, quarter: date | None = None) -> SecurityReport:
+    """Keep today's summary as a PDF. What a client was told does not change when a check or the
+    layout does, so the file itself is stored."""
+    snap = summary(ctx, organization_id)
+    return _keep(ctx, ctx.db.get(Organization, organization_id), snap, quarter)
+
+
+def _keep(ctx: Ctx, org: Organization, snap: dict, quarter: date | None) -> SecurityReport:
+    before = ctx.db.scalar(
+        select(SecurityReport)
+        .where(SecurityReport.organization_id == org.id)
+        .order_by(SecurityReport.id.desc())
+        .limit(1)
+    )
+    old = {c["check"]: c["problems"] for c in before.snapshot["checks"]} if before else {}
+    made_at = datetime.now(UTC)
+    snap = {
+        **snap,
+        "as_of": snap["as_of"].isoformat() if snap["as_of"] else None,
+        "client_name": org.name,
+        "made_at": made_at.isoformat(),
+        "before_made_at": before.snapshot["made_at"] if before else None,
+        "checks": [{**c, "problems_before": old.get(c["check"])} for c in snap["checks"]],
+    }
+    row = SecurityReport(
+        organization_id=org.id,
+        quarter=quarter,
+        snapshot=snap,
+        document=render_security_report(snap, repo.get_settings_row(ctx.db)),
+        created_by=ctx.user.id if ctx.user else None,
+        created_at=made_at,
+    )
+    ctx.db.add(row)
+    ctx.db.flush()
+    audit.record(
+        ctx.db,
+        ctx.user,
+        "security_report.created",
+        row,
+        organization_id=org.id,
+        detail={"quarter": quarter.isoformat() if quarter else None},
+    )
+    return row
+
+
+def make_quarterly(ctx: Ctx) -> int:
+    """One report per quarter for every client whose security page is published. While the RMM data
+    is old or was never measured nothing is made, and the next run tries again."""
+    on = today(ctx)
+    quarter = date(on.year, on.month - (on.month - 1) % 3, 1)
+    done = select(SecurityReport.organization_id).where(SecurityReport.quarter == quarter)
+    waiting = ctx.db.scalars(
+        select(Organization)
+        .where(
+            Organization.security_published.is_(True),
+            Organization.status == "active",
+            Organization.archived_at.is_(None),
+            Organization.id.not_in(done),
+        )
+        .order_by(Organization.id)
+    )
+    made = 0
+    for org in list(waiting):
+        try:
+            with ctx.db.begin_nested():
+                snap = summary(ctx, org.id)
+                if snap["as_of"] is None or snap["out_of_date"] or not snap["devices"]:
+                    continue
+                _keep(ctx, org, snap, quarter)
+                made += 1
+        except Exception:  # noqa: BLE001 - one client's report must not stop the others
+            log.exception("the quarterly security report of client %s failed", org.id)
+    return made
+
+
+def reports(ctx: Ctx, organization_id: int) -> list[SecurityReport]:
+    if not ctx.scope.allows(organization_id) or ctx.db.get(Organization, organization_id) is None:
+        raise NotFound("Organization not found")
+    return list(
+        ctx.db.scalars(
+            select(SecurityReport)
+            .where(SecurityReport.organization_id == organization_id)
+            .order_by(SecurityReport.id.desc())
+        )
+    )
+
+
+def report(ctx: Ctx, report_id: int) -> SecurityReport:
+    row = ctx.db.get(SecurityReport, report_id)
+    if row is None or not ctx.scope.allows(row.organization_id):
+        raise NotFound("Report not found")
+    return row
+
+
+def filename(row: SecurityReport) -> str:
+    return f"Security-report-{row.created_at:%Y-%m-%d}.pdf"

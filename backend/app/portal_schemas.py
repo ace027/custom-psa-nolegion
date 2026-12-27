@@ -149,3 +149,11 @@ class PortalSecurityOut(BaseModel):
     min_coverage: int
     checks: list[PortalSecurityCheckOut]
     not_measured: list[str]
+
+
+class PortalSecurityReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    score: int | None

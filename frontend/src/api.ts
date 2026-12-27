@@ -1240,6 +1240,15 @@ export interface PortalSecurity {
   checks: { check: string; label: string; problems: number | null; accepted: number; not_measured: number | null }[];
   not_measured: string[];
 }
+export interface PortalSecurityReport {
+  id: number;
+  created_at: string;
+  score: number | null;
+}
+export interface SecurityReport extends PortalSecurityReport {
+  quarter: string | null;
+  created_by_name: string | null;
+}
 export interface PortalAssets {
   as_of: string;
   total: number;

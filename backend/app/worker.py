@@ -329,13 +329,15 @@ def retention_jobs() -> None:
 
 
 def security_jobs() -> None:
-    """Save today's security counts per client, at most once every SECURITY_EVERY seconds, so the
-    day ends with its latest numbers. A failure never raises."""
+    """Save today's security counts per client and make the reports that are due, at most once
+    every SECURITY_EVERY seconds, so the day ends with its latest numbers. A failure never
+    raises."""
     global _last_security
     from app import db as dbmod
     from app.deps import Ctx
     from app.scope import Scope
     from app.security_records import record_day
+    from app.security_report import make_quarterly
 
     mono = time.monotonic()
     if _last_security is not None and mono - _last_security < SECURITY_EVERY:
@@ -348,6 +350,14 @@ def security_jobs() -> None:
             db.commit()
     except Exception:
         log.exception("security history failed")
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            if made := make_quarterly(Ctx(db=db, user=None, scope=Scope.all())):
+                log.info("made %d quarterly security reports", made)
+            db.commit()
+    except Exception:
+        log.exception("quarterly security reports failed")
 
 
 def weakness_jobs() -> None:

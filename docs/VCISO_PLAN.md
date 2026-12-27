@@ -130,7 +130,7 @@ Each step is one or more small PRs.
 ### 6.4 Phases 3 and 4
 - **Phase 3: client view and PTA (one PSA migration each).**
   - **3A. Portal page (built).** A security page with its own publish switch per client and its own contact flag, both off by default. It shows counts, the score and what we do not measure, but no device names, because a list of weak devices is the most damaging thing to leak.
-  - **3B. PTA report.** A frozen, branded **PTA** PDF, on demand or quarterly, stored unchanged like statements.
+  - **3B. PTA report (built).** A branded PDF with the same content and the change since the last report. Staff make one at any time on the Security page, and the worker makes one per quarter for each published client, but never from old numbers. The file itself is stored and can't be changed. Nothing is emailed.
 - **Phase 4: compliance self-assessment (PSA migration).** NIST SP 800-171 (the control set behind CMMC Level 2) built into the PSA. Each control has a status, an owner, notes and evidence. Device checks from 2C are *suggested* as evidence; a person decides the status. We record our own assessment and never call it a certification.
 
 ### 6.5 Phase 5: software risk and workflow
