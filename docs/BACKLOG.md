@@ -22,7 +22,6 @@ Ideas that are not in scope for the current phase. Nothing here gets built witho
 - Ticket merge, split, and linking related tickets
 - Ticket templates and canned responses
 - Rendering (sanitized) HTML email bodies and inline images
-- Poison-message quarantine for unreadable inbound mail (currently retried every cycle)
 - Multiple inbound mailboxes mapped to queues
 - Time entry start/stop timers
 - Delta-query mail sync (current design: poll unread in Inbox)

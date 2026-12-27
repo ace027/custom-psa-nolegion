@@ -19,6 +19,12 @@ export default function Dashboard() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
       <ErrorMsg error={q.error} />
+      {d && d.counts.mail_set_aside > 0 && (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {d.counts.mail_set_aside === 1 ? "1 incoming email" : `${d.counts.mail_set_aside} incoming emails`} could not be turned into a ticket.{" "}
+          <Link className="font-medium underline" to="/admin/settings/mail">Review</Link>
+        </p>
+      )}
       {d && (
         <>
           {d.sla_at_risk.length > 0 && (

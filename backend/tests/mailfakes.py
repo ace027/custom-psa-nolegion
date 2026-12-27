@@ -60,6 +60,12 @@ class FakeMail:
             raise RuntimeError("graph down")
         return [m for m in self.inbox if m.id not in self.read][:top]
 
+    def get_message(self, message_id):
+        for m in self.inbox:
+            if m.id == message_id:
+                return m
+        raise GraphError("404", 404)
+
     def get_attachments(self, message_id, max_bytes):
         if self.fail_attachments:
             raise RuntimeError("attachment download failed")

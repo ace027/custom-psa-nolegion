@@ -62,6 +62,30 @@ describe("Mail and calendar settings", () => {
     await waitFor(() => expect(subject.value).toContain("{{ticket_number}}"));
   });
 
+  it("lists set-aside emails, retries one and dismisses one after confirming", async () => {
+    const posts: string[] = [];
+    const row = { status: "quarantined", from_email: "pat@acme.com", received_at: null, error: "Graph error 400", attempts: 5, first_failed_at: "2026-01-02T10:00:00Z", last_failed_at: "2026-01-02T10:05:00Z" };
+    setup([]);
+    const base = fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push(url);
+      if (url.startsWith("/api/v1/mail/set-aside")) return Promise.resolve(new Response(JSON.stringify([{ ...row, id: 1, subject: "Broken one" }, { ...row, id: 2, subject: null, status: "retry_requested" }])));
+      return base(url, init);
+    }));
+    cleanup();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MailCalendarSettings /></QueryClientProvider>);
+    expect(await screen.findByText("Broken one")).toBeTruthy();
+    expect(screen.getByText("(no subject)")).toBeTruthy();
+    expect(screen.getByText("Trying again on the next poll")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(posts).toEqual(["/api/v1/mail/set-aside/1/retry"]));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Dismiss" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(posts).toHaveLength(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss email" }));
+    await waitFor(() => expect(posts).toEqual(["/api/v1/mail/set-aside/1/retry", "/api/v1/mail/set-aside/1/dismiss"]));
+  });
+
   it("opens the mail setup guide in a panel", async () => {
     setup([]);
     fireEvent.click((await screen.findAllByRole("button", { name: "Setup guide" }))[0]);

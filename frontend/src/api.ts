@@ -432,6 +432,18 @@ export interface MailStatus {
   outbound_pending: number;
   outbound_failed: number;
   tickets_needing_triage: number;
+  inbound_set_aside: number;
+}
+export interface SetAsideMail {
+  id: number;
+  status: "quarantined" | "retry_requested";
+  from_email: string | null;
+  subject: string | null;
+  received_at: string | null;
+  error: string;
+  attempts: number;
+  first_failed_at: string;
+  last_failed_at: string;
 }
 
 // ---- Phase 3: contracts and invoicing (money = integer cents) ----
