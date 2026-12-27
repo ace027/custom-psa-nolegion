@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from sqlalchemy import func, select
 from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -34,7 +35,9 @@ def is_outage(exc: Exception) -> bool:
     """Graph, the network, the database or the disk is in trouble, not this message."""
     if isinstance(exc, GraphError):
         return exc.transient or exc.access_denied or exc.status in (None, 401)
-    return isinstance(exc, (httpx.TransportError, OperationalError, InterfaceError, OSError))
+    return isinstance(
+        exc, (httpx.TransportError, OperationalError, InterfaceError, PoolTimeout, OSError)
+    )
 
 
 def _public_error(exc: Exception) -> str:
@@ -64,13 +67,18 @@ def settled_ids(message_ids: list[str]) -> set[str]:
         )
 
 
-def retry_requested_ids(limit: int = 25) -> list[str]:
+def due_ids(seen: set[str], limit: int = 25) -> list[str]:
+    """Messages to fetch by id because this poll did not see them as unread: the ones an admin
+    asked to try again, and failed ones that somebody opened in the mailbox before the next try."""
     with dbmod.new_session() as db:
         return list(
             db.execute(
                 select(InboundMailFailure.graph_message_id)
-                .where(InboundMailFailure.status == "retry_requested")
-                .order_by(InboundMailFailure.id)
+                .where(
+                    InboundMailFailure.status.in_(("retry_requested", "retrying")),
+                    InboundMailFailure.graph_message_id.not_in(seen),
+                )
+                .order_by(InboundMailFailure.last_failed_at, InboundMailFailure.id)
                 .limit(limit)
             ).scalars()
         )
@@ -136,11 +144,13 @@ def count_set_aside(db: Session) -> int:
     ).scalar_one()
 
 
-def _settle(ctx: Ctx, failure_id: int, status: str, action: str) -> InboundMailFailure:
+def _settle(
+    ctx: Ctx, failure_id: int, status: str, action: str, allowed: tuple[str, ...]
+) -> InboundMailFailure:
     row = ctx.db.get(InboundMailFailure, failure_id, with_for_update=True)
     if row is None:
         raise NotFound("Email not found")
-    if row.status != "quarantined":
+    if row.status not in allowed:
         raise Conflict("This email is not waiting for a decision")
     row.status = status
     ctx.db.flush()
@@ -149,8 +159,8 @@ def _settle(ctx: Ctx, failure_id: int, status: str, action: str) -> InboundMailF
 
 
 def request_retry(ctx: Ctx, failure_id: int) -> InboundMailFailure:
-    return _settle(ctx, failure_id, "retry_requested", "email.set_aside_retry")
+    return _settle(ctx, failure_id, "retry_requested", "email.set_aside_retry", ("quarantined",))
 
 
 def dismiss(ctx: Ctx, failure_id: int) -> InboundMailFailure:
-    return _settle(ctx, failure_id, "dismissed", "email.set_aside_dismiss")
+    return _settle(ctx, failure_id, "dismissed", "email.set_aside_dismiss", SET_ASIDE)

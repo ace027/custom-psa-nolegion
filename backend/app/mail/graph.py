@@ -63,9 +63,13 @@ class UnreadableMessage(Exception):
 
 
 def clean_text(value: object) -> str:
-    """Text PostgreSQL can store: no NUL characters, no unpaired surrogates."""
-    text = value if isinstance(value, str) else ""
-    return text.replace("\x00", "").encode("utf-8", "replace").decode()
+    """Text PostgreSQL can store: no NUL characters, no unpaired surrogates. A missing value is
+    empty; anything else that is not text raises, so the message is flagged, not misread."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise TypeError(f"expected text, got {type(value).__name__}")
+    return value.replace("\x00", "").encode("utf-8", "replace").decode()
 
 
 @dataclass
@@ -151,9 +155,9 @@ def _addr(obj: dict | None) -> str | None:
 
 def parse_message(raw: dict) -> InboundMessage:
     headers = {
-        h["name"].lower(): clean_text(h.get("value"))
+        h["name"].lower(): clean_text(h["value"])
         for h in raw.get("internetMessageHeaders") or []
-        if "name" in h
+        if "name" in h and h.get("value") is not None  # empty would read as "automated mail"
     }
     received = raw.get("receivedDateTime")
     return InboundMessage(
@@ -176,16 +180,19 @@ def _parse_or_flag(raw: dict) -> InboundMessage:
         return parse_message(raw)
     except Exception as e:
         log.warning("could not parse message %s", raw.get("id"), exc_info=True)
-        try:
-            sender = _addr(raw.get("from"))
-        except Exception:
-            sender = None
+
+        def best_effort(read, field):
+            try:
+                return read(raw.get(field))
+            except Exception:
+                return None
+
         return InboundMessage(
             id=raw["id"],
             internet_message_id=None,
             conversation_id=None,
-            subject=clean_text(raw.get("subject")),
-            from_email=sender,
+            subject=best_effort(clean_text, "subject") or "",
+            from_email=best_effort(_addr, "from"),
             to_emails=[],
             body_text="",
             received_at=None,

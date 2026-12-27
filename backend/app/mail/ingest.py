@@ -298,13 +298,13 @@ def _mark_read(client: MailClient, message_id: str) -> None:
         log.warning("could not mark message %s as read", message_id, exc_info=True)
 
 
-def _retry_set_aside(client: MailClient, mailbox: str):
-    """Messages an admin asked to try again. They are read, so they are fetched by id."""
-    for message_id in quarantine.retry_requested_ids():
+def _retry_by_id(client: MailClient, mailbox: str, seen: set[str]):
+    """Failed messages that are no longer in the unread list (see quarantine.due_ids)."""
+    for message_id in quarantine.due_ids(seen):
         try:
             msg = client.get_message(message_id)
         except Exception as exc:
-            log.warning("could not fetch set-aside message %s", message_id, exc_info=True)
+            log.warning("could not fetch failed message %s", message_id, exc_info=True)
             yield _record_failure(message_id, exc)
             continue
         yield _ingest(client, msg, mailbox)
@@ -331,7 +331,7 @@ def poll_once(client: MailClient, mailbox: str, max_batches: int = 4) -> dict[st
                 _mark_read(client, msg.id)
                 continue
             count(_ingest(client, msg, mailbox))
-    for outcome in _retry_set_aside(client, mailbox):
+    for outcome in _retry_by_id(client, mailbox, seen):
         count(outcome)
     return stats
 
