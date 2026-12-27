@@ -4,7 +4,7 @@ Ideas that are not in scope for the current phase. Nothing here gets built witho
 When an item ships, take it off this list; what was built is described in the other docs.
 
 - Parity roadmap to replace Autotask/Halo/ConnectWise (proposal, not approved): docs/PARITY_ROADMAP.md
-- vCISO platform: Phase 1 (device and warranty inventory) is built; Phases 2 to 5 are in docs/VCISO_PLAN.md
+- vCISO platform: Phase 1 (device and warranty inventory) is built; Phases 2 to 5 are hand built from our own RMM and PSA data (no ConnectSecure or Compliance Scorecard): docs/VCISO_PLAN.md
 - Warranty follow-ups: warranty-expiry alert emails, Hudu *Expiration* entries as a warranty source, per-device notes, bulk override, a refresh-planning summary for the portal, retire-after-days setting in the UI
 - Quoting follow-ups: survey photos, offline mode, e-signature / portal acceptance, visit as a ticket/calendar entry, custom uplift factors, import survey from Hudu, quote pipeline reporting, survey fields beyond notes (email platform, printers, phone system, compliance needs)
 - Portal follow-ups: online card/ACH payment
