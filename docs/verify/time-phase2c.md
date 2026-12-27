@@ -10,7 +10,7 @@ Set up once: Settings → **Mileage rate** (e.g. 67 cents) and check **Expense c
 6. The expense now shows "invoiced" and cannot be edited or voided. Delete the draft line (or void the invoice): it is released and shows up in the next invoice.
 7. Billing → Reports → Unbilled includes an Expenses column (billed price) and the CSV has expenses columns.
 8. Submit the week in **My timesheet**: new expenses dated in it are refused until an admin returns the week. A week with only expenses can be submitted.
-9. As admin, approve the week. **Download reimbursable expenses CSV** has the cost ($123.45, not $141.97), only expenses ticked "Reimburse me", only from approved weeks.
+9. As admin, approve the week. **Download unpaid expenses CSV** has the cost ($123.45, not $141.97), only expenses ticked "Reimburse me", only from approved weeks.
 10. Another tech cannot see your expenses or receipts (403); an admin can. Audit log shows `expense.create/update/void/receipt_add`.
 11. Billing runs bill expenses whether or not the week was approved.
 

@@ -325,6 +325,8 @@ export interface Expense {
   ticket_id: number | null;
   invoiced: boolean;
   voided_at: string | null;
+  reimbursed_on?: string | null;
+  reimbursement_reference?: string | null;
   receipts: Receipt[];
 }
 export interface TimesheetQueueRow {
