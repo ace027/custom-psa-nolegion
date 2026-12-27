@@ -1,6 +1,7 @@
 """Schemas for the Phase 14 client-portal additions (SSO, attachments, self-service, exports)."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -55,3 +56,67 @@ class PortalContactPatch(BaseModel):
             v = v.strip()
             return v or None
         return v
+
+
+# ---- proposals ----
+def _one_line(v):
+    """Trim, and turn control characters (which Postgres or a PDF cannot hold) into spaces."""
+    return " ".join("".join(c if c.isprintable() else " " for c in v).split())
+
+
+class PortalQuoteOut(BaseModel):
+    id: int
+    number: str
+    version: int
+    kind: str  # new | reprice
+    status: Literal["open", "expired", "signed", "accepted", "declined", "withdrawn"]
+    price_cents: int  # per month
+    term_months: int
+    effective_date: date | None  # reprice: when the new price starts
+    valid_until: date | None
+
+
+class PortalQuoteLine(BaseModel):
+    description: str
+    quantity: int
+    unit_cents: int
+    amount_cents: int
+
+
+class PortalQuoteFactor(BaseModel):
+    label: str
+    reason: str
+    bp: int  # basis points added to the base price
+
+
+class PortalQuoteDetail(PortalQuoteOut):
+    intro_text: str | None
+    base_lines: list[PortalQuoteLine]
+    base_cents: int
+    factors: list[PortalQuoteFactor]
+    adjustment_cents: int
+    consent_text: str
+    terms_sha256: str  # send back when signing: proves which terms were on screen
+    signed_by: str | None
+    signed_at: datetime | None
+
+
+class PortalQuoteSignIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    title: str | None = Field(default=None, max_length=100)
+    agree: Literal[True]
+    terms_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("name", "title", mode="before")
+    @classmethod
+    def _clean(cls, v):
+        return (_one_line(v) or None) if isinstance(v, str) else v
+
+
+class PortalQuoteDeclineIn(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _clean(cls, v):
+        return (_one_line(v) or None) if isinstance(v, str) else v

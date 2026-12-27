@@ -1,5 +1,6 @@
 """Client-facing proposal PDF, rendered from `quoting.proposal()` (no internal notes)."""
 
+from datetime import UTC
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -7,7 +8,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import LETTER
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.money import format_money
 
@@ -23,7 +24,21 @@ def _p(text, style) -> Paragraph:
     return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), style)
 
 
-def render_quote_pdf(q: dict) -> bytes:
+def _signature_block(s: dict, h2, body, small) -> list:
+    who = s["signer_name"] + (f", {s['signer_title']}" if s["signer_title"] else "")
+    at = s["signed_at"].astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    where = f" from {s['ip_address']}" if s["ip_address"] else ""
+    return [
+        _p("Signed electronically", h2),
+        _p(who, ParagraphStyle("sig", parent=body, fontSize=14, leading=20)),
+        _p(f"{s['signer_email']}, {at}{where}", body),
+        Spacer(1, 4),
+        _p(s["consent_text"], body),
+        _p(f"Fingerprint of the terms signed (SHA-256): {s['terms_sha256']}", small),
+    ]
+
+
+def render_quote_pdf(q: dict, signature: dict | None = None) -> bytes:
     styles = getSampleStyleSheet()
     body = ParagraphStyle("b", parent=styles["BodyText"], fontSize=9, leading=12)
     small = ParagraphStyle("s", parent=body, fontSize=8, textColor=colors.grey)
@@ -150,5 +165,7 @@ def render_quote_pdf(q: dict) -> bytes:
             small,
         ),
     ]
+    if signature:
+        story.append(KeepTogether(_signature_block(signature, h2, body, small)))
     doc.build(story)
     return buf.getvalue()

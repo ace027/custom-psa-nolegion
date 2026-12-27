@@ -143,6 +143,10 @@ class Contact(TimestampMixin, Base):
     portal_assets: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # may read this client's proposals and sign or decline them
+    portal_quotes: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # Entra object id bound on the first portal SSO sign-in; partial-unique in migration 0035
     entra_oid: Mapped[str | None] = mapped_column(String(64))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1801,6 +1805,26 @@ class Quote(TimestampMixin, Base):
     resulting_agreement_id: Mapped[int | None] = mapped_column(ForeignKey("agreements.id"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     organization: Mapped[Organization] = relationship(lazy="joined")
+    signature: Mapped["QuoteSignature | None"] = relationship(lazy="selectin", viewonly=True)
+
+
+class QuoteSignature(Base):
+    """A client contact's electronic signature on a sent quote. Append-only (no UPDATE grant)."""
+
+    __tablename__ = "quote_signatures"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    quote_id: Mapped[int] = mapped_column(ForeignKey("quotes.id"), nullable=False, unique=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), nullable=False)
+    signer_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    signer_title: Mapped[str | None] = mapped_column(String(100))
+    signer_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    consent_text: Mapped[str] = mapped_column(Text, nullable=False)
+    terms_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    ip_address: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(400))
+    document: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class Integration(TimestampMixin, Base):

@@ -18,7 +18,7 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 | Who | Can |
 |---|---|
 | tech, admin (`quote:write`) | schedule/fill surveys, create quotes, adjust the price (with a reason), submit, send, revise, cancel |
-| admin (`quote:manage`) | edit the rate card, **approve** adjusted prices, record the client's acceptance/decline |
+| admin (`quote:manage`) | edit the rate card, **approve** adjusted prices, allow a contact to sign, record the client's acceptance/decline |
 | everyone signed in (`quote:read`) | view surveys, quotes, the rate card, download the PDF |
 
 ## Approval
@@ -31,6 +31,12 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 ## Sending, accepting, repricing
 - **Send** marks the quote sent and **locks it** (database trigger). Tick "email the PDF" to queue it to the client's primary contact (or addresses you enter). It goes through the normal outbox/worker, requires a configured mailbox, and the approval above is the human review. Otherwise download the PDF and send it yourself.
 - **Accept** (admin) records the client's yes: the prospect becomes **active** and a **flat-fee agreement** is created (name "Managed services (quote Q-n)", the quoted price, start date you choose, ends after the term). It then bills through the normal monthly run, with the usual **no-proration** rule (a mid-month start bills the full month; adjust in the run review).
+- **Signing in the portal:** an admin can allow a portal contact to sign (client > contact > *Allow signing quotes*; off for everyone at first). They get a **Proposals** tab with sent quotes, and can sign or decline.
+  - Signing needs their typed name, a ticked consent and the exact terms on screen. It keeps the name, title, email, IP address, browser, time, a fingerprint of the terms and a **signed PDF**. The database lets nobody change these, and that PDF is what everyone downloads afterwards.
+  - A signature **does not start the agreement**. The quote shows *Signed* and staff still press *Client accepted* with the start date. A signed quote no longer expires.
+  - A sent quote cannot be edited. If staff **revise** or cancel a signed one, the signature stays with the old version and can no longer be accepted; the new version needs its own signature. The client keeps the signed copy, marked *Withdrawn*.
+  - The person who made the quote is emailed when it is signed or declined, if staff emails are on.
+  - The proposal email mentions online signing only when it goes to a contact who can sign.
 - **Decline** keeps the prospect as a prospect.
 - A sent quote is valid until its date; after that it shows *expired*, and accepting is refused (Revise to issue a current one).
 - **When the environment improves (reprice):** survey again, then "Reprice an existing flat-fee agreement" with an effective date (the **1st of a future month**). On acceptance the old agreement ends the day before and a new one starts at the new price, keeping the old agreement's end date, so price history is two agreements, never an edited number. Refused if the old agreement is already invoiced from the effective date on.
@@ -46,4 +52,4 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 - The hardware test counts **all priced devices** (workstations, servers, network, other), as you decided.
 
 ## Not built (see BACKLOG.md)
-Photos on surveys, true offline mode, e-signature / portal acceptance, scheduling the visit as a ticket/calendar entry, extra custom uplift factors, importing the survey from NinjaOne/Hudu once vCISO Phase 1 exists.
+Photos on surveys, true offline mode, drawn signatures, scheduling the visit as a ticket/calendar entry, extra custom uplift factors, importing the survey from NinjaOne/Hudu once vCISO Phase 1 exists.

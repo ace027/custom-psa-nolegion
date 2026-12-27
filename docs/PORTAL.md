@@ -13,6 +13,8 @@ on** (Settings > Client portal) and needs the mailbox configured, because sign-i
   every ticket their company has opened.
 - **Invoices, credit memos, their PDFs and the statement are for contacts marked as billing contacts only.** Drafts and
   voided invoices or memos are never shown.
+- **Proposals** (reading, signing and declining quotes) are only for contacts an admin allowed to sign
+  (`portal_quotes`). Being a billing contact is not enough. See [QUOTING.md](QUOTING.md).
 
 ## Appointments page
 Signed-in contacts get an **Appointments** tab (`/portal/appointments`, backed by `GET /api/v1/portal/appointments`).

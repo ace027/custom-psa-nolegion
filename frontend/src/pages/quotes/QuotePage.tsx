@@ -5,7 +5,7 @@ import { Quote, api, crmApi } from "../../api";
 import { can, useMe } from "../../auth";
 import { money, parseMoney, percent } from "../../money";
 import ConfirmInline from "../../components/ConfirmInline";
-import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
+import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../ui";
 import { Badge } from "./QuotesList";
 
 function QuoteOpportunity({ quote }: { quote: Quote }) {
@@ -83,15 +83,20 @@ export default function QuotePage() {
       <p><Link className="text-sm text-blue-700 hover:underline" to="/quotes">← Quotes</Link></p>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{q.number}{q.version > 1 ? ` v${q.version}` : ""}: {q.organization_name}</h1>
-        <Badge status={q.status} expired={q.is_expired} />
+        <Badge status={q.status} expired={q.is_expired} signed={!!q.signature} />
         {q.kind === "reprice" && <span className="text-sm text-slate-500">reprice from {q.effective_date}</span>}
       </div>
-      <Card title="Monthly flat fee" actions={<a className="text-sm text-blue-700 hover:underline" href={`/api/v1/quotes/${q.id}/pdf`}>Download proposal PDF</a>}>
+      <Card title="Monthly flat fee" actions={<a className="text-sm text-blue-700 hover:underline" href={`/api/v1/quotes/${q.id}/pdf`}>{q.signature ? "Download signed PDF" : "Download proposal PDF"}</a>}>
         <p className="text-3xl font-semibold tabular-nums" data-testid="price">{money(q.final_price_cents)}</p>
         <p className="text-sm text-slate-600">{q.term_months}-month agreement. Onboarding is included. {q.valid_until && <>Valid until {q.valid_until}.</>}</p>
         {adjusted && <p className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">Adjusted from the computed {money(q.computed_price_cents)}: {q.adjustment_reason}</p>}
         {q.decision_note && <p className="mt-2 text-sm text-slate-600">Note: {q.decision_note}</p>}
         {q.sent_to && <p className="mt-2 text-sm text-slate-600">Emailed to {q.sent_to}.</p>}
+        {q.signature && (
+          <p className="mt-2 text-sm text-slate-600">
+            Signed in the portal by {q.signature.signer_name}{q.signature.signer_title ? `, ${q.signature.signer_title}` : ""} ({q.signature.signer_email}) on {fmt(q.signature.signed_at)}.
+          </p>
+        )}
         {can(me, "crm:read") && <div className="mt-2"><QuoteOpportunity quote={q} /></div>}
         {q.resulting_agreement_id && <p className="mt-2 text-sm text-green-800">Agreement created. See <Link className="underline" to="/billing/agreements">Billing &gt; Agreements</Link>.</p>}
       </Card>
@@ -153,7 +158,7 @@ export default function QuotePage() {
           )}
           {q.status === "sent" && (
             <div className="space-y-3">
-              <p className="text-sm">Sent. Record the client's answer when you have it.</p>
+              <p className="text-sm">{q.signature ? "The client signed. Accept it to create the agreement; nothing bills until you do." : "Sent. Record the client's answer when you have it."}</p>
               {manage && (
                 <div className="flex flex-wrap items-end gap-2">
                   {q.kind === "new" && <Field label="Contract starts"><input aria-label="Contract starts" className={inputCls} type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}

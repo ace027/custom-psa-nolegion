@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import audit
 from app import repositories as repo
 from app.billing import create_agreement, today
+from app.config import get_settings
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.models import (
@@ -294,7 +295,7 @@ def list_quotes(ctx: Ctx, org_id: int | None, status: str | None) -> list[Quote]
 
 
 def is_expired(ctx: Ctx, quote: Quote) -> bool:
-    if quote.status != "sent" or quote.valid_until is None:
+    if quote.status != "sent" or quote.valid_until is None or quote.signature:
         return False
     return quote.valid_until < today(ctx)
 
@@ -560,7 +561,26 @@ def proposal(ctx: Ctx, quote: Quote) -> dict:
 
 def quote_pdf(ctx: Ctx, quote_id: int) -> tuple[str, bytes]:
     quote = get_quote(ctx, quote_id)
+    if quote.signature:  # exactly what the client signed, never rendered again
+        return f"Quote-Q{quote.id}-v{quote.version}-signed.pdf", quote.signature.document
     return f"Quote-Q{quote.id}-v{quote.version}.pdf", render_quote_pdf(proposal(ctx, quote))
+
+
+def _portal_line(ctx: Ctx, quote: Quote, emails: list[str]) -> str:
+    """Point to online signing, only when someone this email goes to can use it."""
+    to = {e.lower() for e in emails}
+    contacts = repo.list_contacts(ctx.db, ctx.scope, quote.organization_id, False)
+    can_sign = any(
+        c.portal_access and c.portal_quotes and (c.email or "").strip().lower() in to
+        for c in contacts
+    )
+    if not can_sign or not repo.get_settings_row(ctx.db).portal_enabled:
+        return ""
+    url = f"{get_settings().public_url.rstrip('/')}/portal/quotes/{quote.id}"
+    return (
+        f"You can also read and sign it online: {url}\n"
+        "If you are asked to sign in first, open Proposals afterwards.\n\n"
+    )
 
 
 def send_quote(ctx: Ctx, quote_id: int, send_email: bool, to_emails: list[str] | None) -> Quote:
@@ -595,6 +615,7 @@ def send_quote(ctx: Ctx, quote_id: int, send_email: bool, to_emails: list[str] |
                 f"Hello,\n\nThank you for having us visit. Our proposal is attached: "
                 f"{format_money(quote.final_price_cents)} per month for {quote.term_months} "
                 f"months, valid until {quote.valid_until.isoformat()}.\n\n"
+                f"{_portal_line(ctx, quote, emails)}"
                 f"Reply to this email with any questions.\n\n{company}"
             ),
             send_status="pending",

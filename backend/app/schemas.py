@@ -146,6 +146,7 @@ class ContactIn(BaseModel):
     portal_access: bool = False
     portal_org_tickets: bool = False
     portal_assets: bool = False
+    portal_quotes: bool = False
 
 
 class ContactPatch(BaseModel):
@@ -159,6 +160,7 @@ class ContactPatch(BaseModel):
     portal_access: bool | None = None
     portal_org_tickets: bool | None = None
     portal_assets: bool | None = None
+    portal_quotes: bool | None = None
     # true clears the bound Entra object id so the next portal SSO sign-in matches by email again
     unlink_entra: bool = False
 
@@ -177,6 +179,7 @@ class ContactOut(ORM):
     portal_access: bool
     portal_org_tickets: bool
     portal_assets: bool
+    portal_quotes: bool  # may see, sign and decline proposals
     entra_linked: bool  # an Entra account is bound for portal SSO (the oid itself stays internal)
     archived_at: datetime | None
 
@@ -1806,6 +1809,7 @@ class PortalMeOut(BaseModel):
     can_see_billing: bool
     can_see_all_tickets: bool
     can_see_devices: bool = False
+    can_sign_quotes: bool = False
     phone: str | None = None
     title: str | None = None
     timezone: str

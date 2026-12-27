@@ -53,6 +53,14 @@ describe("quotes", () => {
     expect(screen.getByRole("button", { name: "Approve for sending" })).toBeInTheDocument();
   });
 
+  it("shows who signed, and that accepting is still a staff step", async () => {
+    const signature = { signer_name: "Sam Signer", signer_title: "Owner", signer_email: "sam@newco.com", ip_address: null, signed_at: "2026-12-27T06:00:00Z" };
+    go("/quotes/7", "admin", { "/api/v1/quotes/7": json(quote({ status: "sent", signature })) });
+    expect(await screen.findByText(/Signed in the portal by Sam Signer, Owner/)).toBeInTheDocument();
+    expect(screen.getByText(/nothing bills until you do/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Client accepted" })).toBeInTheDocument();
+  });
+
   it("an adjusted draft is submitted for approval and a tech cannot approve it", async () => {
     go("/quotes/7", "tech", { "/api/v1/quotes/7": json(quote({ final_price_cents: 140000, adjustment_reason: "Referral" })) });
     expect(await screen.findByText(/Adjusted from the computed \$1,575.00: Referral/)).toBeInTheDocument();

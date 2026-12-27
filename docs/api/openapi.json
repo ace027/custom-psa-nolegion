@@ -3506,6 +3506,11 @@
             "title": "Portal Org Tickets",
             "type": "boolean"
           },
+          "portal_quotes": {
+            "default": false,
+            "title": "Portal Quotes",
+            "type": "boolean"
+          },
           "site_id": {
             "anyOf": [
               {
@@ -3607,6 +3612,10 @@
             "title": "Portal Org Tickets",
             "type": "boolean"
           },
+          "portal_quotes": {
+            "title": "Portal Quotes",
+            "type": "boolean"
+          },
           "site_id": {
             "anyOf": [
               {
@@ -3649,6 +3658,7 @@
           "portal_access",
           "portal_org_tickets",
           "portal_assets",
+          "portal_quotes",
           "entra_linked",
           "archived_at"
         ],
@@ -3747,6 +3757,17 @@
               }
             ],
             "title": "Portal Org Tickets"
+          },
+          "portal_quotes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Quotes"
           },
           "site_id": {
             "anyOf": [
@@ -11654,6 +11675,11 @@
             "title": "Can See Devices",
             "type": "boolean"
           },
+          "can_sign_quotes": {
+            "default": false,
+            "title": "Can Sign Quotes",
+            "type": "boolean"
+          },
           "company_name": {
             "anyOf": [
               {
@@ -11814,6 +11840,341 @@
           "amount_cents"
         ],
         "title": "PortalPaymentOut",
+        "type": "object"
+      },
+      "PortalQuoteDeclineIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "PortalQuoteDeclineIn",
+        "type": "object"
+      },
+      "PortalQuoteDetail": {
+        "properties": {
+          "adjustment_cents": {
+            "title": "Adjustment Cents",
+            "type": "integer"
+          },
+          "base_cents": {
+            "title": "Base Cents",
+            "type": "integer"
+          },
+          "base_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PortalQuoteLine"
+            },
+            "title": "Base Lines",
+            "type": "array"
+          },
+          "consent_text": {
+            "title": "Consent Text",
+            "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/PortalQuoteFactor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "intro_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro Text"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "signed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed At"
+          },
+          "signed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed By"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "expired",
+              "signed",
+              "accepted",
+              "declined",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "term_months": {
+            "title": "Term Months",
+            "type": "integer"
+          },
+          "terms_sha256": {
+            "title": "Terms Sha256",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "version",
+          "kind",
+          "status",
+          "price_cents",
+          "term_months",
+          "effective_date",
+          "valid_until",
+          "intro_text",
+          "base_lines",
+          "base_cents",
+          "factors",
+          "adjustment_cents",
+          "consent_text",
+          "terms_sha256",
+          "signed_by",
+          "signed_at"
+        ],
+        "title": "PortalQuoteDetail",
+        "type": "object"
+      },
+      "PortalQuoteFactor": {
+        "properties": {
+          "bp": {
+            "title": "Bp",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "reason",
+          "bp"
+        ],
+        "title": "PortalQuoteFactor",
+        "type": "object"
+      },
+      "PortalQuoteLine": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_cents": {
+            "title": "Unit Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_cents",
+          "amount_cents"
+        ],
+        "title": "PortalQuoteLine",
+        "type": "object"
+      },
+      "PortalQuoteOut": {
+        "properties": {
+          "effective_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "expired",
+              "signed",
+              "accepted",
+              "declined",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "term_months": {
+            "title": "Term Months",
+            "type": "integer"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "version",
+          "kind",
+          "status",
+          "price_cents",
+          "term_months",
+          "effective_date",
+          "valid_until"
+        ],
+        "title": "PortalQuoteOut",
+        "type": "object"
+      },
+      "PortalQuoteSignIn": {
+        "properties": {
+          "agree": {
+            "const": true,
+            "title": "Agree",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "terms_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Terms Sha256",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name",
+          "agree",
+          "terms_sha256"
+        ],
+        "title": "PortalQuoteSignIn",
         "type": "object"
       },
       "PortalReplyIn": {
@@ -14756,6 +15117,16 @@
             ],
             "title": "Sent To"
           },
+          "signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuoteSignatureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "snapshot": {
             "additionalProperties": true,
             "title": "Snapshot",
@@ -15278,6 +15649,54 @@
           }
         },
         "title": "QuoteSettingsPatch",
+        "type": "object"
+      },
+      "QuoteSignatureOut": {
+        "properties": {
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "signer_email": {
+            "title": "Signer Email",
+            "type": "string"
+          },
+          "signer_name": {
+            "title": "Signer Name",
+            "type": "string"
+          },
+          "signer_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signer Title"
+          }
+        },
+        "required": [
+          "signer_name",
+          "signer_title",
+          "signer_email",
+          "ip_address",
+          "signed_at"
+        ],
+        "title": "QuoteSignatureOut",
         "type": "object"
       },
       "RangeOut": {
@@ -39396,6 +39815,348 @@
           }
         },
         "summary": "Edit your own name, phone and title (not your email); fields left out are kept",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/quotes": {
+      "get": {
+        "operationId": "quotes_api_v1_portal_quotes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortalQuoteOut"
+                  },
+                  "title": "Response Quotes Api V1 Portal Quotes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Proposals sent to you, with their status (contacts allowed to sign)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/quotes/{quote_id}": {
+      "get": {
+        "operationId": "quote_api_v1_portal_quotes__quote_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalQuoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One proposal with its price build-up (contacts allowed to sign)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/quotes/{quote_id}/decline": {
+      "post": {
+        "operationId": "decline_quote_api_v1_portal_quotes__quote_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalQuoteDeclineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalQuoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline a proposal, optionally saying why",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/quotes/{quote_id}/pdf": {
+      "get": {
+        "operationId": "quote_pdf_api_v1_portal_quotes__quote_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a proposal PDF; the signed copy once signed",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/quotes/{quote_id}/sign": {
+      "post": {
+        "operationId": "sign_quote_api_v1_portal_quotes__quote_id__sign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalQuoteSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalQuoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign a proposal electronically; your provider then starts the agreement",
         "tags": [
           "portal"
         ]

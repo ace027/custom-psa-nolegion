@@ -66,6 +66,15 @@ def billing_only(ctx: PortalCtx) -> None:
         raise HTTPException(status_code=403, detail="Billing information is not available to you")
 
 
+def quotes_only(ctx: PortalCtx) -> None:
+    """Proposals are for contacts an admin has allowed to sign for the client."""
+    if not ctx.contact.portal_quotes:
+        audit.record_auth_event(
+            "portal.denied", detail={"contact_id": ctx.contact.id, "reason": "not_quote_signer"}
+        )
+        raise HTTPException(status_code=403, detail="Proposals are not available to you")
+
+
 def public_session() -> Iterator[Session]:
     """Unauthenticated portal endpoints (request a link, redeem a link). They run with an
     all-organization scope so a contact can be found by email; they touch nothing else."""

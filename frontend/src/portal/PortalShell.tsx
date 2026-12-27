@@ -61,6 +61,7 @@ function Sections({ me, phone }: { me: PortalMe; phone: boolean }) {
     { label: "Tickets", to: "/portal/tickets" },
     { label: "Appointments", to: "/portal/appointments" },
     ...(me.can_see_billing ? [{ label: "Invoices", to: "/portal/invoices" }] : []),
+    ...(me.can_sign_quotes ? [{ label: "Proposals", to: "/portal/quotes" }] : []),
     ...(me.can_see_devices ? [{ label: "Devices", to: "/portal/devices" }] : []),
     { label: "My details", to: "/portal/me" },
   ];

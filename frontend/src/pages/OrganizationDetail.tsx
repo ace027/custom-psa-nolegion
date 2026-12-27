@@ -279,7 +279,7 @@ function SitesCard({ sites, loading, canWrite, onDone }: { sites: Site[]; loadin
   );
 }
 
-type PortalPatch = Partial<Pick<Contact, "portal_access" | "portal_org_tickets" | "portal_assets">> & { unlink_entra?: boolean };
+type PortalPatch = Partial<Pick<Contact, "portal_access" | "portal_org_tickets" | "portal_assets" | "portal_quotes">> & { unlink_entra?: boolean };
 
 function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts: Contact[]; sites: Site[]; loading: boolean; canWrite: boolean; onDone: () => void }) {
   const blank = { name: "", email: "", phone: "", title: "", site_id: "", is_primary: false, is_billing_contact: false };
@@ -320,7 +320,7 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
       onDone();
       // A Microsoft unlink cannot be undone from here, so it gets a notice without Undo.
       const back: PortalPatch = {};
-      for (const k of ["portal_access", "portal_org_tickets", "portal_assets"] as const) if (k in p) back[k] = c[k];
+      for (const k of ["portal_access", "portal_org_tickets", "portal_assets", "portal_quotes"] as const) if (k in p) back[k] = c[k];
       toast({ message, undo: p.unlink_entra ? undefined : () => patch(c, back).then(onDone, onDone) });
     },
   });
@@ -341,16 +341,17 @@ function ContactsCard({ contacts, sites, loading, canWrite, onDone }: { contacts
       {c.is_primary && <StatusBadge tone="info">Primary</StatusBadge>}
       {c.is_billing_contact && <StatusBadge tone="success">Billing</StatusBadge>}
       {c.entra_linked && <StatusBadge tone="info">Microsoft linked</StatusBadge>}
-      {c.portal_access && <StatusBadge tone="neutral">Portal{c.portal_org_tickets ? " (all company tickets)" : ""}{c.portal_assets ? " (devices)" : ""}</StatusBadge>}
+      {c.portal_access && <StatusBadge tone="neutral">Portal{c.portal_org_tickets ? " (all company tickets)" : ""}{c.portal_assets ? " (devices)" : ""}{c.portal_quotes ? " (signs quotes)" : ""}</StatusBadge>}
     </span>
   );
   const menu = (c: Contact) => {
     const items: [string, () => void][] = [];
     if (!c.is_primary && !c.archived_at) items.push(["Make primary", () => makePrimary.mutate(c)]);
     if (!c.archived_at && c.email && !c.portal_access && isAdmin) items.push(["Give portal access", () => setPortal(c, { portal_access: true }, `Portal access given to ${c.name}`)]);
-    if (c.portal_access) items.push(["Remove portal access", () => setPortal(c, { portal_access: false, portal_org_tickets: false, portal_assets: false }, `Portal access removed for ${c.name}`)]);
+    if (c.portal_access) items.push(["Remove portal access", () => setPortal(c, { portal_access: false, portal_org_tickets: false, portal_assets: false, portal_quotes: false }, `Portal access removed for ${c.name}`)]);
     if (c.portal_access && isAdmin) items.push([c.portal_org_tickets ? "Own tickets only" : "See all company tickets", () => setPortal(c, { portal_org_tickets: !c.portal_org_tickets }, `Ticket visibility changed for ${c.name}`)]);
     if (c.portal_access && isAdmin) items.push([c.portal_assets ? "Hide devices" : "Show devices", () => setPortal(c, { portal_assets: !c.portal_assets }, `Device visibility changed for ${c.name}`)]);
+    if (c.portal_access && isAdmin) items.push([c.portal_quotes ? "Stop signing quotes" : "Allow signing quotes", () => setPortal(c, { portal_quotes: !c.portal_quotes }, `Quote signing changed for ${c.name}`)]);
     if (c.entra_linked) items.push(["Unlink Microsoft", () => setUnlinking(c)]);
     items.push([c.archived_at ? "Restore" : "Archive", () => toggle.mutate(c)]);
     return (

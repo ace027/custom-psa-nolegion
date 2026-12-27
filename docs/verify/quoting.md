@@ -18,3 +18,7 @@ Prep: as admin open **Quotes > Rate card**, set per-user $100, workstation $20, 
 - [ ] Survey the same client again with all devices in warranty; **Create quote > Reprice** with the 1st of next month: after accepting, the old agreement ends the day before and the new, lower one starts; this month's invoice is unchanged
 - [ ] Rate-card change does not alter an existing quote; **Revise** picks up the new rates
 - [ ] Audit log shows survey.*, quote.* and quote_settings.update rows
+- [ ] As admin, give a contact portal access and *Allow signing quotes*; a tech sees neither choice. Send a quote and sign in to the portal as that contact: **Proposals** lists it
+- [ ] Sign it: the page shows who signed; the PDF ends with *Signed electronically*. In the PSA the quote shows **Signed**, the client is still a prospect and no agreement exists until **Client accepted**
+- [ ] Decline another one with a reason: the reason shows on the quote
+- [ ] A billing contact without the permission has no Proposals tab
