@@ -8,6 +8,7 @@ import StatusBadge from "../../../components/StatusBadge";
 import { can, useMe } from "../../../auth";
 import { getCalendarSyncStatus, schedulingKeys } from "../../../scheduling/api";
 import { ageMinutes, isStale } from "../../../scheduling/board";
+import { fmtDateTime } from "../../../format";
 import { Button, Card, ErrorMsg, Field, fmt, inputCls } from "../../../ui";
 import TemplateField, { ClientEmailSwitch, EmailPreview, saveState, useSettingsPatch } from "./TemplateField";
 
@@ -120,7 +121,7 @@ function SetAsideCard() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 break-words">
                 <div className="font-medium">{m.subject || "(no subject)"}</div>
-                <div className="text-slate-500">From {m.from_email ?? "an unknown sender"} · {fmt(m.received_at ?? m.first_failed_at)}</div>
+                <div className="text-slate-500">From {m.from_email ?? "an unknown sender"} · {fmtDateTime(m.received_at ?? m.first_failed_at)}</div>
                 <div className="text-red-700">{m.error}</div>
               </div>
               {m.status === "retry_requested" ? <span className="text-slate-500">Trying again on the next poll</span> : (
