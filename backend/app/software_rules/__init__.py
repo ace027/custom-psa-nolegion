@@ -1,8 +1,10 @@
 """Our own checks for programs with a weakness that attackers are known to use.
 
 One file per entry of the public list: `rules/<CVE>.json` says which programs and versions are
-affected, or why the entry has nothing to do with Windows programs. `evidence/<CVE>.json` holds what
-the agent's own reader saw after real installs: an affected and a fixed version for each range.
+affected, or why the entry has nothing to do with Windows programs. Programs that are fixed in
+different versions get a file each, `<CVE>.<program>.json`. `evidence` has a file of the same name
+with what the agent's own reader saw after real installs: an affected and a fixed version for each
+range.
 Evidence is written by a CI job (backend/dev/rule_evidence.py), never by whoever drafted the rule,
 and never copied from a client's program list. The job installs everything again for each changed
 file and fails if the evidence is not what it sees. A rule without evidence is not used.
@@ -33,6 +35,7 @@ DIR = Path(__file__).parent
 # Raise it when `check` starts to find more, so that older clean results stop counting.
 MATCHING = 1
 CVE = re.compile(r"CVE-\d{4}-\d{4,12}")
+FILE = re.compile(rf"({CVE.pattern})(\.[a-z0-9-]{{1,40}})?")  # the name of a file, without .json
 _VERSION = re.compile(r"\d{1,18}(\.\d{1,18}){0,7}")
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -118,6 +121,9 @@ class Rule(_Strict):
     affected: tuple[Range, ...] = ()
     tests: tuple[Install, ...] = ()
     not_applicable: Text | None = None
+    missing: Text | None = Field(
+        None, description="Programs that the entry also affects and no rule covers yet."
+    )
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
@@ -227,14 +233,15 @@ def check(rules: list[Rule], programs: list[Program]) -> Result:
     return Result(affected=tuple(affected), unclear=tuple(unclear))
 
 
-def read(folder: Path = DIR) -> tuple[list[Rule], dict[str, Evidence]]:
-    """Every rule file and its evidence. A file under another entry's name is an error."""
-    rules, evidence = [], {}
+def read(folder: Path = DIR) -> tuple[dict[str, Rule], dict[str, Evidence]]:
+    """Every rule and its evidence, by file name. A file under another entry's name is an error."""
+    rules, evidence = {}, {}
     for path in sorted((folder / "rules").glob("*.json")):
         rule = Rule.model_validate_json(path.read_bytes())
-        if rule.cve != path.stem:
+        name = FILE.fullmatch(path.stem)
+        if name is None or rule.cve != name[1]:
             raise ValueError(f"{path.name} is about {rule.cve}")
-        rules.append(rule)
+        rules[path.stem] = rule
     for path in sorted((folder / "evidence").glob("*.json")):
         evidence[path.stem] = Evidence.model_validate_json(path.read_bytes())
     return rules, evidence
@@ -258,12 +265,12 @@ def is_no_program(cve: str, vendor: str, product: str) -> bool:
 
 @lru_cache
 def active() -> tuple[list[Rule], frozenset[str]]:
-    """The rules in use, and every entry that somebody has looked at and finished: one with a
-    proven rule, or one that does not apply."""
+    """The rules in use, and every entry that somebody has looked at and finished: all its rules are
+    proven and none says that a program is missing, or it does not apply."""
     rules, evidence = read()
-    used = [r for r in rules if r.programs and r.cve in evidence and proves(r, evidence[r.cve])]
-    done = {r.cve for r in used} | {r.cve for r in rules if r.not_applicable}
-    return used, frozenset(done)
+    used = {n: r for n, r in rules.items() if n in evidence and proves(r, evidence[n])}
+    open_ = {r.cve for n, r in rules.items() if r.missing or not (n in used or r.not_applicable)}
+    return list(used.values()), frozenset({r.cve for r in rules.values()} - open_)
 
 
 @lru_cache

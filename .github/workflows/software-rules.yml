@@ -21,7 +21,7 @@ jobs:
   changed:
     runs-on: ubuntu-latest
     outputs:
-      cves: ${{ steps.files.outputs.cves }}
+      names: ${{ steps.files.outputs.names }}
       sample: ${{ steps.files.outputs.sample }}
     steps:
       - uses: actions/checkout@v4
@@ -32,9 +32,9 @@ jobs:
 
   installs:
     needs: changed
-    if: needs.changed.outputs.cves != '' || needs.changed.outputs.sample == 'true'
+    if: needs.changed.outputs.names != '' || needs.changed.outputs.sample == 'true'
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -55,8 +55,8 @@ jobs:
           READER: ${{ steps.reader.outputs.exe }}
         run: python dev/rule_evidence.py --reader $env:READER tests/software_rule_sample
       - name: Changed rules
-        if: ${{ !cancelled() && steps.reader.outcome == 'success' && needs.changed.outputs.cves != '' }}
+        if: ${{ !cancelled() && steps.reader.outcome == 'success' && needs.changed.outputs.names != '' }}
         env:
           READER: ${{ steps.reader.outputs.exe }}
-          CVES: ${{ needs.changed.outputs.cves }}
-        run: python dev/rule_evidence.py --reader $env:READER app/software_rules $env:CVES.Split(' ')
+          NAMES: ${{ needs.changed.outputs.names }}
+        run: python dev/rule_evidence.py --reader $env:READER app/software_rules $env:NAMES.Split(' ')

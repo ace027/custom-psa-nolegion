@@ -33,6 +33,7 @@ PROOF_FILE = f"backend/app/software_rules/evidence/{CVE}.json"
         (["backend/dev/rule_changes.py", "README.md"], ([], True, [])),
         (["backend/app/software_rules/rules/.gitkeep"], ([], False, [])),
         ([RULE_FILE, OTHERS], ([CVE], False, [])),
+        ([RULE_FILE.replace(CVE, f"{CVE}.zip")], ([f"{CVE}.zip"], False, [])),
         ([OTHERS, "README.md"], ([], False, ["README.md"])),
         (
             [RULE_FILE, "backend/app/software_rules/rules/x.json"],
@@ -78,6 +79,7 @@ def run(tmp_path, monkeypatch, capsys):
     def go(machine, *cves):
         monkeypatch.setattr(script, "programs", machine.programs)
         monkeypatch.setattr(script, "winget", machine.winget)
+        monkeypatch.setattr(script, "loud_uninstallers", lambda names: [])
         args = ["x", "--reader", "r", str(tmp_path), *cves]
         monkeypatch.setattr("sys.argv", args)
         return script.main(), capsys.readouterr().out
@@ -109,6 +111,34 @@ def test_what_cannot_be_tested_fails(run, tmp_path):
     assert code == 1 and "covers nothing" in out and "Zip by Contoso" in out
 
 
+@pytest.mark.parametrize(
+    ("registered", "silent"),
+    [
+        (r"C:\Program Files\WinRAR\uninstall.exe", r'"C:\Program Files\WinRAR\uninstall.exe" /S'),
+        (r'"C:\Program Files\A\un.exe" /x', r'"C:\Program Files\A\un.exe" /x /S'),
+        (r"C:\A B\UN.EXE -a b.exe", r'"C:\A B\UN.EXE" -a b.exe /S'),
+    ],
+)
+def test_an_uninstaller_without_a_silent_command_is_made_silent(registered, silent):
+    assert load("rule_evidence").quiet(registered) == silent
+
+
+def test_what_does_not_finish_is_stopped(monkeypatch):
+    script = load("rule_evidence")
+    stopped = []
+    monkeypatch.setattr(script.subprocess, "run", lambda command: stopped.append(command[:3]))
+    process = []
+    real = script.subprocess.Popen
+    monkeypatch.setattr(
+        script.subprocess, "Popen", lambda c: process.append(real(c)) or process[-1]
+    )
+    with pytest.raises(script.Failed, match="not finished after 0"):
+        script.run(["sleep", "30"], 0)
+    process[0].kill()
+    process[0].wait()
+    assert stopped == [["taskkill", "/T", "/F"]]
+
+
 def test_evidence_needs_a_rule(run, tmp_path):
     write(
         tmp_path,
@@ -128,7 +158,7 @@ def test_the_queue_leaves_out_what_was_looked_at(monkeypatch):
     def entry(cve, product, day):
         return {"cve_id": cve, "vendor": "V", "product": product, "added_on": day}
 
-    monkeypatch.setattr(sr, "read", lambda: ([sr.Rule.model_validate(RULE)], {}))
+    monkeypatch.setattr(sr, "read", lambda: ({CVE: sr.Rule.model_validate(RULE)}, {}))
     monkeypatch.setattr(sr, "not_programs", lambda: ({("V", "Router")}, {"CVE-2025-3"}))
     old, new = entry("CVE-2021-1", "Zip", "2021-01-01"), entry("CVE-2026-2", "Zip", "2026-01-01")
     still = entry("CVE-2025-3", "Router", "2025-01-01")

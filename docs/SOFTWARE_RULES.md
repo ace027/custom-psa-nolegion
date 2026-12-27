@@ -17,6 +17,7 @@ A rule never installs, changes or runs anything at a client. It is a file that s
    - Otherwise write a rule. If you can't find the affected versions, or winget has no affected version, write nothing. The page then keeps counting the entry as not looked at.
 4. **Open a pull request** with rule files only. At most 5 rules and 40 entries, and no new one while the last is open.
 5. **Copy the test values.** The job *Software rules* installs both versions and fails the first time, because there are no test values yet. Its log shows the finished file: copy it to `evidence/<CVE>.json` as it is, and push. The job installs both again and must see the same.
+   - If the job can't remove a program without a window, there is no rule for it. The job tries the program's silent command, then `/S`.
    - If the job says the rule covers nothing that was installed, correct the names in the rule from the log.
    - Never type or change a test value yourself, and never take one from a client's program list.
 6. **The reviewer** checks each rule's source and versions, checks every added vendor and product against its reason, makes sure that only rule files changed and that the job really ran, and merges.
@@ -35,5 +36,7 @@ A rule never installs, changes or runs anything at a client. It is a file that s
 - `affected`: one range per supported branch, in order. `start` is the first affected version (leave it out for "every earlier one"), `fixed` the first version that is not affected. The version is the one Windows shows, which can differ from the one in the record.
 - `tests`: one winget package with an affected and a fixed version for each range, in the same order.
 - `source`: the vendor's advisory if there is one, otherwise the CVE record.
+
+**Programs with different fixed versions** (Firefox and Thunderbird, for example) get a file each: `CVE-2024-9680.firefox.json` and `CVE-2024-9680.thunderbird.json`, with test values under the same names. If one of the programs can't be tested, write the other rule and add `"missing": "Thunderbird"` to it. The rule is then used, but the entry still counts as not looked at.
 
 An entry that does not apply has only `cve`, `source` and `not_applicable` with the reason.
