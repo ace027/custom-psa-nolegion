@@ -152,6 +152,10 @@ allows for new actions. The RMM refuses to run it on any other device, and a bul
 devices left out and why. The form asks for platforms only when the RMM offers them, so it also works
 with an RMM older than that.
 
+An action can say what it does: what it deletes, stops or resets. The run dialog shows that text, or
+"No description". It is part of what you sign, so changing it takes a new version. The first version
+of the print spooler action was signed without one, so the PSA has its own text for that version.
+
 A submitted draft can be taken back or rejected with a reason; it must then be submitted and signed
 again. All calls go through the PSA proxy and are audited as `rmm.proxy`, without bodies. An RMM
 older than its draft API answers 404 on these pages; uploading a signed file still works.

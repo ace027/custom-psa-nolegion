@@ -1,5 +1,5 @@
 import type { Tone } from "../components/StatusBadge";
-import type { ActionArg, ActionBlock, ActionBlockList, ActionDefinition, ActionStep, CatalogParam, DraftState, StageKey } from "./types";
+import type { ActionArg, ActionBlock, ActionBlockList, ActionDefinition, ActionStep, CatalogItem, CatalogParam, DraftState, StageKey } from "./types";
 
 export const STAGES: { key: StageKey; label: string; hint: string }[] = [
   { key: "precheck", label: "Checks before", hint: "Run first, before anything is changed." },
@@ -15,6 +15,14 @@ export const DRAFT_STATE: Record<DraftState, { label: string; tone: Tone }> = {
 export const PARAM_KIND_LABEL: Record<CatalogParam["kind"], string> = { string: "Text", int: "Whole number", bool: "Yes or no", enum: "Choice from a list" };
 const PLATFORM_LABEL: Record<string, string> = { windows: "Windows", linux: "Linux", macos: "macOS" };
 export const platformLabel = (p: string) => PLATFORM_LABEL[p] ?? p;
+
+// Signed before actions could carry a description; adding one would need a new signature.
+const SPOOLER_V1 =
+  "Stops the print spooler, moves the waiting print jobs aside and starts the spooler again. Those jobs do not print: people have to print them again. If the action fails, the jobs are put back.";
+/** What an action does, for the technician about to run it. */
+export const whatItDoes = (c: Pick<CatalogItem, "id" | "version" | "description">): string | null =>
+  c.description || (c.id === "printing.spooler-restart" && Number(c.version) === 1 ? SPOOLER_V1 : null);
+
 export const AUTONOMY_LABEL = ["Never", "Suggest it, a person approves", "Run it and notify", "Run it silently"];
 const FITS: Record<string, CatalogParam["kind"][]> = { string: ["string", "enum"], int: ["int"], bool: ["bool"] };
 
@@ -42,6 +50,7 @@ export function toDefinition(raw: unknown): ActionDefinition {
     ...blankDefinition(),
     ...src,
     ...(src.platforms !== undefined && { platforms: Array.isArray(src.platforms) ? src.platforms.filter((p) => typeof p === "string") : [] }),
+    ...(src.description !== undefined && { description: typeof src.description === "string" ? src.description : "" }),
     params: objects(src.params).map((p) => ({ name: "", kind: "string", required: false, enum_values: [], ...p })) as CatalogParam[],
     precheck: steps(src.precheck),
     steps: steps(src.steps),
@@ -67,9 +76,11 @@ export function forNewDraft(d: ActionDefinition, { limits }: ActionBlockList): A
 }
 
 /** What is saved: surrounding spaces and empty list lines dropped. Step values are kept exactly. */
-export function cleaned(d: ActionDefinition): ActionDefinition {
+export function cleaned({ description, ...d }: ActionDefinition): ActionDefinition {
+  const text = description?.trim();
   return {
     ...d,
+    ...(text ? { description: text } : {}),
     id: d.id.trim(),
     title: d.title.trim(),
     min_agent_version: d.min_agent_version.trim(),
@@ -133,6 +144,10 @@ export function problems(d: ActionDefinition, { blocks, capabilities, platforms,
   if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(d.id.trim()) || d.id.trim().length > 64)
     out.id = "Use lowercase words joined by dots, such as printing.spooler-restart.";
   if (!d.title.trim()) out.title = "Enter a title.";
+  const text = d.description?.trim() ?? "";
+  const bytes = new TextEncoder().encode(text).length;
+  if (limits.max_description && bytes > limits.max_description) out.description = `Use at most ${limits.max_description} bytes. This is ${bytes}.`;
+  else if (/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(text)) out.description = "Use plain text without tabs or other control characters.";
   if (!d.capability) out.capability = "Choose a group.";
   const lowest = limits.lowest_min_agent_version;
   if (!VERSION.test(d.min_agent_version.trim())) out.min_agent_version = `Enter a version, such as ${lowest ?? "0.1.0"}.`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, forNewDraft, problems, setParam, toDefinition } from "./definition";
+import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, forNewDraft, problems, setParam, toDefinition, whatItDoes } from "./definition";
 import { LIST, PLATFORM_LIST } from "./definition.fixtures";
 import type { ActionDefinition, ActionStep, CatalogParam } from "./types";
 
@@ -67,6 +67,33 @@ describe("platforms", () => {
     expect("platforms" in cleaned(toDefinition({ id: "a.b" }))).toBe(false);
     expect(toDefinition({ platforms: "windows" }).platforms).toEqual([]);
     expect(toDefinition({ platforms: ["linux", 3] }).platforms).toEqual(["linux"]);
+  });
+});
+
+describe("descriptions", () => {
+  const list = { ...LIST, limits: { ...LIST.limits, max_description: 10 } };
+
+  it.each([
+    ["", undefined],
+    ["Stops\nit.", undefined],
+    ["ééééé", undefined],
+    ["éééééé", "Use at most 10 bytes. This is 12."],
+    ["a\tb", "Use plain text without tabs or other control characters."],
+  ])("checks %j", (description, message) => expect(problems(valid({ description }), list).description).toBe(message));
+
+  it("are sent trimmed, and left out when empty", () => {
+    expect(cleaned(valid({ description: " Stops it.\n" })).description).toBe("Stops it.");
+    expect("description" in cleaned(valid({ description: " " }))).toBe(false);
+    expect("description" in cleaned(toDefinition({ id: "a.b" }))).toBe(false);
+    expect(toDefinition({ description: 3 }).description).toBe("");
+  });
+
+  it("fall back to our own text only for the first spooler action", () => {
+    const spooler = { id: "printing.spooler-restart", version: 1 };
+    expect(whatItDoes(spooler)).toMatch(/Those jobs do not print/);
+    expect(whatItDoes({ ...spooler, description: "Signed text" })).toBe("Signed text");
+    expect(whatItDoes({ ...spooler, version: 2, description: null })).toBeNull();
+    expect(whatItDoes({ id: "dns.flush", version: 1, description: null })).toBeNull();
   });
 });
 
