@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from fastapi import HTTPException
 from sqlalchemy import update
 
-from app import audit, custom_fields, timesheets
+from app import audit, client_hours, custom_fields, timesheets
 from app import repositories as repo
 from app.billing_repo import agreements_overlapping, get_agreement
 from app.deps import Ctx
@@ -32,6 +32,7 @@ ASSIGNABLE_ROLES = ("admin", "manager", "tech")
 
 
 def calendar(ctx: Ctx) -> Calendar:
+    """The company's own hours. For a ticket's SLA clock use client_hours.Calendars."""
     return Calendar.from_settings(repo.get_settings_row(ctx.db), repo.holiday_exceptions(ctx.db))
 
 
@@ -110,7 +111,7 @@ def _agreement_on(ctx: Ctx, org_id: int | None, agreement_id: int | None, on: da
 # ---- SLA -----------------------------------------------------------------------------------
 def recompute_sla(ctx: Ctx, ticket: Ticket) -> None:
     ticket.sla_first_response_due, ticket.sla_resolution_due = compute_due_dates(
-        ticket, calendar(ctx)
+        ticket, client_hours.Calendars(ctx).for_ticket(ticket)
     )
 
 
@@ -131,7 +132,7 @@ def _apply_status(ctx: Ctx, ticket: Ticket, new: str, named_id: int | None = Non
         ticket.sla_paused_at = t
     elif was_stopped and not will_stop and ticket.sla_paused_at:
         ticket.sla_paused_minutes += business_minutes_between(
-            ticket.sla_paused_at, t, calendar(ctx)
+            ticket.sla_paused_at, t, client_hours.Calendars(ctx).for_ticket(ticket)
         )
         ticket.sla_paused_at = None
         recompute_sla(ctx, ticket)
@@ -213,6 +214,7 @@ def create_ticket(
         source=source,
         external_ref=external_ref,
         requester_email=requester_email,
+        business_hours_id=client_hours.current_id(ctx, org_id),
         created_by_user_id=ctx.user.id if ctx.user else None,
     )
     ctx.db.add(ticket)
@@ -261,6 +263,7 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
         raise NotFound("Ticket not found")
     before = audit.snapshot(ticket)
     detail: dict = {}
+    new_hours = False
 
     if "organization_id" in data and data["organization_id"] != ticket.organization_id:
         if ticket.organization_id is not None:
@@ -273,6 +276,9 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
         ticket.organization_id = data["organization_id"]
         _propagate_org(ctx, ticket, ticket.organization_id)
         detail["triage"] = True
+        if ticket.status not in ("resolved", "closed"):  # a finished clock is never restarted
+            ticket.business_hours_id = client_hours.current_id(ctx, ticket.organization_id)
+            new_hours = ticket.business_hours_id is not None
         if (
             "agreement_id" not in data
         ):  # matched to a client now: default its agreement as create does
@@ -331,6 +337,11 @@ def update_ticket(ctx: Ctx, ticket_id: int, data: dict) -> Ticket:
     ctx.db.refresh(ticket)  # so ticket.priority reflects a changed priority_id
     if "priority_id" in data and data["priority_id"] != before["priority_id"]:
         recompute_sla(ctx, ticket)
+    elif new_hours:
+        first_due = ticket.sla_first_response_due
+        recompute_sla(ctx, ticket)
+        if ticket.first_responded_at is not None:  # that result is already final
+            ticket.sla_first_response_due = first_due
     if data.get("status_id") is not None:
         named = repo.get_ticket_status(ctx.db, data["status_id"])
         if named is None or named.archived_at is not None:

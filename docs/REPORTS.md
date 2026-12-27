@@ -15,7 +15,7 @@ Every rule here is an **assumption** until the owner confirms it in Phase 15 (se
 - **Formula**: met % = met / (met + breached), per clock. First response is met when `first_responded_at <= sla_first_response_due`, breached when it is later, or when it is empty and now is past the due time. Resolution uses `resolved_at` (or `closed_at` when empty) against `sla_resolution_due`.
 - **Exclusions**: pending tickets (not responded, not yet due) and tickets with no due date are left out of the percentage and counted separately (Pending, no SLA).
 - **Grain**: one row per priority, client or assignee (group selector) plus a total.
-- **Durations**: business minutes with the SLA calendar; resolution minus paused minutes, floored at 0.
+- **Durations**: business minutes in the hours the ticket's clock runs on (its client's own hours when it was created, else the company hours); resolution minus paused minutes, floored at 0.
 - **Rounding**: basis points; nearest-rank p50 and p90.
 - **Reconciliation proved**: met + breached + pending + no SLA equals the ticket count in each row, and the rows add up to the total.
 

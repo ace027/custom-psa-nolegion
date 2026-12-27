@@ -180,6 +180,56 @@ def test_report_by_technician_and_client(
     assert bad.status_code == 422
 
 
+def low_alerts(owner):
+    return owner.execute(
+        text("SELECT * FROM email_messages WHERE direction='out' AND subject LIKE 'PSA: ticket%'")
+    ).fetchall()
+
+
+def rate(row, rating, comment=None):
+    token = tokens_in(row.body_text)[0][0]
+    body = {"token": token, "rating": rating, "comment": comment}
+    assert anon_client().post("/api/v1/csat/respond", json=body).status_code == 200
+
+
+def test_a_low_rating_emails_staff_only_when_an_address_and_mailbox_are_set(
+    admin, csat_on, make_ticket, org_ctx, surveys, owner, mail_ready
+):
+    for i in range(3):
+        resolve(admin, make_ticket(contact_id=org_ctx["contact"], subject=f"T{i}"))
+    first, second, third = surveys()
+    assert admin.get("/api/v1/settings").json()["csat_alert_email"] is None
+    rate(first, 1)
+    assert low_alerts(owner) == []  # off by default
+
+    set_to = {"csat_alert_email": "lead@msp.example"}
+    assert admin.patch("/api/v1/settings", json=set_to).status_code == 200
+    rate(second, 3)
+    assert low_alerts(owner) == []  # 3 is not low
+    rate(third, 2, "You were rude")
+    [m] = low_alerts(owner)
+    assert m.to_emails == ["lead@msp.example"] and m.auto_generated
+    assert m.organization_id == org_ctx["org"] and m.send_status == "pending"
+    assert "rated 2 of 5" in m.subject and "[#" not in m.subject
+    assert f"/tickets/{third.ticket_id}" in m.body_text
+    assert "yes, on the ticket" in m.body_text and "rude" not in m.body_text
+
+    assert admin.patch("/api/v1/settings", json={"csat_alert_email": ""}).status_code == 200
+    assert admin.get("/api/v1/settings").json()["csat_alert_email"] is None
+    bad = admin.patch("/api/v1/settings", json={"csat_alert_email": "nope"})
+    assert bad.status_code == 422
+
+
+def test_a_low_rating_is_recorded_when_no_mailbox_is_configured(
+    admin, csat_on, ticket, surveys, owner
+):
+    admin.patch("/api/v1/settings", json={"csat_alert_email": "lead@msp.example"})
+    resolve(admin, ticket)
+    rate(surveys()[0], 1)
+    assert low_alerts(owner) == []
+    assert admin.get(f"/api/v1/tickets/{ticket['id']}/csat").json()["rating"] == 1
+
+
 def test_permissions_and_audit(admin, login, csat_on, ticket, surveys, owner):
     resolve(admin, ticket)
     token = tokens_in(surveys()[0].body_text)[0][0]

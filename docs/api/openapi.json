@@ -2525,6 +2525,95 @@
         "title": "BulkTicketsOut",
         "type": "object"
       },
+      "BusinessHoursIn": {
+        "description": "One client's own hours. Same shape and rules as the company hours in settings.",
+        "properties": {
+          "business_days": {
+            "description": "0 = Monday",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Business Days",
+            "type": "array"
+          },
+          "business_end_minute": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Business End Minute",
+            "type": "integer"
+          },
+          "business_start_minute": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Business Start Minute",
+            "type": "integer"
+          },
+          "observe_holidays": {
+            "default": true,
+            "description": "Stop the clock on our holidays",
+            "title": "Observe Holidays",
+            "type": "boolean"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "business_days",
+          "business_start_minute",
+          "business_end_minute"
+        ],
+        "title": "BusinessHoursIn",
+        "type": "object"
+      },
+      "BusinessHoursOut": {
+        "properties": {
+          "business_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Business Days",
+            "type": "array"
+          },
+          "business_end_minute": {
+            "title": "Business End Minute",
+            "type": "integer"
+          },
+          "business_start_minute": {
+            "title": "Business Start Minute",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "observe_holidays": {
+            "title": "Observe Holidays",
+            "type": "boolean"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "business_days",
+          "business_start_minute",
+          "business_end_minute",
+          "observe_holidays",
+          "created_at"
+        ],
+        "title": "BusinessHoursOut",
+        "type": "object"
+      },
       "BusyWindow": {
         "properties": {
           "ends_at": {
@@ -18205,6 +18294,17 @@
             ],
             "title": "Company Name"
           },
+          "csat_alert_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csat Alert Email"
+          },
           "csat_enabled": {
             "title": "Csat Enabled",
             "type": "boolean"
@@ -18338,6 +18438,24 @@
           "timezone": {
             "title": "Timezone",
             "type": "string"
+          },
+          "warranty_alert_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Warranty Alert Days",
+            "type": "array"
+          },
+          "warranty_alert_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Email"
           }
         },
         "required": [
@@ -18349,6 +18467,9 @@
           "escalation_bump_priority",
           "renewal_reminder_days",
           "renewal_email",
+          "csat_alert_email",
+          "warranty_alert_email",
+          "warranty_alert_days",
           "support_email",
           "support_phone",
           "csat_enabled",
@@ -18550,6 +18671,18 @@
               }
             ],
             "title": "Company Name"
+          },
+          "csat_alert_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csat Alert Email"
           },
           "csat_enabled": {
             "anyOf": [
@@ -18848,6 +18981,32 @@
               }
             ],
             "title": "Timezone"
+          },
+          "warranty_alert_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Days"
+          },
+          "warranty_alert_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Email"
           }
         },
         "title": "SettingsPatch",
@@ -36660,6 +36819,199 @@
         "summary": "Override the hourly rate for one work type for this client",
         "tags": [
           "billing"
+        ]
+      }
+    },
+    "/api/v1/organizations/{org_id}/business-hours": {
+      "delete": {
+        "operationId": "clear_business_hours_api_v1_organizations__org_id__business_hours_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put a client back on the company hours (new tickets only)",
+        "tags": [
+          "organizations"
+        ]
+      },
+      "get": {
+        "operationId": "get_business_hours_api_v1_organizations__org_id__business_hours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessHoursOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Business Hours Api V1 Organizations  Org Id  Business Hours Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A client's own business hours (null when it uses the company hours)",
+        "tags": [
+          "organizations"
+        ]
+      },
+      "put": {
+        "operationId": "set_business_hours_api_v1_organizations__org_id__business_hours_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessHoursIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give a client its own business hours (new tickets only)",
+        "tags": [
+          "organizations"
         ]
       }
     },
