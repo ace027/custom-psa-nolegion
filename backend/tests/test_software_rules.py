@@ -201,9 +201,10 @@ def test_the_rules_in_the_repository_hold(folder):
 
 
 def test_products_that_are_no_programs(tmp_path):
-    assert sr.not_programs(tmp_path) == {}
+    assert sr.not_programs(tmp_path) == (set(), set())
     folder = tmp_path / "list"
     folder.mkdir()
     group = {"reason": "Router firmware", "products": [{"vendor": "V", "product": "P"}]}
+    group["still_open"] = [{"cve": "CVE-2026-0001", "reason": "Needs a setting"}]
     (folder / "not_programs.json").write_text(json.dumps([group]))
-    assert sr.not_programs(folder) == {("V", "P"): "Router firmware"}
+    assert sr.not_programs(folder) == ({("V", "P")}, {"CVE-2026-0001"})

@@ -129,9 +129,12 @@ def test_the_queue_leaves_out_what_was_looked_at(monkeypatch):
         return {"cve_id": cve, "vendor": "V", "product": product, "added_on": day}
 
     monkeypatch.setattr(sr, "read", lambda: ([sr.Rule.model_validate(RULE)], {}))
-    monkeypatch.setattr(sr, "not_programs", lambda: {("V", "Router"): "A router"})
+    monkeypatch.setattr(sr, "not_programs", lambda: ({("V", "Router")}, {"CVE-2025-3"}))
     old, new = entry("CVE-2021-1", "Zip", "2021-01-01"), entry("CVE-2026-2", "Zip", "2026-01-01")
-    left = queue.waiting([old, entry(CVE, "Zip", "2026-02-01"), entry("C", "Router", "2026"), new])
-    assert left == [new, old]
+    still = entry("CVE-2025-3", "Router", "2025-01-01")
+    left = queue.waiting(
+        [old, still, entry(CVE, "Zip", "2026-02-01"), entry("C", "Router", "2026"), new]
+    )
+    assert left == [new, still, old]
     assert queue.record("CVE-2025-0411").endswith("/2025/0xxx/CVE-2025-0411.json")
     assert queue.record("CVE-2026-125350").endswith("/2026/125xxx/CVE-2026-125350.json")

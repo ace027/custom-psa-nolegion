@@ -155,9 +155,17 @@ class Product(_Strict):
     product: Text
 
 
+class StillOpen(_Strict):
+    cve: Annotated[str, StringConstraints(pattern=f"^{CVE.pattern}$")]
+    reason: Text
+
+
 class NotPrograms(_Strict):
     reason: Text
     products: Annotated[tuple[Product, ...], Field(min_length=1)]
+    still_open: tuple[StillOpen, ...] = Field(
+        (), description="Entries of these products that the reason does not hold for."
+    )
 
 
 Seen = Annotated[tuple[Program, ...], Field(min_length=1)]
@@ -233,13 +241,19 @@ def read(folder: Path = DIR) -> tuple[list[Rule], dict[str, Evidence]]:
 
 
 @lru_cache
-def not_programs(folder: Path = DIR) -> dict[tuple[str, str], str]:
-    """The reason for each vendor and product that is no Windows program."""
+def not_programs(folder: Path = DIR) -> tuple[frozenset[tuple[str, str]], frozenset[str]]:
+    """Every vendor and product that is no Windows program, and the entries that wait anyway."""
     file = folder / "not_programs.json"
     if not file.exists():  # then nothing is left out of what waits
-        return {}
+        return frozenset(), frozenset()
     groups = TypeAdapter(list[NotPrograms]).validate_json(file.read_bytes())
-    return {(p.vendor, p.product): g.reason for g in groups for p in g.products}
+    products = frozenset((p.vendor, p.product) for g in groups for p in g.products)
+    return products, frozenset(e.cve for g in groups for e in g.still_open)
+
+
+def is_no_program(cve: str, vendor: str, product: str) -> bool:
+    products, still_open = not_programs()
+    return (vendor, product) in products and cve not in still_open
 
 
 @lru_cache

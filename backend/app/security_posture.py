@@ -293,8 +293,7 @@ def _rule_status(ctx: Ctx) -> dict:
     k = KnownWeakness
     listed = ctx.db.execute(select(k.cve_id, k.vendor, k.product)).all()
     used, done = software_rules.active()
-    other = software_rules.not_programs()
-    waiting = [r for r in listed if r.cve_id not in done and (r.vendor, r.product) not in other]
+    waiting = [r for r in listed if r.cve_id not in done and not software_rules.is_no_program(*r)]
     copied = known_weaknesses.fetched_at(ctx.db)
     return {
         "rules": len(used),

@@ -28,9 +28,12 @@ def record(cve: str) -> str:
 
 def waiting(entries: list[dict]) -> list[dict]:
     rules, _ = software_rules.read()
-    seen, other = {r.cve for r in rules}, software_rules.not_programs()
+    seen = {r.cve for r in rules}
     left = [
-        e for e in entries if e["cve_id"] not in seen and (e["vendor"], e["product"]) not in other
+        e
+        for e in entries
+        if e["cve_id"] not in seen
+        and not software_rules.is_no_program(e["cve_id"], e["vendor"], e["product"])
     ]
     return sorted(left, key=lambda e: (e["added_on"], e["cve_id"]), reverse=True)
 
