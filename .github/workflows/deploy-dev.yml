@@ -24,7 +24,7 @@ jobs:
         run: test -f /srv/psa/.env || { echo "::error::/srv/psa/.env is missing; see docs/dev-server.md"; exit 1; }
       - name: Up
         # The app's own services only: the malware scanner must never fail the deploy.
-        run: docker compose --env-file /srv/psa/.env up -d --build --remove-orphans --wait db api worker proxy
+        run: docker compose --env-file /srv/psa/.env up -d --build --remove-orphans --wait db api worker proxy migrate
       - name: Malware scanner
         # Optional: without it, new attachments wait and Settings says the scanner is unreachable.
         # With CLAMAV_REPLICAS=0 in the env file this removes the container.
