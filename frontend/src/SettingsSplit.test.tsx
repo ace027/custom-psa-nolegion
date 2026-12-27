@@ -143,6 +143,23 @@ describe("Settings split", () => {
     expect(JSON.parse(patches[0])).toEqual({ timezone: "America/New_York" }); // each card sends only its changed keys
   });
 
+  it("explains impossible company hours and does not send them", async () => {
+    const patches: string[] = [];
+    go("/admin/settings/general", "admin", patches);
+    fireEvent.change(await screen.findByLabelText("Closes"), { target: { value: "07:00" } });
+    expect(screen.getByText("Closing time must be after opening time")).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save business hours" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Closes"), { target: { value: "18:00" } });
+    expect(screen.queryByText("Closing time must be after opening time")).toBeNull();
+    for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri"]) fireEvent.click(screen.getByLabelText(d));
+    expect(screen.getByText("Pick at least one day")).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Sat"));
+    fireEvent.click(save);
+    await waitFor(() => expect(patches).toEqual([JSON.stringify({ business_end_minute: 1080, business_days: [5] })]));
+  });
+
   it("saves the support email with the company details", async () => {
     const patches: string[] = [];
     go("/admin/settings/general", "admin", patches);

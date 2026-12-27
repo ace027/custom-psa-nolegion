@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -81,3 +81,22 @@ def test_calendar_validation(days, s, e):
     with pytest.raises(ValueError):
         Calendar(ZoneInfo("UTC"), days, s, e).validate()
     Calendar(ZoneInfo("UTC"), frozenset({0}), 0, 1440).validate()
+
+
+@pytest.mark.parametrize(
+    "day,hours",
+    [
+        ((2026, 3, 8), 23),  # clocks go forward: the local day is 23 hours long
+        ((2026, 11, 1), 25),  # clocks go back: 25 hours
+    ],
+)
+def test_open_24_hours_has_no_gap_or_overlap_on_clock_change_days(day, hours):
+    always = Calendar(CT, frozenset(range(7)), 0, 1440)
+    start = ct(*day) - timedelta(hours=12)
+    end = ct(*day) + timedelta(hours=hours + 12)
+    assert business_minutes_between(start, end, always) == (hours + 24) * 60
+    # round the clock means elapsed time: 48 hours later is 48 hours later
+    assert add_business_minutes(start, 48 * 60, always) == start + timedelta(hours=48)
+    # a day that only closes at midnight closes at local midnight
+    evenings = Calendar(CT, frozenset(range(7)), 18 * 60, 1440)
+    assert business_minutes_between(ct(*day), ct(*day) + timedelta(hours=hours), evenings) == 360

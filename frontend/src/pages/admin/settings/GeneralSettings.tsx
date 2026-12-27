@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { AppSettings, api } from "../../../api";
-import BusinessHoursFields from "../../../components/BusinessHoursFields";
+import BusinessHoursFields, { hoursError } from "../../../components/BusinessHoursFields";
 import PercentInput from "../../../components/PercentInput";
 import SaveStatus from "../../../components/SaveStatus";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../../ui";
@@ -19,7 +19,7 @@ export default function GeneralSettings() {
 }
 
 /** One settings card: one Save, disabled until something changed, with SaveStatus beside it. Sends only the changed keys. */
-function SettingsCard({ title, note, valid = true, children }: { title: string; note?: string; valid?: boolean; children: (v: AppSettings, upd: (patch: Partial<AppSettings>) => void) => ReactNode }) {
+function SettingsCard({ title, note, valid = true, problem, children }: { title: string; note?: string; valid?: boolean; problem?: (v: AppSettings) => string | null; children: (v: AppSettings, upd: (patch: Partial<AppSettings>) => void) => ReactNode }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
   const [edit, setEdit] = useState<Partial<AppSettings>>({});
@@ -31,13 +31,16 @@ function SettingsCard({ title, note, valid = true, children }: { title: string; 
     },
   });
   if (!q.data) return null;
+  const values = { ...q.data, ...edit };
+  const wrong = problem?.(values) ?? null;
   const state = save.isPending ? "saving" : save.isError ? "error" : save.isSuccess && Object.keys(edit).length === 0 ? "saved" : "idle";
   return (
     <Card title={title}>
-      {children({ ...q.data, ...edit }, (patch) => { save.reset(); setEdit((e) => ({ ...e, ...patch })); })}
+      {children(values, (patch) => { save.reset(); setEdit((e) => ({ ...e, ...patch })); })}
+      {wrong && <p className="mt-2 text-sm text-red-700">{wrong}</p>}
       {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
       <div className="mt-3 flex items-center gap-3">
-        <Button aria-label={`Save ${title.toLowerCase()}`} disabled={Object.keys(edit).length === 0 || !valid || save.isPending} onClick={() => save.mutate()}>Save</Button>
+        <Button aria-label={`Save ${title.toLowerCase()}`} disabled={Object.keys(edit).length === 0 || !valid || !!wrong || save.isPending} onClick={() => save.mutate()}>Save</Button>
         <SaveStatus state={state} error={save.error} />
       </div>
     </Card>
@@ -46,7 +49,7 @@ function SettingsCard({ title, note, valid = true, children }: { title: string; 
 
 function BusinessHoursCard() {
   return (
-    <SettingsCard title="Business hours" note="Changes apply to new tickets and future SLA calculations; existing due dates are recomputed only when a ticket's priority or pause state changes. Holidays work the same way. A client can have its own hours on its Settings tab.">
+    <SettingsCard title="Business hours" problem={hoursError} note="Changes apply to new tickets and future SLA calculations; existing due dates are recomputed only when a ticket's priority or pause state changes. Holidays work the same way. A client can have its own hours on its Settings tab.">
       {(s, upd) => <BusinessHoursFields value={s} onChange={upd} />}
     </SettingsCard>
   );
