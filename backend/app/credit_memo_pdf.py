@@ -8,7 +8,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.invoice_pdf import _p, _qty, seller_heading
+from app.invoice_pdf import _p, _qty, seller_heading, tax_by_rate
 from app.models import CreditMemo, CreditMemoLine, Settings
 from app.money import format_money
 
@@ -117,9 +117,12 @@ def render_credit_memo_pdf(
         ),
         Spacer(1, 10),
     ]
+    by_rate = tax_by_rate(lines)
+    total_row = 2 + len(by_rate)
     totals = [
         ["Subtotal", format_money(memo.subtotal_cents)],
-        ["Tax", format_money(memo.tax_cents)],
+        *by_rate,
+        ["Total tax" if by_rate else "Tax", format_money(memo.tax_cents)],
         ["Total credit", format_money(memo.total_cents)],
     ]
     if not void:
@@ -130,7 +133,7 @@ def render_credit_memo_pdf(
         Table(
             [[_p(a, right), _p(b, rbold)] for a, b in totals],
             colWidths=[5.6 * inch, 1.4 * inch],
-            style=[("LINEABOVE", (0, 2), (-1, 2), 0.8, colors.black)],
+            style=[("LINEABOVE", (0, total_row), (-1, total_row), 0.8, colors.black)],
         )
     )
 

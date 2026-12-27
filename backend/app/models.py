@@ -62,6 +62,8 @@ class Organization(TimestampMixin, Base):
         Boolean, nullable=False, server_default=text("false")
     )
     tax_rate_bp: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # Rate for products and billed expenses; NULL = the same rate as everything else
+    product_tax_rate_bp: Mapped[int | None] = mapped_column(Integer)
     late_fees_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
@@ -76,6 +78,14 @@ class Organization(TimestampMixin, Base):
     @property
     def auto_send_billing_emails(self) -> bool:
         return self.auto_send_billing_since is not None
+
+    def tax_bp(self, taxable: bool, tax_as: str = "services") -> int:
+        """The rate a line gets: none, the client's rate, or their product rate if they have one."""
+        if not taxable:
+            return 0
+        if tax_as == "products" and self.product_tax_rate_bp is not None:
+            return self.product_tax_rate_bp
+        return self.tax_rate_bp
 
 
 class Site(TimestampMixin, Base):

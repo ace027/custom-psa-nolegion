@@ -1071,6 +1071,7 @@ class OrgRateOut(ORM):
 class OrgBillingOut(BaseModel):
     payment_terms_days: int
     tax_rate_bp: int
+    product_tax_rate_bp: int | None  # null = products use tax_rate_bp too
     do_not_remind: bool
     late_fees_enabled: bool
     auto_send_billing_emails: bool
@@ -1080,6 +1081,12 @@ class OrgBillingOut(BaseModel):
 class OrgBillingPatch(BaseModel):
     payment_terms_days: int | None = Field(default=None, ge=0, le=365)
     tax_rate_bp: int | None = Field(default=None, ge=0, le=10000, description="825 = 8.25%")
+    product_tax_rate_bp: int | None = Field(
+        default=None,
+        ge=0,
+        le=10000,
+        description="Rate for products and billed expenses; null = the same as tax_rate_bp",
+    )
     do_not_remind: bool | None = Field(
         default=None, description="true = never prepare or send payment reminders for this client"
     )
@@ -1296,6 +1303,9 @@ class LineOut(ORM):
     period_start: date | None
 
 
+TaxAs = Literal["services", "products"]
+
+
 class LineIn(BaseModel):
     description: str = Field(min_length=1, max_length=1000)
     quantity: Decimal = Field(
@@ -1305,6 +1315,9 @@ class LineIn(BaseModel):
         ge=-1_000_000_00, le=1_000_000_00, description="Negative = credit"
     )
     taxable: bool = False
+    tax_as: TaxAs | None = Field(
+        default=None, description="Which of the client's rates a taxable line gets"
+    )
 
 
 class LinePatch(BaseModel):
@@ -1314,6 +1327,9 @@ class LinePatch(BaseModel):
     )
     unit_price_cents: int | None = Field(default=None, ge=-1_000_000_00, le=1_000_000_00)
     taxable: bool | None = Field(default=None, description="Taxed at the client's rate when true")
+    tax_as: TaxAs | None = Field(
+        default=None, description="Which of the client's rates a taxable line gets"
+    )
 
 
 class InvoiceOut(BaseModel):
@@ -1484,6 +1500,9 @@ class CreditMemoLineIn(BaseModel):
     quantity: Decimal = Field(default=Decimal(1), gt=0, le=Decimal("100000"))
     unit_price_cents: int = Field(gt=0, le=1_000_000_00)
     taxable: bool = False
+    tax_as: TaxAs | None = Field(
+        default=None, description="Which of the client's rates a taxable line gets"
+    )
 
 
 class CreditMemoIn(BaseModel):

@@ -31,10 +31,11 @@ export default function OrgBillingCard({ orgName = "this client" }: { orgName?: 
   const canSend = can(me, "billing:finalize");
   const [terms, setTerms] = useState("");
   const [taxBp, setTaxBp] = useState(0);
+  const [productBp, setProductBp] = useState<number | null>(null);
   const termsDays = /^\d+$/.test(terms) && Number(terms) <= 365 ? Number(terms) : null;
   // Terms and tax: Edit, then Save or Cancel.
   const save = useMutation({
-    mutationFn: () => api(apiPath("billing"), { method: "PATCH", json: { payment_terms_days: termsDays, tax_rate_bp: taxBp } }),
+    mutationFn: () => api(apiPath("billing"), { method: "PATCH", json: { payment_terms_days: termsDays, tax_rate_bp: taxBp, product_tax_rate_bp: productBp } }),
     onSuccess: () => { setEditing(false); refresh(); },
   });
   // Tick boxes save on change; the toast names the change and offers Undo.
@@ -108,6 +109,11 @@ export default function OrgBillingCard({ orgName = "this client" }: { orgName?: 
             <input className={inputCls + " w-28 text-right tabular-nums"} inputMode="numeric" value={terms} onChange={(e) => setTerms(e.target.value)} />
           </Field>
           <PercentInput label="Sales tax rate" value={taxBp} onChange={setTaxBp} />
+          <label className="flex min-h-9 items-center gap-1.5 text-sm">
+            <input type="checkbox" checked={productBp !== null} onChange={(e) => setProductBp(e.target.checked ? taxBp : null)} />
+            Different rate for products
+          </label>
+          {productBp !== null && <PercentInput label="Product tax rate" value={productBp} onChange={setProductBp} />}
           <Button type="submit" disabled={save.isPending || termsDays === null}>Save</Button>
           <Button type="button" variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
         </form>
@@ -115,7 +121,8 @@ export default function OrgBillingCard({ orgName = "this client" }: { orgName?: 
         <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <span>Payment terms: <b>{b.data.payment_terms_days} days</b></span>
           <span>Sales tax rate: <b>{percent(b.data.tax_rate_bp)}</b></span>
-          {canWrite && <Button variant="secondary" onClick={() => { setTerms(String(b.data!.payment_terms_days)); setTaxBp(b.data!.tax_rate_bp); setEditing(true); }}>Edit</Button>}
+          {b.data.product_tax_rate_bp != null && <span>Products and expenses: <b>{percent(b.data.product_tax_rate_bp)}</b></span>}
+          {canWrite && <Button variant="secondary" onClick={() => { setTerms(String(b.data!.payment_terms_days)); setTaxBp(b.data!.tax_rate_bp); setProductBp(b.data!.product_tax_rate_bp ?? null); setEditing(true); }}>Edit</Button>}
         </p>
       )}
       <p className="mb-2 mt-4 text-sm font-medium">Hourly rate overrides (blank = use the default rate)</p>

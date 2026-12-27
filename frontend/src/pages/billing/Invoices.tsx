@@ -16,6 +16,7 @@ import { useToast } from "../../components/Toast";
 import usePhone from "../../components/usePhone";
 import useUrlState from "../../components/useUrlState";
 import { fmtDate, fmtDateTime } from "../../format";
+import TaxChoice, { NO_TAX, Tax, taxOf, useTaxRates } from "./TaxChoice";
 import { money, parseMoney, percent, qty } from "../../money";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../ui";
 import { MenuItem, MoreMenu, badgeOf } from "./Runs";
@@ -298,7 +299,7 @@ export function InvoicePage() {
         <Lines inv={inv} editable={canEdit} onDone={refresh} />
         {inv.status === "final" && <Summary inv={inv} />}
       </div>
-      {canEdit && <AddLine invoiceId={inv.id} onDone={refresh} />}
+      {canEdit && <AddLine invoiceId={inv.id} orgId={inv.organization_id} onDone={refresh} />}
       {inv.status === "final" && <Payments inv={inv} canVoid={canFinalize} onDone={refresh} />}
       {!draft && <p className="text-sm text-slate-600">This invoice is frozen. Correct it with a credit memo.</p>}
       {inv.memo && <p className="whitespace-pre-wrap text-sm"><b>Notes:</b> {inv.memo}</p>}
@@ -349,7 +350,7 @@ function Lines({ inv, editable, onDone }: { inv: InvoiceDetail; editable: boolea
     edit: () => { setRemoving(null); setEditing(l.id); },
     remove: () => { setEditing(null); setRemoving(l.id); },
   });
-  const edit = (l: InvoiceLine) => <LineEdit line={l} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); onDone(); }} />;
+  const edit = (l: InvoiceLine) => <LineEdit line={l} orgId={inv.organization_id} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); onDone(); }} />;
   const confirmRemove = (l: InvoiceLine) => (
     <ConfirmInline
       danger
@@ -443,14 +444,17 @@ function Lines({ inv, editable, onDone }: { inv: InvoiceDetail; editable: boolea
   );
 }
 
-function LineEdit({ line, onCancel, onDone }: { line: InvoiceLine; onCancel: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ description: line.description, quantity: qty(line.quantity), price: money(line.unit_price_cents).replace("$", ""), taxable: line.tax_rate_bp > 0 });
+function LineEdit({ line, orgId, onCancel, onDone }: { line: InvoiceLine; orgId: number; onCancel: () => void; onDone: () => void }) {
+  const rates = useTaxRates(orgId);
+  const [picked, setTax] = useState<Tax | null>(null); // null = the line keeps the tax it has
+  const tax = picked ?? taxOf(line, rates);
+  const [f, setF] = useState({ description: line.description, quantity: qty(line.quantity), price: money(line.unit_price_cents).replace("$", "") });
   const [err, setErr] = useState<string | undefined>();
   const save = useMutation({
     mutationFn: () => {
       const cents = parseMoney(f.price);
       if (cents === null) throw new Error("Enter a valid price, e.g. 125.00");
-      return api(`/invoice-lines/${line.id}`, { method: "PATCH", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, taxable: f.taxable } });
+      return api(`/invoice-lines/${line.id}`, { method: "PATCH", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, ...picked } });
     },
     onSuccess: () => { setErr(undefined); onDone(); },
     onError: (e) => setErr((e as Error).message),
@@ -468,9 +472,7 @@ function LineEdit({ line, onCancel, onDone }: { line: InvoiceLine; onCancel: () 
         <Field label="Quantity"><input aria-label="Line quantity" inputMode="decimal" className={`${inputCls} text-right tabular-nums`} value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></Field>
       </div>
       <MoneyInput label="Price" value={f.price} onChange={(v) => setF({ ...f, price: v })} error={err} />
-      <label className="flex min-h-9 items-center gap-1.5 whitespace-nowrap text-sm">
-        <input type="checkbox" aria-label={`${line.description} taxable`} checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} /> Taxable
-      </label>
+      <TaxChoice label={`${line.description} taxable`} value={tax} onChange={setTax} rates={rates} />
       <p className="text-sm sm:pb-1.5" aria-live="polite">Amount <b className="tabular-nums">{amount === null ? "—" : money(amount)}</b></p>
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>Save</Button>
@@ -480,16 +482,18 @@ function LineEdit({ line, onCancel, onDone }: { line: InvoiceLine; onCancel: () 
   );
 }
 
-function AddLine({ invoiceId, onDone }: { invoiceId: number; onDone: () => void }) {
-  const [f, setF] = useState({ description: "", quantity: "1", price: "", taxable: false });
+function AddLine({ invoiceId, orgId, onDone }: { invoiceId: number; orgId: number; onDone: () => void }) {
+  const rates = useTaxRates(orgId);
+  const [tax, setTax] = useState(NO_TAX);
+  const [f, setF] = useState({ description: "", quantity: "1", price: "" });
   const [err, setErr] = useState<string | undefined>();
   const add = useMutation({
     mutationFn: () => {
       const cents = parseMoney(f.price);
       if (cents === null) throw new Error("Enter a valid price, e.g. 125.00 (negative for a credit)");
-      return api(`/invoices/${invoiceId}/lines`, { method: "POST", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, taxable: f.taxable } });
+      return api(`/invoices/${invoiceId}/lines`, { method: "POST", json: { description: f.description, quantity: f.quantity, unit_price_cents: cents, ...tax } });
     },
-    onSuccess: () => { setErr(undefined); setF({ description: "", quantity: "1", price: "", taxable: false }); onDone(); },
+    onSuccess: () => { setErr(undefined); setF({ description: "", quantity: "1", price: "" }); setTax(NO_TAX); onDone(); },
     onError: (e) => setErr((e as Error).message),
   });
   return (
@@ -499,7 +503,7 @@ function AddLine({ invoiceId, onDone }: { invoiceId: number; onDone: () => void 
       </div>
       <div className="w-24"><Field label="Qty"><input className={`${inputCls} text-right tabular-nums`} inputMode="decimal" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></Field></div>
       <MoneyInput label="Unit price" value={f.price} onChange={(v) => setF({ ...f, price: v })} error={err} />
-      <label className="flex min-h-9 items-center gap-1.5 text-sm"><input type="checkbox" aria-label="Line taxable" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} />Taxable</label>
+      <TaxChoice label="Line taxable" value={tax} onChange={setTax} rates={rates} />
       <Button type="submit" variant="secondary" disabled={add.isPending}>Add line</Button>
       <p className="basis-full text-xs text-slate-500">Use a negative price for a credit.</p>
     </form>

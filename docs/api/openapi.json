@@ -4120,6 +4120,22 @@
             "default": "1",
             "title": "Quantity"
           },
+          "tax_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "services",
+                  "products"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the client's rates a taxable line gets",
+            "title": "Tax As"
+          },
           "taxable": {
             "default": false,
             "title": "Taxable",
@@ -7593,6 +7609,22 @@
             "default": "1",
             "title": "Quantity"
           },
+          "tax_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "services",
+                  "products"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the client's rates a taxable line gets",
+            "title": "Tax As"
+          },
           "taxable": {
             "default": false,
             "title": "Taxable",
@@ -7734,6 +7766,22 @@
               }
             ],
             "title": "Quantity"
+          },
+          "tax_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "services",
+                  "products"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the client's rates a taxable line gets",
+            "title": "Tax As"
           },
           "taxable": {
             "anyOf": [
@@ -9687,6 +9735,17 @@
             "title": "Payment Terms Days",
             "type": "integer"
           },
+          "product_tax_rate_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Tax Rate Bp"
+          },
           "rates": {
             "items": {
               "$ref": "#/components/schemas/OrgRateOut"
@@ -9702,6 +9761,7 @@
         "required": [
           "payment_terms_days",
           "tax_rate_bp",
+          "product_tax_rate_bp",
           "do_not_remind",
           "late_fees_enabled",
           "auto_send_billing_emails",
@@ -9760,6 +9820,20 @@
               }
             ],
             "title": "Payment Terms Days"
+          },
+          "product_tax_rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rate for products and billed expenses; null = the same as tax_rate_bp",
+            "title": "Product Tax Rate Bp"
           },
           "tax_rate_bp": {
             "anyOf": [

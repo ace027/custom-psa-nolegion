@@ -33,6 +33,7 @@ def test_org_billing_settings_and_rate_overrides(admin, biller, org_ctx, wt):
     assert b == {
         "payment_terms_days": 30,
         "tax_rate_bp": 0,
+        "product_tax_rate_bp": None,
         "do_not_remind": False,
         "late_fees_enabled": False,
         "auto_send_billing_emails": False,

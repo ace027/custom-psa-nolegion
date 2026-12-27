@@ -80,7 +80,7 @@ describe("credit memos", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(JSON.parse(posts[0])).toEqual({
       organization_id: 1, reason: "Billed in error", invoice_id: null,
-      lines: [{ description: "Correction", quantity: "1", unit_price_cents: 14197, taxable: true }],
+      lines: [{ description: "Correction", quantity: "1", unit_price_cents: 14197, taxable: true, tax_as: "services" }],
     });
     expect(await screen.findByText(/Issued CM-2026-0001 for Acme: \$153.68 including tax/)).toBeInTheDocument(); // total from the server
   });
