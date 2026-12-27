@@ -5,9 +5,12 @@ from typing import get_args
 
 import pytest
 
+from app import db as dbmod
 from app import security_posture as posture
 from app import security_schemas as schemas
 from app import security_settings as svc
+from app import software_rules
+from app.models import KnownWeakness
 from tests.test_asset_sync import setup_rmm
 from tests.test_security_posture import findings, overview
 from tests.test_security_records import accept, history, record
@@ -48,6 +51,20 @@ def scan(missing=0, age=0, oldest=None, restart=False):
     }
 
 
+ZIP = {"cve": "CVE-2026-0001", "program": "Zip 2", "version": "2.3", "fixed": "2.4"}
+
+
+def programs(age=0, **over):
+    """What the sync keeps about a device's programs; by default a full list without a match."""
+    base = {"error": None, "incomplete": False, "rules": "v1", "affected": [], "unclear": []}
+    return {"checked_at": at(age), **base, **over}
+
+
+@pytest.fixture(autouse=True)
+def rules_v1(monkeypatch):
+    monkeypatch.setattr(software_rules, "version", lambda: "v1")
+
+
 def judge(check, value):
     return svc.judge({"os_family": "windows", "security": sent(**{check: value})}, NOW)[check]
 
@@ -59,7 +76,7 @@ def test_the_api_lists_every_setting():
 
 
 def test_a_well_set_up_device_has_no_problem():
-    data = {"os_family": "windows", "security": sent(), "patches": scan()}
+    data = {"os_family": "windows", "security": sent(), "patches": scan(), "software": programs()}
     assert set(svc.judge(data, NOW).values()) == {("ok", None)}
 
 
@@ -160,6 +177,41 @@ def test_missing_updates():
     )
 
 
+def software(value):
+    return svc.judge({"os_family": "windows", "software": value}, NOW)["software"]
+
+
+@pytest.mark.parametrize(
+    ("value", "status", "text"),
+    [
+        (programs(), "ok", None),
+        (programs(affected=[ZIP]), "bad", "Zip 2, version 2.3: CVE-2026-0001, fixed in 2.4"),
+        # a match counts even when the rest of the answer is weak
+        (programs(affected=[ZIP], unclear=[ZIP], incomplete=True, rules="v0"), "bad", "Zip 2"),
+        (programs(affected=[ZIP] * 7), "bad", " and 2 more"),
+        (programs(unclear=[{**ZIP, "version": None}]), "unknown", "May have a known weakness: Zip"),
+        (programs(rules="v0"), "unknown", "The rules changed"),
+        (programs(rules=None), "unknown", "The rules changed"),
+        (programs(incomplete=True), "unknown", "incomplete"),
+        (programs(incomplete=None), "unknown", "understood"),
+        (programs(error="no access"), "unknown", "Could not be read: no access"),
+        (programs(error=""), "unknown", "no reason given"),
+        (programs(age=20, affected=[ZIP]), "unknown", "too long ago"),
+        ({"checked_at": at()}, "unknown", "understood"),
+        (None, "unknown", svc.NOT_SENT),
+    ],
+)
+def test_no_known_weakness_needs_a_full_list_and_the_rules_in_use(value, status, text):
+    got = software(value)
+    assert got[0] == status
+    assert got[1] is None if text is None else text in got[1]
+
+
+def test_without_rules_no_program_was_checked(monkeypatch):
+    monkeypatch.setattr(software_rules, "version", lambda: None)
+    assert software(programs(rules=None)) == ("unknown", svc.NO_RULES)
+
+
 def device(ext, name, **extra):
     d = dev(ext, name, f"SER-{name}", last_seen=NOW)
     d.extra = {"os_family": "windows", "agent_status": "active", "status": "active", **extra}
@@ -173,9 +225,9 @@ def fleet(admin, make_org, vendors):  # noqa: F811
         make_org,
         vendors,
         [
-            device("1", "PC-BAD", security=sent(uac=False), patches=scan(2)),
-            device("2", "PC-GOOD", security=sent(), patches=scan()),
-            device("3", "PC-OLD", security=None, patches=None),
+            device("1", "PC-BAD", security=sent(uac=False), patches=scan(2), software=programs()),
+            device("2", "PC-GOOD", security=sent(), patches=scan(), software=programs()),
+            device("3", "PC-OLD", security=None, patches=None, software=None),
         ],
     )
     run_sync(i["id"])
@@ -208,7 +260,7 @@ def test_an_rmm_that_sends_no_settings_reads_as_not_measured(admin, fleet):
     assert (t["uac"], t["settings_unknown"]["uac"]) == (0, 2)
     v.assets["7"] = [device(n, f"PC-{x}") for n, x in (("1", "BAD"), ("2", "GOOD"), ("3", "OLD"))]
     for d in v.assets["7"]:
-        d.extra |= {"security": None, "patches": None}
+        d.extra |= {"security": None, "patches": None, "software": None}
     run_sync(i["id"])
     t = overview(admin)["totals"]
     assert {t[k] for k in svc.SETTINGS} == {None}
@@ -236,3 +288,28 @@ def test_without_an_rmm_no_setting_is_measured(admin, fleet):
     t = overview(admin)["totals"]
     assert {t[k] for k in (*svc.SETTINGS, "settings_unknown")} == {None}
     assert findings(admin) == [] and unmeasured(admin, "uac") == []
+
+
+def test_a_weak_program_is_listed_and_cannot_be_accepted(admin, fleet):
+    _, i, v = fleet
+    v.assets["7"][1] = device("2", "PC-GOOD", software=programs(affected=[ZIP]))
+    run_sync(i["id"])
+    assert overview(admin)["totals"]["software"] == 1
+    row = findings(admin, check="software")[0]
+    assert (row["asset_name"], row["message"][:5]) == ("PC-GOOD", "Zip 2")
+    assert accept(admin, row, check="software").status_code == 422
+
+
+def test_the_page_says_how_much_of_the_public_list_was_looked_at(admin, monkeypatch):
+    got = overview(admin)["software_rules"]
+    assert (got["listed"], got["list_copied_at"]) == (0, None)
+    row = {"vendor": "V", "product": "P", "name": "N", "description": "D", "ransomware": False}
+    cves = [f"CVE-2026-000{n}" for n in (1, 2, 3)]
+    with dbmod.new_session() as db:
+        for cve in cves:
+            db.add(KnownWeakness(cve_id=cve, added_on=NOW.date(), fetched_at=NOW, **row))
+        db.commit()
+    monkeypatch.setattr(software_rules, "active", lambda: ([], frozenset({cves[0], "CVE-1999-1"})))
+    got = overview(admin)["software_rules"]
+    assert (got["rules"], got["listed"], got["not_looked_at"]) == (0, 3, 2)
+    assert datetime.fromisoformat(got["list_copied_at"]) == NOW

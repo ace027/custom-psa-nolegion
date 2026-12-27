@@ -8,6 +8,7 @@ copied from a client's program list. A rule without evidence is not used.
 
 A version or publisher that can't be compared is never taken for a safe one."""
 
+import hashlib
 import re
 from functools import lru_cache
 from itertools import pairwise
@@ -203,3 +204,13 @@ def active() -> tuple[list[Rule], frozenset[str]]:
     used = [r for r in rules if r.programs and r.cve in evidence and proves(r, evidence[r.cve])]
     done = {r.cve for r in used} | {r.cve for r in rules if r.not_applicable}
     return used, frozenset(done)
+
+
+@lru_cache
+def version() -> str | None:
+    """Changes with the rules in use, so a result can be told from an older one. None without rules:
+    then nothing was checked."""
+    used, _ = active()
+    if not used:
+        return None
+    return hashlib.sha256("\n".join(r.model_dump_json() for r in used).encode()).hexdigest()[:16]

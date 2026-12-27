@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app import software_rules
 from app.config import get_settings
 from app.integrations.base import RemoteAsset, RemoteClient, VendorError
 
@@ -269,12 +270,13 @@ class RmmClient:
     def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
         """The plain device list, then the rejected, merged and archived devices it hides."""
         live = self._list_devices(client_external_id, None)
-        for key, path, read in (
-            ("security", "/api/v1/security-status", _security),
-            ("patches", "/api/v1/patch-status", _patches),
+        for key, fetch in (
+            ("security", lambda c: self._per_device(c, "/api/v1/security-status", _security)),
+            ("patches", lambda c: self._per_device(c, "/api/v1/patch-status", _patches)),
+            ("software", self._software),
         ):
             try:
-                found = self._per_device(client_external_id, path, read)
+                found = fetch(client_external_id)
             except VendorError as exc:  # never costs the client its device sync
                 log.warning("RMM %s not read, the last answer is kept: %s", key, exc)
                 continue
@@ -299,6 +301,45 @@ class RmmClient:
             if exc.status == 404:
                 return {}
             raise
+
+    def _software(self, client_external_id: str) -> dict[str, dict | None]:
+        """What our own rules say about each device's programs. The program lists themselves are not
+        kept. Both answers are needed: only the status tells an empty list from a missing one."""
+        states = self._per_device(client_external_id, "/api/v1/software-status", dict)
+        if not states:
+            return {}
+        rules, _ = software_rules.active()
+        programs: dict[str, list[software_rules.Program]] = {}
+        path, params = "/api/v1/software", {"client_id": client_external_id}
+        try:
+            for item in self._items(path, params, "software"):
+                program = software_rules.Program(
+                    name=item["name"], version=item["version"], publisher=item["publisher"]
+                )
+                for device in item["device_ids"]:
+                    programs.setdefault(str(device), []).append(program)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise VendorError("RMM returned an unreadable software list") from exc
+        except RmmHttpError as exc:
+            if exc.status == 404:
+                return {}
+            raise
+        out: dict[str, dict | None] = {}
+        for device, state in states.items():
+            if not state.get("checked_at"):
+                out[device] = None
+                continue
+            found = programs.get(device, [])
+            out[device] = {
+                "checked_at": state["checked_at"],
+                "error": state.get("error"),
+                # A count that differs means that the list changed between the two answers.
+                "incomplete": state.get("incomplete") is not False
+                or state.get("programs") != len(found),
+                "rules": software_rules.version(),
+                **software_rules.check(rules, found).model_dump(mode="json"),
+            }
+        return out
 
     def _list_devices(self, client_external_id: str, status: str | None) -> list[RemoteAsset]:
         params = {"client_id": client_external_id}

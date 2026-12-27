@@ -2,7 +2,8 @@
 pass, 0 to 100. Beside it always goes the coverage, the weighted share that was measured at all.
 
 An accepted risk still fails here: accepting a problem does not make a device safer. Alerts,
-check-ins and warranties are not scored, because they do not say how a device is set up."""
+check-ins and warranties are not scored, because they do not say how a device is set up. Programs
+with a known weakness are not scored while our rules cover only a few of the entries on the list."""
 
 from app import security_settings as settings
 

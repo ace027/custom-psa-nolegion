@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ReactNode } from "react";
-import { PostureCounts, SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityUnmeasured, SettingCheck, api, securityCheckText } from "../api";
+import { PostureCounts, SECURITY_CHECK_LABEL, SETTING_CHECKS, SecurityOverview, SecurityUnmeasured, SettingCheck, api, securityCheckText } from "../api";
 import DataTable, { Column } from "../components/DataTable";
 import { ErrorState } from "../components/States";
+import { fmtDate } from "../format";
 
 const link = "text-blue-700 hover:underline";
 
@@ -17,6 +18,19 @@ export default function SecuritySettings({ counts, onPick }: { counts: PostureCo
     { key: "unknown", header: "Devices not measured", numeric: true, cell: (k) => (counts.settings_unknown ? open(k, counts.settings_unknown[k] ?? 0, `${counts.settings_unknown[k]} not measured for ${securityCheckText(k)}`) : "—") },
   ];
   return <DataTable caption="Device settings" columns={cols} rows={[...SETTING_CHECKS]} rowKey={(k) => k} />;
+}
+
+/** What the program check can and cannot find, so that no finding is never read as no weakness. */
+export function SoftwareRules({ rules: r }: { rules: SecurityOverview["software_rules"] }) {
+  return (
+    <p className="text-sm text-slate-500">
+      Programs are compared with {r.rules} {r.rules === 1 ? "rule" : "rules"} of our own.
+      {r.list_copied_at
+        ? ` The public CISA list of weaknesses that attackers use has ${r.listed} entries (copied ${fmtDate(r.list_copied_at)}). Nobody has looked at ${r.not_looked_at} of them yet, so no finding does not mean no weakness.`
+        : " The public CISA list of weaknesses that attackers use has not been downloaded yet, so no finding does not mean no weakness."}
+      {" "}Programs installed for one user, Store apps and portable programs are not seen.
+    </p>
+  );
 }
 
 /** The devices whose setting is not known, each with the reason. Shows nothing when all were measured. */

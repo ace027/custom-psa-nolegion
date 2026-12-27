@@ -18,11 +18,11 @@ import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import AcceptRiskForm from "./AcceptRiskForm";
 import SecurityHistory from "./SecurityHistory";
 import SecurityScore from "./SecurityScore";
-import SecuritySettings, { NotMeasured } from "./SecuritySettings";
+import SecuritySettings, { NotMeasured, SoftwareRules } from "./SecuritySettings";
 
 const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
 const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty", ...SETTING_CHECKS];
-const NOT_MEASURED = ["known weaknesses in installed software", "network equipment", "services open to the internet", "Microsoft 365 settings", "leaked passwords", "Mac and Linux settings"];
+const NOT_MEASURED = ["weaknesses in programs that no rule covers", "network equipment", "services open to the internet", "Microsoft 365 settings", "leaked passwords", "Mac and Linux settings"];
 const SEVERITY_TONE: Record<string, Tone> = { CRITICAL: "danger", MAJOR: "danger", MODERATE: "warning" };
 const notice = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800";
 const link = "text-blue-700 hover:underline";
@@ -108,7 +108,7 @@ export default function SecurityPage() {
           key: "actions",
           header: "Actions",
           cell: (r: SecurityFinding) =>
-            r.check === "alerts" ? null : r.accepted ? (
+            r.check === "alerts" || r.check === "software" ? null : r.accepted ? (
               <Button variant="secondary" aria-label={`Stop accepting ${what(r)}`} onClick={() => { setAccepting(null); withdraw.reset(); setEnding(r); }}>Stop accepting</Button>
             ) : (
               <Button variant="secondary" aria-label={`Accept risk: ${what(r)}`} onClick={() => { setEnding(null); setAccepting(r); }}>Accept risk</Button>
@@ -204,6 +204,7 @@ export default function SecurityPage() {
           )}
           {isSettingCheck(check) && <NotMeasured check={check} orgQs={orgQs} device={device} />}
           {!check && <SecuritySettings counts={d.totals} onPick={(k) => set({ check: k })} />}
+          {(!check || check === "software") && <SoftwareRules rules={d.software_rules} />}
           {f.org && <SecurityHistory orgId={f.org} />}
           <Card title="Not measured yet">
             <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ")}.</p>

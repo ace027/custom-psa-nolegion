@@ -3277,6 +3277,17 @@
             ],
             "title": "Smb1"
           },
+          "software": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Software"
+          },
           "tpm": {
             "anyOf": [
               {
@@ -3348,6 +3359,7 @@
           "unmanaged",
           "silent_unknown",
           "updates",
+          "software",
           "encryption",
           "antivirus",
           "firewall",
@@ -12227,6 +12239,17 @@
             ],
             "title": "Smb1"
           },
+          "software": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Software"
+          },
           "tpm": {
             "anyOf": [
               {
@@ -12298,6 +12321,7 @@
           "unmanaged",
           "silent_unknown",
           "updates",
+          "software",
           "encryption",
           "antivirus",
           "firewall",
@@ -17882,6 +17906,17 @@
             ],
             "title": "Smb1"
           },
+          "software": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Software"
+          },
           "tpm": {
             "anyOf": [
               {
@@ -17953,6 +17988,7 @@
           "unmanaged",
           "silent_unknown",
           "updates",
+          "software",
           "encryption",
           "antivirus",
           "firewall",
@@ -18000,7 +18036,10 @@
           "check": {
             "anyOf": [
               {
-                "const": "alerts",
+                "enum": [
+                  "alerts",
+                  "software"
+                ],
                 "type": "string"
               },
               {
@@ -18227,6 +18266,9 @@
             "title": "Silent After Days",
             "type": "integer"
           },
+          "software_rules": {
+            "$ref": "#/components/schemas/SoftwareRulesOut"
+          },
           "totals": {
             "$ref": "#/components/schemas/PostureCounts"
           }
@@ -18244,6 +18286,7 @@
           "os_dates_stale",
           "score_weights",
           "score_min_coverage",
+          "software_rules",
           "totals",
           "clients"
         ],
@@ -19818,6 +19861,42 @@
           "resolution"
         ],
         "title": "SlaTotalsOut",
+        "type": "object"
+      },
+      "SoftwareRulesOut": {
+        "properties": {
+          "list_copied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Copied At"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "integer"
+          },
+          "not_looked_at": {
+            "title": "Not Looked At",
+            "type": "integer"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "listed",
+          "not_looked_at",
+          "list_copied_at"
+        ],
+        "title": "SoftwareRulesOut",
         "type": "object"
       },
       "SourceOut": {

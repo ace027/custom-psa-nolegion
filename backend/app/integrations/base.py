@@ -15,10 +15,11 @@ DEVICE_FIELDS = (
     "offline_since",
     "security",
     "patches",
+    "software",
 )
 # Read by separate calls. When one fails its key is left out, and the sync keeps the last answer;
 # None means the RMM has no answer for the device.
-SEPARATE_FIELDS = ("security", "patches")
+SEPARATE_FIELDS = ("security", "patches", "software")
 SEVERITIES = ("NONE", "MINOR", "MODERATE", "MAJOR", "CRITICAL")
 
 

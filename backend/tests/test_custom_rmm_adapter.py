@@ -6,6 +6,7 @@ import ssl
 import httpx
 import pytest
 
+from app import software_rules
 from app.config import get_settings
 from app.integrations import custom_rmm
 from app.integrations.base import VendorError
@@ -177,6 +178,7 @@ def test_list_assets_paginates_and_maps_devices():
         "agent_version": "1.4.0",
         "security": None,
         "patches": None,
+        "software": None,
     }
     reqs = api(calls)
     assert reqs[0].url.params["client_id"] == "guid-1" and reqs[0].url.params["limit"] == "200"
@@ -291,6 +293,80 @@ def test_a_failed_settings_call_leaves_the_key_out_and_keeps_the_devices(answer)
     got = client(answers([], {SECURITY: answer, PATCHES: (404, {})})).list_assets("g")
     assert [a.external_id for a in got] == ["d1", "d2"]
     assert "security" not in got[0].as_data() and got[0].as_data()["patches"] is None
+
+
+SOFTWARE, STATUS = "/api/v1/software", "/api/v1/software-status"
+
+
+@pytest.fixture
+def zip_rule(monkeypatch):
+    """One rule in use, for a made-up program."""
+    rule = software_rules.Rule.model_validate(
+        {
+            "cve": "CVE-2026-0001",
+            "source": "https://example.test/a",
+            "programs": [{"name": "Zip*", "publisher": "Contoso"}],
+            "affected": [{"fixed": "2.4"}],
+        }
+    )
+    monkeypatch.setattr(software_rules, "active", lambda: ([rule], frozenset({rule.cve})))
+    software_rules.version.cache_clear()
+    yield
+    software_rules.version.cache_clear()
+
+
+def state(device, programs=0, **kw):
+    base = {"checked_at": "2026-12-01T00:00:00Z", "error": None, "incomplete": False}
+    return {"device_id": device, "programs": programs, **base, **kw}
+
+
+def app(name, version, *devices, publisher="Contoso"):
+    return {"name": name, "version": version, "publisher": publisher, "device_ids": list(devices)}
+
+
+def software(states, items, status=200):
+    by_path = {STATUS: (200, {"items": states}), SOFTWARE: (status, {"items": items})}
+    return [
+        a.extra.get("software", "left out") for a in client(answers([], by_path)).list_assets("g")
+    ]
+
+
+def test_programs_are_matched_and_only_the_result_is_kept(zip_rule):
+    items = [app("Zip 2", "2.3", "d1"), app("Zip 2", None, "d2"), app("Other", "1", "d1", "d2")]
+    d1, d2 = software([state("d1", 2), state("d2", 2)], items)
+    found = {"cve": "CVE-2026-0001", "program": "Zip 2", "version": "2.3", "fixed": "2.4"}
+    assert d1 == {
+        "checked_at": "2026-12-01T00:00:00Z",
+        "error": None,
+        "incomplete": False,
+        "rules": software_rules.version(),
+        "affected": [found],
+        "unclear": [],
+    }
+    assert d1["rules"]
+    assert (d2["affected"], d2["unclear"]) == ([], [found | {"version": None, "fixed": None}])
+    assert "Other" not in json.dumps([d1, d2])
+
+
+def test_a_device_without_a_full_list_is_not_taken_for_a_clean_one(zip_rule):
+    never, failed = software(
+        [state("d1", None, checked_at=None, incomplete=None), state("d2", None, error="no access")],
+        [],
+    )
+    assert never is None
+    assert (failed["error"], failed["incomplete"]) == ("no access", True)
+    cut, changed = software(
+        [state("d1", 1, incomplete=True), state("d2", 5)], [app("A", "1", "d1")]
+    )
+    assert cut["incomplete"] and changed["incomplete"]
+
+
+def test_both_software_answers_are_needed(zip_rule):
+    states = [state("d1"), state("d2")]
+    assert software(states, [], status=500) == ["left out"] * 2
+    assert software(states, [{"name": "A"}]) == ["left out"] * 2
+    assert software(states, [app("A", 7, "d1")]) == ["left out"] * 2
+    assert software(states, [], status=404) == [None] * 2
 
 
 def test_catalog_item_finds_the_action():

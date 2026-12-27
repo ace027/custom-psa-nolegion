@@ -14,7 +14,7 @@ TOTAL = sum(svc.WEIGHTS.values())
 
 
 def test_every_device_setting_is_scored():
-    assert set(svc.WEIGHTS) == {"os", *settings.SETTINGS}
+    assert set(svc.WEIGHTS) == {"os", *settings.SETTINGS} - {"software"}
 
 
 def test_the_score_is_the_weighted_share_that_passes():
