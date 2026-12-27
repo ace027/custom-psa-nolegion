@@ -20,3 +20,14 @@ export const PLATFORM_LIST: ActionBlockList = {
   platforms: ["windows", "linux", "macos"],
   limits: { ...LIST.limits, lowest_min_agent_version: "0.2.0" },
 };
+
+/** The same from an RMM that runs scripts. */
+export const SCRIPT_LIST: ActionBlockList = {
+  ...PLATFORM_LIST,
+  blocks: [
+    ...LIST.blocks,
+    { name: "script.run", capability: "script", args: [{ name: "script", kind: "string", required: true, literal_only: true }, { name: "timeout_s", kind: "int", required: true, literal_only: false }], produces_snapshot: false },
+  ],
+  capabilities: [...LIST.capabilities, { name: "script", block_capabilities: ["files.write", "script", "service"], enabled: true }],
+  limits: { ...PLATFORM_LIST.limits, script_first_line: "$ErrorActionPreference = 'Stop'", max_script_bytes: 100, script_min_agent_version: "0.3.0" },
+};

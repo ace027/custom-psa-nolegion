@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as rmmApi from "../../rmm/api";
-import { LIST, PLATFORM_LIST } from "../../rmm/definition.fixtures";
+import { LIST, PLATFORM_LIST, SCRIPT_LIST } from "../../rmm/definition.fixtures";
 import RmmDraft from "./RmmDraft";
 import RmmDrafts from "./RmmDrafts";
 
@@ -92,6 +92,24 @@ describe("RmmDraft", () => {
     expect(sent("POST catalog/drafts")[0].definition).toMatchObject({
       title: "Stop it", capability: "service",
       steps: [{ block: "service.stop", args: { name: { lit: "Spooler" }, timeout_s: { lit: 30 } }, retries: 0, on_fail: "abort" }],
+    });
+  });
+
+  it("takes script text in a box of its own, never from a parameter", async () => {
+    const draft = { ...DRAFT, definition: { ...DEFINITION, capability: "script", min_agent_version: "0.3.0" } };
+    const { sent } = setup("/d1", draft, { "GET catalog/blocks": [200, SCRIPT_LIST] });
+    await screen.findByLabelText(/^Title/);
+    const step = within(screen.getByRole("group", { name: "Steps 1" }));
+    fireEvent.change(step.getByLabelText(/Block/), { target: { value: "script.run" } });
+    const box = step.getByLabelText(/^Script/) as HTMLTextAreaElement;
+    expect(box.tagName).toBe("TEXTAREA");
+    expect(box.value).toBe("$ErrorActionPreference = 'Stop'\n");
+    expect(step.queryByLabelText(/^Script: use/)).toBeNull();
+    fireEvent.change(box, { target: { value: `${box.value}Get-Date\n` } });
+    press("Save draft");
+    await waitFor(() => expect(sent("PUT catalog/drafts/d1")).toHaveLength(1));
+    expect(sent("PUT catalog/drafts/d1")[0].definition).toMatchObject({
+      steps: [{ block: "script.run", args: { script: { lit: "$ErrorActionPreference = 'Stop'\nGet-Date\n" }, timeout_s: { lit: 30 } } }],
     });
   });
 

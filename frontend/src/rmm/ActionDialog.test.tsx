@@ -21,7 +21,7 @@ const PREVIEW = {
 };
 
 type Call = { path: string; method: string; body: unknown };
-function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202, ticketStatus = 201, perms = ["rmm:act"] }: { perms?: string[]; catalog?: unknown[]; preview?: unknown; executeStatus?: number; ticketStatus?: number } = {}) {
+function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PREVIEW, executeStatus = 202, ticketStatus = 201, perms = ["rmm:act"], definition }: { definition?: unknown; perms?: string[]; catalog?: unknown[]; preview?: unknown; executeStatus?: number; ticketStatus?: number } = {}) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -30,6 +30,7 @@ function setup(target: ActionTarget, { catalog = [RESTART, CLEAN], preview = PRE
     const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
     if (path === "/auth/me") return json({ id: 1, permissions: perms });
     if (path === "/rmm/proxy/catalog") return json(catalog);
+    if (path === "/rmm/proxy/catalog/cid-script") return definition ? json({ content_id: "cid-script", definition }) : json({ detail: { code: "rmm_unavailable" } }, 502);
     if (path === "/rmm/proxy/bulk-actions/preview") return json(preview);
     if (path === "/rmm/proxy/bulk-actions") return executeStatus === 202 ? json({ bulk_id: "b1", count: 2, agent_ids: ["a1", "a2"] }, 202) : json({ detail: "token expired" }, executeStatus);
     if (path.endsWith("/actions")) return json({ cmd_id: "cmd-1" }, 202);
@@ -118,6 +119,32 @@ describe("ActionDialog", () => {
     cleanup();
     setup({ mode: "device", agentId: "a1" }, { catalog, perms: ["rmm:act", "rmm:shell_system"] });
     await screen.findByRole("option", { name: "Fix profile" });
+  });
+
+  it("shows every script in full before it can be run, with hidden characters spelled out", async () => {
+    const step = (script: string) => ({ block: "script.run", args: { script: { lit: script }, timeout_s: { lit: 120 } }, retries: 0, on_fail: "abort" });
+    const definition = { id: "a.b", title: "Fix profile", capability: "script", steps: [step("$x = 1\r\n<b>é</b>\u202e")], rollback: [step("undo")] };
+    const catalog = [CLEAN, { ...CLEAN, content_id: "cid-script", title: "Fix profile", capability: "script" }];
+    const { calls } = setup({ mode: "device", agentId: "a1" }, { catalog, definition, perms: ["rmm:act", "rmm:shell_system"] });
+    await screen.findByRole("option", { name: "Fix profile" });
+    fireEvent.change(screen.getByRole("combobox", { name: /^Action/ }), { target: { value: "cid-script" } });
+    expect(screen.getByRole("button", { name: "Run action" })).toBeDisabled();
+    expect((await screen.findByRole("region", { name: "Script: Steps 1" })).textContent).toBe("$x = 1\n<b>é</b>«U+202E»");
+    expect(screen.getByRole("region", { name: "Script: Undo steps 1" }).textContent).toBe("undo");
+    fireEvent.click(screen.getByRole("button", { name: "Run action" }));
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+  });
+
+  it.each([{ mode: "device", agentId: "a1" }, { mode: "bulk", clientId: "c1", deviceIds: ["d1"] }, { mode: "ticket", ticketId: 7 }] as ActionTarget[])("does not run a script it could not show ($mode)", async (target) => {
+    const catalog = [{ ...CLEAN, content_id: "cid-script", title: "Fix profile", capability: "script" }];
+    const { calls } = setup(target, { catalog, perms: ["rmm:act", "rmm:shell_system"] });
+    await screen.findByRole("option", { name: "Fix profile" });
+    fireEvent.change(screen.getByRole("combobox", { name: /^Action/ }), { target: { value: "cid-script" } });
+    await screen.findByText(/The script could not be loaded/);
+    const button = screen.getByRole("button", { name: target.mode === "bulk" ? "Preview" : "Run action" });
+    expect(button).toBeDisabled();
+    fireEvent.submit(button.closest("form")!);
+    expect(posts(calls)).toHaveLength(0);
   });
 
   it("leaves out the actions that only the update schedule may run", async () => {

@@ -164,7 +164,14 @@ older than its draft API answers 404 on these pages; uploading a signed file sti
 running one also needs `rmm:shell_system`, as a full-access shell does. Managers don't hold it. For
 someone without it, the PSA first looks the action up in the RMM catalog and refuses a script, an
 unknown action, or any run while the catalog can't be read. One check (`rmm_runs.allowed_item`)
-covers single runs, bulk previews, bulk runs and runs from a ticket.
+covers single runs, bulk previews, bulk runs and runs from a ticket. Nothing in the PSA starts an
+action by itself.
+
+The run dialog shows the full text of every script first (`GET catalog/{id}`, `rmm:shell_system`) and
+can't run the action until it has loaded. Hidden characters are spelled out, such as `«U+202E»`. In
+the form, script text is typed in the action itself and can't come from a parameter; its first line,
+size and oldest agent come from the RMM's limits. A device with an older agent is refused with the
+version it needs, and a bulk preview lists it as left out.
 
 ### Windows updates
 RMM > Updates shows which Windows and app updates devices are missing, what is approved and when it

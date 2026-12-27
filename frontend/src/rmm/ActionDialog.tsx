@@ -5,11 +5,11 @@ import { can, useMe } from "../auth";
 import StatusBadge from "../components/StatusBadge";
 import { Button, ErrorMsg, Field, fmt, inputCls } from "../ui";
 import { rmmGet, rmmPost } from "./api";
-import { platformLabel, whatItDoes } from "./definition";
+import { platformLabel, scriptsOf, toDefinition, whatItDoes } from "./definition";
 import RmmErrorBanner, { isRmmError } from "./RmmErrorBanner";
 import type { CatalogItem, CatalogParam, ExecuteResponse, PreviewResponse } from "./types";
 
-const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), pre[tabindex]";
 
 export type ActionTarget =
   | { mode: "device"; agentId: string }
@@ -64,6 +64,16 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
   const scripts = can(me, "rmm:shell_system");
   const items = useMemo(() => (catalog.data ?? []).filter((c) => c.capability !== "patch" && (scripts || c.capability !== "script")), [catalog.data, scripts]);
   const item = items.find((c) => c.content_id === contentId);
+  // Nobody runs a script they could not read first.
+  const isScript = item?.capability === "script";
+  const signed = useQuery({
+    queryKey: ["rmm", "definition", contentId],
+    queryFn: () => rmmGet<{ definition: unknown }>(`catalog/${encodeURIComponent(contentId)}`),
+    enabled: isScript,
+    staleTime: Infinity, // a signed definition never changes
+  });
+  const definition = isScript && signed.data ? toDefinition(signed.data.definition) : null;
+  const unread = isScript && !definition?.steps.length;
   const groups = useMemo(() => {
     const m = new Map<string, CatalogItem[]>();
     for (const c of items) m.set(c.capability, [...(m.get(c.capability) ?? []), c]);
@@ -127,7 +137,7 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!item || invalid) return;
+    if (!item || invalid || unread) return;
     if (target.mode === "bulk") previewMut.mutate();
     else run.mutate();
   };
@@ -189,6 +199,26 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
                       <h3 className="font-medium">What this does</h3>
                       <p className={`whitespace-pre-line break-words ${whatItDoes(item) ? "" : "text-slate-500"}`}>{whatItDoes(item) ?? "No description"}</p>
                     </div>
+                    {isScript && (signed.isLoading ? (
+                      <p role="status" className="text-sm text-slate-500">Loading the script…</p>
+                    ) : unread ? (
+                      <div className="space-y-2">
+                        <RmmErrorBanner error={signed.error} />
+                        <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                          The script could not be loaded, so it cannot be run. <button type="button" className="font-medium text-blue-700 underline" onClick={() => signed.refetch()}>Try again</button>
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 text-sm">
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">This action runs with full rights on the device. Read the script before you run it.</p>
+                        {scriptsOf(definition!).map((s) => (
+                          <div key={s.label}>
+                            <h3 className="font-medium">Script: {s.label}</h3>
+                            <pre tabIndex={0} role="region" aria-label={`Script: ${s.label}`} className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs [overflow-wrap:anywhere]">{s.text}</pre>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
                     {item.params.map((p) => {
                       const v = values[p.name];
                       const set = (nv: string | boolean) => edit(() => setValues({ ...values, [p.name]: nv }));
@@ -251,12 +281,12 @@ export default function ActionDialog({ onDone, onClose, ...target }: ActionTarge
               <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {target.mode === "bulk" ? (
                 preview ? (
-                  <Button type="button" disabled={isOverCap || run.isPending} onClick={() => run.mutate()}>Run on {preview.count} devices</Button>
+                  <Button type="button" disabled={isOverCap || unread || run.isPending} onClick={() => run.mutate()}>Run on {preview.count} devices</Button>
                 ) : (
-                  <Button type="submit" disabled={!item || previewMut.isPending}>Preview</Button>
+                  <Button type="submit" disabled={!item || unread || previewMut.isPending}>Preview</Button>
                 )
               ) : (
-                <Button type="submit" disabled={!item || run.isPending}>Run action</Button>
+                <Button type="submit" disabled={!item || unread || run.isPending}>Run action</Button>
               )}
             </div>
           </form>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { argLabel, argsFor, blankDefinition, capturedBefore, cleaned, forNewDraft, problems, setParam, toDefinition, whatItDoes } from "./definition";
-import { LIST, PLATFORM_LIST } from "./definition.fixtures";
+import { LIST, PLATFORM_LIST, SCRIPT_LIST } from "./definition.fixtures";
 import type { ActionDefinition, ActionStep, CatalogParam } from "./types";
 
 const step = (block: string, args: ActionStep["args"] = {}): ActionStep => ({ block, args, retries: 0, on_fail: "abort" });
@@ -135,4 +135,22 @@ describe("definition helpers", () => {
   });
 
   it("writes argument names as words", () => expect([argLabel("timeout_s"), argLabel("root")]).toEqual(["Timeout (seconds)", "Root"]));
+});
+
+describe("scripts", () => {
+  const FIRST = "$ErrorActionPreference = 'Stop'";
+  const script = (value: ActionStep["args"][string]) => step("script.run", { script: value, timeout_s: { lit: 120 } });
+  const action = (over: Partial<ActionDefinition> = {}) =>
+    valid({ capability: "script", platforms: ["windows"], min_agent_version: "0.3.0", steps: [script({ lit: `${FIRST}\r\nGet-Date` })], ...over });
+
+  it("are accepted with their first line, whatever the line ending", () => expect(problems(action(), SCRIPT_LIST)).toEqual({}));
+
+  it.each([
+    ["another first line", { steps: [script({ lit: `# hi\n${FIRST}` })] }, "steps.0.args.script"],
+    ["text from a parameter", { steps: [script({ param: "svc" })] }, "steps.0.args.script"],
+    ["too much text in all", { steps: [script({ lit: FIRST })], rollback: [script({ lit: `${FIRST}\n${"é".repeat(20)}` })] }, "rollback.0.args.script"],
+    ["an agent that cannot run them", { min_agent_version: "0.2.0" }, "min_agent_version"],
+  ] as [string, Partial<ActionDefinition>, string][])("report %s", (_, over, path) => {
+    expect(Object.keys(problems(action(over), SCRIPT_LIST))).toEqual([path]);
+  });
 });
