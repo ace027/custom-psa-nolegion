@@ -28,11 +28,6 @@ INSTALL_SECONDS = 900
 REMOVE_SECONDS = 180  # longer means that a window waits for a click
 SETTLE_SECONDS = 90
 
-# Firefox's installer sets up a task that watches the default browser. That step can hang, and it
-# has no part in what Windows lists.
-NO_AGENT = "/RegisterDefaultAgent=false"
-INSTALLER_OPTIONS = {"Mozilla.Firefox": NO_AGENT, "Mozilla.Firefox.ESR": NO_AGENT}
-
 
 class Failed(Exception):
     """This rule can't be tested as it is written."""
@@ -146,10 +141,7 @@ def remove(rule: sr.Rule, package: str, reader: str) -> set[sr.Program]:
 
 def install(rule: sr.Rule, package: str, version: str, reader: str) -> tuple[sr.Program, ...]:
     before = remove(rule, package, reader)
-    options = ["--custom", INSTALLER_OPTIONS[package]] if package in INSTALLER_OPTIONS else []
-    code = winget(
-        "install", "--id", package, "--version", version, "--accept-package-agreements", *options
-    )
+    code = winget("install", "--id", package, "--version", version, "--accept-package-agreements")
     if code != 0:
         ended = f"winget ended with {code & 0xFFFFFFFF:#x}"
         raise Failed(f"{package} {version} did not install ({ended})")

@@ -146,17 +146,6 @@ def test_what_does_not_finish_is_named_and_stopped(monkeypatch, capsys):
     assert stopped == [["taskkill", "/T", "/F", "/PID", "7"]]
 
 
-def test_firefox_is_installed_without_its_agent(monkeypatch):
-    script = load("rule_evidence")
-    commands = []
-    monkeypatch.setattr(script, "run", lambda command, seconds: commands.append(command) or 1)
-    monkeypatch.setattr(script, "programs", lambda reader: set())
-    for package in ("Mozilla.Firefox.ESR", "Contoso.Zip"):
-        with pytest.raises(script.Failed, match="did not install"):
-            script.install(sr.Rule.model_validate(RULE), package, "1", "r")
-    assert ["--custom" in c for c in commands] == [True, False]
-
-
 def test_evidence_needs_a_rule(run, tmp_path):
     write(
         tmp_path,
