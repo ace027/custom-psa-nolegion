@@ -8,7 +8,7 @@ const me = { id: 1, email: "u@example.com", display_name: "Una", role: "tech", p
 const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2, accepted: {},
   updates: 1, software: 0, encryption: 2, antivirus: 0, firewall: 0, administrators: 0, remote_desktop: 0, smb1: 0, uac: 0, secure_boot: 0, tpm: 0, settings_unknown: { encryption: 1 }, score: 82, coverage: 74 };
 const overview = (over = {}, c = {}) => ({
-  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false, score_weights: { os: 5, tpm: 1 }, score_min_coverage: 50, software_rules: { rules: 2, listed: 1867, not_looked_at: 1800, list_copied_at: "2026-12-27T12:00:00Z" },
+  rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false, score_weights: { os: 5, tpm: 1 }, score_min_coverage: 50, software_rules: { rules: 2, listed: 1867, not_looked_at: 1800, list_copied_at: "2026-12-27T12:00:00Z", list_stale: false },
   totals: { ...counts, ...c }, clients: [{ organization_id: 3, organization_name: "Acme", rmm_stale: false, ...counts, ...c }], ...over,
 });
 const finding = (over = {}) => ({
@@ -110,6 +110,12 @@ describe("security page", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByText(/2 rules of our own.*1867 entries.*Nobody has looked at 1800 of them/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Accept risk/ })).toBeNull();
+  });
+
+  it("warns when the public list is old", async () => {
+    const rules = { rules: 2, listed: 1867, not_looked_at: 1800, list_copied_at: "2026-12-20T12:00:00Z", list_stale: true };
+    go("/security", { "/api/v1/security/overview": overview({ software_rules: rules }) });
+    expect(await screen.findByText(/last copied Sun 20 Dec 2026, so newer entries are missing/)).toBeInTheDocument();
   });
 
   it("asks for a reason before accepting a risk, then sends it", async () => {

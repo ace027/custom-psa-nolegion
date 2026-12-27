@@ -1152,7 +1152,7 @@ export interface SecurityOverview {
   score_weights: Partial<Record<SecurityCheck, number>>;
   score_min_coverage: number;
   /** Our own rules for programs, against the public list of weaknesses that attackers use. */
-  software_rules: { rules: number; listed: number; not_looked_at: number; list_copied_at: string | null };
+  software_rules: { rules: number; listed: number; not_looked_at: number; list_copied_at: string | null; list_stale: boolean };
   totals: PostureCounts;
   clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
 }

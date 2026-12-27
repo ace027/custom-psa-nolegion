@@ -97,7 +97,7 @@ export default function SecurityPage() {
     { key: "device", header: "Device", cell: device },
     ...(f.org ? [] : [{ key: "client", header: "Client", cell: (r: SecurityFinding) => client(r.organization_id, r.organization_name) }]),
     { key: "check", header: "Problem", cell: (r) => SECURITY_CHECK_LABEL[r.check] },
-    { key: "detail", header: "Detail", className: "whitespace-normal", cell: detail },
+    { key: "detail", header: "Detail", cell: (r) => <div className="whitespace-normal">{detail(r)}</div> },
     {
       key: "accepted",
       header: "Accepted risk",

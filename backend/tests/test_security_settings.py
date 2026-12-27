@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import get_args
 
 import pytest
+from sqlalchemy import update
 
 from app import db as dbmod
 from app import security_posture as posture
@@ -313,3 +314,8 @@ def test_the_page_says_how_much_of_the_public_list_was_looked_at(admin, monkeypa
     got = overview(admin)["software_rules"]
     assert (got["rules"], got["listed"], got["not_looked_at"]) == (0, 3, 2)
     assert datetime.fromisoformat(got["list_copied_at"]) == NOW
+    assert got["list_stale"] is False
+    with dbmod.new_session() as db:
+        db.execute(update(KnownWeakness).values(fetched_at=NOW - timedelta(days=4)))
+        db.commit()
+    assert overview(admin)["software_rules"]["list_stale"] is True

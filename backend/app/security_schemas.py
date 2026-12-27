@@ -63,6 +63,7 @@ class SoftwareRulesOut(BaseModel):
     listed: int  # entries of the public list of weaknesses that attackers are known to use
     not_looked_at: int  # of those, without a rule and not marked as not applying
     list_copied_at: datetime | None
+    list_stale: bool
 
 
 class SecurityOverviewOut(BaseModel):

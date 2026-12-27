@@ -19877,6 +19877,10 @@
             ],
             "title": "List Copied At"
           },
+          "list_stale": {
+            "title": "List Stale",
+            "type": "boolean"
+          },
           "listed": {
             "title": "Listed",
             "type": "integer"
@@ -19894,7 +19898,8 @@
           "rules",
           "listed",
           "not_looked_at",
-          "list_copied_at"
+          "list_copied_at",
+          "list_stale"
         ],
         "title": "SoftwareRulesOut",
         "type": "object"

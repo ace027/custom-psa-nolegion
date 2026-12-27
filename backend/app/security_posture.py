@@ -292,11 +292,13 @@ def _rule_status(ctx: Ctx) -> dict:
     """How much of the public list our rules have dealt with. None as the date: never downloaded."""
     listed = set(ctx.db.scalars(select(KnownWeakness.cve_id)))
     used, done = software_rules.active()
+    copied = known_weaknesses.fetched_at(ctx.db)
     return {
         "rules": len(used),
         "listed": len(listed),
         "not_looked_at": len(listed - done),
-        "list_copied_at": known_weaknesses.fetched_at(ctx.db),
+        "list_copied_at": copied,
+        "list_stale": copied is not None and _now() - copied > known_weaknesses.STALE_AFTER,
     }
 
 
