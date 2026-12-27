@@ -85,6 +85,7 @@ export interface Organization {
   billing_address: string | null;
   notes: string | null;
   assets_published: boolean;
+  security_published?: boolean;
   entra_tenant_id?: string | null;
   archived_at: string | null;
 }
@@ -104,6 +105,7 @@ export interface Contact {
   portal_org_tickets: boolean;
   portal_assets: boolean;
   portal_quotes: boolean;
+  portal_security?: boolean;
   id: number;
   uuid: string;
   organization_id: number;
@@ -821,6 +823,7 @@ export interface PortalMe {
   can_see_all_tickets: boolean;
   can_see_devices: boolean;
   can_sign_quotes?: boolean;
+  can_see_security?: boolean;
   // prefill My details so saving never clears them
   phone?: string | null;
   title?: string | null;
@@ -1225,6 +1228,17 @@ export interface SecurityFinding {
   os_version: string | null;
   os_ends: string | null;
   accepted: RiskAcceptance | null;
+}
+/** Counts only: the portal never lists which devices are weak. null = not measured. */
+export interface PortalSecurity {
+  as_of: string | null;
+  out_of_date: boolean;
+  devices: number;
+  score: number | null;
+  coverage: number | null;
+  min_coverage: number;
+  checks: { check: string; label: string; problems: number | null; accepted: number; not_measured: number | null }[];
+  not_measured: string[];
 }
 export interface PortalAssets {
   as_of: string;

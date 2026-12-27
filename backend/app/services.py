@@ -259,7 +259,7 @@ def update_contact(ctx: Ctx, contact_id: int, data: dict) -> Contact:
     _apply(contact, data)
     if new_email:  # the address is how they sign in, so start over with it
         unlink = True
-        contact.portal_quotes = False
+        contact.portal_quotes = contact.portal_security = False
     if unlink:
         contact.entra_oid = None
     if contact.portal_access and not contact.email:

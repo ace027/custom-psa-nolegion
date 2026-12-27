@@ -101,3 +101,16 @@ def devices_only(ctx: PortalCtx) -> None:
             "portal.denied", detail={"contact_id": ctx.contact.id, "reason": "devices_not_shared"}
         )
         raise HTTPException(status_code=403, detail="Device information is not available to you")
+
+
+def security_only(ctx: PortalCtx) -> None:
+    """The security summary needs BOTH an admin publishing it for the client and an explicit flag
+    on this contact. The two reasons look the same to the caller."""
+    from app import portal as svc
+
+    org = repo.get_organization(ctx.db, ctx.scope, ctx.contact.organization_id)
+    if not svc.security_visible(ctx, org):
+        audit.record_auth_event(
+            "portal.denied", detail={"contact_id": ctx.contact.id, "reason": "security_not_shared"}
+        )
+        raise HTTPException(status_code=403, detail="Security information is not available to you")

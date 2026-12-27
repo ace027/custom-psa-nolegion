@@ -127,6 +127,27 @@ def list_devices(ctx: PortalCtx) -> dict:
     )
 
 
+# ---- security (designated contacts, published clients only) ----
+def security_visible(ctx: PortalCtx, org) -> bool:
+    return bool(org.security_published and ctx.contact.portal_security)
+
+
+def security_summary(ctx: PortalCtx) -> dict:
+    from app import security_report
+
+    org = repo.get_organization(ctx.db, ctx.scope, ctx.contact.organization_id)
+    out = security_report.summary(ctx, org.id)
+    audit.record(
+        ctx.db,
+        None,
+        "portal.security_viewed",
+        org,
+        organization_id=org.id,
+        detail={"contact_id": ctx.contact.id},
+    )
+    return out
+
+
 # ---- who am I --------------------------------------------------------------------------
 def me(ctx: PortalCtx) -> dict:
     org = repo.get_organization(ctx.db, ctx.scope, ctx.contact.organization_id)
@@ -143,6 +164,7 @@ def me(ctx: PortalCtx) -> dict:
         can_see_all_tickets=ctx.contact.portal_org_tickets,
         can_sign_quotes=ctx.contact.portal_quotes,
         can_see_devices=devices_visible(ctx, org),
+        can_see_security=security_visible(ctx, org),
         phone=ctx.contact.phone,
         title=ctx.contact.title,
     )

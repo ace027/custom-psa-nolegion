@@ -32,6 +32,7 @@ from app.portal_deps import (
     portal_required,
     public_session,
     quotes_only,
+    security_only,
 )
 from app.portal_schemas import (
     PortalAttachmentIn,
@@ -42,6 +43,7 @@ from app.portal_schemas import (
     PortalQuoteDetail,
     PortalQuoteOut,
     PortalQuoteSignIn,
+    PortalSecurityOut,
 )
 from app.scheduling_schemas import PortalAppointmentOut
 from app.schemas import (
@@ -503,6 +505,18 @@ def decline_quote(quote_id: int, body: PortalQuoteDeclineIn, ctx: PortalCtx = po
 def devices(ctx: PortalCtx = portal_required()):
     devices_only(ctx)
     return svc.list_devices(ctx)
+
+
+# ---- security ----
+@router.get(
+    "/security",
+    response_model=PortalSecurityOut,
+    responses={403: {"model": ErrorOut}, 404: {"model": ErrorOut}},
+    summary="Your security summary, counts only (designated contacts only)",
+)
+def security(ctx: PortalCtx = portal_required()):
+    security_only(ctx)
+    return svc.security_summary(ctx)
 
 
 # ---- appointments ----

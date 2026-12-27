@@ -3511,6 +3511,11 @@
             "title": "Portal Quotes",
             "type": "boolean"
           },
+          "portal_security": {
+            "default": false,
+            "title": "Portal Security",
+            "type": "boolean"
+          },
           "site_id": {
             "anyOf": [
               {
@@ -3616,6 +3621,10 @@
             "title": "Portal Quotes",
             "type": "boolean"
           },
+          "portal_security": {
+            "title": "Portal Security",
+            "type": "boolean"
+          },
           "site_id": {
             "anyOf": [
               {
@@ -3659,6 +3668,7 @@
           "portal_org_tickets",
           "portal_assets",
           "portal_quotes",
+          "portal_security",
           "entra_linked",
           "archived_at"
         ],
@@ -3768,6 +3778,17 @@
               }
             ],
             "title": "Portal Quotes"
+          },
+          "portal_security": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Security"
           },
           "site_id": {
             "anyOf": [
@@ -10067,6 +10088,10 @@
             ],
             "title": "Rmm Client Id"
           },
+          "security_published": {
+            "title": "Security Published",
+            "type": "boolean"
+          },
           "site_count": {
             "default": 0,
             "title": "Site Count",
@@ -10096,6 +10121,7 @@
           "billing_address",
           "notes",
           "assets_published",
+          "security_published",
           "entra_tenant_id",
           "archived_at",
           "created_at",
@@ -10180,6 +10206,10 @@
             ],
             "title": "Rmm Client Id"
           },
+          "security_published": {
+            "title": "Security Published",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -10204,6 +10234,7 @@
           "billing_address",
           "notes",
           "assets_published",
+          "security_published",
           "entra_tenant_id",
           "archived_at",
           "created_at",
@@ -11689,6 +11720,11 @@
             "title": "Can See Devices",
             "type": "boolean"
           },
+          "can_see_security": {
+            "default": false,
+            "title": "Can See Security",
+            "type": "boolean"
+          },
           "can_sign_quotes": {
             "default": false,
             "title": "Can Sign Quotes",
@@ -12266,6 +12302,130 @@
           "body"
         ],
         "title": "PortalReplyIn",
+        "type": "object"
+      },
+      "PortalSecurityCheckOut": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "not_measured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Measured"
+          },
+          "problems": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problems"
+          }
+        },
+        "required": [
+          "check",
+          "label",
+          "problems",
+          "accepted",
+          "not_measured"
+        ],
+        "title": "PortalSecurityCheckOut",
+        "type": "object"
+      },
+      "PortalSecurityOut": {
+        "description": "Counts only: the client's portal never lists which devices are weak.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PortalSecurityCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "min_coverage": {
+            "title": "Min Coverage",
+            "type": "integer"
+          },
+          "not_measured": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Measured",
+            "type": "array"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "as_of",
+          "out_of_date",
+          "devices",
+          "score",
+          "coverage",
+          "min_coverage",
+          "checks",
+          "not_measured"
+        ],
+        "title": "PortalSecurityOut",
         "type": "object"
       },
       "PortalTicketDetail": {
@@ -38386,6 +38546,78 @@
         ]
       }
     },
+    "/api/v1/organizations/{org_id}/security-sharing": {
+      "put": {
+        "operationId": "set_security_sharing_api_v1_organizations__org_id__security_sharing_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish (or withdraw) the security page for a client's portal contacts",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/organizations/{org_id}/sites": {
       "get": {
         "operationId": "list_sites_api_v1_organizations__org_id__sites_get",
@@ -40400,6 +40632,47 @@
           }
         },
         "summary": "Sign a proposal electronically; your provider then starts the agreement",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/security": {
+      "get": {
+        "operationId": "security_api_v1_portal_security_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalSecurityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Your security summary, counts only (designated contacts only)",
         "tags": [
           "portal"
         ]

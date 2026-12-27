@@ -128,3 +128,24 @@ class PortalQuoteDeclineIn(BaseModel):
     @classmethod
     def _clean(cls, v):
         return (_one_line(v) or None) if isinstance(v, str) else v
+
+
+class PortalSecurityCheckOut(BaseModel):
+    check: str
+    label: str
+    problems: int | None  # None = not measured, which is not the same as no problems
+    accepted: int  # known problems that are accepted for now; not in problems
+    not_measured: int | None  # devices that could not be checked for this
+
+
+class PortalSecurityOut(BaseModel):
+    """Counts only: the client's portal never lists which devices are weak."""
+
+    as_of: datetime | None
+    out_of_date: bool
+    devices: int
+    score: int | None  # 0 to 100; None when less than min_coverage percent was measured
+    coverage: int | None
+    min_coverage: int
+    checks: list[PortalSecurityCheckOut]
+    not_measured: list[str]

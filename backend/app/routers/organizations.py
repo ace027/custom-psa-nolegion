@@ -210,7 +210,13 @@ def unarchive_site(site_id: int, ctx: Ctx = require(P.ORG_WRITE)):
 def _portal_grant_needs_permission(ctx: Ctx, data: dict) -> None:
     """Giving someone client-portal access exposes a client's data, so it is an admin decision.
     Turning access off (or leaving it alone) needs only the normal contact permission."""
-    flags = ("portal_access", "portal_org_tickets", "portal_assets", "portal_quotes")
+    flags = (
+        "portal_access",
+        "portal_org_tickets",
+        "portal_assets",
+        "portal_quotes",
+        "portal_security",
+    )
     if any(data.get(f) for f in flags) and not acting_with(ctx, P.PORTAL_MANAGE):
         raise HTTPException(status_code=403, detail="Only an admin can grant client portal access")
 

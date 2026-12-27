@@ -88,6 +88,7 @@ class OrganizationOut(ORM):
     billing_address: str | None
     notes: str | None
     assets_published: bool
+    security_published: bool
     entra_tenant_id: str | None
     archived_at: datetime | None
     created_at: datetime
@@ -147,6 +148,7 @@ class ContactIn(BaseModel):
     portal_org_tickets: bool = False
     portal_assets: bool = False
     portal_quotes: bool = False
+    portal_security: bool = False
 
 
 class ContactPatch(BaseModel):
@@ -161,6 +163,7 @@ class ContactPatch(BaseModel):
     portal_org_tickets: bool | None = None
     portal_assets: bool | None = None
     portal_quotes: bool | None = None
+    portal_security: bool | None = None
     # true clears the bound Entra object id so the next portal SSO sign-in matches by email again
     unlink_entra: bool = False
 
@@ -180,6 +183,7 @@ class ContactOut(ORM):
     portal_org_tickets: bool
     portal_assets: bool
     portal_quotes: bool  # may see, sign and decline proposals
+    portal_security: bool  # may see the security summary, once published for the client
     entra_linked: bool  # an Entra account is bound for portal SSO (the oid itself stays internal)
     archived_at: datetime | None
 
@@ -1818,6 +1822,7 @@ class PortalMeOut(BaseModel):
     can_see_all_tickets: bool
     can_see_devices: bool = False
     can_sign_quotes: bool = False
+    can_see_security: bool = False
     phone: str | None = None
     title: str | None = None
     timezone: str
