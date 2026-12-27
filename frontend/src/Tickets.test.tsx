@@ -296,6 +296,7 @@ describe("custom fields and links on the list", () => {
     const l = (relation: string, n: number, status = "open") => ({ relation, ticket_id: n, number: 10000 + n, subject: `T${n}`, status, status_name: status });
     open("/tickets", [ticket({ links: [l("related", 1), l("parent", 2), l("child", 3), l("child", 4, "closed")] })]);
     expect(await screen.findByRole("link", { name: "#10001" })).toHaveAttribute("href", "/tickets/1");
+    expect(screen.getByRole("columnheader", { name: "Linked tickets" })).toBeInTheDocument();
     expect(screen.getByText(/Child of/)).toHaveTextContent("Child of #10002");
     expect(screen.getByText("2 child tickets, 1 open")).toBeInTheDocument();
   });

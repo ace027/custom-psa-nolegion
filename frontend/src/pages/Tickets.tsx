@@ -85,9 +85,6 @@ export default function Tickets() {
           </Field>
           {select("Queue", "queue", lk.queues)}
           {lk.ticketTypes.length > 0 && select("Type", "type", lk.ticketTypes)}
-          {f.type && Array.isArray(fields.data) && fields.data.map((d) => (
-            <Field key={d.id} label={d.name}><FieldFilter def={d} value={fieldFilters[d.id] ?? ""} onChange={(v) => setField(d.id, v)} /></Field>
-          ))}
           {select("Priority", "priority", lk.priorities)}
           <Field label="Assignee">
             <select className={inputCls} value={f.assignee} onChange={(e) => set({ assignee: e.target.value })}>
@@ -97,6 +94,13 @@ export default function Tickets() {
             </select>
           </Field>
           <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" checked={f.triage} onChange={(e) => set({ triage: e.target.checked })} />Needs triage</label>
+          {f.type && Array.isArray(fields.data) && fields.data.length > 0 && (
+            <div role="group" aria-label="Custom field filters" className="flex flex-col gap-2 sm:basis-full sm:flex-row sm:flex-wrap sm:items-end">
+              {fields.data.map((d) => (
+                <Field key={d.id} label={d.name}><FieldFilter def={d} value={fieldFilters[d.id] ?? ""} onChange={(v) => setField(d.id, v)} /></Field>
+              ))}
+            </div>
+          )}
         </FilterBar>
         {f.unscheduled && (
           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">
@@ -105,6 +109,7 @@ export default function Tickets() {
           </span>
         )}
       </div>
+      <ErrorState error={fields.error} onRetry={() => fields.refetch()} />
       <ErrorState error={list.error} onRetry={() => list.refetch()} />
       {canWrite && selected.size > 0 && (
         <BulkBar ids={[...selected]} onDone={() => { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tickets"] }); }} />

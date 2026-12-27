@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CustomFieldDef, Organization, Page, Ticket, api } from "../api";
 import { CustomFieldInputs, FieldValues, fieldError } from "../components/CustomFields";
+import { ErrorState, Skeleton } from "../components/States";
 import { useLookups } from "../lookups";
 import { Button, ErrorMsg, Field, inputCls } from "../ui";
 
@@ -114,8 +115,10 @@ function Dialog({ onClose, defaultOrganizationId }: { onClose: () => void; defau
               </select>
             </Field>
           )}
+          {fields.isLoading && <Skeleton lines={2} />}
+          <ErrorState error={fields.error} onRetry={() => fields.refetch()} />
           <CustomFieldInputs defs={defs} values={values} onChange={setValues} showErrors={submitted} />
-          <ErrorMsg error={create.error ?? fields.error} />
+          <ErrorMsg error={create.error} />
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={create.isPending || fields.isLoading}>Create ticket</Button>
