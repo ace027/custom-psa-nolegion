@@ -8,7 +8,7 @@ function setup(patches: string[]) {
     const path = raw.split("?")[0];
     if (init?.method === "PATCH") patches.push(String(init.body));
     const body = path === "/api/v1/auth/me" ? { id: 1, email: "a@x.com", display_name: "A", role: "admin", permissions: ["config:manage"] }
-      : path === "/api/v1/settings" ? { accounting_mailbox: "old@x.com", auto_ack_enabled: false, auto_ack_subject: "Got it #{ticket_number}", auto_ack_body: "Hi {{contact_name}}", escalation_email: null, escalation_bump_priority: false, csat_enabled: false, notify_staff: true }
+      : path === "/api/v1/settings" ? { accounting_mailbox: "old@x.com", auto_ack_enabled: false, auto_ack_subject: "Got it #{ticket_number}", auto_ack_body: "Hi {{contact_name}}", escalation_email: null, escalation_bump_priority: false, csat_enabled: false, notify_staff: true, csat_alert_email: null, warranty_alert_email: "old@msp.example", warranty_alert_days: [90, 30] }
       : path === "/api/v1/mail/status" ? { configured: true, mailbox: "support@x.com", accounting_mailbox: null, scanner_enabled: true, scanner_error: "The malware scanner cannot be reached", last_send_error: "Access denied for accounting@x.com", last_send_error_at: "2026-01-02T10:00:00Z" }
       : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
@@ -43,6 +43,24 @@ describe("Mail and calendar settings", () => {
     expect(screen.getByText("Scanner not reachable")).toBeTruthy();
     expect(screen.getByText(/Ask whoever runs the server to start it/)).toBeTruthy();
     expect(screen.getByText("SLA breaches are not emailed to anyone until an address is set.")).toBeTruthy();
+  });
+
+  it("saves the staff alert addresses and warranty days, and an emptied address turns the alert off", async () => {
+    const patches: string[] = [];
+    setup(patches);
+    const form = within(await screen.findByRole("form", { name: "Staff alerts" }));
+    fireEvent.change(form.getByLabelText(/rates a ticket 1 or 2/), { target: { value: "lead@msp.example" } });
+    fireEvent.change(form.getByLabelText(/warranties are about to end/), { target: { value: "" } });
+    fireEvent.click(form.getByRole("button", { name: "Remove 90 days" }));
+    fireEvent.click(form.getByRole("button", { name: "Remove 30 days" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(form.getByRole("alert").textContent).toContain("Add at least one alert day");
+    expect(patches).toEqual([]);
+    fireEvent.click(form.getByRole("button", { name: "+ Add" }));
+    fireEvent.change(form.getByLabelText("Days before the end"), { target: { value: "45" } });
+    fireEvent.click(form.getByRole("button", { name: "Add day" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patches.map((p) => JSON.parse(p))).toEqual([{ csat_alert_email: "lead@msp.example", warranty_alert_email: "", warranty_alert_days: [45] }]));
   });
 
   it("previews the auto-acknowledgement with sample values and saves only after confirm", async () => {

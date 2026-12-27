@@ -18104,6 +18104,17 @@
             ],
             "title": "Company Name"
           },
+          "csat_alert_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csat Alert Email"
+          },
           "csat_enabled": {
             "title": "Csat Enabled",
             "type": "boolean"
@@ -18237,6 +18248,24 @@
           "timezone": {
             "title": "Timezone",
             "type": "string"
+          },
+          "warranty_alert_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Warranty Alert Days",
+            "type": "array"
+          },
+          "warranty_alert_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Email"
           }
         },
         "required": [
@@ -18248,6 +18277,9 @@
           "escalation_bump_priority",
           "renewal_reminder_days",
           "renewal_email",
+          "csat_alert_email",
+          "warranty_alert_email",
+          "warranty_alert_days",
           "support_email",
           "support_phone",
           "csat_enabled",
@@ -18449,6 +18481,18 @@
               }
             ],
             "title": "Company Name"
+          },
+          "csat_alert_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csat Alert Email"
           },
           "csat_enabled": {
             "anyOf": [
@@ -18747,6 +18791,32 @@
               }
             ],
             "title": "Timezone"
+          },
+          "warranty_alert_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Days"
+          },
+          "warranty_alert_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Alert Email"
           }
         },
         "title": "SettingsPatch",

@@ -23,3 +23,8 @@ Sign in as an admin. Use a client that has a contact with an email address you c
 5. The ticket shows "Customer satisfaction: N of 5 … comment". The Dashboard shows the average and counts.
 6. Reopen the ticket and resolve it again: no second survey. Wait 30 days (or set `expires_at` in the past in the database): the link says it has expired.
 7. Switch the option off: new resolves send nothing; existing links still work until they expire.
+
+## Staff alerts (needs the mailbox connected to actually send)
+1. Settings → Mail and calendar → Staff alerts → set the low-rating address, Save. Answer a survey with 2: one email arrives with the ticket link and without the comment's words. Answer another with 3: no email.
+2. Set the warranty address. Within an hour one email lists the devices whose warranty ends within 90 days. No second email the next hour.
+3. Clear both addresses: neither email is sent any more.

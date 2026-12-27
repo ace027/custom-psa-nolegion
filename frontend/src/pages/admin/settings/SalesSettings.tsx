@@ -6,6 +6,7 @@ import SaveStatus from "../../../components/SaveStatus";
 import SettingsList from "../../../components/SettingsList";
 import StatusBadge from "../../../components/StatusBadge";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../../ui";
+import LeadDays from "./LeadDays";
 import { saveState, useSettingsPatch } from "./TemplateField";
 
 export default function SalesSettings() {
@@ -22,21 +23,11 @@ function RenewalCard() {
   const q = useQuery({ queryKey: ["lookup", "settings"], queryFn: () => api<AppSettings>("/settings") });
   const [days, setDays] = useState<number[] | null>(null);
   const [email, setEmail] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
   const [bad, setBad] = useState("");
   const save = useSettingsPatch();
   const s = q.data;
   if (!s) return null;
   const shown = days ?? s.renewal_reminder_days ?? [];
-  const addDay = () => {
-    const n = Number(adding);
-    if (!Number.isInteger(n) || n < 1 || n > 365) return setBad("Enter a whole number of days between 1 and 365.");
-    if (shown.includes(n)) return setBad(`${n} days is already in the list.`);
-    if (shown.length >= 5) return setBad("At most 5 reminders.");
-    setBad("");
-    setDays([...shown, n].sort((a, b) => b - a));
-    setAdding(null);
-  };
   return (
     <Card title="Renewal reminders">
       <form
@@ -49,28 +40,7 @@ function RenewalCard() {
           save.mutate({ renewal_reminder_days: shown, renewal_email: (email ?? s.renewal_email ?? "").trim() }, { onSuccess: () => { setDays(null); setEmail(null); } });
         }}
       >
-        <div>
-          <span className="mb-1 block text-sm font-medium text-slate-700">Remind before an agreement ends</span>
-          <ul className="flex flex-wrap items-center gap-2">
-            {shown.map((n) => (
-              <li key={n} className="flex items-center gap-1 rounded-full border border-slate-300 py-0.5 pl-3 pr-1 text-sm">
-                {n} days
-                <button type="button" aria-label={`Remove ${n} days`} className="grid h-7 w-7 place-items-center rounded-full hover:bg-slate-100" onClick={() => setDays(shown.filter((d) => d !== n))}>×</button>
-              </li>
-            ))}
-            <li>
-              {adding === null ? (
-                <button type="button" className="min-h-8 text-sm font-medium text-blue-700 hover:underline" onClick={() => setAdding("")}>+ Add</button>
-              ) : (
-                <span className="flex items-center gap-1">
-                  <input aria-label="Days before the end" className={inputCls + " w-20"} inputMode="numeric" autoFocus value={adding} onChange={(e) => setAdding(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addDay(); } }} />
-                  <Button type="button" variant="secondary" onClick={addDay}>Add day</Button>
-                </span>
-              )}
-            </li>
-          </ul>
-        </div>
+        <LeadDays label="Remind before an agreement ends" days={shown} onChange={setDays} />
         <div className="max-w-sm">
           <Field label="Renewal reminder email" hint="Leave empty for no email">
             <input type="email" className={inputCls} value={email ?? s.renewal_email ?? ""} onChange={(e) => setEmail(e.target.value)} />

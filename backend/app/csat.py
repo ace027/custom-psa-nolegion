@@ -6,6 +6,8 @@
   answer for the customer: the page asks for a confirmation click (and an optional comment)
 - only the token's hash is stored; it answers once, expires after 30 days, and reveals nothing
   but the ticket number it belongs to
+- a rating of 1 or 2 emails settings.csat_alert_email (staff; off until set) with a link, never the
+  customer's words
 - sent as an auto-generated message (suppress-auto-response headers; never replied to)"""
 
 import hashlib
@@ -89,6 +91,45 @@ def maybe_request(ctx: Ctx, ticket: Ticket) -> bool:
     return True
 
 
+def _alert_low_rating(db, ticket: Ticket, rating: int, has_comment: bool) -> None:
+    """Queue the staff email for a low rating. A survey answers once, so this runs once."""
+    to = repo.get_settings_row(db).csat_alert_email
+    if rating > LOW_RATING or not to or repo.get_mailbox_status(db).mailbox is None:
+        return
+
+    def line(value: str | None) -> str:
+        return " ".join((value or "").split())[:200]
+
+    url = f"{get_settings().public_url.rstrip('/')}/tickets/{ticket.id}"
+    db.add(
+        EmailMessage(
+            direction="out",
+            organization_id=ticket.organization_id,
+            to_emails=[to],
+            # no [#number] token: a reply must not be mistaken for a customer reply
+            subject=f"PSA: ticket #{ticket.number} was rated {rating} of 5",
+            body_text="\n".join(
+                [
+                    f"A customer rated ticket #{ticket.number} {rating} of 5 "
+                    f"({RATING_WORDS[rating].lower()}).",
+                    "",
+                    f"Subject:    {line(ticket.subject)}",
+                    f"Client:     {line(ticket.organization.name)}",
+                    f"Technician: {line(ticket.assignee.display_name) if ticket.assignee else '-'}",
+                    f"Comment:    {'yes, on the ticket' if has_comment else 'none'}",
+                    "",
+                    f"Open it: {url}",
+                    "",
+                    "This was sent to the address set under Settings, Mail and calendar.",
+                ]
+            ),
+            send_status="pending",
+            auto_generated=True,
+        )
+    )
+    db.flush()
+
+
 def respond(db, token: str, rating: int, comment: str | None):
     """Record the answer, atomically and once. Returns the ticket number."""
     row = db.execute(
@@ -109,14 +150,16 @@ def respond(db, token: str, rating: int, comment: str | None):
         audit.record_auth_event("csat.respond_failed", detail={"reason": "bad_or_used_link"})
         raise NotFound("This link has expired or was already used")
     ticket = db.get(Ticket, row.ticket_id)
+    has_comment = bool((comment or "").strip())
     audit.record(
         db,
         None,
         "csat.respond",
         ticket,
-        after={"rating": rating, "has_comment": bool((comment or "").strip())},
+        after={"rating": rating, "has_comment": has_comment},
         organization_id=row.organization_id,
     )
+    _alert_low_rating(db, ticket, rating, has_comment)
     return ticket.number
 
 
