@@ -43,6 +43,8 @@ class PostureCounts(BaseModel):
     tpm: int | None
     # devices with our agent whose setting is not known, per setting; None when nothing was measured
     settings_unknown: dict[str, int] | None
+    score: int | None  # 0 to 100; None when too little was measured
+    coverage: int | None  # percent of the scored checks that was measured
     warranty: int | None
     warranty_unknown: int
     accepted: dict[str, int]  # problems a person accepted, per check; not in the counts above
@@ -65,6 +67,8 @@ class SecurityOverviewOut(BaseModel):
     os_ending_days: int
     os_dates_reviewed_on: date
     os_dates_stale: bool
+    score_weights: dict[str, int]
+    score_min_coverage: int
     totals: PostureCounts
     clients: list[ClientPostureOut]
 

@@ -117,7 +117,7 @@ Each step is one or more small PRs.
   - members of the local Administrators group; Remote Desktop on, and whether it needs network-level sign-in; SMBv1; UAC
 
   A check that fails to run reports *not measured* with the reason. Collection never changes a setting.
-- **2D. Checks in the dashboard, no migration (built, without the score).** The RMM sync stores what the agent read, and the missing-update counts from RMM patching, with the device record. The page has one row per setting, with the devices that have the problem and the devices that were *not measured*, each with its reason. A reading over 14 days older than the sync is not measured. If one of these calls fails, the last answer is kept until then. The limits are in `backend/app/security_settings.py`: more than 3 active administrators, or antivirus definitions over 7 days old, is a problem.
+- **2D. Checks in the dashboard, no migration (built).** The RMM sync stores what the agent read, and the missing-update counts from RMM patching, with the device record. The page has one row per setting, with the devices that have the problem and the devices that were *not measured*, each with its reason. A reading over 14 days older than the sync is not measured. If one of these calls fails, the last answer is kept until then. The limits are in `backend/app/security_settings.py`: more than 3 active administrators, or antivirus definitions over 7 days old, is a problem.
 - **2E. History and accepted risk, one PSA migration (built).** The worker saves one row of counts per client per day, and the page shows the last 90 days for a client. Counts from an out-of-date sync are saved as *not measured*. Admins and managers can accept one problem on one device with a reason and an end date at most a year away; it stays listed, leaves the counts, and counts again after that date. Alerts can't be accepted here. Both survive syncs.
 
 ### 6.3 How the score works
@@ -125,7 +125,7 @@ Each step is one or more small PRs.
 - **Coverage** (how much was measured) is always shown beside the score. Below 50% coverage there is no score, only the coverage figure.
 - An accepted risk stays visible and is counted separately. It does not turn into a pass.
 - Weights live in one table in the code and are printed in the report, so anyone can recompute a score.
-- The page shows counts only so far. The score is the next step, now that 2D gives enough checks to mean something.
+- Built in `backend/app/security_score.py`. It covers Windows support, missing security updates and the device settings. Alerts, check-ins and warranties are not scored. Computers and servers without our agent count as not measured. The page prints the weights, and the daily history keeps the score.
 
 ### 6.4 Phases 3 and 4
 - **Phase 3: client view and PTA (PSA migration).** A portal security page with its own publish switch per client and its own contact flag, both off by default. A frozen, branded **PTA** PDF, on demand or quarterly, stored unchanged like statements.

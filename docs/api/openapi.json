@@ -3015,6 +3015,17 @@
             ],
             "title": "Antivirus"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
@@ -3107,6 +3118,17 @@
           "rmm_stale": {
             "title": "Rmm Stale",
             "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "secure_boot": {
             "anyOf": [
@@ -3247,6 +3269,8 @@
           "secure_boot",
           "tpm",
           "settings_unknown",
+          "score",
+          "coverage",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -11849,6 +11873,17 @@
             ],
             "title": "Antivirus"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
@@ -11929,6 +11964,17 @@
               }
             ],
             "title": "Remote Desktop"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "secure_boot": {
             "anyOf": [
@@ -12069,6 +12115,8 @@
           "secure_boot",
           "tpm",
           "settings_unknown",
+          "score",
+          "coverage",
           "warranty",
           "warranty_unknown",
           "accepted"
@@ -17362,6 +17410,17 @@
             ],
             "title": "Antivirus"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -17447,6 +17506,17 @@
               }
             ],
             "title": "Remote Desktop"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "secure_boot": {
             "anyOf": [
@@ -17587,6 +17657,8 @@
           "secure_boot",
           "tpm",
           "settings_unknown",
+          "score",
+          "coverage",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -17834,6 +17906,17 @@
             ],
             "title": "Rmm Synced At"
           },
+          "score_min_coverage": {
+            "title": "Score Min Coverage",
+            "type": "integer"
+          },
+          "score_weights": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Score Weights",
+            "type": "object"
+          },
           "silent_after_days": {
             "title": "Silent After Days",
             "type": "integer"
@@ -17853,6 +17936,8 @@
           "os_ending_days",
           "os_dates_reviewed_on",
           "os_dates_stale",
+          "score_weights",
+          "score_min_coverage",
           "totals",
           "clients"
         ],

@@ -1089,6 +1089,9 @@ export interface PostureCounts extends Record<SettingCheck, number | null> {
   warranty_unknown: number;
   /** Devices with our agent whose setting is not known, per setting. null = nothing was measured. */
   settings_unknown: Partial<Record<SettingCheck, number>> | null;
+  /** 0 to 100, or null when too little was measured. Coverage is the percent that was measured. */
+  score: number | null;
+  coverage: number | null;
   /** Problems someone accepted, per check. They are not in the counts above. */
   accepted: Partial<Record<SecurityCheck, number>>;
 }
@@ -1114,6 +1117,8 @@ export interface SecurityOverview {
   os_ending_days: number;
   os_dates_reviewed_on: string;
   os_dates_stale: boolean;
+  score_weights: Partial<Record<SecurityCheck, number>>;
+  score_min_coverage: number;
   totals: PostureCounts;
   clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
 }

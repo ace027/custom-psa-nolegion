@@ -17,6 +17,7 @@ import { useAllOrgs } from "../lookups";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
 import AcceptRiskForm from "./AcceptRiskForm";
 import SecurityHistory from "./SecurityHistory";
+import SecurityScore from "./SecurityScore";
 import SecuritySettings, { NotMeasured } from "./SecuritySettings";
 
 const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
@@ -71,6 +72,7 @@ export default function SecurityPage() {
   const clientCols: Column<Client>[] = [
     { key: "client", header: "Client", cell: (c) => client(c.organization_id, c.organization_name) },
     { key: "devices", header: "Devices", numeric: true, cell: (c) => c.devices },
+    { key: "score", header: "Score", numeric: true, cell: (c) => <>{c.score ?? "—"}{c.coverage !== null && <span className="ml-1 text-xs text-slate-500">{c.coverage}% measured</span>}</> },
     ...CHECKS.map((k): Column<Client> => ({ key: k, header: SECURITY_CHECK_LABEL[k], numeric: true, cell: (c) => count(c, k, c) })),
   ];
 
@@ -148,6 +150,7 @@ export default function SecurityPage() {
         <Skeleton lines={5} />
       ) : (
         <>
+          {!check && <SecurityScore overview={d} />}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {CHECKS.map((c) => (
               <button
