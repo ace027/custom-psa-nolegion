@@ -100,13 +100,14 @@ def _match(ctx: Ctx, org_id: int, ra: RemoteAsset, integration_id: int) -> Asset
 
 
 REMOVED = ("merged", "archived")  # custom-RMM statuses of a device that was merged away or removed
+HIDDEN = ("rejected", *REMOVED)  # statuses the RMM leaves out of its plain device list
 
 
 def _gone(ra: RemoteAsset) -> bool:
     """A custom-RMM device whose agent is revoked or missing, or that was rejected or removed."""
     x = ra.extra
     return "agent_status" in x and (
-        x["agent_status"] in (None, "revoked") or x.get("status") in ("rejected", *REMOVED)
+        x["agent_status"] in (None, "revoked") or x.get("status") in HIDDEN
     )
 
 
@@ -204,7 +205,7 @@ def _apply_client(
                 source.data, source.data_hash = data, digest
                 changed += 1
             source.last_seen_at = stamp
-        elif ra.extra.get("status") in REMOVED:
+        elif ra.extra.get("status") in HIDDEN:
             continue  # never synced before it was removed: nothing to create or match
         else:
             asset = _match(ctx, org_id, ra, integration.id)
