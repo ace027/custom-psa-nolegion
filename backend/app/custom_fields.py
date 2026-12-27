@@ -47,15 +47,25 @@ def validate_options(field_type: str, options: list[str] | None) -> list[str] | 
     return cleaned
 
 
+def _finite(value: int | float) -> bool:
+    """False for NaN, infinities and whole numbers too large to be a float."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _check(field: CustomField, value: Any) -> Any:
     t = field.field_type
     bad = Conflict(f"'{field.name}' has an invalid value")
     if t == "text":
         if not isinstance(value, str) or len(value) > MAX_TEXT:
             raise Conflict(f"'{field.name}' must be text up to {MAX_TEXT} characters")
+        if "\x00" in value:  # the database cannot store it
+            raise Conflict(f"'{field.name}' contains a character that cannot be saved")
         return value.strip()
     if t == "number":
-        if isinstance(value, bool) or not isinstance(value, int | float):
+        if isinstance(value, bool) or not isinstance(value, int | float) or not _finite(value):
             raise Conflict(f"'{field.name}' must be a number")
         return value
     if t == "date":

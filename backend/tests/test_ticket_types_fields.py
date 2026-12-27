@@ -451,3 +451,22 @@ def test_portal_offers_only_types_with_client_fields(
     staff = admin.get(f"/api/v1/tickets/{ok.json()['id']}").json()
     assert staff["type_id"] == tid and staff["custom_values"] == {str(shown["id"]): "Ann"}
     assert open_().status_code == 201  # the plain form still works
+
+
+def test_values_json_cannot_store_are_refused(admin, ttype, make_ticket):
+    num = add_field(admin, ttype["id"], name="Seats", field_type="number")["id"]
+    text_ = add_field(admin, ttype["id"], name="Note")["id"]
+    t = make_ticket(type_id=ttype["id"])
+
+    def put(raw):  # raw JSON: the client library refuses to write NaN itself
+        return admin.patch(
+            f"/api/v1/tickets/{t['id']}",
+            content='{"custom_values": {' + raw + "}}",
+            headers={"Content-Type": "application/json"},
+        )
+
+    for bad in ("NaN", "Infinity", "-Infinity", "1e999", "1" + "0" * 400):
+        r = put(f'"{num}": {bad}')
+        assert r.status_code == 409 and "Seats" in r.json()["detail"], bad
+    assert put(f'"{text_}": "a\\u0000b"').status_code == 409
+    assert put(f'"{num}": 1e6, "{text_}": "ok"').status_code == 200
