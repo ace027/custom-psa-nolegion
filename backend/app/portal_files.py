@@ -111,7 +111,7 @@ def _out(a: Attachment) -> dict:
         filename=a.filename,
         size_bytes=a.size_bytes,
         created_at=a.created_at,
-        scan_status=a.scan_status,
+        scan_status=malware.effective_status(a),
     )
 
 

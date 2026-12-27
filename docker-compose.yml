@@ -96,10 +96,8 @@ services:
     mem_limit: 3g
     deploy:
       replicas: ${CLAMAV_REPLICAS:-1}
-    # The PSA works without the scanner (files wait), so a slow first signature download must not
-    # fail `docker compose up --wait`. The worker reports the scanner's health in Settings.
-    healthcheck:
-      disable: true
+    # Nothing depends on it: while it is down or downloading signatures, files wait. The deploy
+    # starts it in a step of its own that may fail (.github/workflows/deploy-dev.yml).
 
   proxy:
     build: ./frontend

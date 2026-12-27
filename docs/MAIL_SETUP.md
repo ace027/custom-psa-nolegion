@@ -140,13 +140,13 @@ signature updates. It is on by default and uses about 1.5 GB of memory.
   normally within a minute. The ticket itself is created straight away.
 - A file with malware is marked **Malware found** and stays blocked for staff and clients (audit log:
   `attachment.scan_infected`). It is not deleted.
-- A file the scanner cannot check 5 times in a row is marked **Could not be checked** and is blocked too. Files that
-  came by email are still in the mailbox.
+- A file the scanner cannot check 5 times in a row is marked **Could not be checked** and is blocked too. This
+  can happen when the server is short of memory. An admin can press **Scan again** on the ticket.
 - Files stored before scanning was turned on stay downloadable while the worker works through them.
 - If the scanner is down, new files wait and Settings > Mail and calendar says so. The first start downloads the
   signatures, which can take several minutes.
 - To turn scanning off, set `CLAMAV_HOST=` (empty) and `CLAMAV_REPLICAS=0` in `.env` and run
-  `docker compose up -d`. Waiting files become downloadable; infected ones stay blocked.
+  `docker compose up -d`. Files that were never checked become downloadable; infected ones stay blocked.
 - It is off on Azure: `deploy/azure` does not include the scanner. ClamAV misses some malware, so keep endpoint protection
   on staff computers. Expense receipts are not scanned.
 

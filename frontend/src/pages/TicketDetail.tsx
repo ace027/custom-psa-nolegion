@@ -128,6 +128,7 @@ export default function TicketDetail() {
                         {scanBlock(a.scan_status)}{a.scan_signature && ` (${a.scan_signature})`}
                       </span>
                     )}
+                    {a.scan_status === "failed" && can(me, "config:manage") && <ScanAgain attachmentId={a.id} ticketId={id} />}
                     {a.source === "portal" && (
                       <>
                         {" "}<span className="rounded bg-purple-50 px-1.5 py-0.5 text-xs text-purple-700">Portal</span>
@@ -485,5 +486,20 @@ function ChargesCard({ ticket: t, canWrite, onDone }: { ticket: Ticket; canWrite
         </form>
       )}
     </Card>
+  );
+}
+
+/** For a file the scanner gave up on, for example because it ran out of memory. */
+function ScanAgain({ attachmentId, ticketId }: { attachmentId: number; ticketId: number }) {
+  const qc = useQueryClient();
+  const scan = useMutation({
+    mutationFn: () => api(`/attachments/${attachmentId}/rescan`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["files", ticketId] }),
+  });
+  return (
+    <>
+      <button type="button" className="ml-2 min-h-11 text-blue-700 hover:underline disabled:opacity-60 sm:min-h-0" disabled={scan.isPending} onClick={() => scan.mutate()}>Scan again</button>
+      <ErrorMsg error={scan.error} />
+    </>
   );
 }

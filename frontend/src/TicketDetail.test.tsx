@@ -102,6 +102,19 @@ describe("ticket detail layout", () => {
     for (const name of ["new.zip", "bad.zip", "odd.zip"]) expect(screen.getByText(name).closest("a")).toBeNull();
     expect(screen.getByRole("link", { name: "ok.txt" })).toHaveAttribute("href", "/api/v1/attachments/4/download");
     expect(screen.getByRole("link", { name: "old.txt" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Scan again" })).toBeNull(); // admins only
+  });
+
+  it("lets an admin scan a file again that could not be checked", async () => {
+    let scan_status = "failed";
+    const calls = run({
+      "GET /api/v1/auth/me": () => json({ ...ME, role: "admin", permissions: [...STAFF, "config:manage"] }),
+      "GET /api/v1/tickets/7/attachments": () => json([{ id: 3, filename: "odd.zip", size_bytes: 10, scan_status, scan_signature: null }]),
+      "POST /api/v1/attachments/3/rescan": () => { scan_status = "pending"; return json({}); },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Scan again" }));
+    expect(await screen.findByText("Checking for malware")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST" && c.path === "/api/v1/attachments/3/rescan")).toBe(true);
   });
 
   it("says 'No description' when there is none", async () => {
