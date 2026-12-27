@@ -5,6 +5,15 @@ from datetime import date, datetime
 from typing import Protocol
 
 KINDS = ("computer", "server", "network", "other")
+# Custom-RMM device fields kept on asset_sources.data when the adapter reports them in `extra`
+DEVICE_FIELDS = (
+    "os_family",
+    "os_version",
+    "status",
+    "agent_status",
+    "agent_version",
+    "offline_since",
+)
 SEVERITIES = ("NONE", "MINOR", "MODERATE", "MAJOR", "CRITICAL")
 
 
@@ -42,6 +51,7 @@ class RemoteAsset:
             "warranty_start": self.warranty_start.isoformat() if self.warranty_start else None,
             "warranty_end": self.warranty_end.isoformat() if self.warranty_end else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            **{k: self.extra[k] for k in DEVICE_FIELDS if k in self.extra},
         }
 
 

@@ -1,28 +1,29 @@
 # vCISO platform and asset intelligence: plan
 
-Status: **Phase 1 is BUILT** (see [INTEGRATIONS.md](INTEGRATIONS.md) for how it works and what differs from this plan). **Phases 2 to 5 are plan only.**
-Sections marked **(assumption)** were not confirmed and should be checked before building.
+Status: **Phase 1 is BUILT** (see [INTEGRATIONS.md](INTEGRATIONS.md) for how it works and what differs from this plan). **Phases 2 to 5 were reworked on 2026-12-27** and are being built.
+
+**Owner decision, 2026-12-27:** the security dashboard is hand built and does not rely on third-party vendors. ConnectSecure and Compliance Scorecard are dropped. The data comes from our own RMM and PSA.
 
 ## 1. Goal
 Give clients a sleek, professional view of their security posture and hardware health, fed
-automatically from the tools you already run, with frozen point-in-time reports (PTAs) for
+automatically from our own systems, with frozen point-in-time reports (PTAs) for
 audits, insurers and quarterly reviews. Techs work in the PSA; clients see a curated view in
 the portal.
 
-Sources, in the order we will add them:
-1. **NinjaOne**: warranty and inventory for computers and servers.
-2. **Hudu**: warranty and inventory for network equipment (and anything else you document there).
-3. **ConnectSecure**: vulnerabilities, remediation, score history. *Details pending from you.*
-4. **Compliance Scorecard**: CMMC/NIST scores and control status. *No public API found; pending their answer.*
+Sources:
+1. **Custom RMM**: devices, agents, OS versions, alerts, and (Phase 2C) security settings read by our own agent.
+2. **PSA**: warranty, tickets, clients, and the compliance answers staff record here.
+3. **Hudu**: documentation we already keep, for network equipment. Optional: the dashboard works without it.
 
 ## 2. Principles (same as the rest of the PSA)
-- **Read-only toward vendors.** The PSA pulls; it never changes anything in NinjaOne, Hudu, ConnectSecure or Compliance Scorecard.
+- **Read-only toward vendors.** The PSA pulls; it never changes anything in the RMM or Hudu through these syncs.
 - **Nothing reaches a client without a person publishing it.** Sharing is per client, off by default.
-- **One neutral model.** Vendors are adapters; dashboards read only the PSA's own tables, so a vendor can be swapped or added without touching the UI.
+- **One neutral model.** Vendors are adapters; dashboards read only the PSA's own tables, so a source can be swapped or added without touching the UI.
+- **No vendor dependency (Phases 2 to 5).** No paid scanner, scoring service or compliance product. Free public reference lists (section 6.5) may be used as lookup data, never as a service a page waits on.
 - **Multi-tenant safe.** Every new client-owned table has `organization_id`, forced row-level security, and is covered by the existing guard test.
 - **Least privilege and audit.** Vendor API accounts are read-only; every configuration change, sync failure, override, publish and portal view of sensitive data is auditable.
 - **Manual judgment survives syncs.** A tech's override or accepted-risk note is never overwritten by the next sync.
-- **Honest data.** Every record shows its source and when it was last synced; stale data is flagged, never shown as current.
+- **Honest data.** Every record shows its source and when it was last synced; stale data is flagged, never shown as current. A check nobody measured says **not measured**; it is never counted as a pass.
 - **Minimal dependencies.** One new library at most (encryption), and only if not already present.
 
 ## 3. Architecture
@@ -64,7 +65,9 @@ Rules:
 - **Warranty status** is derived, never stored: *expired*, *expiring in 30 / 60 / 90 days*, *in warranty*, *unknown* (no date).
 - History: warranty-date changes are audited so "who changed this and why" is answerable.
 
-## 5. Phase 1: warranty and inventory (approved as first)
+## 5. Phase 1: warranty and inventory (built)
+
+> Kept as the original plan. NinjaOne was later removed and the custom RMM replaced it.
 
 ### 5.1 Scope
 1. Connector framework, encrypted credential storage, mapping screen, sync worker (3.1 to 3.3).
@@ -89,29 +92,85 @@ Vulnerability data, compliance scores, scoring, PTA PDFs, tickets from findings,
 ### 5.5 Phase 1 acceptance
 Connect NinjaOne and Hudu with read-only accounts, map clients, and see a correct, de-duplicated device list with warranty status for a real client; a tech override survives the next sync; a client contact you designate sees only their own devices; a forced sync failure leaves data intact and shows a clear error.
 
-## 6. Later phases (outline, each planned in detail before starting)
-- **Phase 2: ConnectSecure.** Same framework. Findings with a life cycle (first seen, last seen, resolved), severity normalized to a common scale, suppressions/accepted risk that survive syncs, daily score snapshots for trends. Rough source data (per third-party connector docs): devices, per-asset vulnerabilities, remediation plans, suppressions; auth by client id/secret plus customer id. **Blocked until you supply the account details/API docs.**
-- **Phase 3: vCISO dashboard and PTA.** Portal dashboard (score, top risks, trend, remediation progress, warranty), and a frozen branded **PTA** PDF generated on demand or quarterly, stored immutably like statements. Needs a deliberate visual design pass.
-- **Phase 4: Compliance Scorecard.** Depends entirely on what they expose: API pull, scheduled report ingest, or a link-out/SSO to their portal.
-- **Phase 5: roadmap and workflow.** Remediation roadmap, risk register, accepted-risk approvals, findings to tickets and billable work, QBR pack, expiry/alert emails.
+## 6. Phases 2 to 5: our own security dashboard
+
+### 6.1 What we have today
+| Signal | Where it is | Usable now? |
+|---|---|---|
+| Devices per client, retired devices, warranty dates | PSA `assets` | Yes |
+| Whether a device is managed by our RMM or only documented | PSA `asset_sources` | Yes |
+| When a device last checked in | RMM device list, stored by the sync | Yes |
+| Open RMM alerts by severity and age | PSA `rmm_alerts` | Yes |
+| OS name and version, agent status and version | RMM device list | The PSA reads part of it and discards it. Needs a small sync change, no migration |
+| Encryption, antivirus, firewall, updates, local admins | Nowhere | Needs new agent collection (Phase 2C) |
+| Installed software | Nowhere | Needs new agent collection (Phase 5) |
+
+### 6.2 Phase 2: posture dashboard (staff)
+Each step is one or more small PRs.
+
+- **2A. First dashboard, PSA only, no migration.** A **Security** page across clients and one per client: devices that stopped checking in, devices without our agent, open RMM alerts, and expired warranties. Every number opens the list of devices behind it.
+- **2B. Unsupported operating systems, no migration.** Keep the OS and agent fields in the RMM sync and compare OS versions with a table of Microsoft end-of-support dates kept in this repo, each with its source link. An OS we do not recognise shows as *not measured*.
+- **2C. Security checks in the RMM agent.** Read-only collection on Windows, sent as its own telemetry kind and stored per device (one RMM migration):
+  - BitLocker state of the system drive; TPM and Secure Boot
+  - antivirus registered and running, definitions age; firewall state per profile
+  - date of the last installed update and pending reboot (the list of missing updates belongs to RMM patching, FR-6)
+  - members of the local Administrators group; Remote Desktop on, and whether it needs network-level sign-in; SMBv1; UAC
+
+  A check that fails to run reports *not measured* with the reason. Collection never changes a setting.
+- **2D. Checks in the dashboard, no migration.** The RMM sync stores the results with the device record, and the dashboard gains one row per check.
+- **2E. History and accepted risk (PSA migration).** One row per client per day for trends, and accepted risks with a reason, an author and an expiry date. Both survive syncs.
+
+### 6.3 How the score works
+- The score is the share of **measured** checks that pass, weighted by severity, from 0 to 100.
+- **Coverage** (how much was measured) is always shown beside the score. Below 50% coverage there is no score, only the coverage figure.
+- An accepted risk stays visible and is counted separately. It does not turn into a pass.
+- Weights live in one table in the code and are printed in the report, so anyone can recompute a score.
+- 2A shows counts only. The score starts with 2D, when there are enough checks to mean something.
+
+### 6.4 Phases 3 and 4
+- **Phase 3: client view and PTA (PSA migration).** A portal security page with its own publish switch per client and its own contact flag, both off by default. A frozen, branded **PTA** PDF, on demand or quarterly, stored unchanged like statements.
+- **Phase 4: compliance self-assessment (PSA migration).** NIST SP 800-171 (the control set behind CMMC Level 2) built into the PSA. Each control has a status, an owner, notes and evidence. Device checks from 2C are *suggested* as evidence; a person decides the status. We record our own assessment and never call it a certification.
+
+### 6.5 Phase 5: software risk and workflow
+- **Installed software** collected by the agent and compared with free public lists: the CISA Known Exploited Vulnerabilities catalogue first, then the NIST vulnerability database. A copy is downloaded on a schedule, so an outage there never affects a page.
+- Finding to ticket (one open ticket per finding, like RMM alerts), risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
+
+### 6.6 What the vendors would have supplied that we cannot collect yet
+| Gap | Closest we get | When |
+|---|---|---|
+| **Vulnerability (CVE) scan of installed software** | Match an installed-software list with public lists. Name and version matching misses some and flags some wrongly, so it is weaker than a commercial scanner | Phase 5 |
+| **Scan of a client's network and firewalls** | Nothing. Devices without our agent are only counted if they are in Hudu | Not planned |
+| **Scan from the internet** (open ports, exposed services) | Nothing. Needs a scanner outside the client's network and the client's written consent | Not planned |
+| **Microsoft 365 security settings** (MFA, admin accounts, sharing) | Nothing. Could be read from Microsoft directly with each client's consent | Later, separate decision |
+| **Leaked password monitoring** | Nothing. Needs a breach data source | Not planned |
+| **Mac and Linux security settings** | Basic inventory only; 2C covers Windows first | Later |
+| **Ready-made control text, policy templates and auditor workflow** | The public NIST control text and our own evidence records. No policy templates | Phase 4, in part |
+| **Independent, third-party scores** that an insurer or auditor may ask for | Our own score with its method printed on the report. It does not replace an outside assessment | Not possible in-house |
+| **Past score history** | Trends start on the day 2E ships. There is nothing to import | From 2E |
+
+Reports list the rows above that apply, so a client never reads "no findings" as "scanned and clean".
+
+### 6.7 Dependencies and order
+| Step | PSA migration | RMM change |
+|---|---|---|
+| 2A | No | No |
+| 2B | No | No |
+| 2C | No | Agent, one migration, API field |
+| 2D | No | Needs 2C deployed; an older RMM shows *not measured* |
+| 2E, 3, 4 | One each | No |
+| 5 | Yes | Agent (software list) |
 
 ## 7. Risks and "you might regret this later" flags
-1. **Secret storage.** Hardest to change later. Needs your explicit approval of the approach in 3.2.
-2. **Vendor API drift.** Third-party APIs change; adapters are isolated and covered by fake-server tests so breakage is caught in one place.
-3. **Data quality.** Warranty data is often missing or wrong. The design shows "unknown" rather than guessing, and allows overrides, but expect clean-up work per client.
-4. **Compliance Scorecard may have no API.** Phase 4 scope could shrink to a link-out.
-5. **Sensitive data.** Vulnerability data is the most damaging thing to leak. It gets its own portal flag and per-client publish gate, and portal sessions stay scoped to one client.
-6. **Scope creep.** vCISO is a large product. Phases are sized so each ends with working, tested software you can use.
+1. **False confidence.** The biggest risk of building our own. Coverage beside every score, *not measured* as its own state, and section 6.6 in every report are the guard.
+2. **Upkeep.** End-of-support dates and check definitions are ours to maintain. Tables carry a "last reviewed" date, and the page says so when it is over six months old.
+3. **Agent footprint.** New collection runs on every endpoint. It stays read-only and inside the agent's existing CPU and memory budget.
+4. **Data quality.** Unknown is shown as unknown rather than guessed. Expect clean-up work per client.
+5. **Sensitive data.** A list of weak devices is the most damaging thing to leak. It gets its own portal flag and per-client publish gate, portal sessions stay scoped to one client, and exports are audited.
+6. **Secret storage** (Phase 1). Vendor credentials are encrypted as described in 3.2.
+7. **Scope creep.** vCISO is a large product. Phases are sized so each ends with working, tested software you can use.
 
-## 8. Assumptions to confirm before building Phase 1
-1. NinjaOne and Hudu are single MSP-level accounts with clients inside. (If Hudu is per-client instances, mapping changes.)
-2. In Hudu, warranty is recorded as a custom field or an Expiration; tell us which and the field name.
-3. Network gear may be in NinjaOne too (SNMP devices); if so, which system wins.
-4. Read-only everywhere; no write-back.
-5. Warranty data is shown to clients only after a tech publishes it per client, and only to designated contacts.
-6. Syncing every 6 hours is fine (NinjaOne itself refreshes warranty weekly, so more often gains little).
-
-## 9. Decisions needed from you
-- Approve the secret-storage approach (3.2).
-- Confirm or correct assumptions in section 8.
-- Say "go" to start Phase 1; ConnectSecure work waits for your account details.
+## 8. Decisions taken for Phases 2 to 5 (change them if wrong)
+1. Free public government lists (CISA, NIST) are reference data, not third-party vendors.
+2. The staff Security page is visible to everyone who can already see a client's devices (`org:read`). CSV export needs `report:read`.
+3. Windows first. Mac and Linux come after the Windows checks have proved useful.
+4. Nothing is shown to clients until Phase 3.
