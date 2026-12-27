@@ -133,13 +133,14 @@ Each step is one or more small PRs.
 
 ### 6.5 Phase 5: software risk and workflow
 - **5A. Installed programs (RMM).** The agent sends program name, version and publisher, only when the list changes. Design in custom-rmm: `.planning/explorations/2026-12-27-installed-programs-design.md`.
-- **5B. Public lists (PSA worker, one migration).** Once a day the PSA downloads the CISA Known Exploited Vulnerabilities catalogue ([public domain](https://github.com/cisagov/kev-data)) and the [CVE record](https://github.com/CVEProject/cvelistV5) of every entry in it. It always fetches all entries, never only the ones a client has, so the download says nothing about our clients. An outage leaves the last copy in use, with its date on the page.
+- **5B. Public list (PSA worker, one migration).** Once a day the PSA downloads the CISA Known Exploited Vulnerabilities catalogue ([public domain](https://github.com/cisagov/kev-data)). It is one file, always fetched whole, so the download says nothing about our clients. An outage leaves the last copy in use, with its date on the page.
+  - Which versions are affected is not in that list. It is in the public [CVE record](https://github.com/CVEProject/cvelistV5) of each entry, which is read when a rule is drafted (5C), so the PSA itself never needs it.
   - The CVE records come first, not the NIST database. Since April 2026 [NIST only adds details](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth) to CVEs that are in the CISA catalogue, in federal use or in critical software. Going beyond the CISA catalogue later would therefore need the versions that vendors put in the CVE records, which are sometimes missing.
 - **5C. Rules, drafted with AI.** A rule says which program and publisher names it covers, which versions are affected and which one fixes it, with a link to the source. Rules are plain data in this repo.
-  1. A daily Claude run reads the new catalogue entries and drafts rules in a pull request. It sees only the public lists and our rules, never client data.
+  1. A daily Claude run reads the new catalogue entries with their CVE records and drafts rules in a pull request. An entry that is not a Windows program is marked so, with the reason. It sees only the public lists and our rules, never client data.
   2. Each rule carries the name and version as Windows shows them after a real install, for one affected and one fixed version. CI checks that the first is flagged and the second is not. A rule without both is not used.
   3. The reviewer checks the source and merges. No AI runs in the product, and the page works without it.
-- **5D. Matching and findings (PSA).** Program lists stay in the RMM; the PSA asks for them per client, matches them and keeps only the findings. A version that can't be compared is *not measured*. The page says how many catalogue entries for Windows programs have a rule, so "no findings" is never read as "nothing wrong".
+- **5D. Matching and findings (PSA).** Program lists stay in the RMM; the PSA asks for them per client, matches them and keeps only the findings, with the device record as in 2D. A version that can't be compared is *not measured*. The page says how many catalogue entries nobody has looked at yet, so "no findings" is never read as "nothing wrong".
 - Finding to ticket (one open ticket per finding, like RMM alerts), risk register, remediation roadmap, quarterly review pack, expiry and alert emails.
 
 ### 6.6 What the vendors would have supplied that we cannot collect yet
@@ -165,7 +166,7 @@ Reports list the rows above that apply, so a client never reads "no findings" as
 | 2C | No | Agent, one migration, API field |
 | 2D | No | Needs 2C deployed; an older RMM shows *not measured* |
 | 2E, 3, 4 | One each | No |
-| 5 | Yes (5B, with the findings table for 5D) | Agent and one migration (5A) |
+| 5 | Yes (5B) | Agent and one migration (5A) |
 
 ## 7. Risks and "you might regret this later" flags
 1. **False confidence.** The biggest risk of building our own. Coverage beside every score, *not measured* as its own state, and section 6.6 in every report are the guard.
