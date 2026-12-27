@@ -986,6 +986,13 @@ export interface WarrantyReport {
   rows: Asset[];
 }
 export type SecurityCheck = "alerts" | "silent" | "unmanaged" | "warranty";
+export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
+  alerts: "Open alerts",
+  silent: "Not checking in",
+  unmanaged: "Without our agent",
+  warranty: "Warranty expired",
+};
+export const ALERT_SEVERITY_LABEL: Record<string, string> = { CRITICAL: "Critical", MAJOR: "Major", MODERATE: "Moderate", MINOR: "Minor", NONE: "None" };
 /** null = not measured, which is not the same as no problems. */
 export interface PostureCounts {
   devices: number;
