@@ -37,7 +37,7 @@ def body(*entries: dict) -> bytes:
 
 def serving(content: bytes, status: int = 200) -> httpx.Client:
     return httpx.Client(
-        transport=httpx.MockTransport(lambda _: httpx.Response(status, content=content))
+        transport=httpx.MockTransport(lambda _: httpx.Response(status, content=iter([content])))
     )
 
 
@@ -95,10 +95,31 @@ def test_a_huge_file_is_refused(monkeypatch):
         refresh(body(entry()))
 
 
+def test_a_slow_download_is_given_up(monkeypatch):
+    clock = iter(range(0, 1000, 50))
+    monkeypatch.setattr(kw.time, "monotonic", lambda: next(clock))
+
+    def drip():
+        while True:  # each chunk is quick enough for the timeout of a single read
+            yield b" "
+
+    slow = httpx.MockTransport(lambda _: httpx.Response(200, content=drip()))
+    with pytest.raises(kw.BadList, match="over 120 seconds"), httpx.Client(transport=slow) as c:
+        kw.download(URL, c)
+
+
+def test_an_id_that_just_fits_is_stored():
+    cve = "CVE-2026-12345678901"
+    assert refresh(body(entry(cveID=cve))) == 1
+    assert list(stored()) == [cve]
+
+
 @pytest.mark.parametrize(
     "bad",
     [
         {"cveID": "CVE-1; drop"},
+        {"cveID": "CVE-2026-123456789012"},  # longer than the column
+        {"product": "half a pair \ud800"},
         {"dateAdded": "soon"},
         {"product": None},
         {"shortDescription": "nul\0"},
