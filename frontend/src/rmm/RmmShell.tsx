@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui";
+import { relayTarget } from "./relay";
 
 const SLOW_MS = 20_000;
 
@@ -26,14 +27,7 @@ export default function RmmShell({ wsBase, wsUrl, sessionId, onClose }: { wsBase
     term.loadAddon(fit);
     term.open(host.current!);
 
-    // The single-use ticket must only go to the RMM origin: wsUrl has to be a plain absolute path.
-    let target: string | null = null;
-    try {
-      const built = new URL(wsUrl, wsBase);
-      if (/^\/(?!\/)/.test(wsUrl) && built.origin === new URL(wsBase).origin) target = built.href;
-    } catch {
-      /* unparseable: refused below */
-    }
+    const target = relayTarget(wsBase, wsUrl);
     if (target === null) {
       setStatus({ state: "disconnected", reason: "Invalid shell address" });
       return () => term.dispose();

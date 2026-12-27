@@ -28,6 +28,7 @@ const AUDIT = [
   { id: 3, at: "2026-01-02T12:00:00Z", actor: "cy", action: "device.reject", target: "other", detail: null, client_id: "c1" },
   { id: 4, at: "2026-01-02T13:00:00Z", actor: "dee", action: "shell.open", target: "agent:ag1", detail: { session_id: "sess1" }, client_id: "c1" },
   { id: 5, at: "2026-01-02T14:00:00Z", actor: "eve", action: "shell.open", target: "agent:other", detail: { session_id: "sess2" }, client_id: "c1" },
+  { id: 7, at: "2026-01-02T15:00:00Z", actor: "gil", action: "tools.result", target: "agent:ag1", detail: { op: "registry.set", before: null, after: { name: "Token", type: "sz", size: 12, hidden: true } }, client_id: "c1" },
 ];
 
 const run = (cmd_id: string, status: string, over: object = {}) => ({
@@ -123,6 +124,7 @@ describe("RmmDevice", () => {
     expect(await screen.findByText("device.approve")).toBeTruthy();
     expect(screen.getByText("agent.revoke")).toBeTruthy();
     expect(screen.queryByText("device.reject")).toBeNull();
+    screen.getByText(/"name":"Token","type":"sz","size":12,"data":"hidden, admins only"/);
     expect(await screen.findByRole("link", { name: "host-1 asset" })).toHaveAttribute("href", "/organizations/1?tab=devices");
     expect(screen.getByRole("link", { name: /Disk full/ })).toHaveAttribute("href", "/tickets/42");
   });
@@ -349,6 +351,19 @@ describe("RmmDevice", () => {
     cleanup();
     setup(undefined, ["rmm:view", "rmm:act"]);
     expect(await screen.findByRole("button", { name: "Open shell" })).toBeTruthy();
+  });
+
+  it("offers live tools only on Windows and only with full shell access", async () => {
+    setup(undefined, ["rmm:view", "rmm:act", "rmm:shell_system"]);
+    expect(await screen.findByRole("button", { name: "Live tools" })).toBeTruthy();
+    cleanup();
+    setup(undefined, ["rmm:view", "rmm:act"]);
+    await screen.findByRole("button", { name: "Open shell" });
+    expect(screen.queryByRole("button", { name: "Live tools" })).toBeNull();
+    cleanup();
+    setup(() => new Response(JSON.stringify({ ...DEVICE, os_family: "linux" })), ["rmm:view", "rmm:act", "rmm:shell_system"]);
+    await screen.findByRole("button", { name: "Open shell" });
+    expect(screen.queryByRole("button", { name: "Live tools" })).toBeNull();
   });
 
   it("hides Open shell without rmm:act or an agent", async () => {

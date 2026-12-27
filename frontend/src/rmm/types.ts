@@ -188,7 +188,7 @@ export interface RmmStatus {
   ws_base: string | null;
 }
 
-export type ShellKind = "sh" | "cmd" | "powershell";
+export type ShellKind = "sh" | "cmd" | "powershell" | "tools"; // tools: services, processes and registry instead of a terminal
 
 /** Windows only: the account the shell runs as. */
 export type RunAs = "system" | "user";

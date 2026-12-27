@@ -173,6 +173,12 @@ signed-in technician's own `me` path). The terminal itself connects from the bro
 the RMM at `ws_base` + the `ws_url` from the open step. The only RMM credential the browser ever
 holds is that 60 s single-use `ws_ticket`; the RMM bearer token stays in the PSA.
 
+**Live tools** (services, processes and registry of a Windows device) use the same key, grant and
+socket with `"shell": "tools"`. They always run with full access, so they need `rmm:shell_system`.
+They have no recording: the RMM's audit log keeps each change with the content before and after,
+registry values included, so treat it as sensitive. They need an RMM and agent with this feature;
+an older agent ends the session and the page shows its reason.
+
 #### Owner setup (once)
 1. **RMM manifest:** sign an RMM manifest whose `console_rp_id` is the PSA's host (the host of
    `PUBLIC_URL`, e.g. `psa.example.com`) and whose `console_origins` includes the PSA's public

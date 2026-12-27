@@ -14,7 +14,7 @@ const grant = (over: object = {}) => ({
   open_by: Math.floor(Date.now() / 1000) + 60, ...over,
 });
 
-function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", canSystem = true, keys = null as object[] | Promise<object[]> | null } = {}) {
+function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () => new Response(JSON.stringify(grant()), { status: 201 }), openStatus = 200, os = "windows", canSystem = true, tools = false, keys = null as object[] | Promise<object[]> | null } = {}) {
   const calls: { path: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn((raw: string, init?: RequestInit) => {
     const path = raw.replace("/api/v1", "");
@@ -32,7 +32,7 @@ function setup({ wsBase = "wss://rmm.example" as string | null, grantRes = () =>
   const onOpened = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter><ShellDialog agentId="ag1" osFamily={os} canSystem={canSystem} onOpened={onOpened} onClose={vi.fn()} /></MemoryRouter>
+      <MemoryRouter><ShellDialog agentId="ag1" osFamily={os} canSystem={canSystem} tools={tools} onOpened={onOpened} onClose={vi.fn()} /></MemoryRouter>
     </QueryClientProvider>,
   );
   return { calls, onOpened };
@@ -187,5 +187,19 @@ describe("ShellDialog", () => {
     await submit();
     expect(await grantBody(calls)).not.toHaveProperty("credential_id_b64url");
     expect(screen.queryByLabelText("Hardware key")).toBeNull();
+  });
+});
+
+describe("ShellDialog for live tools", () => {
+  it("asks for the tools with no account and offers no shell choice", async () => {
+    sign.mockResolvedValue(SIGNED);
+    const { calls, onOpened } = setup({ tools: true });
+    expect(screen.queryByLabelText("Shell")).toBeNull();
+    expect(screen.queryByLabelText("Run as")).toBeNull();
+    const b = await screen.findByRole("button", { name: "Open live tools" });
+    await waitFor(() => expect(b).not.toBeDisabled());
+    fireEvent.click(b);
+    await waitFor(() => expect(onOpened).toHaveBeenCalled());
+    expect(posts(calls)[0].body).toEqual({ shell: "tools", max_duration_secs: 3600 });
   });
 });
