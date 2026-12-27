@@ -86,11 +86,13 @@ export function useDialog(ref: React.RefObject<HTMLDivElement | null>, close: ()
 /** Most recently used first; never-used keys last, newest first. */
 const byLastUse = (a: RmmKey, b: RmmKey): number => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? "") || b.created_at.localeCompare(a.created_at);
 
-export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, onClose }: {
+export default function ShellDialog({ agentId, osFamily, canSystem, tools = false, onOpened, onClose }: {
   agentId: string;
   osFamily: string;
   /** `rmm:shell_system`; without it only the signed-in user is offered, and the server refuses the rest. */
   canSystem: boolean;
+  /** Opens the live tools (Windows, always with full access) instead of a terminal. */
+  tools?: boolean;
   onOpened: (session: { session_id: string; ws_url: string }) => void;
   onClose: () => void;
 }) {
@@ -115,7 +117,7 @@ export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, on
     onClose();
   };
   const open = useMutation({
-    mutationFn: () => openShell(agentId, shell, hours, windows ? runAs : undefined, credentialId),
+    mutationFn: () => tools ? openShell(agentId, "tools", hours, undefined, credentialId) : openShell(agentId, shell, hours, windows ? runAs : undefined, credentialId),
     onSuccess: (s) => { if (!dismissed.current) onOpened({ session_id: s.session_id, ws_url: s.ws_url }); },
   });
 
@@ -123,6 +125,7 @@ export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, on
 
   const err = open.error;
   const kind = err instanceof ShellStepError ? err.kind : null;
+  const title = tools ? "Open live tools" : "Open shell";
   const note = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900";
 
   return (
@@ -136,7 +139,7 @@ export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, on
         onKeyDown={onKeyDown}
         className="h-full w-full overflow-y-auto bg-surface p-5 sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-xl sm:border sm:border-slate-200 sm:shadow-card"
       >
-        <h2 id={titleId} className="mb-3 text-lg font-semibold">Open shell</h2>
+        <h2 id={titleId} className="mb-3 text-lg font-semibold">{title}</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -144,12 +147,16 @@ export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, on
             if (status.data?.ws_base && !myKeys.isLoading) open.mutate();
           }}
         >
-          <Field label="Shell">
-            <select className={inputCls} value={shell} onChange={(e) => { setShell(e.target.value as ShellKind); open.reset(); }}>
-              {SHELLS.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </Field>
-          {windows && (
+          {tools ? (
+            <p className="text-sm text-slate-600">Services, processes and registry of this device, with full access. Every change is kept in the RMM's audit log, registry values included.</p>
+          ) : (
+            <Field label="Shell">
+              <select className={inputCls} value={shell} onChange={(e) => { setShell(e.target.value as ShellKind); open.reset(); }}>
+                {SHELLS.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+          )}
+          {windows && !tools && (
             <div>
               <Field label="Run as">
                 <select className={inputCls} aria-describedby={hintId} value={runAs} onChange={(e) => { setRunAs(e.target.value as RunAs); open.reset(); }}>
@@ -177,19 +184,19 @@ export default function ShellDialog({ agentId, osFamily, canSystem, onOpened, on
           {noWs && <p role="alert" className={note}>The RMM is not configured for shells.</p>}
           {kind === "nokey" && (
             <p role="alert" className={note}>
-              You have no hardware key registered for the RMM shell, or the RMM does not let you open one on this device.{" "}
+              You have no hardware key registered for the RMM, or it does not let you open a session on this device.{" "}
               <Link className="font-medium text-blue-700 underline" to="/profile#hardware-keys">Register a hardware key</Link>
             </p>
           )}
           {kind === "expired" && <p role="alert" className={note}>The grant expired; try again.</p>}
-          {kind === "inactive" && <p role="alert" className={note}>The agent is not active, so it cannot open a shell.</p>}
+          {kind === "inactive" && <p role="alert" className={note}>The agent is not active, so it cannot open {tools ? "live tools" : "a shell"}.</p>}
           {kind === "cancelled" && <p role="status" className="text-sm text-slate-700">The key prompt was cancelled. Nothing was opened.</p>}
           <RmmErrorBanner error={err} />
           {err && !kind && !isRmmError(err) && <ErrorMsg error={err} />}
           {open.isPending && <p role="status" className="text-sm text-slate-700">Touch your hardware key when it asks…</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={!status.data?.ws_base || myKeys.isLoading || open.isPending}>Open shell</Button>
+            <Button type="submit" disabled={!status.data?.ws_base || myKeys.isLoading || open.isPending}>{title}</Button>
           </div>
         </form>
       </div>
