@@ -48,6 +48,7 @@ _CLIENT = {
     15063: (date(2018, 10, 9), date(2019, 10, 8)),  # 10 1703
     14393: (date(2018, 4, 10), date(2019, 4, 9)),  # 10 1607
     10586: (date(2017, 10, 10), date(2017, 10, 10)),  # 10 1511
+    10240: (date(2017, 5, 9), date(2017, 5, 9)),  # 10 1507
 }
 
 # build: (Enterprise LTSC, IoT Enterprise LTSC)
@@ -60,6 +61,8 @@ _LTSC: dict[int, tuple[date, date | None]] = {
     17763: (date(2029, 1, 9), date(2029, 1, 9)),  # LTSC 2019
     # https://learn.microsoft.com/lifecycle/products/windows-10-2016-ltsb (no IoT date given)
     14393: (date(2026, 10, 13), None),  # LTSB 2016
+    # https://learn.microsoft.com/lifecycle/products/windows-10-2015-ltsb (no IoT date given)
+    10240: (date(2025, 10, 14), None),  # LTSB 2015
 }
 
 _BUILD = re.compile(r"\(build (\d+)\)")

@@ -118,7 +118,7 @@ Each step is one or more small PRs.
 
   A check that fails to run reports *not measured* with the reason. Collection never changes a setting.
 - **2D. Checks in the dashboard, no migration.** The RMM sync stores the results with the device record, and the dashboard gains one row per check.
-- **2E. History and accepted risk (PSA migration).** One row per client per day for trends, and accepted risks with a reason, an author and an expiry date. Both survive syncs.
+- **2E. History and accepted risk, one PSA migration (built).** The worker saves one row of counts per client per day, and the page shows the last 90 days for a client. Counts from an out-of-date sync are saved as *not measured*. Admins and managers can accept one problem on one device with a reason and an end date at most a year away; it stays listed, leaves the counts, and counts again after that date. Alerts can't be accepted here. Both survive syncs.
 
 ### 6.3 How the score works
 - The score is the share of **measured** checks that pass, weighted by severity, from 0 to 100.

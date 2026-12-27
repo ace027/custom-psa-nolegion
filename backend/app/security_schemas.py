@@ -1,11 +1,13 @@
 """API shapes for the security posture pages. A null count means "not measured", not zero."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 SecurityCheck = Literal["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"]
+
+AcceptableCheck = Literal["os", "os_ending", "silent", "unmanaged", "warranty"]
 
 
 class PostureCounts(BaseModel):
@@ -20,6 +22,7 @@ class PostureCounts(BaseModel):
     silent_unknown: int | None
     warranty: int | None
     warranty_unknown: int
+    accepted: dict[str, int]  # problems a person accepted, per check; not in the counts above
 
 
 class ClientPostureOut(PostureCounts):
@@ -43,6 +46,25 @@ class SecurityOverviewOut(BaseModel):
     clients: list[ClientPostureOut]
 
 
+class RiskAcceptanceIn(BaseModel):
+    asset_id: int
+    check: AcceptableCheck
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
+    expires_on: date
+
+
+class RiskAcceptanceOut(BaseModel):
+    id: int
+    reason: str
+    expires_on: date
+    accepted_by: str
+    accepted_at: datetime
+
+
+class SecurityDayOut(PostureCounts):
+    day: date
+
+
 class SecurityFindingOut(BaseModel):
     check: SecurityCheck
     organization_id: int
@@ -58,3 +80,4 @@ class SecurityFindingOut(BaseModel):
     warranty_end: date | None
     os_version: str | None
     os_ends: date | None
+    accepted: RiskAcceptanceOut | None

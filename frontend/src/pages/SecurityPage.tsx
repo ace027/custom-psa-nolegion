@@ -1,17 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SecurityCheck, SecurityFinding, SecurityOverview, api } from "../api";
+import { ALERT_SEVERITY_LABEL, PostureCounts, SECURITY_CHECK_LABEL, SecurityCheck, SecurityFinding, SecurityOverview, api, securityCheckText } from "../api";
 import { can, useMe } from "../auth";
 import { clientRoute } from "../clientScope";
+import ConfirmInline from "../components/ConfirmInline";
 import DataTable, { Column } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import PageHeader from "../components/PageHeader";
 import { ErrorState, Skeleton } from "../components/States";
 import StatusBadge, { Tone } from "../components/StatusBadge";
 import useUrlState from "../components/useUrlState";
+import { useToast } from "../components/Toast";
 import { fmtDate, fmtDateTime, fmtRelative } from "../format";
 import { useAllOrgs } from "../lookups";
-import { Card, Field, inputCls } from "../ui";
+import { Button, Card, ErrorMsg, Field, inputCls } from "../ui";
+import AcceptRiskForm from "./AcceptRiskForm";
+import SecurityHistory from "./SecurityHistory";
 
 const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warranty"];
 const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"];
@@ -36,17 +41,31 @@ export default function SecurityPage() {
   const qs = [orgQs, check && `check=${check}`].filter(Boolean).join("&");
   const rows = useQuery({ queryKey: ["security", "findings", qs], enabled: listing, queryFn: () => api<SecurityFinding[]>(`/security/findings?${qs}`) });
   const d = q.data;
+  const mayAccept = can(me, "risk:accept");
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [accepting, setAccepting] = useState<SecurityFinding | null>(null);
+  const [ending, setEnding] = useState<SecurityFinding | null>(null);
+  const withdraw = useMutation({
+    mutationFn: (r: SecurityFinding) => api(`/security/accepted-risks/${r.accepted!.id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setEnding(null);
+      toast({ message: "The problem counts again" });
+      return qc.invalidateQueries({ queryKey: ["security"] });
+    },
+  });
 
   const count = (c: PostureCounts, k: SecurityCheck, org: Client) =>
     c[k] === null ? (
       <span className="text-slate-500">Not measured</span>
     ) : c[k] === 0 ? (
-      <>0{!!unknown(c, k) && <span className="ml-1 text-xs text-slate-500">{unknown(c, k)} not measured</span>}</>
+      <>0{!!unknown(c, k) && <span className="ml-1 text-xs text-slate-500">{unknown(c, k)} not measured</span>}{accepted(c, k)}</>
     ) : (
-      <button type="button" className={link} aria-label={`${c[k]} ${SECURITY_CHECK_LABEL[k].toLowerCase()} at ${org.organization_name}`} onClick={() => set({ org: String(org.organization_id), check: k })}>
+      <button type="button" className={link} aria-label={`${c[k]} ${securityCheckText(k)} at ${org.organization_name}`} onClick={() => set({ org: String(org.organization_id), check: k })}>
         {c[k]}
       </button>
     );
+  const accepted = (c: PostureCounts, k: SecurityCheck) => !!c.accepted[k] && <span className="ml-1 text-xs text-slate-500">{c.accepted[k]} accepted</span>;
   const client = (id: number, name: string) => <Link className={link} to={clientRoute(id)}>{name}</Link>;
   const clientCols: Column<Client>[] = [
     { key: "client", header: "Client", cell: (c) => client(c.organization_id, c.organization_name) },
@@ -75,8 +94,27 @@ export default function SecurityPage() {
     ...(f.org ? [] : [{ key: "client", header: "Client", cell: (r: SecurityFinding) => client(r.organization_id, r.organization_name) }]),
     { key: "check", header: "Problem", cell: (r) => SECURITY_CHECK_LABEL[r.check] },
     { key: "detail", header: "Detail", className: "whitespace-normal", cell: detail },
+    {
+      key: "accepted",
+      header: "Accepted risk",
+      cell: (r) => r.accepted && <span title={`${r.accepted.reason} (${r.accepted.accepted_by}, ${fmtDate(r.accepted.accepted_at)})`}><StatusBadge tone="neutral">Until {fmtDate(r.accepted.expires_on, "UTC")}</StatusBadge> {r.accepted.reason}</span>,
+    },
+    ...(mayAccept
+      ? [{
+          key: "actions",
+          header: "Actions",
+          cell: (r: SecurityFinding) =>
+            r.check === "alerts" ? null : r.accepted ? (
+              <Button variant="secondary" aria-label={`Stop accepting ${what(r)}`} onClick={() => { setAccepting(null); withdraw.reset(); setEnding(r); }}>Stop accepting</Button>
+            ) : (
+              <Button variant="secondary" aria-label={`Accept risk: ${what(r)}`} onClick={() => { setEnding(null); setAccepting(r); }}>Accept risk</Button>
+            ),
+        }]
+      : []),
   ];
 
+  const what = (r: SecurityFinding) => `${securityCheckText(r.check)} on ${r.asset_name}`;
+  const acceptedTotal = Object.values(d?.totals.accepted ?? {}).reduce((a, n) => a + n, 0);
   const unmeasured = d ? (check ? [check] : CHECKS).filter((c) => d.totals[c] === null) : [];
   const oldClients = d && !d.rmm_stale ? d.clients.filter((c) => c.rmm_stale).map((c) => c.organization_name) : [];
   const synced = d?.rmm_measured ? <span title={fmtDateTime(d.rmm_synced_at)}>RMM data from {fmtRelative(d.rmm_synced_at)}.</span> : "";
@@ -130,8 +168,19 @@ export default function SecurityPage() {
             {(d.totals.os ?? 0) + (d.totals.os_ending ?? 0) > 0 && " Paid extended updates are not taken into account."}
             {!!d.totals.silent_unknown && ` ${d.totals.silent_unknown} ${d.totals.silent_unknown === 1 ? "device has" : "devices have"} never checked in, so that is not measured for them.`}
             {d.alerts_on && d.alert_min_severity && d.alert_min_severity !== "NONE" && ` Alerts below ${ALERT_SEVERITY_LABEL[d.alert_min_severity].toLowerCase()} are not counted.`}
+            {acceptedTotal > 0 && ` ${acceptedTotal} accepted ${acceptedTotal === 1 ? "risk is" : "risks are"} not in these counts.`}
             {d.totals.warranty_unknown > 0 && ` ${d.totals.warranty_unknown} ${d.totals.warranty_unknown === 1 ? "device has" : "devices have"} no warranty date.`}
           </p>
+          {accepting && <AcceptRiskForm key={`${accepting.asset_id}-${accepting.check}`} finding={accepting} onClose={() => setAccepting(null)} />}
+          {ending && (
+            <ConfirmInline
+              prompt={`Stop accepting ${what(ending)}? It counts as a problem again.`}
+              confirmLabel="Stop accepting"
+              onConfirm={() => withdraw.mutate(ending)}
+              onCancel={() => setEnding(null)}
+            />
+          )}
+          {withdraw.error && <ErrorMsg error={withdraw.error} />}
           {listing &&
             (rows.error ? (
               <ErrorState error={rows.error} onRetry={() => rows.refetch()} />
@@ -142,12 +191,13 @@ export default function SecurityPage() {
                 rows={(rows.data ?? []).map((r, i) => ({ ...r, i }))}
                 rowKey={(r) => (r as SecurityFinding & { i: number }).i}
                 loading={rows.isLoading}
-                empty={unmeasured.length ? `Not measured: ${unmeasured.map((c) => SECURITY_CHECK_LABEL[c].toLowerCase()).join(", ")}.${check ? "" : " The other checks found no problems."}` : "No problems found by these checks."}
+                empty={unmeasured.length ? `Not measured: ${unmeasured.map((c) => securityCheckText(c)).join(", ")}.${check ? "" : " The other checks found no problems."}` : "No problems found by these checks."}
               />
             ))}
           {!listing && (
             <DataTable caption="Security problems by client" columns={clientCols} rows={d.clients} rowKey={(c) => c.organization_id} empty="No active clients." />
           )}
+          {f.org && <SecurityHistory orgId={f.org} />}
           <Card title="Not measured yet">
             <p className="text-sm text-slate-600">Nothing on this page checks these, so a zero above does not mean they are fine: {NOT_MEASURED.join(", ").toLowerCase()}.</p>
           </Card>

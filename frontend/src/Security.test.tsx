@@ -1,18 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 const me = { id: 1, email: "u@example.com", display_name: "Una", role: "tech", permissions: ["org:read", "ticket:read", "rmm:view"] };
-const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2 };
+const counts = { devices: 3, managed: 2, alerts: 1, os: 1, os_ending: 2, os_unknown: 1, silent: 1, unmanaged: 0, silent_unknown: 0, warranty: 0, warranty_unknown: 2, accepted: {} };
 const overview = (over = {}, c = {}) => ({
   rmm_connected: true, rmm_measured: true, alerts_on: true, alert_min_severity: "MODERATE", rmm_synced_at: new Date().toISOString(), rmm_stale: false, silent_after_days: 14, os_ending_days: 90, os_dates_reviewed_on: "2026-12-27", os_dates_stale: false,
   totals: { ...counts, ...c }, clients: [{ organization_id: 3, organization_name: "Acme", rmm_stale: false, ...counts, ...c }], ...over,
 });
 const finding = (over = {}) => ({
   check: "alerts", organization_id: 3, organization_name: "Acme", asset_id: 8, asset_name: "PC-1", asset_kind: "computer",
-  rmm_device_id: "d-1", severity: "CRITICAL", message: "Disk failing", ticket_id: 42, since: "2026-10-02T12:00:00Z", warranty_end: null, os_version: null, os_ends: null, ...over,
+  rmm_device_id: "d-1", severity: "CRITICAL", message: "Disk failing", ticket_id: 42, since: "2026-10-02T12:00:00Z", warranty_end: null, os_version: null, os_ends: null, accepted: null, ...over,
 });
 
 function go(path: string, handlers: Record<string, unknown>) {
@@ -82,6 +82,54 @@ describe("security page", () => {
     go("/security", { "/api/v1/security/overview": overview({ rmm_measured: false, rmm_synced_at: null }, none) });
     expect(await screen.findByText(/has not finished a sync yet/)).toBeInTheDocument();
     expect(screen.queryByText(/last successful sync/)).toBeNull();
+  });
+
+  it("shows accepted risks beside a zero, and lets a tech see but not change them", async () => {
+    const accepted = { id: 5, reason: "Spare laptop", expires_on: "2027-03-01", accepted_by: "Mo", accepted_at: "2026-12-01T12:00:00Z" };
+    const o = overview({}, { silent: 0, accepted: { silent: 1 } });
+    go("/security?check=silent", {
+      "/api/v1/security/overview": o,
+      "/api/v1/security/findings?check=silent": [finding({ check: "silent", ticket_id: null, accepted })],
+    });
+    expect(await screen.findByText("Until Mon 1 Mar 2027")).toBeInTheDocument();
+    expect(screen.getByText(/1 accepted risk is not in these counts/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stop accepting/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Not checking in/ }));
+    expect(await screen.findByText("1 accepted")).toBeInTheDocument();
+  });
+
+  it("asks for a reason before accepting a risk, then sends it", async () => {
+    go("/security?check=silent", {
+      "/api/v1/auth/me": { ...me, role: "manager", permissions: [...me.permissions, "risk:accept"] },
+      "/api/v1/security/overview": overview(),
+      "/api/v1/security/findings?check=silent": [finding({ check: "silent", ticket_id: null })],
+      "/api/v1/security/accepted-risks": { id: 5 },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Accept risk: not checking in on PC-1" }));
+    const form = screen.getByRole("region", { name: /Accept risk/ });
+    fireEvent.click(within(form).getByRole("button", { name: "Accept risk" }));
+    expect(within(form).getByText("Say why this is acceptable.")).toBeInTheDocument();
+    const posts = () => vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === "POST");
+    expect(posts()).toHaveLength(0);
+    fireEvent.change(within(form).getByLabelText(/Reason/), { target: { value: "Spare laptop" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Accept risk" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0][1]!.body as string)).toMatchObject({ asset_id: 8, check: "silent", reason: "Spare laptop" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: /Accept risk/ })).toBeNull());
+  });
+
+  it("shows a client's history without turning an unmeasured day into a zero", async () => {
+    const day = (d: string, over = {}) => ({ day: d, ...counts, ...over });
+    go("/security?org=3", {
+      "/api/v1/security/overview?organization_id=3": overview(),
+      "/api/v1/security/findings?organization_id=3": [],
+      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 4, alerts: null }), day("2026-12-02", { silent: 2 })],
+    });
+    const table = await screen.findByRole("table", { name: "Security history" });
+    expect(within(table).getByRole("columnheader", { name: "Tue 1 Dec 2026" })).toBeInTheDocument();
+    expect(within(table).getByText("Not measured")).toBeInTheDocument();
+    expect(within(table).getByRole("img", { name: "Not checking in: 4 on Tue 1 Dec 2026, 2 on Wed 2 Dec 2026" })).toBeInTheDocument();
+    expect(within(table).queryByRole("img", { name: /Open alerts/ })).toBeNull();
   });
 
   it("warns when the sync is out of date and lists what nothing checks", async () => {

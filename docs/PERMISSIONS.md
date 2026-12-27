@@ -9,6 +9,12 @@ Roles and what they may do live in one place, `backend/app/permissions.py` (`MAT
 | Add and edit clients, sites and contacts (including archiving a site or contact) | `org:write` | admin, manager, tech |
 | Archive or restore a client (`POST /organizations/{id}/archive`, `/unarchive`) | `org:archive` | admin |
 
+## Security
+| Action | Permission | Roles |
+| --- | --- | --- |
+| See the Security page and its history | `org:read` | every staff role |
+| Accept a problem on a device until a date, or stop accepting it (`/security/accepted-risks`) | `risk:accept` (never on an API key) | admin, manager |
+
 ## Projects
 | Action | Permission | Roles |
 | --- | --- | --- |
