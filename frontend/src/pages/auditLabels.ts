@@ -26,6 +26,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "contact.archive": "archived a contact",
   "organization.create": "added a client",
   "organization.update": "updated a client",
+  "business_hours.set": "changed a client's business hours",
+  "business_hours.cleared": "put a client back on the company hours",
   "lead.create": "added a lead",
   "lead.update": "updated a lead",
   "opportunity_stage.create": "added a sales stage",

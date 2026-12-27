@@ -1,10 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from app import hudu_articles, services
+from app import client_hours, hudu_articles, services
 from app import permissions as P
 from app import repositories as repo
 from app.deps import Ctx, require
 from app.schemas import (
+    BusinessHoursIn,
+    BusinessHoursOut,
     ContactIn,
     ContactOut,
     ContactPatch,
@@ -95,6 +97,36 @@ def get_organization(org_id: int, ctx: Ctx = require(P.ORG_READ)):
 )
 def organization_hudu_articles(organization_id: int, ctx: Ctx = require(P.TICKET_READ)):
     return hudu_articles.articles_for_org(ctx.db, _org_or_404(ctx, organization_id))
+
+
+@router.get(
+    "/organizations/{org_id}/business-hours",
+    response_model=BusinessHoursOut | None,
+    responses=ERR,
+    summary="A client's own business hours (null when it uses the company hours)",
+)
+def get_business_hours(org_id: int, ctx: Ctx = require(P.ORG_READ)):
+    return client_hours.current(ctx, _org_or_404(ctx, org_id).id)
+
+
+@router.put(
+    "/organizations/{org_id}/business-hours",
+    response_model=BusinessHoursOut,
+    responses=ERR,
+    summary="Give a client its own business hours (new tickets only)",
+)
+def set_business_hours(org_id: int, body: BusinessHoursIn, ctx: Ctx = require(P.SERVICE_CONFIGURE)):
+    return client_hours.set_hours(ctx, org_id, body.model_dump())
+
+
+@router.delete(
+    "/organizations/{org_id}/business-hours",
+    status_code=204,
+    responses=ERR,
+    summary="Put a client back on the company hours (new tickets only)",
+)
+def clear_business_hours(org_id: int, ctx: Ctx = require(P.SERVICE_CONFIGURE)):
+    client_hours.clear_hours(ctx, org_id)
 
 
 @router.patch(

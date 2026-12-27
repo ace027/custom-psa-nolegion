@@ -76,6 +76,8 @@ describe("client page", () => {
       "/api/v1/organizations/12": json(o),
       "/api/v1/organizations/12/sites?include_archived=true": json([site]),
       "/api/v1/organizations/12/contacts?include_archived=true": json([contact]),
+      "/api/v1/organizations/12/business-hours": json(null),
+      "/api/v1/settings": json({ timezone: "UTC", business_days: [0, 1, 2, 3, 4], business_start_minute: 480, business_end_minute: 1020 }),
       "PATCH /api/v1/organizations/12": json(o),
       "POST /api/v1/organizations/12/archive": json(o),
       ...extra,
