@@ -3,9 +3,11 @@
 Tokens and secrets never appear in error text.
 """
 
+import logging
 import os
 import ssl
 import time
+from collections.abc import Iterator
 from datetime import datetime
 from urllib.parse import quote
 
@@ -14,6 +16,7 @@ import httpx
 from app.config import get_settings
 from app.integrations.base import RemoteAsset, RemoteClient, VendorError
 
+log = logging.getLogger("psa.sync")
 LOGIN_URL = "https://login.microsoftonline.com"
 PAGE_SIZE = 200
 MAX_DEVICE_PAGES = 100
@@ -248,40 +251,89 @@ class RmmClient:
 
     def list_assets(self, client_external_id: str) -> list[RemoteAsset]:
         """The plain device list, then the rejected, merged and archived devices it hides."""
-        return [
+        live = self._list_devices(client_external_id, None)
+        for key, path, read in (
+            ("security", "/api/v1/security-status", _security),
+            ("patches", "/api/v1/patch-status", _patches),
+        ):
+            try:
+                found = self._per_device(client_external_id, path, read)
+            except VendorError as exc:  # never costs the client its device sync
+                log.warning("RMM %s not read, the last answer is kept: %s", key, exc)
+                continue
+            for ra in live:
+                ra.extra[key] = found.get(ra.external_id)
+        return live + [
             ra
-            for status in (None, "rejected", "merged", "archived")
+            for status in ("rejected", "merged", "archived")
             for ra in self._list_devices(client_external_id, status)
         ]
 
+    def _per_device(self, client_external_id: str, path: str, read) -> dict[str, dict | None]:
+        """One client's answers by device id; empty when this RMM is too old to have the route."""
+        params = {"client_id": client_external_id}
+        try:
+            return {
+                str(i["device_id"]): read(i)
+                for i in self._items(path, params, "device status")
+                if isinstance(i, dict) and i.get("device_id")
+            }
+        except RmmHttpError as exc:
+            if exc.status == 404:
+                return {}
+            raise
+
     def _list_devices(self, client_external_id: str, status: str | None) -> list[RemoteAsset]:
-        out: list[RemoteAsset] = []
+        params = {"client_id": client_external_id}
+        if status:
+            params["status"] = status
+        try:
+            items = list(self._items("/api/v1/devices", params, "device"))
+        except RmmHttpError as exc:
+            if exc.status == 400 and status:  # an older RMM that does not know the status
+                return []
+            raise
+        return [ra for i in items if (ra := _device(i)) is not None]
+
+    def _items(self, path: str, params: dict, what: str) -> Iterator[object]:
+        """Every item of a paged list."""
         cursor: str | None = None
         for _ in range(MAX_DEVICE_PAGES):
-            params = {"client_id": client_external_id, "limit": PAGE_SIZE}
-            if status:
-                params["status"] = status
-            if cursor:
-                params["cursor"] = cursor
-            r = self._get("/api/v1/devices", params)
-            if r.status_code == 400 and status:  # an older RMM that does not know the status
-                return []
+            page = {**params, "limit": PAGE_SIZE, **({"cursor": cursor} if cursor else {})}
+            r = self._get(path, page)
             if r.status_code != 200:
-                raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for devices")
+                raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for {path}")
             try:
                 body = r.json()
             except ValueError as exc:
-                raise VendorError("RMM returned an unreadable device list") from exc
+                raise VendorError(f"RMM returned an unreadable {what} list") from exc
             if not isinstance(body, dict):
-                raise VendorError("RMM returned an unreadable device list")
-            for item in body.get("items") or []:
-                ra = _device(item)
-                if ra is not None:
-                    out.append(ra)
+                raise VendorError(f"RMM returned an unreadable {what} list")
+            yield from body.get("items") or []
             cursor = body.get("next_cursor")
             if not cursor:
-                return out
-        raise VendorError("too many device pages")
+                return
+        raise VendorError(f"too many {what} pages")
+
+
+def _security(item: dict) -> dict | None:
+    """The settings the agent read, as sent; None when it never sent any."""
+    if not isinstance(item.get("checks"), dict):
+        return None
+    return {"checked_at": item.get("checked_at"), "checks": item["checks"]}
+
+
+def _patches(item: dict) -> dict | None:
+    """Missing Windows security updates; None when no scan ever worked, so 0 is never a guess."""
+    if not item.get("windows_scanned_at"):
+        return None
+    return {
+        "scanned_at": item["windows_scanned_at"],
+        **{
+            k: item.get(k)
+            for k in ("missing_security", "oldest_security_released_at", "restart_required")
+        },
+    }
 
 
 def _when(value: object) -> datetime | None:

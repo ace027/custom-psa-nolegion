@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app import assets as asvc
 from app import os_support, rmm_alerts
+from app import security_settings as settings
 from app.billing import today
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
@@ -27,7 +28,7 @@ from app.models import (
 
 SILENT_AFTER_DAYS = 14
 STALE_AFTER_HOURS = 24
-CHECKS = ("alerts", "os", "os_ending", "silent", "unmanaged", "warranty")
+CHECKS = ("alerts", "os", "os_ending", "silent", "unmanaged", "warranty", *settings.SETTINGS)
 # Alerts are left out: they come and go, and are closed in the RMM or on their ticket.
 ACCEPTABLE = tuple(c for c in CHECKS if c != "alerts")
 # The counts that come from the RMM, and everything _counts returns.
@@ -40,6 +41,8 @@ RMM_KEYS = (
     "silent",
     "silent_unknown",
     "unmanaged",
+    *settings.SETTINGS,
+    "settings_unknown",
 )
 COUNT_KEYS = ("devices", *RMM_KEYS, "warranty", "warranty_unknown", "accepted")
 AGENT_KINDS = ("computer", "server")  # network gear is not expected to run our agent
@@ -114,6 +117,14 @@ def _os(sources: list[AssetSource]) -> tuple[str | None, date | None]:
     return version, os_support.support_ends(data.get("os_family"), version)
 
 
+def _settings(sources: list[AssetSource]) -> dict[str, settings.Result]:
+    """How each security setting looks in the newest RMM record; empty without our agent."""
+    if not sources:
+        return {}
+    newest = max(sources, key=lambda s: s.last_seen_at)
+    return settings.judge(newest.data, newest.last_seen_at)
+
+
 def _os_status(ends: date | None, on: date) -> str:
     if ends is None:
         return "unknown"
@@ -131,6 +142,7 @@ def _problems(d: dict, rmm: bool) -> list[str]:
         "unmanaged": d["unmanaged"],
         "warranty": d["warranty"] == "expired",
     }
+    failed |= {k: status == settings.BAD for k, (status, _) in d["settings"].items()}
     return [k for k, v in failed.items() if v]
 
 
@@ -202,6 +214,7 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
                 "os_version": os[0],
                 "os_ends": os[1],
                 "os": _os_status(os[1], on),
+                "settings": _settings(sources) if status["rmm_measured"] else {},
                 "warranty_end": end,
                 "warranty": asvc.warranty_status(end, on),
                 "accepted": accepted.get(a.id, {}),
@@ -225,6 +238,10 @@ def _counts(devices: list[dict], status: dict) -> dict:
 
     os_known = sum(d["os"] != "unknown" for d in managed)
     rmm = status["rmm_measured"]
+    unread = {
+        k: sum(d["settings"][k][0] == settings.UNKNOWN for d in managed) if rmm else 0
+        for k in settings.SETTINGS
+    }
     return {
         "devices": len(devices),
         "managed": len(managed) if rmm else None,
@@ -237,6 +254,8 @@ def _counts(devices: list[dict], status: dict) -> dict:
         "silent": of(failing("silent"), checked_in) if rmm else None,
         "silent_unknown": len(managed) - checked_in if rmm else None,
         "unmanaged": failing("unmanaged") if rmm else None,
+        **{k: of(failing(k), len(managed) - unread[k]) if rmm else None for k in settings.SETTINGS},
+        "settings_unknown": {k: n for k, n in unread.items() if n} if rmm else None,
         "warranty": of(failing("warranty"), dated),
         "warranty_unknown": len(devices) - dated,
         "accepted": {k: n for k in ACCEPTABLE if (n := failing(k, accepted=True))},
@@ -272,6 +291,26 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
             for o in orgs
         ],
     }
+
+
+def unmeasured(ctx: Ctx, check: str, organization_id: int | None = None) -> list[dict]:
+    """The devices with our agent whose setting is not known, each with the reason."""
+    if check not in settings.SETTINGS:
+        raise Conflict(f"check must be one of {', '.join(settings.SETTINGS)}")
+    _, devices, _ = _load(ctx, organization_id)
+    rows = [
+        {
+            "organization_id": d["asset"].organization_id,
+            "organization_name": d["asset"].organization.name,
+            "asset_id": d["asset"].id,
+            "asset_name": d["asset"].name,
+            "rmm_device_id": d["rmm_device_id"],
+            "reason": d["settings"][check][1],
+        }
+        for d in devices
+        if d["settings"] and d["settings"][check][0] == settings.UNKNOWN
+    ]
+    return sorted(rows, key=lambda r: (r["organization_name"], r["asset_name"]))
 
 
 def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = None) -> list[dict]:
@@ -324,6 +363,8 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                 add(kind, since=d["silent_since"])
             elif kind == "unmanaged":
                 add(kind, since=a.first_seen_at)
+            elif kind in settings.SETTINGS:
+                add(kind, message=d["settings"][kind][1])
             else:
                 add(kind, warranty_end=d["warranty_end"])
     if check:
@@ -332,7 +373,8 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
     def age(r: dict) -> float:
         if r["since"]:
             return r["since"].timestamp()
-        return (r["warranty_end"] or r["os_ends"]).toordinal()
+        ends = r["warranty_end"] or r["os_ends"]
+        return ends.toordinal() if ends else 0
 
     rows.sort(
         key=lambda r: (

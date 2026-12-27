@@ -2982,6 +2982,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -2993,9 +3004,42 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -3049,9 +3093,45 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
           "rmm_stale": {
             "title": "Rmm Stale",
             "type": "boolean"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
           },
           "silent": {
             "anyOf": [
@@ -3075,6 +3155,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -3085,6 +3198,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -3112,6 +3236,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -11656,6 +11791,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -11667,9 +11813,42 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -11715,6 +11894,42 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
+          },
           "silent": {
             "anyOf": [
               {
@@ -11737,6 +11952,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -11747,6 +11995,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -11774,6 +12033,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted"
@@ -15328,15 +15598,34 @@
             "type": "integer"
           },
           "check": {
-            "enum": [
-              "os",
-              "os_ending",
-              "silent",
-              "unmanaged",
-              "warranty"
+            "anyOf": [
+              {
+                "enum": [
+                  "os",
+                  "os_ending",
+                  "silent",
+                  "unmanaged",
+                  "warranty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "updates",
+                  "encryption",
+                  "antivirus",
+                  "firewall",
+                  "administrators",
+                  "remote_desktop",
+                  "smb1",
+                  "uac",
+                  "secure_boot",
+                  "tpm"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Check",
-            "type": "string"
+            "title": "Check"
           },
           "expires_on": {
             "format": "date",
@@ -16911,6 +17200,17 @@
             "title": "Accepted",
             "type": "object"
           },
+          "administrators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Administrators"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -16922,6 +17222,17 @@
             ],
             "title": "Alerts"
           },
+          "antivirus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antivirus"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -16930,6 +17241,28 @@
           "devices": {
             "title": "Devices",
             "type": "integer"
+          },
+          "encryption": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encryption"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
           },
           "managed": {
             "anyOf": [
@@ -16975,6 +17308,42 @@
             ],
             "title": "Os Unknown"
           },
+          "remote_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Desktop"
+          },
+          "secure_boot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secure Boot"
+          },
+          "settings_unknown": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Unknown"
+          },
           "silent": {
             "anyOf": [
               {
@@ -16997,6 +17366,39 @@
             ],
             "title": "Silent Unknown"
           },
+          "smb1": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smb1"
+          },
+          "tpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm"
+          },
+          "uac": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uac"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -17007,6 +17409,17 @@
               }
             ],
             "title": "Unmanaged"
+          },
+          "updates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updates"
           },
           "warranty": {
             "anyOf": [
@@ -17034,6 +17447,17 @@
           "silent",
           "unmanaged",
           "silent_unknown",
+          "updates",
+          "encryption",
+          "antivirus",
+          "firewall",
+          "administrators",
+          "remote_desktop",
+          "smb1",
+          "uac",
+          "secure_boot",
+          "tpm",
+          "settings_unknown",
           "warranty",
           "warranty_unknown",
           "accepted",
@@ -17067,16 +17491,38 @@
             "type": "string"
           },
           "check": {
-            "enum": [
-              "alerts",
-              "os",
-              "os_ending",
-              "silent",
-              "unmanaged",
-              "warranty"
+            "anyOf": [
+              {
+                "const": "alerts",
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "os",
+                  "os_ending",
+                  "silent",
+                  "unmanaged",
+                  "warranty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "updates",
+                  "encryption",
+                  "antivirus",
+                  "firewall",
+                  "administrators",
+                  "remote_desktop",
+                  "smb1",
+                  "uac",
+                  "secure_boot",
+                  "tpm"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Check",
-            "type": "string"
+            "title": "Check"
           },
           "message": {
             "anyOf": [
@@ -17282,6 +17728,51 @@
           "clients"
         ],
         "title": "SecurityOverviewOut",
+        "type": "object"
+      },
+      "SecurityUnmeasuredOut": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "integer"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rmm_device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmm Device Id"
+          }
+        },
+        "required": [
+          "organization_id",
+          "organization_name",
+          "asset_id",
+          "asset_name",
+          "rmm_device_id",
+          "reason"
+        ],
+        "title": "SecurityUnmeasuredOut",
         "type": "object"
       },
       "SendResult": {
@@ -45650,6 +46141,88 @@
           }
         },
         "summary": "Security problem counts per client (null means not measured)",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/unmeasured": {
+      "get": {
+        "operationId": "unmeasured_api_v1_security_unmeasured_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "check",
+            "required": true,
+            "schema": {
+              "title": "Check",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityUnmeasuredOut"
+                  },
+                  "title": "Response Unmeasured Api V1 Security Unmeasured Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Devices with our agent whose security setting is not known, with the reason",
         "tags": [
           "security"
         ]

@@ -19,7 +19,7 @@ from app import assets as asvc
 from app import audit
 from app.deps import Ctx
 from app.integrations import registry
-from app.integrations.base import RemoteAsset, RemoteClient, VendorError
+from app.integrations.base import SEPARATE_FIELDS, RemoteAsset, RemoteClient, VendorError
 from app.models import (
     Asset,
     AssetSource,
@@ -188,7 +188,6 @@ def _apply_client(
         data = ra.as_data()
         if _gone(ra):
             data["gone"] = True  # kept, so another vendor's sync knows the RMM retired the asset
-        digest = _hash(data)
         source = ctx.db.scalar(
             select(AssetSource).where(
                 AssetSource.integration_id == integration.id,
@@ -199,6 +198,9 @@ def _apply_client(
             ctx.db.delete(source)  # the vendor client was re-mapped to a different PSA client
             ctx.db.flush()
             source = None
+        if source is not None and not _gone(ra):  # a call that failed this time blanks nothing
+            data |= {k: source.data[k] for k in SEPARATE_FIELDS if k in source.data.keys() - data}
+        digest = _hash(data)
         if source is not None:
             asset = ctx.db.get(Asset, source.asset_id)
             if source.data_hash != digest:

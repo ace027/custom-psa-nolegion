@@ -14,6 +14,7 @@ from app.security_schemas import (
     SecurityDayOut,
     SecurityFindingOut,
     SecurityOverviewOut,
+    SecurityUnmeasuredOut,
 )
 
 router = APIRouter(prefix="/security", tags=["security"])
@@ -40,6 +41,16 @@ def findings(
     organization_id: int | None = None, check: str | None = None, ctx: Ctx = require(P.ORG_READ)
 ):
     return svc.findings(ctx, organization_id, check)
+
+
+@router.get(
+    "/unmeasured",
+    response_model=list[SecurityUnmeasuredOut],
+    responses=ERR,
+    summary="Devices with our agent whose security setting is not known, with the reason",
+)
+def unmeasured(check: str, organization_id: int | None = None, ctx: Ctx = require(P.ORG_READ)):
+    return svc.unmeasured(ctx, check, organization_id)
 
 
 @router.get(

@@ -5,9 +5,20 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints
 
-SecurityCheck = Literal["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"]
-
-AcceptableCheck = Literal["os", "os_ending", "silent", "unmanaged", "warranty"]
+SettingCheck = Literal[
+    "updates",
+    "encryption",
+    "antivirus",
+    "firewall",
+    "administrators",
+    "remote_desktop",
+    "smb1",
+    "uac",
+    "secure_boot",
+    "tpm",
+]
+AcceptableCheck = Literal["os", "os_ending", "silent", "unmanaged", "warranty"] | SettingCheck
+SecurityCheck = Literal["alerts"] | AcceptableCheck
 
 
 class PostureCounts(BaseModel):
@@ -20,6 +31,18 @@ class PostureCounts(BaseModel):
     silent: int | None
     unmanaged: int | None
     silent_unknown: int | None
+    updates: int | None
+    encryption: int | None
+    antivirus: int | None
+    firewall: int | None
+    administrators: int | None
+    remote_desktop: int | None
+    smb1: int | None
+    uac: int | None
+    secure_boot: int | None
+    tpm: int | None
+    # devices with our agent whose setting is not known, per setting; None when nothing was measured
+    settings_unknown: dict[str, int] | None
     warranty: int | None
     warranty_unknown: int
     accepted: dict[str, int]  # problems a person accepted, per check; not in the counts above
@@ -63,6 +86,15 @@ class RiskAcceptanceOut(BaseModel):
 
 class SecurityDayOut(PostureCounts):
     day: date
+
+
+class SecurityUnmeasuredOut(BaseModel):
+    organization_id: int
+    organization_name: str
+    asset_id: int
+    asset_name: str
+    rmm_device_id: str | None
+    reason: str
 
 
 class SecurityFindingOut(BaseModel):
