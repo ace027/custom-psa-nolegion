@@ -1,7 +1,7 @@
 // Word labels for permission codes, grouped by area, for the API key form (S3). The code stays visible in small grey text.
 
 /** An API key can never carry these, whatever its owner's role (backend KEY_FORBIDDEN). */
-export const KEY_FORBIDDEN = ["user:manage", "apikey:manage", "portal:manage", "config:manage", "audit:read"];
+export const KEY_FORBIDDEN = ["user:manage", "apikey:manage", "portal:manage", "config:manage", "audit:read", "risk:accept"];
 
 export const PERMISSION_LABELS: Record<string, string> = {
   "ticket:read": "See tickets",

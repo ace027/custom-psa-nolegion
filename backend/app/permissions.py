@@ -29,6 +29,8 @@ INTEGRATION_MANAGE = "integration:manage"  # vendor connections, credentials, cl
 CONFIG_MANAGE = "config:manage"  # general settings: mail, billing, portal, security, CRM stages
 # service settings: queues, categories, priorities (SLA), statuses, work types, holidays
 SERVICE_CONFIGURE = "service:configure"
+# accept a known security problem on a device until a date (admin, manager; always a person)
+RISK_ACCEPT = "risk:accept"
 SCHEDULE_READ = "schedule:read"  # schedules, appointments, availability, time off
 # book/move/cancel any tech's appointments; own working hours and time-off requests
 SCHEDULE_WRITE = "schedule:write"
@@ -57,6 +59,7 @@ KEY_FORBIDDEN = frozenset(
         PORTAL_MANAGE,
         CONFIG_MANAGE,
         AUDIT_READ,
+        RISK_ACCEPT,
         RMM_VIEW,
         RMM_ACT,
         RMM_ADMIN,
@@ -95,6 +98,7 @@ MATRIX: dict[str, frozenset[str]] = {
             INVOICE_READ,
             PROCUREMENT_READ,
             SERVICE_CONFIGURE,
+            RISK_ACCEPT,
             ORG_WRITE,
             ORG_ARCHIVE,
             USER_MANAGE,
@@ -133,6 +137,7 @@ MATRIX: dict[str, frozenset[str]] = {
             AUDIT_READ,
             INVOICE_READ,
             SERVICE_CONFIGURE,
+            RISK_ACCEPT,
             RMM_VIEW,
             RMM_ACT,
         }

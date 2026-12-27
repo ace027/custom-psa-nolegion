@@ -2620,6 +2620,13 @@
       },
       "ClientPostureOut": {
         "properties": {
+          "accepted": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Accepted",
+            "type": "object"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -2752,6 +2759,7 @@
           "silent_unknown",
           "warranty",
           "warranty_unknown",
+          "accepted",
           "organization_id",
           "organization_name",
           "rmm_stale"
@@ -11286,6 +11294,13 @@
       },
       "PostureCounts": {
         "properties": {
+          "accepted": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Accepted",
+            "type": "object"
+          },
           "alerts": {
             "anyOf": [
               {
@@ -11405,7 +11420,8 @@
           "unmanaged",
           "silent_unknown",
           "warranty",
-          "warranty_unknown"
+          "warranty_unknown",
+          "accepted"
         ],
         "title": "PostureCounts",
         "type": "object"
@@ -14950,6 +14966,79 @@
         "title": "RevenueRow",
         "type": "object"
       },
+      "RiskAcceptanceIn": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "check": {
+            "enum": [
+              "os",
+              "os_ending",
+              "silent",
+              "unmanaged",
+              "warranty"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "check",
+          "reason",
+          "expires_on"
+        ],
+        "title": "RiskAcceptanceIn",
+        "type": "object"
+      },
+      "RiskAcceptanceOut": {
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "accepted_by": {
+            "title": "Accepted By",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "expires_on",
+          "accepted_by",
+          "accepted_at"
+        ],
+        "title": "RiskAcceptanceOut",
+        "type": "object"
+      },
       "RmmAlertOut": {
         "properties": {
           "asset_id": {
@@ -16458,8 +16547,158 @@
         "title": "SearchOut",
         "type": "object"
       },
+      "SecurityDayOut": {
+        "properties": {
+          "accepted": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Accepted",
+            "type": "object"
+          },
+          "alerts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "managed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Managed"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "os_ending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Ending"
+          },
+          "os_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Unknown"
+          },
+          "silent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent"
+          },
+          "silent_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Unknown"
+          },
+          "unmanaged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmanaged"
+          },
+          "warranty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty"
+          },
+          "warranty_unknown": {
+            "title": "Warranty Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "devices",
+          "managed",
+          "alerts",
+          "os",
+          "os_ending",
+          "os_unknown",
+          "silent",
+          "unmanaged",
+          "silent_unknown",
+          "warranty",
+          "warranty_unknown",
+          "accepted",
+          "day"
+        ],
+        "title": "SecurityDayOut",
+        "type": "object"
+      },
       "SecurityFindingOut": {
         "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskAcceptanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asset_id": {
             "title": "Asset Id",
             "type": "integer"
@@ -16598,7 +16837,8 @@
           "since",
           "warranty_end",
           "os_version",
-          "os_ends"
+          "os_ends",
+          "accepted"
         ],
         "title": "SecurityFindingOut",
         "type": "object"
@@ -44596,6 +44836,122 @@
         ]
       }
     },
+    "/api/v1/security/accepted-risks": {
+      "post": {
+        "operationId": "accept_risk_api_v1_security_accepted_risks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskAcceptanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskAcceptanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept one problem on a device until a date, with a reason",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/accepted-risks/{acceptance_id}": {
+      "delete": {
+        "operationId": "withdraw_risk_api_v1_security_accepted_risks__acceptance_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "acceptance_id",
+            "required": true,
+            "schema": {
+              "title": "Acceptance Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop accepting a risk, so the problem counts again",
+        "tags": [
+          "security"
+        ]
+      }
+    },
     "/api/v1/security/findings": {
       "get": {
         "operationId": "findings_api_v1_security_findings_get",
@@ -44680,6 +45036,84 @@
           }
         },
         "summary": "The devices behind the security counts, one row per problem",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/history": {
+      "get": {
+        "operationId": "history_api_v1_security_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "title": "Organization Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 730,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityDayOut"
+                  },
+                  "title": "Response History Api V1 Security History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One client's security counts per day, oldest first",
         "tags": [
           "security"
         ]

@@ -20,6 +20,8 @@ BUSY_EVERY = 300  # seconds between free/busy refreshes
 _last_busy: float | None = None
 RETENTION_EVERY = 86400  # seconds between retention purges
 _last_retention: float | None = None
+SECURITY_EVERY = 3600  # seconds between updates of today's security counts
+_last_security: float | None = None
 
 
 def _handle(*_):
@@ -256,6 +258,28 @@ def retention_jobs() -> None:
         log.exception("retention jobs failed")
 
 
+def security_jobs() -> None:
+    """Save today's security counts per client, at most once every SECURITY_EVERY seconds, so the
+    day ends with its latest numbers. A failure never raises."""
+    global _last_security
+    from app import db as dbmod
+    from app.deps import Ctx
+    from app.scope import Scope
+    from app.security_records import record_day
+
+    mono = time.monotonic()
+    if _last_security is not None and mono - _last_security < SECURITY_EVERY:
+        return
+    _last_security = mono
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            record_day(Ctx(db=db, user=None, scope=Scope.all()))
+            db.commit()
+    except Exception:
+        log.exception("security history failed")
+
+
 def calendar_jobs(client) -> None:
     """Push pending appointment changes to Outlook (idempotent; a failure never raises)."""
     from datetime import UTC, datetime
@@ -330,6 +354,7 @@ def main(argv: list[str]) -> int:
             rmm_run_jobs()
             webhook_jobs()
             retention_jobs()
+            security_jobs()
             if "--once" in argv:
                 break
             for _ in range(60):
@@ -353,6 +378,7 @@ def main(argv: list[str]) -> int:
         rmm_run_jobs()
         webhook_jobs()
         retention_jobs()
+        security_jobs()
         if "--once" in argv:
             break
         for _ in range(s.mail_poll_seconds):

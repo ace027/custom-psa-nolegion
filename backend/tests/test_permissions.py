@@ -68,6 +68,12 @@ def test_org_archive_admin_only():
     assert P.ORG_ARCHIVE not in P.KEY_FORBIDDEN
 
 
+def test_risk_accept_is_for_admins_and_managers_in_person():
+    for role in ROLES:
+        assert P.has_permission(role, P.RISK_ACCEPT) is (role in ("admin", "manager")), role
+    assert P.RISK_ACCEPT in P.KEY_FORBIDDEN
+
+
 def test_procurement_permissions():
     assert P.PROCUREMENT_READ == "procurement:read"
     assert P.PROCUREMENT_WRITE == "procurement:write"
@@ -99,6 +105,7 @@ def test_rmm_permissions():
         P.PORTAL_MANAGE,
         P.CONFIG_MANAGE,
         P.AUDIT_READ,
+        P.RISK_ACCEPT,
         P.RMM_VIEW,
         P.RMM_ACT,
         P.RMM_ADMIN,

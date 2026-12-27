@@ -1033,6 +1033,8 @@ export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
   unmanaged: "Without our agent",
   warranty: "Warranty expired",
 };
+/** The label inside a sentence: "unsupported Windows". */
+export const securityCheckText = (c: SecurityCheck) => SECURITY_CHECK_LABEL[c][0].toLowerCase() + SECURITY_CHECK_LABEL[c].slice(1);
 export const ALERT_SEVERITY_LABEL: Record<string, string> = { CRITICAL: "Critical", MAJOR: "Major", MODERATE: "Moderate", MINOR: "Minor", NONE: "None" };
 /** null = not measured, which is not the same as no problems. */
 export interface PostureCounts {
@@ -1047,6 +1049,19 @@ export interface PostureCounts {
   silent_unknown: number | null;
   warranty: number | null;
   warranty_unknown: number;
+  /** Problems someone accepted, per check. They are not in the counts above. */
+  accepted: Partial<Record<SecurityCheck, number>>;
+}
+/** One client's counts at the end of a day (or now, for today). */
+export interface SecurityDay extends PostureCounts {
+  day: string;
+}
+export interface RiskAcceptance {
+  id: number;
+  reason: string;
+  expires_on: string;
+  accepted_by: string;
+  accepted_at: string;
 }
 export interface SecurityOverview {
   rmm_connected: boolean;
@@ -1077,6 +1092,7 @@ export interface SecurityFinding {
   warranty_end: string | null;
   os_version: string | null;
   os_ends: string | null;
+  accepted: RiskAcceptance | null;
 }
 export interface PortalAssets {
   as_of: string;

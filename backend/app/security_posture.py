@@ -1,8 +1,10 @@
-"""Security posture across clients, derived on read from data the PSA already holds. Nothing here
-is stored, and no outside service is called.
+"""Security posture across clients, derived on read from data the PSA already holds. No outside
+service is called. Accepted risks and the daily history are kept by security_records.
 
 A check that could not be measured is reported as None, never as zero problems: no RMM, an RMM that
-has never finished a sync, alerts turned off, or a client with no device the check applies to."""
+has never finished a sync, alerts turned off, or a client with no device the check applies to.
+
+An accepted risk is not a pass: its problem leaves the count but is reported beside it."""
 
 from datetime import date, datetime, timedelta
 
@@ -14,11 +16,32 @@ from app.billing import today
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.integrations import registry
-from app.models import Asset, AssetSource, Integration, Organization, RmmAlert
+from app.models import (
+    Asset,
+    AssetSource,
+    Integration,
+    Organization,
+    RiskAcceptance,
+    RmmAlert,
+)
 
 SILENT_AFTER_DAYS = 14
 STALE_AFTER_HOURS = 24
 CHECKS = ("alerts", "os", "os_ending", "silent", "unmanaged", "warranty")
+# Alerts are left out: they come and go, and are closed in the RMM or on their ticket.
+ACCEPTABLE = tuple(c for c in CHECKS if c != "alerts")
+# The counts that come from the RMM, and everything _counts returns.
+RMM_KEYS = (
+    "managed",
+    "alerts",
+    "os",
+    "os_ending",
+    "os_unknown",
+    "silent",
+    "silent_unknown",
+    "unmanaged",
+)
+COUNT_KEYS = ("devices", *RMM_KEYS, "warranty", "warranty_unknown", "accepted")
 AGENT_KINDS = ("computer", "server")  # network gear is not expected to run our agent
 
 
@@ -99,6 +122,28 @@ def _os_status(ends: date | None, on: date) -> str:
     return "ending" if (ends - on).days <= os_support.ENDING_SOON_DAYS else "supported"
 
 
+def _problems(d: dict, rmm: bool) -> list[str]:
+    """The checks this device fails, except alerts, which are counted one by one."""
+    failed = {
+        "os": rmm and d["os"] == "ended",
+        "os_ending": rmm and d["os"] == "ending",
+        "silent": rmm and d["silent_since"] is not None,
+        "unmanaged": d["unmanaged"],
+        "warranty": d["warranty"] == "expired",
+    }
+    return [k for k, v in failed.items() if v]
+
+
+def acceptance_out(r: RiskAcceptance) -> dict:
+    return {
+        "id": r.id,
+        "reason": r.reason,
+        "expires_on": r.expires_on,
+        "accepted_by": r.author.display_name,
+        "accepted_at": r.created_at,
+    }
+
+
 def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], list[dict], dict]:
     orgs_q = (
         select(Organization)
@@ -129,6 +174,15 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
     for a in ctx.db.scalars(ctx.scope.apply(alerts_q, RmmAlert.organization_id)):
         alerts.setdefault(a.asset_id, []).append(a)
 
+    accepted: dict[int, dict[str, RiskAcceptance]] = {}
+    accepted_q = select(RiskAcceptance).where(
+        RiskAcceptance.ended_at.is_(None),
+        RiskAcceptance.expires_on >= on,
+        RiskAcceptance.organization_id.in_(org_ids),
+    )
+    for r in ctx.db.scalars(ctx.scope.apply(accepted_q, RiskAcceptance.organization_id)):
+        accepted.setdefault(r.asset_id, {})[r.check_key] = r
+
     devices = []
     assets_q = select(Asset).where(Asset.retired_at.is_(None), Asset.organization_id.in_(org_ids))
     for a in ctx.db.scalars(ctx.scope.apply(assets_q, Asset.organization_id)):
@@ -150,8 +204,10 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
                 "os": _os_status(os[1], on),
                 "warranty_end": end,
                 "warranty": asvc.warranty_status(end, on),
+                "accepted": accepted.get(a.id, {}),
             }
         )
+        devices[-1]["problems"] = _problems(devices[-1], status["rmm_measured"])
     return orgs, devices, {**status, "stale_before": _stale_before(rmm)}
 
 
@@ -164,6 +220,9 @@ def _counts(devices: list[dict], status: dict) -> dict:
         """n problems, or None when there are devices but the check could look at none of them."""
         return n if looked_at or not devices else None
 
+    def failing(check: str, accepted: bool = False) -> int:
+        return sum(check in d["problems"] and (check in d["accepted"]) is accepted for d in devices)
+
     os_known = sum(d["os"] != "unknown" for d in managed)
     rmm = status["rmm_measured"]
     return {
@@ -172,16 +231,15 @@ def _counts(devices: list[dict], status: dict) -> dict:
         "alerts": of(sum(len(d["alerts"]) for d in managed), len(managed))
         if rmm and status["alerts_on"]
         else None,
-        "os": of(sum(d["os"] == "ended" for d in managed), os_known) if rmm else None,
-        "os_ending": of(sum(d["os"] == "ending" for d in managed), os_known) if rmm else None,
+        "os": of(failing("os"), os_known) if rmm else None,
+        "os_ending": of(failing("os_ending"), os_known) if rmm else None,
         "os_unknown": len(managed) - os_known if rmm else None,
-        "silent": of(sum(d["silent_since"] is not None for d in managed), checked_in)
-        if rmm
-        else None,
+        "silent": of(failing("silent"), checked_in) if rmm else None,
         "silent_unknown": len(managed) - checked_in if rmm else None,
-        "unmanaged": sum(d["unmanaged"] for d in devices) if rmm else None,
-        "warranty": of(sum(d["warranty"] == "expired" for d in devices), dated),
+        "unmanaged": failing("unmanaged") if rmm else None,
+        "warranty": of(failing("warranty"), dated),
         "warranty_unknown": len(devices) - dated,
+        "accepted": {k: n for k in ACCEPTABLE if (n := failing(k, accepted=True))},
     }
 
 
@@ -217,7 +275,8 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
 
 
 def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = None) -> list[dict]:
-    """The devices behind the counts: one row per problem, grouped by check, oldest first."""
+    """The devices behind the counts: one row per problem, grouped by check, oldest
+    first. Accepted risks are listed last."""
     if check is not None and check not in CHECKS:
         raise Conflict(f"check must be one of {', '.join(CHECKS)}")
     _, devices, status = _load(ctx, organization_id)
@@ -242,6 +301,9 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                     "warranty_end": None,
                     "os_version": None,
                     "os_ends": None,
+                    "accepted": acceptance_out(d["accepted"][kind])
+                    if kind in d["accepted"]
+                    else None,
                     **kw,
                 }
             )
@@ -255,18 +317,15 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                     ticket_id=al.ticket_id,
                     since=al.first_seen_at,
                 )
-            if d["os"] in ("ended", "ending"):
-                add(
-                    "os" if d["os"] == "ended" else "os_ending",
-                    os_version=d["os_version"],
-                    os_ends=d["os_ends"],
-                )
-            if d["silent_since"]:
-                add("silent", since=d["silent_since"])
-            if d["unmanaged"]:
-                add("unmanaged", since=a.first_seen_at)
-        if d["warranty"] == "expired":
-            add("warranty", warranty_end=d["warranty_end"])
+        for kind in d["problems"]:
+            if kind in ("os", "os_ending"):
+                add(kind, os_version=d["os_version"], os_ends=d["os_ends"])
+            elif kind == "silent":
+                add(kind, since=d["silent_since"])
+            elif kind == "unmanaged":
+                add(kind, since=a.first_seen_at)
+            else:
+                add(kind, warranty_end=d["warranty_end"])
     if check:
         rows = [r for r in rows if r["check"] == check]
 
@@ -276,6 +335,12 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
         return (r["warranty_end"] or r["os_ends"]).toordinal()
 
     rows.sort(
-        key=lambda r: (CHECKS.index(r["check"]), age(r), r["organization_name"], r["asset_name"])
+        key=lambda r: (
+            r["accepted"] is not None,
+            CHECKS.index(r["check"]),
+            age(r),
+            r["organization_name"],
+            r["asset_name"],
+        )
     )
     return rows

@@ -2208,3 +2208,39 @@ class ReportScheduleRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class SecuritySnapshot(Base):
+    """A client's security counts on one day, in the shape security_posture counts them."""
+
+    __tablename__ = "security_snapshots"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    counts: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RiskAcceptance(Base):
+    """A known problem on one device that a person chose to live with until expires_on. Kept when it
+    ends; the migration owns constraints and indexes."""
+
+    __tablename__ = "risk_acceptances"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    check_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_on: Mapped[date] = mapped_column(Date, nullable=False)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    ended_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    author: Mapped[User] = relationship(foreign_keys=[created_by], lazy="selectin")

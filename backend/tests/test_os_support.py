@@ -19,6 +19,8 @@ from app.os_support import support_ends
         ("Windows 10 Enterprise LTSC 2024 24H2 (build 26100)", date(2029, 10, 9)),
         ("Windows 10 IoT Enterprise LTSC 2021 21H2 (build 19044)", date(2032, 1, 13)),
         ("Windows 10 Enterprise 2016 LTSB  (build 14393)", date(2026, 10, 13)),
+        ("Windows 10 Enterprise 2015 LTSB  (build 10240)", date(2025, 10, 14)),
+        ("Windows 10 Pro  (build 10240)", date(2017, 5, 9)),
         ("Windows Server 2025 Standard 24H2 (build 26100)", date(2034, 11, 14)),
         ("Windows Server 2016 Standard  (build 14393)", date(2027, 1, 12)),
         ("Windows Server 2012 R2 Standard  (build 9600)", date(2023, 10, 10)),
