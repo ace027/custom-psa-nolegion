@@ -32,9 +32,11 @@ Built from the approved plan in [QUOTING_PLAN.md](QUOTING_PLAN.md). Flow:
 - **Send** marks the quote sent and **locks it** (database trigger). Tick "email the PDF" to queue it to the client's primary contact (or addresses you enter). It goes through the normal outbox/worker, requires a configured mailbox, and the approval above is the human review. Otherwise download the PDF and send it yourself.
 - **Accept** (admin) records the client's yes: the prospect becomes **active** and a **flat-fee agreement** is created (name "Managed services (quote Q-n)", the quoted price, start date you choose, ends after the term). It then bills through the normal monthly run, with the usual **no-proration** rule (a mid-month start bills the full month; adjust in the run review).
 - **Signing in the portal:** an admin can allow a portal contact to sign (client > contact > *Allow signing quotes*; off for everyone at first). They get a **Proposals** tab with sent quotes, and can sign or decline.
-  - Signing needs their typed name, a ticked consent and the exact terms on screen. It keeps the name, title, email, IP address, browser, time, a fingerprint of the terms and a **signed PDF**. The database lets nobody change these, and that PDF is what everyone downloads afterwards.
+  - Signing needs their typed name, a ticked consent and the exact terms on screen. It keeps the name, title, email, IP address, browser, time, a fingerprint (SHA-256) of the terms, the exact text it was made from and a **signed PDF**. The database lets nobody change these, and that PDF is what everyone downloads afterwards.
   - A signature **does not start the agreement**. The quote shows *Signed* and staff still press *Client accepted* with the start date. A signed quote no longer expires.
   - A sent quote cannot be edited. If staff **revise** or cancel a signed one, the signature stays with the old version and can no longer be accepted; the new version needs its own signature. The client keeps the signed copy, marked *Withdrawn*.
+  - A price change can be signed only before it starts, because staff can only accept it until then.
+  - The signed PDF shows Latin, Greek and Cyrillic names. A name it cannot show is refused, with the reason.
   - The person who made the quote is emailed when it is signed or declined, if staff emails are on.
   - The proposal email mentions online signing only when it goes to a contact who can sign.
 - **Decline** keeps the prospect as a prospect.

@@ -2,12 +2,16 @@
 
 from datetime import UTC
 from io import BytesIO
+from pathlib import Path
+from unicodedata import bidirectional, normalize
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import LETTER
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.money import format_money
@@ -20,8 +24,30 @@ CLASS_LABELS = {
 }
 
 
+# Names need more letters than the built-in PDF fonts have (Polish, Czech, Greek, Cyrillic, ...).
+WIDE_FONT = "DejaVuSans"
+pdfmetrics.registerFont(TTFont(WIDE_FONT, Path(__file__).parent / "fonts" / "DejaVuSans.ttf"))
+
+
+def undrawable(text: str) -> str:
+    """The characters a signed PDF could not show properly: not in the font, or written
+    right to left, which this PDF library does not lay out."""
+    glyphs = pdfmetrics.getFont(WIDE_FONT).face.charToGlyph
+    bad = [
+        c
+        for c in normalize("NFC", text)
+        if ord(c) not in glyphs or bidirectional(c) in ("R", "AL", "RLE", "RLO", "RLI")
+    ]
+    return "".join(dict.fromkeys(bad))
+
+
 def _p(text, style) -> Paragraph:
-    return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), style)
+    text = normalize("NFC", str(text or ""))
+    try:
+        text.encode("cp1252")  # what the built-in fonts can show
+    except UnicodeEncodeError:
+        style = ParagraphStyle(style.name + "-wide", parent=style, fontName=WIDE_FONT)
+    return Paragraph(escape(text).replace("\n", "<br/>"), style)
 
 
 def _signature_block(s: dict, h2, body, small) -> list:
@@ -104,7 +130,7 @@ def render_quote_pdf(q: dict, signature: dict | None = None) -> bytes:
         _p(
             f"{q['term_months']}-month agreement"
             + (f", starting {q['effective_date']}" if reprice and q["effective_date"] else "")
-            + ". Onboarding is included; there is no separate setup fee.",
+            + f". {q['included']}",
             body,
         ),
         _p("How this price is built", h2),
@@ -147,23 +173,11 @@ def render_quote_pdf(q: dict, signature: dict | None = None) -> bytes:
             ),
         )
     )
-    env = q["environment"]
-    dev = env["devices"]
     story += [
         _p("What we found on site", h2),
-        _p(
-            f"{env['users']} users across {env['sites']} site(s); {dev['priced']} covered devices, "
-            f"{dev['out']} of them out of warranty.",
-            body,
-        ),
+        _p(q["found"], body),
         Spacer(1, 6),
-        _p(
-            "The price reflects how much effort your environment takes to support. If the items "
-            "that add to it are resolved, for example by replacing out-of-warranty equipment, "
-            "ask us for a re-assessment and the corresponding additions come off your price from "
-            "the following month.",
-            small,
-        ),
+        _p(q["price_note"], small),
     ]
     if signature:
         story.append(KeepTogether(_signature_block(signature, h2, body, small)))

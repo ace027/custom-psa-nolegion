@@ -8,9 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from app import audit, rmm_push, rmm_tokens
 from app import repositories as repo
 from app.auth import sessions
-from app.deps import Ctx
+from app.deps import Ctx, acting_with
 from app.errors import Conflict, Forbidden, NotFound
 from app.models import Contact, Organization, Site, User
+from app.permissions import PORTAL_MANAGE
 
 CONTACT_CONFLICT = (
     "That email is already used by a contact here, or already has portal access for another client"
@@ -193,6 +194,10 @@ def _check_site(ctx: Ctx, org_id: int, site_id: int | None) -> None:
         raise Conflict("Site does not belong to this organization")
 
 
+def _address(email: str | None) -> str:
+    return (email or "").strip().lower()
+
+
 def _clear_other_primary(ctx: Ctx, org_id: int, keep_id: int | None) -> None:
     current = repo.get_primary_contact(ctx.db, ctx.scope, org_id)
     if current is not None and current.id != keep_id:
@@ -233,6 +238,7 @@ def create_contact(ctx: Ctx, org_id: int, data: dict) -> Contact:
 
 
 def _revoke_portal(ctx: Ctx, contact: Contact) -> None:
+    """End the contact's portal sessions and cancel sign-in links they have not used yet."""
     from app.auth import portal_sessions
 
     portal_sessions.revoke_contact_sessions(ctx.db, contact.id)
@@ -247,7 +253,13 @@ def update_contact(ctx: Ctx, contact_id: int, data: dict) -> Contact:
     if data.get("is_primary"):
         _clear_other_primary(ctx, contact.organization_id, contact.id)
     unlink = data.pop("unlink_entra", False) and contact.entra_oid is not None
+    new_email = "email" in data and _address(data["email"]) != _address(contact.email)
+    if new_email and contact.portal_access and not acting_with(ctx, PORTAL_MANAGE):
+        raise Forbidden("Only an admin can change the email of a contact with portal access")
     _apply(contact, data)
+    if new_email:  # the address is how they sign in, so start over with it
+        unlink = True
+        contact.portal_quotes = False
     if unlink:
         contact.entra_oid = None
     if contact.portal_access and not contact.email:

@@ -11877,6 +11877,21 @@
             "title": "Base Lines",
             "type": "array"
           },
+          "client_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Address"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
           "consent_text": {
             "title": "Consent Text",
             "type": "string"
@@ -11900,9 +11915,17 @@
             "title": "Factors",
             "type": "array"
           },
+          "found": {
+            "title": "Found",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "included": {
+            "title": "Included",
+            "type": "string"
           },
           "intro_text": {
             "anyOf": [
@@ -11923,9 +11946,40 @@
             "title": "Number",
             "type": "string"
           },
+          "prepared": {
+            "format": "date",
+            "title": "Prepared",
+            "type": "string"
+          },
           "price_cents": {
             "title": "Price Cents",
             "type": "integer"
+          },
+          "price_note": {
+            "title": "Price Note",
+            "type": "string"
+          },
+          "seller_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Address"
+          },
+          "seller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Name"
           },
           "signed_at": {
             "anyOf": [
@@ -11997,6 +12051,14 @@
           "term_months",
           "effective_date",
           "valid_until",
+          "client_name",
+          "client_address",
+          "seller_name",
+          "seller_address",
+          "prepared",
+          "included",
+          "found",
+          "price_note",
           "intro_text",
           "base_lines",
           "base_cents",

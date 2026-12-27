@@ -532,6 +532,7 @@ def proposal(ctx: Ctx, quote: Quote) -> dict:
     s = repo.get_settings_row(ctx.db)
     snap = quote.snapshot
     adjustment = quote.final_price_cents - quote.computed_price_cents
+    dev = snap["devices"]
     return {
         "number": f"Q-{quote.id}",
         "version": quote.version,
@@ -548,11 +549,17 @@ def proposal(ctx: Ctx, quote: Quote) -> dict:
         "factors": [f for f in snap["factors"] if f["applies"] and f["bp"] > 0],
         "uplift_bp": quote.uplift_bp,
         "adjustment_cents": adjustment,
-        "environment": {
-            "users": snap["users"],
-            "sites": snap["sites"],
-            "devices": snap["devices"],
-        },
+        "included": "Onboarding is included; there is no separate setup fee.",
+        "found": (
+            f"{snap['users']} users across {snap['sites']} site(s); {dev['priced']} covered "
+            f"devices, {dev['out']} of them out of warranty."
+        ),
+        "price_note": (
+            "The price reflects how much effort your environment takes to support. If the items "
+            "that add to it are resolved, for example by replacing out-of-warranty equipment, "
+            "ask us for a re-assessment and the corresponding additions come off your price from "
+            "the following month."
+        ),
         "intro_text": snap.get("intro_text"),
         "kind": quote.kind,
         "effective_date": quote.effective_date.isoformat() if quote.effective_date else None,

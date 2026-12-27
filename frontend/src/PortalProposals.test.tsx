@@ -9,7 +9,8 @@ const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(
 const me = (over = {}) => ({ contact_name: "Sam Signer", email: "sam@newco.com", organization_name: "Newco", company_name: "Acme MSP", can_see_billing: false, can_see_all_tickets: false, can_see_devices: false, can_sign_quotes: true, phone: null, title: "Owner", timezone: "America/Chicago", support_email: null, support_phone: null, ...over });
 const row = { id: 7, number: "Q-7", version: 1, kind: "new", status: "open", price_cents: 157500, term_months: 12, effective_date: null, valid_until: "2027-01-26" };
 const detail = (over = {}) => ({
-  ...row, intro_text: null, base_lines: [{ description: "Users", quantity: 10, unit_cents: 10000, amount_cents: 100000 }], base_cents: 126000,
+  ...row, client_name: "Newco", client_address: "5 Oak Ave", seller_name: "Acme MSP", seller_address: null, prepared: "2026-12-27", included: "Onboarding is included; there is no separate setup fee.", found: "10 users across 1 site(s).", price_note: "The price reflects effort.",
+  intro_text: null, base_lines: [{ description: "Users", quantity: 10, unit_cents: 10000, amount_cents: 100000 }], base_cents: 126000,
   factors: [{ label: "Hardware out of warranty", reason: "5 of 9", bp: 2500 }], adjustment_cents: 0,
   consent_text: "I agree to this proposal.", terms_sha256: "a".repeat(64), signed_by: null, signed_at: null, ...over,
 });
@@ -48,6 +49,8 @@ describe("portal proposals", () => {
     });
     const button = await screen.findByRole("button", { name: "Sign proposal" });
     expect(screen.getAllByText("$1,575.00").length).toBeGreaterThan(0);
+    // everything the signature covers is on the page
+    for (const t of ["Q-7, version 1", "Newco", "5 Oak Ave", "Base price", /no separate setup fee/, "10 users across 1 site(s).", "The price reflects effort."]) expect(screen.getByText(t)).toBeInTheDocument();
     expect(button).toBeDisabled();
     fireEvent.click(screen.getByLabelText("I agree to this proposal."));
     fireEvent.click(button);

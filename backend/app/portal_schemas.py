@@ -90,6 +90,14 @@ class PortalQuoteFactor(BaseModel):
 
 
 class PortalQuoteDetail(PortalQuoteOut):
+    client_name: str
+    client_address: str | None
+    seller_name: str | None
+    seller_address: str | None
+    prepared: date
+    included: str
+    found: str  # what the price is based on
+    price_note: str
     intro_text: str | None
     base_lines: list[PortalQuoteLine]
     base_cents: int

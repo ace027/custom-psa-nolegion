@@ -15,8 +15,8 @@ from app.context import client_ip_var
 from app.errors import Conflict, NotFound
 from app.models import EmailMessage, Quote, QuoteSignature, User
 from app.portal_deps import PortalCtx
-from app.quote_pdf import render_quote_pdf
-from app.quoting import get_quote, is_expired, proposal
+from app.quote_pdf import render_quote_pdf, undrawable
+from app.quoting import get_quote, is_expired, proposal, today
 from app.ticket_services import now
 
 VISIBLE = ("sent", "accepted", "declined")
@@ -29,16 +29,21 @@ def consent_text(company: str | None) -> str:
     )
 
 
-def terms_hash(terms: dict, consent: str) -> str:
+def signed_terms(terms: dict, consent: str) -> tuple[str, str]:
+    """The exact text a signature covers, and its SHA-256."""
     raw = json.dumps([terms, consent], sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(raw.encode()).hexdigest()
+    return raw, hashlib.sha256(raw.encode()).hexdigest()
 
 
 def _status(ctx: PortalCtx, q: Quote) -> str:
     if q.status == "sent":
         if q.signature:
             return "signed"
-        return "expired" if is_expired(ctx, q) else "open"
+        if is_expired(ctx, q):
+            return "expired"
+        # a price change can only be accepted before it starts, so don't collect a signature later
+        late = q.kind == "reprice" and (q.effective_date is None or q.effective_date <= today(ctx))
+        return "expired" if late else "open"
     # staff cancelled or revised it: the signer still keeps the copy they signed
     return "withdrawn" if q.status == "cancelled" else q.status
 
@@ -75,13 +80,15 @@ def detail(ctx: PortalCtx, quote_id: int) -> dict:
     q = _visible(ctx, quote_id)
     terms = proposal(ctx, q)
     consent = consent_text(terms["seller_name"])
-    keep = ("intro_text", "base_lines", "base_cents", "factors", "adjustment_cents")
+    keep = ("client_name", "client_address", "seller_name", "seller_address", "prepared")
+    keep += ("intro_text", "base_lines", "base_cents", "factors", "adjustment_cents")
+    keep += ("included", "found", "price_note")
     sig = q.signature
     return {
         **_row(ctx, q),
         **{k: terms[k] for k in keep},
         "consent_text": consent,
-        "terms_sha256": terms_hash(terms, consent),
+        "terms_sha256": signed_terms(terms, consent)[1],
         "signed_by": sig.signer_name if sig else None,
         "signed_at": sig.signed_at if sig else None,
     }
@@ -107,9 +114,14 @@ def sign(ctx: PortalCtx, quote_id: int, data: dict, user_agent: str | None) -> d
     q = _open(ctx, quote_id)
     terms = proposal(ctx, q)
     consent = consent_text(terms["seller_name"])
-    digest = terms_hash(terms, consent)
+    raw, digest = signed_terms(terms, consent)
     if data["terms_sha256"] != digest:
         raise Conflict("This proposal changed after you opened it. Reload the page and read it")
+    if bad := undrawable(data["name"] + (data["title"] or "")):
+        raise Conflict(
+            f"The signed copy cannot show these characters: {bad} Type your name and title in "
+            "Latin, Greek or Cyrillic letters"
+        )
     at = now()
     fields = dict(
         signer_name=data["name"],
@@ -125,6 +137,7 @@ def sign(ctx: PortalCtx, quote_id: int, data: dict, user_agent: str | None) -> d
         quote_id=q.id,
         contact_id=ctx.contact.id,
         signed_at=at,
+        signed_terms=raw,
         document=render_quote_pdf(terms, {**fields, "signed_at": at}),
         **fields,
     )

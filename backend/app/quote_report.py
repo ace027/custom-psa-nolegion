@@ -30,7 +30,7 @@ def _outcome(quote: Quote, on: date, tz) -> str:
         return quote.status
     # A cancelled quote is final, so its last update is when it was cancelled.
     ended = on if quote.status == "sent" else quote.updated_at.astimezone(tz).date()
-    if quote.valid_until is not None and quote.valid_until < ended:
+    if quote.valid_until is not None and quote.valid_until < ended and not quote.signature:
         return "expired"
     return "open" if quote.status == "sent" else "withdrawn"
 

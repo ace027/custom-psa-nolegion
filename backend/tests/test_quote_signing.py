@@ -1,14 +1,18 @@
 """A client contact reads, signs or declines a proposal in the portal."""
 
+import hashlib
+import json
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app.db import new_session, set_org_scope
+from app.quote_pdf import undrawable
 from tests.conftest import biz_today
-from tests.test_portal import add_contact, link_emails, portal_on, sign_in  # noqa: F401
-from tests.test_quoting import approved, prospect, rates, tech  # noqa: F401
+from tests.test_portal import add_contact, anon_client, link_emails, portal_on, sign_in, token_for  # noqa: F401
+from tests.test_quoting import approved, client_agreement, prospect, rates, tech  # noqa: F401
 
 P = "/api/v1/portal/quotes"
 
@@ -226,3 +230,132 @@ def test_the_quote_email_links_to_signing_only_for_someone_who_can(
     assert "/portal/" not in send("nina@newco.com")[1]
     admin.patch("/api/v1/settings", json={"portal_enabled": False})
     assert "/portal/" not in send("sam@newco.com")[1]
+
+
+# ---- what the signature covers ----
+def test_the_fingerprint_can_be_recomputed_from_what_is_stored(signer, sent, admin, owner_engine):
+    page = signer.get(f"{P}/{sent['id']}").json()
+    assert signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"])).status_code == 201
+    admin.patch("/api/v1/settings", json={"company_name": "Renamed MSP"})
+    with owner_engine.connect() as c:
+        raw, digest = c.execute(
+            text("SELECT signed_terms, terms_sha256 FROM quote_signatures")
+        ).one()
+    assert hashlib.sha256(raw.encode()).hexdigest() == digest == page["terms_sha256"]
+    terms, consent = json.loads(raw)
+    assert terms["price_cents"] == 157500 and consent == page["consent_text"]
+    # nothing is signed that the page did not give them to read, except a sum of what it did
+    assert set(terms) - set(page) == {"uplift_bp"}
+
+
+@pytest.mark.parametrize("name", ["Łukasz Žižka", "Γιώργος Ильин", "José O’Neil"])
+def test_names_print_in_the_signed_pdf(signer, sent, name):
+    r = signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"], name=name))
+    assert r.status_code == 201 and r.json()["signed_by"] == name
+    assert undrawable(name) == ""
+
+
+@pytest.mark.parametrize("field", ["name", "title"])
+@pytest.mark.parametrize("value", ["李雷 Li", "דוד לוי"])
+def test_a_name_the_pdf_cannot_show_is_refused(signer, sent, field, value):
+    r = signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"], **{field: value}))
+    assert r.status_code == 409 and value[0] in r.json()["detail"]
+    assert signer.get(f"{P}/{sent['id']}").json()["status"] == "open"
+
+
+def test_a_price_change_cannot_be_signed_once_it_should_have_started(
+    signer,
+    sent,
+    client_agreement,
+    owner_engine,
+):
+    def start(on):
+        with owner_engine.begin() as c:
+            c.execute(text("ALTER TABLE quotes DISABLE TRIGGER USER"))
+            c.execute(
+                text(
+                    "UPDATE quotes SET kind = 'reprice', agreement_id = :a, effective_date = :d "
+                    "WHERE id = :i"
+                ),
+                {"d": on, "i": sent["id"], "a": client_agreement["id"]},
+            )
+            c.execute(text("ALTER TABLE quotes ENABLE TRIGGER USER"))
+
+    start(biz_today())
+    assert signer.get(f"{P}/{sent['id']}").json()["status"] == "expired"
+    r = signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"]))
+    assert r.status_code == 409 and "expired" in r.json()["detail"]
+    start(biz_today() + timedelta(days=1))
+    assert signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"])).status_code == 201
+
+
+def test_the_effective_date_of_a_sent_quote_is_fixed(sent):
+    db = new_session()
+    try:
+        set_org_scope(db, "all")
+        with pytest.raises(DBAPIError, match="revise it instead"):
+            db.execute(text("UPDATE quotes SET effective_date = '2030-01-01'"))
+    finally:
+        db.rollback()
+        db.close()
+
+
+def test_the_quote_report_does_not_expire_a_signed_quote(signer, sent, biller, owner_engine):
+    def totals():
+        return biller.get("/api/v1/reports/quotes").json()["totals"]
+
+    assert signer.post(f"{P}/{sent['id']}/sign", json=body(signer, sent["id"])).status_code == 201
+    expire(owner_engine, sent["id"])
+    assert (totals()["open"], totals()["expired"]) == (1, 0)
+
+
+# ---- email changes on portal contacts need an admin ----
+def sam(admin, org):
+    contacts = admin.get(f"/api/v1/organizations/{org}/contacts").json()
+    return next(c for c in contacts if c["name"] == "Sam Signer")
+
+
+def test_email_changes_on_portal_contacts_need_an_admin(
+    signer, admin, tech, prospect, link_emails, owner_engine
+):
+    c = sam(admin, prospect)
+    url = f"/api/v1/contacts/{c['id']}"
+    r = tech.patch(url, json={"email": "other@newco.com"})
+    assert r.status_code == 403 and "Only an admin" in r.json()["detail"]
+    # the rest of the contact, and the same address, stay open to staff
+    assert tech.patch(url, json={"phone": "555", "email": "SAM@newco.com"}).status_code == 200
+    assert signer.get(P).status_code == 200
+
+    with owner_engine.begin() as con:
+        con.execute(text("UPDATE contacts SET entra_oid = 'oid-1' WHERE name = 'Sam Signer'"))
+    anon = anon_client()
+    anon.post("/api/v1/portal/login-link", json={"email": "sam@newco.com"})
+    unused = token_for(link_emails, "SAM@newco.com")
+    # asking to keep signing in the same request does not keep it
+    r = admin.patch(url, json={"email": "new@newco.com", "portal_quotes": True})
+    assert r.status_code == 200 and r.json()["portal_access"] is True
+    assert r.json()["portal_quotes"] is False and r.json()["entra_linked"] is False
+    assert signer.get("/api/v1/portal/me").status_code == 401
+    assert anon.post("/api/v1/portal/verify", json={"token": unused}).status_code >= 400
+    assert admin.patch(url, json={"portal_quotes": True}).json()["portal_quotes"] is True
+
+
+def test_a_contact_without_access_starts_over_with_a_new_email(signer, admin, tech, prospect):
+    c = sam(admin, prospect)
+    url = f"/api/v1/contacts/{c['id']}"
+    assert tech.patch(url, json={"portal_access": False}).status_code == 200
+    r = tech.patch(url, json={"email": "other@newco.com"})
+    assert r.status_code == 200 and r.json()["portal_quotes"] is False
+    assert tech.patch(url, json={"portal_access": True}).status_code == 403
+
+
+def test_api_keys_cannot_manage_portal_contacts(signer, admin, prospect):
+    c = sam(admin, prospect)
+    r = admin.post("/api/v1/api-keys", json={"name": "k", "permissions": ["org:read", "org:write"]})
+    assert r.status_code == 201, r.text
+    key = anon_client()
+    key.headers["Authorization"] = f"Bearer {r.json()['token']}"
+    url = f"/api/v1/contacts/{c['id']}"
+    assert key.patch(url, json={"phone": "555"}).status_code == 200
+    assert key.patch(url, json={"email": "other@newco.com"}).status_code == 403
+    assert key.patch(url, json={"portal_org_tickets": True}).status_code == 403

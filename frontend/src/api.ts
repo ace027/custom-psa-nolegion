@@ -874,6 +874,14 @@ export interface PortalQuote {
   valid_until: string | null;
 }
 export interface PortalQuoteDetail extends PortalQuote {
+  client_name: string;
+  client_address: string | null;
+  seller_name: string | null;
+  seller_address: string | null;
+  prepared: string;
+  included: string;
+  found: string;
+  price_note: string;
   intro_text: string | null;
   base_lines: { description: string; quantity: number; unit_cents: number; amount_cents: number }[];
   base_cents: number;

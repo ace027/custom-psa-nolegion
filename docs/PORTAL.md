@@ -9,6 +9,8 @@ on** (Settings > Client portal) and needs the mailbox configured, because sign-i
   access is **admin-only** (`portal:manage`); anyone who can edit contacts can *remove* it.
 - The contact needs an email address. An email address can have portal access for **one client at a
   time** (the sign-in link names no organization, so the database enforces this).
+- **Changing the email of a contact with portal access is admin-only** too. The change signs them out, cancels
+  unused sign-in links, unlinks their Microsoft account and turns off signing quotes until an admin allows it again.
 - Contacts see **their own tickets**. Tick *See all company tickets* (admin) for a manager who should see
   every ticket their company has opened.
 - **Invoices, credit memos, their PDFs and the statement are for contacts marked as billing contacts only.** Drafts and

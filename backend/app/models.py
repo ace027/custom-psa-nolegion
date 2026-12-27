@@ -1821,6 +1821,8 @@ class QuoteSignature(Base):
     signer_email: Mapped[str] = mapped_column(String(320), nullable=False)
     consent_text: Mapped[str] = mapped_column(Text, nullable=False)
     terms_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # the exact text terms_sha256 is the hash of
+    signed_terms: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
     ip_address: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(400))
     document: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
