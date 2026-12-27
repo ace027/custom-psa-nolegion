@@ -12,6 +12,10 @@ RULE = {
     "source": "https://example.test/advisory",
     "programs": [{"name": "Contoso Zip *", "publisher": "Contoso*"}],
     "affected": [{"fixed": "2.4"}, {"start": "3.0", "fixed": "3.1.2"}],
+    "tests": [
+        {"package": "Contoso.Zip", "affected": "2.3", "fixed": "2.4"},
+        {"package": "Contoso.Zip", "affected": "3.0", "fixed": "3.1.2"},
+    ],
 }
 
 
@@ -96,14 +100,14 @@ def test_spaces_around_names_do_not_matter():
 def test_evidence_must_prove_every_range_with_a_publisher():
     def proven(*pairs, **kw):
         installs = [
-            {"affected": program(bad, **kw).model_dump(), "fixed": program(good).model_dump()}
+            {"affected": [program(bad, **kw).model_dump()], "fixed": [program(good).model_dump()]}
             for bad, good in pairs
         ]
-        evidence = {"recorded_by": "CI", "installs": installs}
-        return sr.proves(rule(), sr.Evidence.model_validate(evidence))
+        return sr.proves(rule(), sr.Evidence.model_validate({"installs": installs}))
 
     assert proven(("2.3", "2.4"), ("3.0", "3.1.2"))
     assert not proven(("2.3", "2.4"))
+    assert not proven(("2.3", "2.4"), ("2.2", "2.4"))
     assert not proven(("2.3", "2.4"), ("3.0", "3.1"))
     assert not proven(("2.3", "2.4"), ("3.0", "3.1.2"), publisher=None)
     with pytest.raises(ValidationError):
@@ -132,6 +136,9 @@ def test_case_does_not_matter_and_signs_are_not_patterns():
         {"affected": [{"start": "2.0", "fixed": "2"}]},
         {"affected": [{"fixed": "2"}, {"fixed": "3"}]},
         {"affected": [{"start": "3", "fixed": "4"}, {"start": "1", "fixed": "2"}]},
+        {"tests": RULE["tests"][:1]},
+        {"tests": [RULE["tests"][0], {"package": "--source", "affected": "1", "fixed": "2"}]},
+        {"tests": [RULE["tests"][0], {"package": "A.B", "affected": "1 --force", "fixed": "2"}]},
         {"not_applicable": "A router"},
         {"run": "cmd.exe"},
     ],
@@ -152,10 +159,11 @@ def test_only_proven_rules_are_used(tmp_path, monkeypatch):
 
     def add(n, bad, good):
         cve = f"CVE-2026-000{n}"
-        write(tmp_path, "rules", cve, RULE | {"cve": cve, "affected": [{"fixed": "2.4"}]})
+        one = {"cve": cve, "affected": [{"fixed": "2.4"}], "tests": RULE["tests"][:1]}
+        write(tmp_path, "rules", cve, RULE | one)
         if bad:
-            pair = {"affected": seen(bad), "fixed": seen(good)}
-            write(tmp_path, "evidence", cve, {"recorded_by": "CI", "installs": [pair]})
+            pair = {"affected": [seen(bad)], "fixed": [seen(good)]}
+            write(tmp_path, "evidence", cve, {"installs": [pair]})
 
     add(1, "2.3", "2.4")
     add(2, None, None)

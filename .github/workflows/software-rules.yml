@@ -1,0 +1,68 @@
+# Tests our software rules on real installs (docs/VCISO_PLAN.md, 5C). Runs only when a rule, its
+# test values or the job itself changes, because Windows minutes are limited.
+name: Software rules
+on:
+  pull_request:
+    paths:
+      - backend/app/software_rules/**
+      - backend/dev/rule_*.py
+      - backend/tests/software_rule_sample/**
+      - .github/workflows/software-rules.yml
+
+# It runs installers from the internet, so it gets no secrets and can only read this repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: software-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      cves: ${{ steps.files.outputs.cves }}
+      sample: ${{ steps.files.outputs.sample }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      # The checkout is the merge with the base branch, so its first parent is the base.
+      - id: files
+        run: python3 backend/dev/rule_changes.py HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+
+  installs:
+    needs: changed
+    if: needs.changed.outputs.cves != '' || needs.changed.outputs.sample == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pydantic -c constraints.txt
+      # The agent's own reader. If custom-rmm is private, its settings must let Dyllan's other
+      # repositories use its actions (Settings, Actions, General, Access).
+      - id: reader
+        uses: ace027/custom-rmm/.github/actions/list-programs@d736c59b740815de0fa5ad8bf250f1245de4030c
+      - name: Sample rule (tests this job)
+        if: needs.changed.outputs.sample == 'true'
+        env:
+          READER: ${{ steps.reader.outputs.exe }}
+        run: python dev/rule_evidence.py --reader $env:READER --out ../seen tests/software_rule_sample
+      - name: Changed rules
+        if: ${{ !cancelled() && steps.reader.outcome == 'success' && needs.changed.outputs.cves != '' }}
+        env:
+          READER: ${{ steps.reader.outputs.exe }}
+          CVES: ${{ needs.changed.outputs.cves }}
+        run: python dev/rule_evidence.py --reader $env:READER --out ../seen app/software_rules $env:CVES.Split(' ')
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence
+          path: seen/*.json
+          if-no-files-found: ignore

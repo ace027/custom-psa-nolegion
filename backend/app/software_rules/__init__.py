@@ -3,8 +3,9 @@
 One file per entry of the public list: `rules/<CVE>.json` says which programs and versions are
 affected, or why the entry has nothing to do with Windows programs. `evidence/<CVE>.json` holds what
 the agent's own reader saw after real installs: an affected and a fixed version for each range.
-Evidence is recorded by a CI job or a named person, never by whoever drafted the rule, and never
-copied from a client's program list. A rule without evidence is not used.
+Evidence is written by a CI job (backend/dev/rule_evidence.py), never by whoever drafted the rule,
+and never copied from a client's program list. The job installs everything again for each changed
+file and fails if the evidence is not what it sees. A rule without evidence is not used.
 
 A version or publisher that can't be compared is never taken for a safe one."""
 
@@ -25,6 +26,8 @@ from pydantic import (
 )
 
 DIR = Path(__file__).parent
+# Raise it when `check` starts to find more, so that older clean results stop counting.
+MATCHING = 1
 CVE = re.compile(r"CVE-\d{4}-\d{4,12}")
 _VERSION = re.compile(r"\d{1,18}(\.\d{1,18}){0,7}")
 
@@ -96,20 +99,31 @@ class Range(_Strict):
         return self
 
 
+class Install(_Strict):
+    """What the CI job installs to test one range: a winget package and two of its versions."""
+
+    package: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{2,127}$")]
+    affected: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")]
+    fixed: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")]
+
+
 class Rule(_Strict):
     cve: Annotated[str, StringConstraints(pattern=f"^{CVE.pattern}$")]
     source: Annotated[str, StringConstraints(pattern=r"^https://\S+$", max_length=500)]
     programs: tuple[Pattern, ...] = ()
     affected: tuple[Range, ...] = ()
+    tests: tuple[Install, ...] = ()
     not_applicable: Text | None = None
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
         if self.not_applicable:
-            if self.programs or self.affected:
-                raise ValueError("an entry that does not apply has no programs or versions")
+            if self.programs or self.affected or self.tests:
+                raise ValueError("an entry that does not apply has no programs, versions or tests")
         elif not self.programs or not self.affected:
             raise ValueError("a rule needs programs and affected versions")
+        elif len(self.tests) != len(self.affected):
+            raise ValueError("a rule needs one test for each range of versions")
         for before, after in pairwise(self.affected):
             if (parse_version(after.start) or ()) < parse_version(before.fixed):
                 raise ValueError("ranges must be in order and must not overlap")
@@ -130,13 +144,17 @@ class Rule(_Strict):
         return None
 
 
+Seen = Annotated[tuple[Program, ...], Field(min_length=1)]
+
+
 class Pair(_Strict):
-    affected: Program
-    fixed: Program
+    """The programs under the rule's names that each install left on the machine."""
+
+    affected: Seen
+    fixed: Seen
 
 
 class Evidence(_Strict):
-    recorded_by: Text
     installs: Annotated[tuple[Pair, ...], Field(min_length=1)]
 
 
@@ -156,15 +174,17 @@ class Result(_Strict):
 
 
 def proves(rule: Rule, evidence: Evidence) -> bool:
-    """Each range flags an affected install, and no fixed install is flagged although the rule
+    """Each range flags its own affected install, and no fixed install is flagged although the rule
     covers it."""
-    flagged = set()
-    for pair in evidence.installs:
-        bad, good = check([rule], [pair.affected]), check([rule], [pair.fixed])
-        if not bad.affected or not rule.covers(pair.fixed) or good != Result():
+    if len(evidence.installs) != len(rule.affected):
+        return False
+    for wanted, pair in zip(rule.affected, evidence.installs, strict=True):
+        bad, good = check([rule], list(pair.affected)), check([rule], list(pair.fixed))
+        if bad.unclear or {f.fixed for f in bad.affected} != {wanted.fixed}:
             return False
-        flagged.add(bad.affected[0].fixed)
-    return flagged == {r.fixed for r in rule.affected}
+        if good != Result() or not any(rule.covers(p) for p in pair.fixed):
+            return False
+    return True
 
 
 def check(rules: list[Rule], programs: list[Program]) -> Result:
@@ -213,4 +233,5 @@ def version() -> str | None:
     used, _ = active()
     if not used:
         return None
-    return hashlib.sha256("\n".join(r.model_dump_json() for r in used).encode()).hexdigest()[:16]
+    text = "\n".join([str(MATCHING), *(r.model_dump_json() for r in used)])
+    return hashlib.sha256(text.encode()).hexdigest()[:16]

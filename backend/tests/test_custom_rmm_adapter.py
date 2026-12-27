@@ -307,6 +307,7 @@ def zip_rule(monkeypatch):
             "source": "https://example.test/a",
             "programs": [{"name": "Zip*", "publisher": "Contoso"}],
             "affected": [{"fixed": "2.4"}],
+            "tests": [{"package": "Contoso.Zip", "affected": "2.3", "fixed": "2.4"}],
         }
     )
     monkeypatch.setattr(software_rules, "active", lambda: ([rule], frozenset({rule.cve})))
