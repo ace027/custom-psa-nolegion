@@ -59,7 +59,7 @@ Order is a recommendation. Reorder freely; dependencies are noted.
 9. **Procurement and inventory.** Vendors, POs, receiving, inventory, markup.
 10. **Reporting and dashboards.** SLA, utilisation, aging, profitability, scheduled emails.
 11. **Knowledge base.** Internal and client-facing articles, suggestions on tickets.
-12. **vCISO Phases 2-5.** Blocked on ConnectSecure and Compliance Scorecard details.
+12. **vCISO Phases 2-5.** Hand built from RMM and PSA data, no third-party vendors ([VCISO_PLAN.md](VCISO_PLAN.md)).
 13. **Portal and migration polish.** SSO, attachments, online payments (no processor
     integration unless you approve it), CSV import/export for moving off your current tool.
 
