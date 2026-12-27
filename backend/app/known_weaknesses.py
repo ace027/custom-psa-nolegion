@@ -8,6 +8,7 @@ last copy in use."""
 import json
 import logging
 import re
+import time
 from datetime import date, datetime, timedelta
 
 import httpx
@@ -21,7 +22,8 @@ log = logging.getLogger("psa.weaknesses")
 
 MAX_AGE = timedelta(days=1)
 MAX_BYTES = 20 * 1024 * 1024  # ten times its size in December 2026
-_CVE = re.compile(r"CVE-\d{4}-\d{4,12}")
+MAX_SECONDS = 120  # for the whole download: the worker does nothing else meanwhile
+_CVE = re.compile(r"CVE-\d{4}-\d{4,11}")  # the column holds 20 characters
 
 
 class BadList(Exception):
@@ -40,13 +42,17 @@ def is_due(db: Session, now: datetime) -> bool:
 
 def download(url: str, client: httpx.Client) -> bytes:
     body = bytearray()
-    with client.stream("GET", url) as r:
+    deadline = time.monotonic() + MAX_SECONDS
+    # Uncompressed and raw, so that every byte that arrives comes past the checks below.
+    with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as r:
         if r.status_code != 200:
             raise BadList(f"the server answered {r.status_code}")
-        for chunk in r.iter_bytes():
+        for chunk in r.iter_raw():
             body += chunk
             if len(body) > MAX_BYTES:
                 raise BadList("the file is too large")
+            if time.monotonic() > deadline:
+                raise BadList(f"the download took over {MAX_SECONDS} seconds")
     return bytes(body)
 
 
@@ -54,6 +60,7 @@ def _text(entry: dict, key: str) -> str:
     value = entry[key]
     if not isinstance(value, str) or not value.strip() or "\0" in value:
         raise ValueError(key)
+    value.encode()  # half of a surrogate pair is valid JSON, but the database refuses it
     return value.strip()
 
 
