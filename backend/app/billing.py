@@ -12,10 +12,10 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import audit
+from app import audit, invoice_numbers
 from app import repositories as repo
 from app.billing_repo import (
     agreements_overlapping,
@@ -1213,20 +1213,6 @@ def delete_line(ctx: Ctx, line_id: int) -> None:
 # =========================================================================================
 # Finalize / void
 # =========================================================================================
-def next_invoice_number(ctx: Ctx, year: int) -> str:
-    """Gap-free per year: the counter row is locked by the UPSERT and rolls back with the
-    surrounding transaction, so a failed finalize never burns a number."""
-    n = ctx.db.execute(
-        text(
-            "INSERT INTO invoice_counters (year, last_number) VALUES (:y, 1) "
-            "ON CONFLICT (year) DO UPDATE SET last_number = invoice_counters.last_number + 1 "
-            "RETURNING last_number"
-        ),
-        {"y": year},
-    ).scalar_one()
-    return f"INV-{year}-{n:04d}"
-
-
 def finalize_invoice(ctx: Ctx, invoice: Invoice, invoice_date: date | None = None) -> Invoice:
     _require_draft(invoice)
     lines = invoice_lines(ctx.db, ctx.scope, invoice.id)
@@ -1244,10 +1230,10 @@ def finalize_invoice(ctx: Ctx, invoice: Invoice, invoice_date: date | None = Non
     invoice.invoice_date = when
     invoice.terms_days = org.payment_terms_days
     invoice.due_date = when + timedelta(days=org.payment_terms_days)
-    invoice.number = next_invoice_number(ctx, when.year)
+    invoice.number = invoice_numbers.take(ctx, when.year)
     invoice.bill_to_name, invoice.bill_to_address = org.name, org.billing_address
     invoice.seller_name, invoice.seller_address = st.company_name, st.company_address
-    invoice.footer = st.invoice_footer
+    invoice.footer, invoice.seller_logo_id = st.invoice_footer, st.logo_id
     invoice.status, invoice.finalized_at = "final", now()
     invoice.finalized_by = ctx.user.id if ctx.user else None
     ctx.db.flush()

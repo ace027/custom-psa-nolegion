@@ -521,3 +521,7 @@ def rmm_device_count(db: Session, scope: Scope, org_id: int) -> int:
         Asset.organization_id,
     )
     return int(db.execute(stmt).scalar_one())
+
+
+def invoice_number_taken(db: Session, number: str) -> bool:
+    return db.execute(select(Invoice.id).where(Invoice.number == number)).first() is not None

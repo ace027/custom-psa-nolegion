@@ -7,14 +7,25 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import LETTER
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.models import Invoice, InvoiceLine, Settings
+from app.models import CompanyLogo, Invoice, InvoiceLine, Settings
 from app.money import format_money
 
 
 def _p(text: str | None, style) -> Paragraph:
     return Paragraph(escape(text or "").replace("\n", "<br/>"), style)
+
+
+def seller_heading(logo: CompanyLogo | None, name: str | None, h1, bold):
+    """The seller's name, under its logo when there is one."""
+    if logo is None:
+        return _p(name, h1)
+    scale = min(3.2 * inch / logo.width, 0.9 * inch / logo.height)
+    picture = Image(
+        BytesIO(logo.data), logo.width * scale, logo.height * scale, mask="auto", hAlign="LEFT"
+    )
+    return [picture, Spacer(1, 6), _p(name, bold)]
 
 
 def _qty(q) -> str:
@@ -27,6 +38,7 @@ def render_invoice_pdf(invoice: Invoice, lines: list[InvoiceLine], settings: Set
     final = invoice.status in ("final", "void") and invoice.number is not None
     seller_name = invoice.seller_name if final else settings.company_name
     seller_address = invoice.seller_address if final else settings.company_address
+    logo = invoice.seller_logo if final else settings.logo
     footer = invoice.footer if final else settings.invoice_footer
     bill_name = invoice.bill_to_name if final else invoice.organization.name
     bill_address = invoice.bill_to_address if final else invoice.organization.billing_address
@@ -57,8 +69,14 @@ def render_invoice_pdf(invoice: Invoice, lines: list[InvoiceLine], settings: Set
 
     story = [
         Table(
-            [[_p(seller_name or "", h1), _p(label, ParagraphStyle("t", parent=h1, alignment=2))]],
+            [
+                [
+                    seller_heading(logo, seller_name, h1, bold),
+                    _p(label, ParagraphStyle("t", parent=h1, alignment=2)),
+                ]
+            ],
             colWidths=[4 * inch, 3 * inch],
+            style=[("VALIGN", (0, 0), (-1, -1), "TOP")] if logo else None,
         ),
         _p(seller_address, body),
         Spacer(1, 14),

@@ -313,6 +313,11 @@ class Settings(Base):
     sla_at_risk_percent: Mapped[int] = mapped_column(Integer, nullable=False)
     company_name: Mapped[str | None] = mapped_column(Text)
     company_address: Mapped[str | None] = mapped_column(Text)
+    logo_id: Mapped[int | None] = mapped_column(ForeignKey("company_logos.id"))
+    logo: Mapped["CompanyLogo | None"] = relationship()
+    invoice_number_format: Mapped[str] = mapped_column(
+        String(40), nullable=False, server_default="INV-{YYYY}-{NNNN}"
+    )
     invoice_footer: Mapped[str | None] = mapped_column(Text)
     statement_subject: Mapped[str] = mapped_column(Text, nullable=False)
     statement_body: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1073,6 +1078,20 @@ class BillingRun(Base):
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CompanyLogo(Base):
+    """Append-only: a finalized invoice keeps the logo it was issued with."""
+
+    __tablename__ = "company_logos"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)  # PNG
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Invoice(TimestampMixin, Base):
     __tablename__ = "invoices"
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -1095,6 +1114,7 @@ class Invoice(TimestampMixin, Base):
     seller_name: Mapped[str | None] = mapped_column(Text)
     seller_address: Mapped[str | None] = mapped_column(Text)
     footer: Mapped[str | None] = mapped_column(Text)
+    seller_logo_id: Mapped[int | None] = mapped_column(ForeignKey("company_logos.id"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     finalized_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1102,6 +1122,7 @@ class Invoice(TimestampMixin, Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     void_reason: Mapped[str | None] = mapped_column(Text)
     organization: Mapped[Organization] = relationship(lazy="joined")
+    seller_logo: Mapped["CompanyLogo | None"] = relationship()
 
 
 class InvoiceLine(Base):
