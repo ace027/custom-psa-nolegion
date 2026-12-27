@@ -2358,3 +2358,19 @@ class RiskAcceptance(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     author: Mapped[User] = relationship(foreign_keys=[created_by], lazy="selectin")
+
+
+class KnownWeakness(Base):
+    """An entry of the public CISA list of weaknesses that attackers are known to use. Replaced as a
+    whole by known_weaknesses; the same for every client."""
+
+    __tablename__ = "known_weaknesses"
+
+    cve_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    vendor: Mapped[str] = mapped_column(Text, nullable=False)
+    product: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    added_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ransomware: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

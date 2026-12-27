@@ -22,6 +22,8 @@ RETENTION_EVERY = 86400  # seconds between retention purges
 _last_retention: float | None = None
 SECURITY_EVERY = 3600  # seconds between updates of today's security counts
 _last_security: float | None = None
+WEAKNESSES_EVERY = 3600  # seconds between looks at whether the public list is a day old
+_last_weaknesses: float | None = None
 WARRANTY_EVERY = 3600  # seconds between warranty scans
 _last_warranty: float | None = None
 TIMESHEET_EVERY = 900  # seconds between checks for unsubmitted timesheets
@@ -348,6 +350,30 @@ def security_jobs() -> None:
         log.exception("security history failed")
 
 
+def weakness_jobs() -> None:
+    """Refresh the public list of known weaknesses once a day. After a failure the last copy stays
+    in use and the next try is an hour later. Never raises."""
+    global _last_weaknesses
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app import known_weaknesses
+
+    url = get_settings().known_weaknesses_url
+    mono = time.monotonic()
+    if not url or (_last_weaknesses is not None and mono - _last_weaknesses < WEAKNESSES_EVERY):
+        return
+    _last_weaknesses = mono
+    try:
+        with dbmod.new_session() as db:
+            n = known_weaknesses.refresh(db, url, datetime.now(UTC))
+            db.commit()
+        if n:
+            log.info("downloaded the public weakness list: %d entries", n)
+    except Exception:
+        log.exception("refreshing the public weakness list failed")
+
+
 def calendar_jobs(client) -> None:
     """Push pending appointment changes to Outlook (idempotent; a failure never raises)."""
     from datetime import UTC, datetime
@@ -425,6 +451,7 @@ def main(argv: list[str]) -> int:
             webhook_jobs()
             retention_jobs()
             security_jobs()
+            weakness_jobs()
             if "--once" in argv:
                 break
             for _ in range(60):
@@ -451,6 +478,7 @@ def main(argv: list[str]) -> int:
         webhook_jobs()
         retention_jobs()
         security_jobs()
+        weakness_jobs()
         if "--once" in argv:
             break
         for _ in range(s.mail_poll_seconds):
