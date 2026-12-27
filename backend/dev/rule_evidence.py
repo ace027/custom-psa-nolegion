@@ -28,6 +28,11 @@ INSTALL_SECONDS = 900
 REMOVE_SECONDS = 180  # longer means that a window waits for a click
 SETTLE_SECONDS = 90
 
+# Firefox's installer sets up a task that watches the default browser. That step can hang, and it
+# has no part in what Windows lists.
+NO_AGENT = "/RegisterDefaultAgent=false"
+INSTALLER_OPTIONS = {"Mozilla.Firefox": NO_AGENT, "Mozilla.Firefox.ESR": NO_AGENT}
+
 
 class Failed(Exception):
     """This rule can't be tested as it is written."""
@@ -44,50 +49,39 @@ def programs(reader: str) -> set[sr.Program]:
 def winget(*args: str) -> int:
     command = ["winget", *args, "--exact", "--source", "winget", "--silent"]
     command += ["--accept-source-agreements", "--disable-interactivity"]
-    if args[0] == "uninstall":
-        return run(command, REMOVE_SECONDS, removes=True)
-    return run(command, INSTALL_SECONDS)
+    return run(command, REMOVE_SECONDS if args[0] == "uninstall" else INSTALL_SECONDS)
 
 
-def run(command: list[str] | str, seconds: int, removes: bool = False) -> int:
-    """Run it. A removal has ended only when everything it started has ended too: many uninstallers
-    go on in a copy of themselves after they have returned, and an install that starts meanwhile can
-    hang. An installer may leave its program running."""
+def run(command: list[str] | str, seconds: int) -> int:
     print("$", command if isinstance(command, str) else " ".join(command), flush=True)
-    deadline = time.monotonic() + seconds
     process = subprocess.Popen(command)
-    family = {process.pid}
     try:
-        code = process.wait(seconds)
-        if not removes:
-            return code
-        while started_by(family, processes()):
-            if time.monotonic() > deadline:
-                raise subprocess.TimeoutExpired(command, seconds)
-            time.sleep(1)
-        return code
+        return process.wait(seconds)
     except subprocess.TimeoutExpired:
-        # What still runs would disturb the next install.
-        for pid, name in started_by(family, processes()).items():
-            print("  still running:", name, flush=True)
-            subprocess.run(["taskkill", "/F", "/PID", str(pid)])
+        try:
+            for name in family(process.pid, processes()):
+                print("  still running:", name, flush=True)
+        finally:
+            # With its children: an installer that still runs would disturb the next one.
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)])
         raise Failed(f"not finished after {seconds} seconds: {command}") from None
 
 
 def processes() -> list[dict]:
-    """What runs now. Windows keeps the parent's number also when the parent has ended."""
     query = "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name"
     shell = ["powershell", "-NoProfile", "-Command", f"ConvertTo-Json @({query})"]
     out = subprocess.run(shell, capture_output=True, timeout=60, check=True).stdout
     return json.loads(out)
 
 
-def started_by(family: set[int], running: list[dict]) -> dict[int, str]:
-    """The processes of this family that still run. Adds new children to the family, so that they
-    count after their parent has ended."""
-    while new := {p["ProcessId"] for p in running if p["ParentProcessId"] in family} - family:
-        family |= new
-    return {p["ProcessId"]: p["Name"] for p in running if p["ProcessId"] in family}
+def family(pid: int, running: list[dict]) -> list[str]:
+    """The names of this process and of all it started. The last one is what the others wait for."""
+    ids = [pid]
+    for parent in ids:
+        children = [p["ProcessId"] for p in running if p["ParentProcessId"] == parent]
+        ids += [i for i in children if i not in ids]  # Windows uses numbers again
+    names = {p["ProcessId"]: p["Name"] for p in running}
+    return [names[i] for i in ids if i in names]
 
 
 def quiet(uninstall: str) -> str:
@@ -139,7 +133,7 @@ def remove(rule: sr.Rule, package: str, reader: str) -> set[sr.Program]:
     if here := covered(rule, programs(reader)):
         # /S is what most of them use. One that ignores it runs into the time limit.
         for command in (loud := loud_uninstallers({p.name for p in here})):
-            run(quiet(command), REMOVE_SECONDS, removes=True)
+            run(quiet(command), REMOVE_SECONDS)
         if not loud:
             winget("uninstall", "--id", package)
     deadline = time.monotonic() + SETTLE_SECONDS
@@ -152,7 +146,10 @@ def remove(rule: sr.Rule, package: str, reader: str) -> set[sr.Program]:
 
 def install(rule: sr.Rule, package: str, version: str, reader: str) -> tuple[sr.Program, ...]:
     before = remove(rule, package, reader)
-    code = winget("install", "--id", package, "--version", version, "--accept-package-agreements")
+    options = ["--custom", INSTALLER_OPTIONS[package]] if package in INSTALLER_OPTIONS else []
+    code = winget(
+        "install", "--id", package, "--version", version, "--accept-package-agreements", *options
+    )
     if code != 0:
         ended = f"winget ended with {code & 0xFFFFFFFF:#x}"
         raise Failed(f"{package} {version} did not install ({ended})")

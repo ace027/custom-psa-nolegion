@@ -123,44 +123,38 @@ def test_an_uninstaller_without_a_silent_command_is_made_silent(registered, sile
     assert load("rule_evidence").quiet(registered) == silent
 
 
-def process(pid, parent, name="x.exe"):
-    return {"ProcessId": pid, "ParentProcessId": parent, "Name": name}
-
-
-def test_what_an_uninstaller_leaves_running_is_waited_for(monkeypatch):
-    script = load("rule_evidence")
-    monkeypatch.setattr(script.time, "sleep", lambda _: None)
-    monkeypatch.setattr(script.subprocess, "Popen", lambda c: Started())
-    # The uninstaller has ended; its copy runs, then only what the copy started.
-    moments = [
-        [process(1, 0), process(8, 7, "copy.exe")],
-        [process(1, 0), process(9, 8), process(8, 7, "copy.exe")],
-        [process(1, 0), process(9, 8)],
-        [process(1, 0)],
-    ]
-    monkeypatch.setattr(script, "processes", lambda: moments.pop(0))
-    assert script.run("install", 60) == 0 and len(moments) == 4
-    assert script.run("uninstall", 60, removes=True) == 0 and moments == []
-
-
-class Started:
-    pid = 7
-
-    def wait(self, seconds):
-        return 0
-
-
-def test_what_does_not_finish_is_stopped(monkeypatch, capsys):
+def test_what_does_not_finish_is_named_and_stopped(monkeypatch, capsys):
     script = load("rule_evidence")
     stopped = []
-    monkeypatch.setattr(script.subprocess, "Popen", lambda c: Started())
+
+    class Hangs:
+        pid = 7
+
+        def wait(self, seconds):
+            raise script.subprocess.TimeoutExpired("setup", seconds)
+
+    monkeypatch.setattr(script.subprocess, "Popen", lambda c: Hangs())
     monkeypatch.setattr(script.subprocess, "run", stopped.append)
-    running = [process(1, 0), process(8, 7, "copy.exe")]
-    monkeypatch.setattr(script, "processes", lambda: running)
-    with pytest.raises(script.Failed, match="not finished after -1"):
-        script.run("uninstall", -1, removes=True)
-    assert stopped == [["taskkill", "/F", "/PID", "8"]]
-    assert "still running: copy.exe" in capsys.readouterr().out
+    # In no order, and with one that has nothing to do with it.
+    running = [(9, 8, "agent"), (1, 0, "other"), (8, 7, "setup"), (7, 1, "winget")]
+    listed = [{"ProcessId": i, "ParentProcessId": p, "Name": n} for i, p, n in running]
+    monkeypatch.setattr(script, "processes", lambda: listed)
+    with pytest.raises(script.Failed, match="not finished after 5"):
+        script.run("setup", 5)
+    names = [line.split(": ")[1] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert names == ["winget", "setup", "agent"]
+    assert stopped == [["taskkill", "/T", "/F", "/PID", "7"]]
+
+
+def test_firefox_is_installed_without_its_agent(monkeypatch):
+    script = load("rule_evidence")
+    commands = []
+    monkeypatch.setattr(script, "run", lambda command, seconds: commands.append(command) or 1)
+    monkeypatch.setattr(script, "programs", lambda reader: set())
+    for package in ("Mozilla.Firefox.ESR", "Contoso.Zip"):
+        with pytest.raises(script.Failed, match="did not install"):
+            script.install(sr.Rule.model_validate(RULE), package, "1", "r")
+    assert ["--custom" in c for c in commands] == [True, False]
 
 
 def test_evidence_needs_a_rule(run, tmp_path):
