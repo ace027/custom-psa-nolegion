@@ -96,3 +96,23 @@ describe("credit memos", () => {
     expect(await screen.findByText(/no tax applies/)).toBeInTheDocument();
   });
 });
+
+describe("refunding money that paid an invoice", () => {
+  it("prefills the applied amount, warns that the invoice reopens, and names the application", async () => {
+    const posts: string[] = [];
+    const payment = { id: 4, organization_id: 1, organization_name: "Acme", amount_cents: 5000, received_on: "2026-10-08", method: "check", reference: "77", notes: null, status: "active", applied_cents: 5000, refunded_cents: 0, unapplied_cents: 0, void_reason: null, created_at: "2026-10-08T12:00:00Z" };
+    mount("/billing/payments", {
+      "/api/v1/payments": json({ items: [payment], total: 1, limit: 100, offset: 0 }),
+      "/api/v1/payments/4": json({ ...payment, applications: [{ id: 12, invoice_id: 9, amount_cents: 5000, voided_at: null, void_reason: null }], refunds: [] }),
+      "/api/v1/payments/4/refunds": (init) => { posts.push(String(init?.body)); return new Response("{}", { status: 201 }); },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Details of/ }));
+    expect(screen.queryByRole("button", { name: "Record refund" })).toBeNull(); // nothing unapplied
+    fireEvent.click(await screen.findByRole("button", { name: "Refund the $50.00 applied to invoice #9" }));
+    expect(screen.getByText(/Invoice #9 will owe the refunded amount again/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Paid twice" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record refund" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(JSON.parse(posts[0])).toMatchObject({ amount_cents: 5000, application_id: 12, reason: "Paid twice" });
+  });
+});
