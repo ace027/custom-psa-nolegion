@@ -54,6 +54,7 @@ from app.models import (
     Product,
     ProductCharge,
     Project,
+    Ticket,
     TimeEntry,
     WorkType,
 )
@@ -605,7 +606,7 @@ def _pull_time(
             )
             continue
         t = tickets.get(ticket_id)
-        label = f"Ticket #{t.number}: {t.subject}" if t else f"Ticket {ticket_id}"
+        label = _ticket_label(t, ticket_id)
         line = _add_line(
             ctx,
             invoice,
@@ -618,6 +619,14 @@ def _pull_time(
         for e in items:
             e.invoice_line_id = line.id
     return warnings
+
+
+def _ticket_label(ticket: Ticket | None, ticket_id: int) -> str:
+    """How an invoice line names a ticket."""
+    if ticket is None:
+        return f"Ticket {ticket_id}"
+    title = "Security work" if ticket.source == "security" else ticket.subject
+    return f"Ticket #{ticket.number}: {title}"
 
 
 def _pull_charges(ctx: Ctx, invoice: Invoice, org: Organization, through: date) -> None:
@@ -889,7 +898,7 @@ def _bill_tm_time(
             over += items
             continue
         t = tickets.get(items[0].ticket_id)
-        label = f"Ticket #{t.number}: {t.subject}" if t else f"Ticket {items[0].ticket_id}"
+        label = _ticket_label(t, items[0].ticket_id)
         description = f"{label} ({wt.name}, hours)"
         tax_rate = org.tax_bp(wt.taxable)
         qty = hours(minutes)

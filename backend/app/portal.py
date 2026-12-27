@@ -439,10 +439,14 @@ def get_active_memo(ctx: PortalCtx, memo_id: int) -> CreditMemo:
 
 # ---- tickets ---------------------------------------------------------------------------
 def _visible(ctx: PortalCtx):
-    cond = Ticket.organization_id == ctx.contact.organization_id
+    cond, own = (
+        Ticket.organization_id == ctx.contact.organization_id,
+        Ticket.contact_id == ctx.contact.id,
+    )
     if not ctx.contact.portal_org_tickets:
-        cond = cond & (Ticket.contact_id == ctx.contact.id)
-    return cond
+        return cond & own
+    # A security ticket says what is weak on which device, so only its own contact sees it
+    return cond & (own | (Ticket.source != "security"))
 
 
 def _portal_description(ctx: PortalCtx, t: Ticket) -> str:

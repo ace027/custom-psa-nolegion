@@ -16,7 +16,7 @@ from pydantic import (
 Role = Literal["admin", "manager", "tech", "billing", "read_only"]
 OrgStatus = Literal["active", "inactive", "prospect"]
 # 'project' is set by project tasks (app/projects.py); the other six are the integration sources
-TicketSource = Literal["manual", "email", "portal", "rmm", "api", "rule", "project"]
+TicketSource = Literal["manual", "email", "portal", "rmm", "api", "rule", "project", "security"]
 NoteAuthorType = Literal["human", "system", "ai"]
 TimeEntryType = Literal["labour", "automation"]
 

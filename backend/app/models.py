@@ -2451,6 +2451,23 @@ class RiskAcceptance(Base):
     author: Mapped[User] = relationship(foreign_keys=[created_by], lazy="selectin")
 
 
+class SecurityTicket(Base):
+    """A ticket made from a finding: a check that a device fails. cleared_at: a later measurement
+    showed that the problem is gone."""
+
+    __tablename__ = "security_tickets"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    check_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    ticket_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class KnownWeakness(Base):
     """An entry of the public CISA list of weaknesses that attackers are known to use. Replaced as a
     whole by known_weaknesses; the same for every client."""

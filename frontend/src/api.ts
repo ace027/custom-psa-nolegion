@@ -194,7 +194,7 @@ export interface CsatSummary {
 }
 export type SlaState = "none" | "ok" | "at_risk" | "breached" | "paused" | "done";
 
-export type TicketSource = "manual" | "email" | "portal" | "rmm" | "api" | "rule";
+export type TicketSource = "manual" | "email" | "portal" | "rmm" | "api" | "rule" | "project" | "security";
 export interface Ticket {
   id: number;
   number: number;

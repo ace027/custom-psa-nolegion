@@ -19122,6 +19122,75 @@
         "title": "SecurityReportOut",
         "type": "object"
       },
+      "SecurityTicketIn": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alerts",
+                  "software"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "os",
+                  "os_ending",
+                  "silent",
+                  "unmanaged",
+                  "warranty"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "updates",
+                  "encryption",
+                  "antivirus",
+                  "firewall",
+                  "administrators",
+                  "remote_desktop",
+                  "smb1",
+                  "uac",
+                  "secure_boot",
+                  "tpm"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Check"
+          }
+        },
+        "required": [
+          "asset_id",
+          "check"
+        ],
+        "title": "SecurityTicketIn",
+        "type": "object"
+      },
+      "SecurityTicketOut": {
+        "properties": {
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "integer"
+          },
+          "ticket_number": {
+            "title": "Ticket Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "ticket_number"
+        ],
+        "title": "SecurityTicketOut",
+        "type": "object"
+      },
       "SecurityUnmeasuredOut": {
         "properties": {
           "asset_id": {
@@ -22971,7 +23040,8 @@
               "rmm",
               "api",
               "rule",
-              "project"
+              "project",
+              "security"
             ],
             "title": "Source",
             "type": "string"
@@ -23381,7 +23451,8 @@
               "rmm",
               "api",
               "rule",
-              "project"
+              "project",
+              "security"
             ],
             "title": "Source",
             "type": "string"
@@ -49262,6 +49333,67 @@
           }
         },
         "summary": "Download a security report as it was made",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/security/tickets": {
+      "post": {
+        "operationId": "make_ticket_api_v1_security_tickets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityTicketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityTicketOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make a ticket for one problem on a device; a problem has at most one open ticket",
         "tags": [
           "security"
         ]

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Response
 from app import permissions as P
 from app import security_posture as svc
 from app import security_records as records
-from app import security_report
+from app import security_report, security_tickets
 from app.deps import Ctx, require
 from app.schemas import ErrorOut
 from app.security_schemas import (
@@ -17,6 +17,8 @@ from app.security_schemas import (
     SecurityOverviewOut,
     SecurityReportIn,
     SecurityReportOut,
+    SecurityTicketIn,
+    SecurityTicketOut,
     SecurityUnmeasuredOut,
 )
 
@@ -87,6 +89,17 @@ def accept_risk(body: RiskAcceptanceIn, ctx: Ctx = require(P.RISK_ACCEPT)):
 )
 def withdraw_risk(acceptance_id: int, ctx: Ctx = require(P.RISK_ACCEPT)):
     records.withdraw(ctx, acceptance_id)
+
+
+@router.post(
+    "/tickets",
+    response_model=SecurityTicketOut,
+    status_code=201,
+    responses=ERR,
+    summary="Make a ticket for one problem on a device; a problem has at most one open ticket",
+)
+def make_ticket(body: SecurityTicketIn, ctx: Ctx = require(P.TICKET_WRITE)):
+    return security_tickets.make(ctx, body.asset_id, body.check)
 
 
 # ---- reports ----
