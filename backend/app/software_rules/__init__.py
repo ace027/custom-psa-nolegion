@@ -1,0 +1,205 @@
+"""Our own checks for programs with a weakness that attackers are known to use.
+
+One file per entry of the public list: `rules/<CVE>.json` says which programs and versions are
+affected, or why the entry has nothing to do with Windows programs. `evidence/<CVE>.json` holds what
+the agent's own reader saw after real installs: an affected and a fixed version for each range.
+Evidence is recorded by a CI job or a named person, never by whoever drafted the rule, and never
+copied from a client's program list. A rule without evidence is not used.
+
+A version or publisher that can't be compared is never taken for a safe one."""
+
+import re
+from functools import lru_cache
+from itertools import pairwise
+from pathlib import Path
+from typing import Annotated, Self
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+DIR = Path(__file__).parent
+CVE = re.compile(r"CVE-\d{4}-\d{4,12}")
+_VERSION = re.compile(r"\d{1,18}(\.\d{1,18}){0,7}")
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+def parse_version(value: str | None) -> tuple[int, ...] | None:
+    """A version made of numbers and dots, without trailing zeros, so 1.2 equals 1.2.0. None for
+    anything else ("24.09 beta"): guessing could call an affected version safe."""
+    if value is None or not _VERSION.fullmatch(value.strip()):
+        return None
+    parts = [int(p) for p in value.strip().split(".")]
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def _matches(pattern: str, value: str | None) -> bool:
+    """`*` stands for any text; the rest must be equal, ignoring case."""
+    wanted = ".*".join(re.escape(p) for p in pattern.split("*"))
+    return value is not None and re.fullmatch(wanted, value, re.IGNORECASE | re.DOTALL) is not None
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Program(_Strict):
+    """A program as Windows lists it."""
+
+    name: Text
+    version: str | None = None
+    publisher: str | None = None
+
+    @field_validator("publisher")
+    @classmethod
+    def _tidy(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
+class Pattern(_Strict):
+    """Both must match, so another publisher's program with a similar name does not. A publisher
+    that changed its name needs a second pattern."""
+
+    name: Text
+    publisher: Text
+
+    @model_validator(mode="after")
+    def _specific(self) -> Self:
+        for value in (self.name, self.publisher):
+            if value.count("*") > 3 or len(value.replace("*", "").strip()) < 3:
+                raise ValueError("a pattern needs at least 3 characters and at most 3 *")
+        return self
+
+
+class Range(_Strict):
+    """Affected from `start` (every earlier version when null) up to, not including, `fixed`."""
+
+    start: str | None = None
+    fixed: str
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        start, fixed = parse_version(self.start), parse_version(self.fixed)
+        if fixed is None or (self.start is not None and start is None):
+            raise ValueError("versions must be numbers and dots")
+        if (start or ()) >= fixed:
+            raise ValueError("start must be before fixed")
+        return self
+
+
+class Rule(_Strict):
+    cve: Annotated[str, StringConstraints(pattern=f"^{CVE.pattern}$")]
+    source: Annotated[str, StringConstraints(pattern=r"^https://\S+$", max_length=500)]
+    programs: tuple[Pattern, ...] = ()
+    affected: tuple[Range, ...] = ()
+    not_applicable: Text | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> Self:
+        if self.not_applicable:
+            if self.programs or self.affected:
+                raise ValueError("an entry that does not apply has no programs or versions")
+        elif not self.programs or not self.affected:
+            raise ValueError("a rule needs programs and affected versions")
+        for before, after in pairwise(self.affected):
+            if (parse_version(after.start) or ()) < parse_version(before.fixed):
+                raise ValueError("ranges must be in order and must not overlap")
+        return self
+
+    def covers(self, p: Program) -> bool | None:
+        """None when the name matches but Windows shows no publisher."""
+        named = [w for w in self.programs if _matches(w.name, p.name)]
+        if named and p.publisher is None:
+            return None
+        return any(_matches(w.publisher, p.publisher) for w in named)
+
+    def fixed_in(self, version: tuple[int, ...]) -> str | None:
+        """The version that fixes this one; None when it is not affected."""
+        for r in self.affected:
+            if (parse_version(r.start) or ()) <= version < parse_version(r.fixed):
+                return r.fixed
+        return None
+
+
+class Pair(_Strict):
+    affected: Program
+    fixed: Program
+
+
+class Evidence(_Strict):
+    recorded_by: Text
+    installs: Annotated[tuple[Pair, ...], Field(min_length=1)]
+
+
+class Finding(_Strict):
+    cve: str
+    program: str
+    version: str | None
+    fixed: str | None = Field(description="The version that fixes it; null when unknown.")
+
+
+class Result(_Strict):
+    """`unclear`: the program may be affected, but its version can't be compared or Windows shows
+    no publisher for it."""
+
+    affected: tuple[Finding, ...] = ()
+    unclear: tuple[Finding, ...] = ()
+
+
+def proves(rule: Rule, evidence: Evidence) -> bool:
+    """Each range flags an affected install, and no fixed install is flagged although the rule
+    covers it."""
+    flagged = set()
+    for pair in evidence.installs:
+        bad, good = check([rule], [pair.affected]), check([rule], [pair.fixed])
+        if not bad.affected or not rule.covers(pair.fixed) or good != Result():
+            return False
+        flagged.add(bad.affected[0].fixed)
+    return flagged == {r.fixed for r in rule.affected}
+
+
+def check(rules: list[Rule], programs: list[Program]) -> Result:
+    affected, unclear = [], []
+    for p in programs:
+        version = parse_version(p.version)
+        for rule in rules:
+            covered = rule.covers(p)
+            if covered is False:
+                continue
+            fixed = rule.fixed_in(version) if version is not None else None
+            if version is not None and fixed is None:
+                continue
+            found = Finding(cve=rule.cve, program=p.name, version=p.version, fixed=fixed)
+            (affected if covered and version is not None else unclear).append(found)
+    return Result(affected=tuple(affected), unclear=tuple(unclear))
+
+
+def read(folder: Path = DIR) -> tuple[list[Rule], dict[str, Evidence]]:
+    """Every rule file and its evidence. A file under another entry's name is an error."""
+    rules, evidence = [], {}
+    for path in sorted((folder / "rules").glob("*.json")):
+        rule = Rule.model_validate_json(path.read_bytes())
+        if rule.cve != path.stem:
+            raise ValueError(f"{path.name} is about {rule.cve}")
+        rules.append(rule)
+    for path in sorted((folder / "evidence").glob("*.json")):
+        evidence[path.stem] = Evidence.model_validate_json(path.read_bytes())
+    return rules, evidence
+
+
+@lru_cache
+def active() -> tuple[list[Rule], frozenset[str]]:
+    """The rules in use, and every entry that somebody has looked at and finished: one with a
+    proven rule, or one that does not apply."""
+    rules, evidence = read()
+    used = [r for r in rules if r.programs and r.cve in evidence and proves(r, evidence[r.cve])]
+    done = {r.cve for r in used} | {r.cve for r in rules if r.not_applicable}
+    return used, frozenset(done)

@@ -8,7 +8,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.invoice_pdf import _p, _qty
+from app.invoice_pdf import _p, _qty, seller_heading
 from app.models import CreditMemo, CreditMemoLine, Settings
 from app.money import format_money
 
@@ -54,11 +54,12 @@ def render_credit_memo_pdf(
         Table(
             [
                 [
-                    _p(settings.company_name, h1),
+                    seller_heading(settings.logo, settings.company_name, h1, bold),
                     _p("CREDIT MEMO (VOID)" if void else "CREDIT MEMO", title),
                 ]
             ],
             colWidths=[4 * inch, 3 * inch],
+            style=[("VALIGN", (0, 0), (-1, -1), "TOP")] if settings.logo else None,
         ),
         _p(settings.company_address, body),
         Spacer(1, 14),

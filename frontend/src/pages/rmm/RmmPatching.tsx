@@ -10,16 +10,26 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/States";
 import StatusBadge from "../../components/StatusBadge";
 import useUrlState from "../../components/useUrlState";
 import { fmtDate, fmtDateTime, fmtDuration, fmtRelative } from "../../format";
-import { getRmmContext, getTechnicians, rmmDelete, rmmGet } from "../../rmm/api";
+import { getRmmContext, getTechnicians, rmmDelete, rmmGet, rmmPut } from "../../rmm/api";
 import DecisionBar from "../../rmm/DecisionBar";
-import { blankPolicy, CLASS_LABEL, dayText, decisionOf, deviceState, MAX_LISTED, policyInput, SEVERITY, STATE, updateId, type ClientUpdate, type PatchPolicy, type PatchPolicyInput, type PatchStatus } from "../../rmm/patching";
+import PatchRuns from "../../rmm/PatchRuns";
+import { blankPolicy, CLASS_LABEL, dayText, decisionOf, deviceState, MAX_LISTED, policyInput, SEVERITY, STATE, updateId, type ClientUpdate, type PatchPolicies, type PatchPolicy, type PatchPolicyInput, type PatchStatus } from "../../rmm/patching";
 import RmmErrorBanner, { isRmmError } from "../../rmm/RmmErrorBanner";
 import ScheduleForm from "../../rmm/ScheduleForm";
 import type { RmmContextClient, RmmPage } from "../../rmm/types";
 import { Button, ErrorMsg, inputCls } from "../../ui";
 
 const ROOT = "/rmm/patching";
-export type PatchingTab = "devices" | "updates" | "schedules";
+export type PatchingTab = "devices" | "updates" | "schedules" | "history";
+
+const policiesPath = (clientId: string) => `clients/${encodeURIComponent(clientId)}/patch-policies`;
+const usePolicies = (clientId: string) =>
+  useQuery({ queryKey: ["rmm", "patching", "policies", clientId], queryFn: () => rmmGet<PatchPolicies>(policiesPath(clientId)), enabled: !!clientId });
+const NO_CLIENT: Record<Exclude<PatchingTab, "devices">, string> = {
+  updates: "Choose a client to see and approve its updates.",
+  schedules: "Choose a client to see its schedules.",
+  history: "Choose a client to see what was installed.",
+};
 
 /** Missing updates, what may be installed and when. The RMM keeps it all. */
 export default function RmmPatching({ tab }: { tab: PatchingTab }) {
@@ -27,6 +37,8 @@ export default function RmmPatching({ tab }: { tab: PatchingTab }) {
   const ctx = useQuery({ queryKey: ["rmm", "context"], queryFn: getRmmContext });
   const clients = ctx.data?.clients ?? [];
   const client = clients.find((c) => c.rmm_client_id === f.client);
+  // Whether the RMM can install is the same for every client, but only a client's schedules say it.
+  const policies = usePolicies((client ?? clients[0])?.rmm_client_id ?? "").data;
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const to = (path: string) => `${ROOT}${path}${query ? `?${query}` : ""}`;
   return (
@@ -34,9 +46,13 @@ export default function RmmPatching({ tab }: { tab: PatchingTab }) {
       <PageHeader
         title="Updates"
         subtitle="Windows and app updates that devices are missing"
-        tabs={[{ label: "Devices", to: to("") }, { label: "Approvals", to: to("/approvals") }, { label: "Schedules", to: to("/schedules") }]}
+        tabs={[{ label: "Devices", to: to("") }, { label: "Approvals", to: to("/approvals") }, { label: "Schedules", to: to("/schedules") }, { label: "History", to: to("/history") }]}
       />
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Installing isn't available yet. You can approve updates and set schedules now, but nothing is installed.</p>
+      {policies && !policies.install_ready && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Installing isn't available yet. You can approve updates and set schedules now, but nothing is installed.{policies.install_blocked && ` The RMM says: ${policies.install_blocked}.`}
+        </p>
+      )}
       <RmmErrorBanner error={ctx.error} />
       {ctx.error && !isRmmError(ctx.error) && <ErrorState error={ctx.error} onRetry={() => ctx.refetch()} />}
       <label className="block text-sm sm:max-w-xs">
@@ -47,7 +63,7 @@ export default function RmmPatching({ tab }: { tab: PatchingTab }) {
           {clients.map((c) => <option key={c.rmm_client_id} value={c.rmm_client_id}>{c.name}</option>)}
         </select>
       </label>
-      {tab !== "schedules" && client && (
+      {(tab === "devices" || tab === "updates") && client && (
         <FilterBar activeCount={f.site ? 1 : 0} onReset={() => set({ site: "" })}>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-slate-700">Site</span>
@@ -59,8 +75,9 @@ export default function RmmPatching({ tab }: { tab: PatchingTab }) {
         </FilterBar>
       )}
       {tab === "devices" ? <Devices clients={clients} client={f.client} site={f.site} />
-        : !client ? (ctx.isLoading ? <Skeleton /> : <EmptyState message={tab === "updates" ? "Choose a client to see and approve its updates." : "Choose a client to see its schedules."} />)
+        : !client ? (ctx.isLoading ? <Skeleton /> : <EmptyState message={NO_CLIENT[tab]} />)
         : tab === "updates" ? <Updates key={`${f.client}|${f.site}`} client={client} site={f.site} />
+        : tab === "history" ? <PatchRuns key={f.client} clientId={f.client} clientName={client.name} />
         : <Schedules key={f.client} client={client} />}
     </div>
   );
@@ -204,25 +221,38 @@ function Schedules({ client }: { client: RmmContextClient }) {
   const { data: me } = useMe();
   const admin = can(me, "rmm:admin");
   const qc = useQueryClient();
-  const path = `clients/${encodeURIComponent(client.rmm_client_id)}/patch-policies`;
-  const [edit, setEdit] = useState<PatchPolicyInput | null>(null);
+  const path = policiesPath(client.rmm_client_id);
+  const [edit, setEdit] = useState<{ start: PatchPolicyInput; confirmed: boolean } | null>(null);
+  const [starting, setStarting] = useState<{ site: string | null } | null>(null);
   const [removing, setRemoving] = useState<PatchPolicy | null>(null);
   const [newSite, setNewSite] = useState("");
-  const q = useQuery({ queryKey: ["rmm", "patching", "policies", client.rmm_client_id], queryFn: () => rmmGet<{ items: PatchPolicy[] }>(path) });
+  const q = usePolicies(client.rmm_client_id);
   const people = useQuery({ queryKey: ["rmm", "technicians"], queryFn: getTechnicians, staleTime: 300_000, enabled: admin });
   const remove = useMutation({
     mutationFn: (p: PatchPolicy) => rmmDelete<unknown>(p.site_id ? `${path}?site_id=${encodeURIComponent(p.site_id)}` : path),
     onSuccess: () => { setRemoving(null); return qc.invalidateQueries({ queryKey: ["rmm", "patching"] }); },
   });
+  const start = useMutation({
+    mutationFn: async (p: PatchPolicy) => {
+      // The RMM replaces the whole schedule, so never start one that differs from what is on the screen.
+      const now = (await rmmGet<PatchPolicies>(path)).items.find((x) => x.site_id === p.site_id);
+      if (now?.updated_at !== p.updated_at) throw new Error("Someone changed this schedule. Check it again before you start.");
+      return rmmPut<unknown>(path, { ...policyInput(now), confirm_install: true });
+    },
+    onSuccess: () => setStarting(null),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["rmm", "patching"] }),
+  });
   if (q.isLoading) return <Skeleton />;
   if (q.error && !q.data) return isRmmError(q.error) ? <RmmErrorBanner error={q.error} /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const ready = !!q.data?.install_ready;
+  const canWinget = q.data?.install_ready !== undefined;
   const items = [...(q.data?.items ?? [])].sort((a, b) => Number(!!a.site_id) - Number(!!b.site_id));
   const sites = client.sites.filter((s) => s.rmm_site_id);
   const place = (id: string | null) => (id ? (sites.find((s) => s.rmm_site_id === id)?.name ?? "an unlinked site") : `all of ${client.name}`);
   const changedBy = (id: string | null) => { const who = people.data?.find((t) => t.id === id); return who ? ` by ${who.name}` : ""; };
   const free = sites.filter((s) => !items.some((p) => p.site_id === s.rmm_site_id));
   const whole = items.find((p) => !p.site_id);
-  if (edit) return <ScheduleForm clientId={client.rmm_client_id} place={place(edit.site_id)} start={edit} onClose={() => setEdit(null)} />;
+  if (edit) return <ScheduleForm clientId={client.rmm_client_id} place={place(edit.start.site_id)} start={edit.start} confirmed={edit.confirmed} onClose={() => setEdit(null)} />;
   return (
     <>
       {items.length === 0 && <EmptyState message={`${client.name} has no schedule, so nothing would be installed there.${admin ? "" : " An admin can add one."}`} />}
@@ -230,8 +260,12 @@ function Schedules({ client }: { client: RmmContextClient }) {
         <section key={p.site_id ?? "client"} aria-label={`Schedule for ${place(p.site_id)}`} className="space-y-2 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
           <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
             {p.site_id ? place(p.site_id) : `All of ${client.name}`}
-            <StatusBadge tone={p.enabled ? "success" : "neutral"}>{p.enabled ? "On" : "Off"}</StatusBadge>
+            <StatusBadge tone={!p.enabled ? "neutral" : p.needs_confirmation ? "warning" : "success"}>{!p.enabled ? "Off" : p.needs_confirmation ? "On, not installing" : "On"}</StatusBadge>
           </h2>
+          {p.needs_confirmation && (
+            <p className="text-amber-900">{ready ? "Nothing installs here until an admin starts it." : "Nothing installs here. Once installing is available, an admin has to start it."}</p>
+          )}
+          {p.install_confirmed_at && <p className="text-slate-600">Installing since {fmtDateTime(p.install_confirmed_at)}, started{changedBy(p.install_confirmed_by ?? null) || " by an admin"}.</p>}
           <p>{dayText(p.days)} at {p.start_time} for {fmtDuration(p.duration_minutes)} ({p.timezone}). {p.restart === "never" ? "Never restarts." : "Restarts if an update needs it."}</p>
           {p.enabled && p.window_starts_at && (
             <p className="text-slate-600">{Date.parse(p.window_starts_at) <= Date.now() ? `Open now, until ${fmtDateTime(p.window_ends_at)}` : `Next: ${fmtDateTime(p.window_starts_at)}`} your time.</p>
@@ -241,11 +275,28 @@ function Schedules({ client }: { client: RmmContextClient }) {
             {p.auto_classifications.length > 0 ? `Approves on its own after ${p.auto_after_days} ${p.auto_after_days === 1 ? "day" : "days"}: ${p.auto_classifications.map((c) => CLASS_LABEL[c] ?? c).join(", ")}.` : "Every Windows update is approved by hand."}
             {p.auto_apps.length > 0 && ` Keeps up to date: ${p.auto_apps.join(", ")}.`}
           </p>
+          {p.winget_enabled !== undefined && <p className="text-slate-600">{p.winget_enabled ? "App updates are on (unproven)." : `App updates are off${p.auto_apps.length > 0 ? ", so the apps above are not updated" : ""}.`}</p>}
           {p.site_id && <p className="text-slate-600">Replaces the client's schedule at this site.</p>}
           <p className="text-xs text-slate-500">Changed {fmtDateTime(p.updated_at)}{changedBy(p.updated_by)}</p>
+          {admin && ready && p.needs_confirmation && starting?.site === p.site_id && (
+            <>
+              <ConfirmInline
+                danger
+                prompt={`Are you sure? Approved updates will be installed on ${p.site_id ? place(p.site_id) : `${client.name}'s devices, except at sites with their own schedule`}. ${p.window_starts_at && Date.parse(p.window_starts_at) <= Date.now() ? "The window is open, so this can begin within a minute." : `This begins ${p.window_starts_at ? fmtDateTime(p.window_starts_at) : "with the next window"}.`} ${p.restart === "never" ? "Devices are not restarted." : "Devices restart if an update needs it."}`}
+                confirmLabel="Start installing"
+                onConfirm={() => { if (!start.isPending) start.mutate(p); }}
+                onCancel={() => setStarting(null)}
+              />
+              <RmmErrorBanner error={start.error} />
+              {start.error && !isRmmError(start.error) && <ErrorMsg error={start.error} />}
+            </>
+          )}
           {admin && removing !== p && (
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" variant="secondary" className="min-h-11 sm:min-h-0" onClick={() => setEdit(policyInput(p))}>Edit</Button>
+              {ready && p.needs_confirmation && starting?.site !== p.site_id && (
+                <Button type="button" className="min-h-11 sm:min-h-0" onClick={() => { start.reset(); setStarting({ site: p.site_id }); }}>Start installing on this schedule</Button>
+              )}
+              <Button type="button" variant="secondary" className="min-h-11 sm:min-h-0" onClick={() => setEdit({ start: policyInput(p), confirmed: !!p.install_confirmed_at })}>Edit</Button>
               <Button type="button" variant="danger" className="min-h-11 sm:min-h-0" onClick={() => { remove.reset(); setRemoving(p); }}>Remove</Button>
             </div>
           )}
@@ -264,7 +315,7 @@ function Schedules({ client }: { client: RmmContextClient }) {
           )}
         </section>
       ))}
-      {admin && !whole && <Button type="button" onClick={() => setEdit(blankPolicy(null))}>Add a schedule for all of {client.name}</Button>}
+      {admin && !whole && <Button type="button" onClick={() => setEdit({ start: blankPolicy(null, canWinget), confirmed: false })}>Add a schedule for all of {client.name}</Button>}
       {admin && free.length > 0 && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="block text-sm">
@@ -279,7 +330,7 @@ function Schedules({ client }: { client: RmmContextClient }) {
             variant="secondary"
             disabled={!newSite}
             title={newSite ? undefined : "Choose a site first"}
-            onClick={() => { setEdit(whole ? { ...policyInput(whole), site_id: newSite } : blankPolicy(newSite)); setNewSite(""); }}
+            onClick={() => { setEdit({ start: whole ? { ...policyInput(whole), site_id: newSite } : blankPolicy(newSite, canWinget), confirmed: false }); setNewSite(""); }}
           >
             Add site schedule
           </Button>

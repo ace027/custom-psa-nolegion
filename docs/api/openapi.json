@@ -6537,6 +6537,59 @@
         "title": "InvoiceIn",
         "type": "object"
       },
+      "InvoiceNumberingIn": {
+        "properties": {
+          "format": {
+            "description": "For example INV-{YYYY}-{NNNN}",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Format",
+            "type": "string"
+          },
+          "next_number": {
+            "anyOf": [
+              {
+                "maximum": 99999999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave out to carry on counting",
+            "title": "Next Number"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "InvoiceNumberingIn",
+        "type": "object"
+      },
+      "InvoiceNumberingOut": {
+        "properties": {
+          "example": {
+            "title": "Example",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "next_number": {
+            "title": "Next Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "next_number",
+          "example"
+        ],
+        "title": "InvoiceNumberingOut",
+        "type": "object"
+      },
       "InvoiceOut": {
         "properties": {
           "balance_cents": {
@@ -8210,6 +8263,10 @@
             "title": "Notify Sla",
             "type": "boolean"
           },
+          "notify_timesheet": {
+            "title": "Notify Timesheet",
+            "type": "boolean"
+          },
           "onboarding_enabled": {
             "title": "Onboarding Enabled",
             "type": "boolean"
@@ -8241,6 +8298,7 @@
           "notify_assigned",
           "notify_sla",
           "notify_reply",
+          "notify_timesheet",
           "onboarding_enabled",
           "staff_emails_enabled"
         ],
@@ -8586,6 +8644,22 @@
       },
       "NoticeOut": {
         "properties": {
+          "auto_send_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Send At"
+          },
+          "auto_sent": {
+            "title": "Auto Sent",
+            "type": "boolean"
+          },
           "blocked_reason": {
             "anyOf": [
               {
@@ -8743,6 +8817,8 @@
           "decided_at",
           "dismiss_reason",
           "email_status",
+          "auto_send_at",
+          "auto_sent",
           "invoices"
         ],
         "title": "NoticeOut",
@@ -8830,6 +8906,17 @@
               }
             ],
             "title": "Notify Sla"
+          },
+          "notify_timesheet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Timesheet"
           }
         },
         "title": "NotificationPrefsPatch",
@@ -9572,6 +9659,10 @@
       },
       "OrgBillingOut": {
         "properties": {
+          "auto_send_billing_emails": {
+            "title": "Auto Send Billing Emails",
+            "type": "boolean"
+          },
           "do_not_remind": {
             "title": "Do Not Remind",
             "type": "boolean"
@@ -9601,6 +9692,7 @@
           "tax_rate_bp",
           "do_not_remind",
           "late_fees_enabled",
+          "auto_send_billing_emails",
           "rates"
         ],
         "title": "OrgBillingOut",
@@ -9608,6 +9700,18 @@
       },
       "OrgBillingPatch": {
         "properties": {
+          "auto_send_billing_emails": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true = prepared emails to this client go out by themselves after the delay in Settings, if it is on there too (off by default; turning on needs billing:finalize)",
+            "title": "Auto Send Billing Emails"
+          },
           "do_not_remind": {
             "anyOf": [
               {
@@ -18338,6 +18442,14 @@
             "title": "Auto Prepare Statements",
             "type": "boolean"
           },
+          "auto_send_billing_emails": {
+            "title": "Auto Send Billing Emails",
+            "type": "boolean"
+          },
+          "auto_send_delay_hours": {
+            "title": "Auto Send Delay Hours",
+            "type": "integer"
+          },
           "billing_increment_minutes": {
             "title": "Billing Increment Minutes",
             "type": "integer"
@@ -18448,6 +18560,17 @@
             "title": "Late Fee Percent Bp",
             "type": "integer"
           },
+          "logo_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
           "mileage_rate_cents": {
             "title": "Mileage Rate Cents",
             "type": "integer"
@@ -18520,6 +18643,10 @@
             ],
             "title": "Support Phone"
           },
+          "timesheet_reminders_enabled": {
+            "title": "Timesheet Reminders Enabled",
+            "type": "boolean"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
@@ -18561,6 +18688,7 @@
           "mileage_rate_cents",
           "portal_enabled",
           "notify_staff",
+          "timesheet_reminders_enabled",
           "statement_subject",
           "statement_body",
           "invoice_email_subject",
@@ -18568,6 +18696,8 @@
           "auto_prepare_invoice_emails",
           "auto_prepare_reminders",
           "auto_prepare_statements",
+          "auto_send_billing_emails",
+          "auto_send_delay_hours",
           "reminder_min_gap_days",
           "late_fee_percent_bp",
           "late_fee_flat_cents",
@@ -18577,6 +18707,7 @@
           "appointment_emails_enabled",
           "company_name",
           "company_address",
+          "logo_id",
           "invoice_footer",
           "timezone",
           "business_days",
@@ -18683,6 +18814,31 @@
               }
             ],
             "title": "Auto Prepare Statements"
+          },
+          "auto_send_billing_emails": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true = send prepared billing emails to opted-in clients after the delay",
+            "title": "Auto Send Billing Emails"
+          },
+          "auto_send_delay_hours": {
+            "anyOf": [
+              {
+                "maximum": 168.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Send Delay Hours"
           },
           "billing_increment_minutes": {
             "anyOf": [
@@ -19055,6 +19211,17 @@
               }
             ],
             "title": "Support Phone"
+          },
+          "timesheet_reminders_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Reminders Enabled"
           },
           "timezone": {
             "anyOf": [
@@ -23262,6 +23429,63 @@
         "title": "TimerStopOut",
         "type": "object"
       },
+      "TimesheetChangeOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "changed",
+              "voided"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minutes_after": {
+            "title": "Minutes After",
+            "type": "integer"
+          },
+          "minutes_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Before"
+          },
+          "work_date": {
+            "format": "date",
+            "title": "Work Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "action",
+          "label",
+          "work_date",
+          "minutes_before",
+          "minutes_after"
+        ],
+        "title": "TimesheetChangeOut",
+        "type": "object"
+      },
       "TimesheetDayOut": {
         "properties": {
           "billable_minutes": {
@@ -23361,6 +23585,10 @@
             ],
             "title": "Ticket Id"
           },
+          "type_id": {
+            "title": "Type Id",
+            "type": "integer"
+          },
           "work_date": {
             "format": "date",
             "title": "Work Date",
@@ -23373,6 +23601,7 @@
           "work_date",
           "label",
           "detail",
+          "type_id",
           "ticket_id",
           "entry_type",
           "minutes_actual",
@@ -23393,6 +23622,13 @@
           "billable_minutes": {
             "title": "Billable Minutes",
             "type": "integer"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TimesheetChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
           },
           "days": {
             "items": {
@@ -23468,7 +23704,8 @@
           "internal_minutes",
           "automation_minutes",
           "days",
-          "entries"
+          "entries",
+          "changes"
         ],
         "title": "TimesheetOut",
         "type": "object"
@@ -24810,20 +25047,6 @@
         "title": "WebhookTestOut",
         "type": "object"
       },
-      "WeekIn": {
-        "properties": {
-          "week_start": {
-            "format": "date",
-            "title": "Week Start",
-            "type": "string"
-          }
-        },
-        "required": [
-          "week_start"
-        ],
-        "title": "WeekIn",
-        "type": "object"
-      },
       "WeekReturnIn": {
         "properties": {
           "reason": {
@@ -24848,6 +25071,31 @@
           "reason"
         ],
         "title": "WeekReturnIn",
+        "type": "object"
+      },
+      "WeekSubmitIn": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start"
+        ],
+        "title": "WeekSubmitIn",
         "type": "object"
       },
       "WeekUserIn": {
@@ -27292,7 +27540,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Choose which ticket emails you receive (your own preferences only)",
+        "summary": "Choose which staff emails you receive (your own preferences only)",
         "tags": [
           "auth"
         ]
@@ -36758,7 +37006,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set payment terms (days) and tax rate (basis points)",
+        "summary": "Set payment terms, tax rate, late fees and email choices for a client",
         "tags": [
           "billing"
         ]
@@ -47364,6 +47612,171 @@
         ]
       }
     },
+    "/api/v1/settings/invoice-numbering": {
+      "get": {
+        "operationId": "get_invoice_numbering_api_v1_settings_invoice_numbering_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumberingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Invoice number format and the next number (admin)",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "put_invoice_numbering_api_v1_settings_invoice_numbering_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceNumberingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceNumberingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change the format of new invoice numbers, or skip ahead (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/settings/logo": {
+      "delete": {
+        "operationId": "delete_logo_api_v1_settings_logo_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop printing a logo; finalized invoices keep theirs (admin)",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "get": {
+        "operationId": "get_logo_api_v1_settings_logo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "The company logo as a PNG",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "put_logo_api_v1_settings_logo_put",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Set the logo on new invoices: send a PNG or JPEG (up to 2 MB) as the body (admin)",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
     "/api/v1/sites/{site_id}": {
       "patch": {
         "operationId": "update_site_api_v1_sites__site_id__patch",
@@ -51571,7 +51984,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WeekIn"
+                "$ref": "#/components/schemas/WeekSubmitIn"
               }
             }
           },
@@ -51619,7 +52032,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Submit my week for approval; it is locked against edits until approved or returned",
+        "summary": "Submit a week for approval (admins: anyone's); it is locked until returned",
         "tags": [
           "time"
         ]

@@ -57,6 +57,7 @@ export interface Me {
   notify_assigned: boolean;
   notify_sla: boolean;
   notify_reply: boolean;
+  notify_timesheet: boolean;
   /** The install runs the Azure setup wizard (ONBOARDING_ENABLED). */
   onboarding_enabled: boolean;
   /** The company switch for staff ticket emails (Settings). */
@@ -66,7 +67,7 @@ export interface Me {
 export interface Bookmarks {
   items: string[] | null;
 }
-export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "onboarding_enabled" | "staff_emails_enabled"> {
+export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "notify_timesheet" | "onboarding_enabled" | "staff_emails_enabled"> {
   is_active: boolean;
   last_login_at: string | null;
   entra_tenant_id: string | null;
@@ -277,6 +278,9 @@ export interface TimesheetEntry {
   work_date: string;
   label: string;
   detail: string | null;
+  /** Work type id (ticket time) or category id (internal time). */
+  type_id: number;
+  entry_type: "labour" | "automation";
   ticket_id: number | null;
   minutes_actual: number;
   minutes_billable: number;
@@ -296,6 +300,8 @@ export interface Timesheet {
   internal_minutes: number;
   days: { date: string; minutes: number; billable_minutes: number }[];
   entries: TimesheetEntry[];
+  /** What someone else (an admin) did to this person's time. */
+  changes?: { at: string; by: string; action: "added" | "changed" | "voided"; label: string; work_date: string; minutes_before: number | null; minutes_after: number }[];
 }
 export interface Receipt {
   id: number;
@@ -418,12 +424,16 @@ export interface AppSettings {
   statement_subject: string;
   statement_body: string;
   notify_staff: boolean;
+  timesheet_reminders_enabled: boolean;
   portal_enabled: boolean;
   invoice_email_subject: string;
   invoice_email_body: string;
   auto_prepare_invoice_emails: boolean;
   auto_prepare_reminders: boolean;
   auto_prepare_statements: boolean;
+  auto_send_billing_emails: boolean;
+  auto_send_delay_hours: number;
+  logo_id: number | null;
   reminder_min_gap_days: number;
   late_fee_percent_bp: number;
   late_fee_flat_cents: number;
@@ -590,11 +600,17 @@ export interface WorkTypeBilling {
   block_covered: boolean;
   archived_at: string | null;
 }
+export interface InvoiceNumbering {
+  format: string;
+  next_number: number;
+  example: string;
+}
 export interface OrgBilling {
   payment_terms_days: number;
   tax_rate_bp: number;
   do_not_remind: boolean;
   late_fees_enabled: boolean;
+  auto_send_billing_emails: boolean;
   rates: { work_type_id: number; rate_cents: number }[];
 }
 
@@ -732,6 +748,8 @@ export interface Notice {
   decided_at: string | null;
   dismiss_reason: string | null;
   email_status: string | null;
+  auto_send_at?: string | null;
+  auto_sent?: boolean;
   invoices: NoticeInvoice[];
 }
 export interface SendResult {

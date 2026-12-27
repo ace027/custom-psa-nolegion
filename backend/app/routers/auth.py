@@ -141,6 +141,7 @@ def dev_login(body: DevLoginIn, request: Request, response: Response):
                         "notify_assigned",
                         "notify_sla",
                         "notify_reply",
+                        "notify_timesheet",
                     )
                 },
                 "permissions": sorted(P.MATRIX[user.role]),
@@ -330,6 +331,7 @@ def me(ctx: Ctx = authenticated()):
         notify_assigned=u.notify_assigned,
         notify_sla=u.notify_sla,
         notify_reply=u.notify_reply,
+        notify_timesheet=u.notify_timesheet,
         onboarding_enabled=get_settings().onboarding_enabled,
         staff_emails_enabled=repo.get_settings_row(ctx.db).notify_staff,
     )
@@ -338,7 +340,7 @@ def me(ctx: Ctx = authenticated()):
 @auth_router.patch(
     "/me/notifications",
     response_model=MeOut,
-    summary="Choose which ticket emails you receive (your own preferences only)",
+    summary="Choose which staff emails you receive (your own preferences only)",
 )
 def update_my_notifications(body: NotificationPrefsPatch, ctx: Ctx = authenticated()):
     u = ctx.user

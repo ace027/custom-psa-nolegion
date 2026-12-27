@@ -20,11 +20,11 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
 }) {
   const lk = useLookups();
   const phone = usePhone();
-  const [f, setF] = useState({ work_type_id: "", minutes: "", note: "", billable: true });
+  const [f, setF] = useState({ work_type_id: "", minutes: "", note: "", billable: true, user_id: meId, work_date: "" });
   const [confirming, setConfirming] = useState<number | null>(null);
   const [changing, setChanging] = useState<number | null>(null);
   const add = useMutation({
-    mutationFn: () => api(`/tickets/${t.id}/time`, { method: "POST", json: { work_type_id: Number(f.work_type_id), minutes: Number(f.minutes), note: f.note || null, billable: f.billable } }),
+    mutationFn: () => api(`/tickets/${t.id}/time`, { method: "POST", json: { work_type_id: Number(f.work_type_id), minutes: Number(f.minutes), note: f.note || null, billable: f.billable, ...(f.user_id === meId ? {} : { user_id: f.user_id }), ...(f.work_date ? { work_date: f.work_date } : {}) } }),
     onSuccess: () => {
       setF({ ...f, minutes: "", note: "" });
       onDone();
@@ -120,6 +120,18 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
       <ErrorMsg error={add.error ?? voidIt.error ?? start.error ?? setAgreement.error} />
       {canWrite && !t.needs_triage && (
         <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          {isAdmin && (
+            <>
+              <Field label="Log for">
+                <select className={inputCls} value={f.user_id} onChange={(e) => setF({ ...f, user_id: Number(e.target.value) })}>
+                  <option value={meId}>Me</option>
+                  {lk.techs.filter((u) => u.id !== meId).map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
+                  {lk.formerTechs.map((u) => <option key={u.id} value={u.id}>{u.display_name} (inactive)</option>)}
+                </select>
+              </Field>
+              <Field label="Work date"><input className={inputCls} type="date" required={lk.formerTechs.some((u) => u.id === f.user_id)} value={f.work_date} title="Empty means today" onChange={(e) => setF({ ...f, work_date: e.target.value })} /></Field>
+            </>
+          )}
           <Field label="Work type">
             <select className={inputCls} required value={f.work_type_id} onChange={(e) => setF({ ...f, work_type_id: e.target.value })}>
               <option value="">Select…</option>
@@ -130,7 +142,7 @@ export default function TicketTimeCard({ ticket: t, entries, canWrite, meId, isA
           <div className="sm:w-64"><Field label="Note"><input className={inputCls} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field></div>
           <label className="flex items-center gap-1 text-sm sm:pb-2"><input type="checkbox" checked={f.billable} onChange={(e) => setF({ ...f, billable: e.target.checked })} />Billable</label>
           <Button type="submit" className="w-full sm:w-auto" disabled={add.isPending}>Log time</Button>
-          <Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!f.work_type_id || start.isPending} onClick={() => start.mutate()} title="Choose a work type, then start the clock">Start timer</Button>
+          <Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!f.work_type_id || f.user_id !== meId || start.isPending} onClick={() => start.mutate()} title="Choose a work type, then start the clock">Start timer</Button>
         </form>
       )}
       {t.needs_triage && <p className="mt-2 text-sm text-amber-700">Assign an organization before logging time.</p>}

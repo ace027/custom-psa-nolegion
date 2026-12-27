@@ -26,6 +26,8 @@ WEAKNESSES_EVERY = 3600  # seconds between looks at whether the public list is a
 _last_weaknesses: float | None = None
 WARRANTY_EVERY = 3600  # seconds between warranty scans
 _last_warranty: float | None = None
+TIMESHEET_EVERY = 900  # seconds between checks for unsubmitted timesheets
+_last_timesheet: float | None = None
 
 
 def _handle(*_):
@@ -34,10 +36,11 @@ def _handle(*_):
 
 
 def billing_jobs() -> None:
-    """Prepare due reminders and the monthly statement batch (idempotent; never sends anything)."""
+    """Prepare due reminders and the monthly statement batch (idempotent), then send what is due
+    for clients opted in to automatic billing emails (nobody is by default)."""
     from app import db as dbmod
     from app.deps import Ctx
-    from app.notices import run_scheduled
+    from app.notices import run_auto_send, run_scheduled
     from app.scope import Scope
 
     try:
@@ -49,6 +52,16 @@ def billing_jobs() -> None:
             log.info("prepared billing notices for review: %s", result)
     except Exception:
         log.exception("billing jobs failed")
+
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            sent = run_auto_send(Ctx(db=db, user=None, scope=Scope.all()))
+            db.commit()
+        if sent:
+            log.info("queued %d automatic billing email(s)", sent)
+    except Exception:
+        log.exception("automatic billing emails failed")
 
     try:
         from app import renewals
@@ -89,6 +102,33 @@ def warranty_jobs() -> None:
             log.info("queued a warranty email covering %d device(s)", n)
     except Exception:
         log.exception("warranty alert jobs failed")
+
+
+def timesheet_jobs() -> None:
+    """Remind staff who have not submitted last week's timesheet (once per person and week), at
+    most once every TIMESHEET_EVERY seconds. Off until switched on. A failure never raises."""
+    global _last_timesheet
+    from datetime import UTC, datetime
+
+    from app import db as dbmod
+    from app import timesheet_reminders
+    from app.deps import Ctx
+    from app.scope import Scope
+
+    mono = time.monotonic()
+    if _last_timesheet is not None and mono - _last_timesheet < TIMESHEET_EVERY:
+        return
+    _last_timesheet = mono
+    try:
+        with dbmod.new_session() as db:
+            dbmod.set_org_scope(db, "all")
+            ctx = Ctx(db=db, user=None, scope=Scope.all())
+            n = timesheet_reminders.scan(ctx, datetime.now(UTC))
+            db.commit()
+        if n:
+            log.info("queued %d timesheet reminder(s)", n)
+    except Exception:
+        log.exception("timesheet reminder jobs failed")
 
 
 def report_jobs() -> None:
@@ -402,6 +442,7 @@ def main(argv: list[str]) -> int:
             billing_jobs()
             report_jobs()
             warranty_jobs()
+            timesheet_jobs()
             notify_jobs()
             integration_jobs()
             rmm_push_jobs()
@@ -428,6 +469,7 @@ def main(argv: list[str]) -> int:
         billing_jobs()
         report_jobs()
         warranty_jobs()
+        timesheet_jobs()
         notify_jobs()
         integration_jobs()
         rmm_push_jobs()

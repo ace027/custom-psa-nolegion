@@ -65,11 +65,17 @@ class Organization(TimestampMixin, Base):
     late_fees_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # When this client was opted in to automatic billing emails; NULL = off
+    auto_send_billing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assets_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
     # The client's Entra tenant GUID (lower-case) for portal SSO; partial-unique in migration 0035
     entra_tenant_id: Mapped[str | None] = mapped_column(String(64))
+
+    @property
+    def auto_send_billing_emails(self) -> bool:
+        return self.auto_send_billing_since is not None
 
 
 class Site(TimestampMixin, Base):
@@ -154,6 +160,9 @@ class User(TimestampMixin, Base):
     )
     notify_sla: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     notify_reply: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    notify_timesheet: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
     timezone: Mapped[str | None] = mapped_column(String(64))  # None = the Settings timezone
     # Hourly internal cost of this person's time; set and read only through admin endpoints
     cost_rate_cents: Mapped[int | None] = mapped_column(BigInteger)
@@ -304,10 +313,18 @@ class Settings(Base):
     sla_at_risk_percent: Mapped[int] = mapped_column(Integer, nullable=False)
     company_name: Mapped[str | None] = mapped_column(Text)
     company_address: Mapped[str | None] = mapped_column(Text)
+    logo_id: Mapped[int | None] = mapped_column(ForeignKey("company_logos.id"))
+    logo: Mapped["CompanyLogo | None"] = relationship()
+    invoice_number_format: Mapped[str] = mapped_column(
+        String(40), nullable=False, server_default="INV-{YYYY}-{NNNN}"
+    )
     invoice_footer: Mapped[str | None] = mapped_column(Text)
     statement_subject: Mapped[str] = mapped_column(Text, nullable=False)
     statement_body: Mapped[str] = mapped_column(Text, nullable=False)
     notify_staff: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    timesheet_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     portal_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     renewal_reminder_days: Mapped[list[int]] = mapped_column(
         ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
@@ -339,6 +356,9 @@ class Settings(Base):
     appointment_emails_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # When automatic sending was turned on for clients that opted in; NULL = off
+    auto_send_billing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    auto_send_delay_hours: Mapped[int] = mapped_column(Integer, nullable=False, server_default="24")
     reminders_prepared_on: Mapped[date | None] = mapped_column(Date)
     statements_prepared_month: Mapped[date | None] = mapped_column(Date)
     auto_ack_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
@@ -358,6 +378,10 @@ class Settings(Base):
     @validates("accounting_mailbox")
     def _blank_accounting_mailbox(self, _key, value):
         return value or None
+
+    @property
+    def auto_send_billing_emails(self) -> bool:
+        return self.auto_send_billing_since is not None
 
 
 class Holiday(Base):
@@ -878,6 +902,22 @@ class Timesheet(TimestampMixin, Base):
     return_reason: Mapped[str | None] = mapped_column(Text)
 
 
+class TimesheetReminder(Base):
+    """A person was emailed about a week they had not submitted (the once-only guard)."""
+
+    __tablename__ = "timesheet_reminders"
+    __table_args__ = (
+        UniqueConstraint("user_id", "week_start", name="uq_timesheet_reminders_once"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    week_start: Mapped[date] = mapped_column(Date, nullable=False)
+    email_message_id: Mapped[int] = mapped_column(ForeignKey("email_messages.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class ExpenseCategory(_Lookup, Base):
     __tablename__ = "expense_categories"
 
@@ -1038,6 +1078,20 @@ class BillingRun(Base):
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CompanyLogo(Base):
+    """Append-only: a finalized invoice keeps the logo it was issued with."""
+
+    __tablename__ = "company_logos"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)  # PNG
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Invoice(TimestampMixin, Base):
     __tablename__ = "invoices"
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -1060,6 +1114,7 @@ class Invoice(TimestampMixin, Base):
     seller_name: Mapped[str | None] = mapped_column(Text)
     seller_address: Mapped[str | None] = mapped_column(Text)
     footer: Mapped[str | None] = mapped_column(Text)
+    seller_logo_id: Mapped[int | None] = mapped_column(ForeignKey("company_logos.id"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     finalized_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1067,6 +1122,7 @@ class Invoice(TimestampMixin, Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     void_reason: Mapped[str | None] = mapped_column(Text)
     organization: Mapped[Organization] = relationship(lazy="joined")
+    seller_logo: Mapped["CompanyLogo | None"] = relationship()
 
 
 class InvoiceLine(Base):
@@ -1333,6 +1389,8 @@ class BillingNotice(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # Last refresh or edit: automatic sending waits from here. NULL = unchanged since created_at
+    wait_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     dismiss_reason: Mapped[str | None] = mapped_column(Text)

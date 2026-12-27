@@ -7,7 +7,7 @@
 4. **Invoice totals are plain sums of the lines** (subtotal = sum of amounts, tax = sum of line taxes). The invoice can never disagree with its own lines by a penny. (A single tax calculation over the whole subtotal could differ from the sum of line taxes by a few cents; the per-line rule is the one we follow.)
 5. **Tax rate is a snapshot on the line** (basis points; 825 = 8.25%). Changing a client's rate later never changes existing drafts or finalized invoices. Each client has ONE rate; a line is taxed if its source is marked taxable (agreement / product / work type). Manual lines, and edits to any draft line, take a Taxable checkbox: taxable means the client's rate, never a typed rate.
 6. **Finalized invoices are immutable**, enforced by database triggers as well as the app. Corrections = **void and reissue**, or a **credit line** (negative manual line) on the next invoice.
-7. **Invoice numbers** are `INV-YYYY-NNNN`, gap-free within a year, assigned only at finalize. The year comes from the invoice date. A voided invoice keeps its number (never reused).
+7. **Invoice numbers** are `INV-YYYY-NNNN` unless you change the format, gap-free, assigned only at finalize. The year comes from the invoice date. A voided invoice keeps its number (never reused).
 8. **A month can be run once.** Only one non-cancelled billing run per month can exist, so an agreement period cannot be billed twice. (A database rule also forbids two live invoice lines for the same agreement and month.)
 9. **Time and product charges are locked onto an invoice line** the moment they are invoiced (time entries can no longer be edited or voided). Removing the line, or voiding the invoice, releases them to be billed again.
 10. **Snapshots**: at finalize, the client name/address, your company details and payment terms are copied onto the invoice, so editing them later never rewrites history.
@@ -60,6 +60,8 @@ Billing > Invoices > *New one-off invoice for*: a draft that pulls in the client
 | What | Where | Who |
 |---|---|---|
 | Company name, address, invoice footer | Settings > Invoicing | admin (needs `config:manage`) |
+| Logo on invoices and credit memos | Settings > General > Logo | admin. A finalized invoice keeps the logo it was issued with; statements and quotes do not show one yet |
+| Invoice number format, next number | Settings > General > Invoice numbers | admin. `{NNNN}` is the number, `{YYYY}` or `{YY}` the year. With a year it restarts each January, without one it never does. It needs a letter, is saved in upper case, and the next number can only go up |
 | Business time zone, billing increment | Settings | admin |
 | Hourly rate and taxability per work type | Billing > Rates | admin, billing |
 | Client payment terms, tax rate, rate overrides | Organization page > Billing | admin, billing |
@@ -184,7 +186,7 @@ The invoice PDF is the document you issued and does not change when payments arr
 running balance); a *statement* (below) shows the current position.
 
 ## Statements and payment reminders
-**Nothing is ever emailed without a person approving it.** The worker only *prepares* notices; you read,
+**Nothing is emailed without a person approving it, unless you opt a client in to automatic sending (below).** The worker only *prepares* notices; you read,
 edit if you like, and approve them on Billing > Reminders. Approved notices go through the normal outbox
 (sent by the worker from the support mailbox, so a client's reply arrives as a ticket).
 
@@ -208,7 +210,14 @@ edit if you like, and approve them on Billing > Reminders. Approved notices go t
 - **Invoice emails.** On any finalized invoice, *Prepare email to client* queues an email with the invoice
   PDF for review (same recipients rule; one waiting email per invoice, enforced by the database; a voided
   invoice cannot be sent). Optionally (Settings, off by default) one is prepared automatically whenever an
-  invoice is finalized, including every invoice in a billing run; it is still only sent when you approve it.
+  invoice is finalized, including every invoice in a billing run; it is still only sent when you approve it, or by automatic sending.
+- **Automatic sending** is off by default and needs two switches: Settings > Billing > *Automatic sending*, and the client's
+  own *Send billing emails to this client automatically* (needs billing:finalize to turn on). Emails prepared after both are
+  on go out once the wait has passed (24 hours by default, 1 to 168). Until then you can edit, send or dismiss them.
+  Editing or refreshing one restarts its wait, so new text is never sent before there was time to read it.
+  These always wait for a person: emails prepared before the switches were on, reminders and invoice emails you prepare by
+  hand for one client, notices with no recipient or whose balance changed (an invoice paid while its email waits included; refresh or send it yourself), and anything more than 7 days past its sending time.
+  Each email shows its sending time, and later *sent automatically*; the audit log has no user on it.
 - **Templates.** Placeholders in `{braces}` are checked when saved (unknown ones are refused).
 - **Permissions.** billing:write prepares/edits/refreshes; billing:finalize approves (sends) or dismisses
   (with a reason). Everything is audited (`notice.*`, `statement.create`, `reminder_stage.update`).
@@ -265,6 +274,6 @@ Hardware and other goods you buy for a client are tracked in Procurement (see `d
 - Items marked "used internally" and non-billable lines never create a charge.
 
 ## Not built (by design or deferred)
-No automatic sending (every reminder/statement is approved by a person), no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments
+Automatic sending only for opted-in clients, no automatic late fees (a person approves each one), no accounting/payment-processor integrations (payments
 are *recorded by hand*, nothing is charged or reconciled with a bank), one tax rate per
-client (no per-state/jurisdiction tax), no credit memo PDF or portal view, fixed invoice number format. See `docs/BACKLOG.md`.
+client (no per-state/jurisdiction tax), no credit memo PDF or portal view. See `docs/BACKLOG.md`.

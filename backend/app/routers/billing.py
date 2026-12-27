@@ -67,6 +67,7 @@ def _org_billing(ctx: Ctx, org_id: int) -> OrgBillingOut:
         tax_rate_bp=org.tax_rate_bp,
         do_not_remind=org.do_not_remind,
         late_fees_enabled=org.late_fees_enabled,
+        auto_send_billing_emails=org.auto_send_billing_emails,
         rates=[
             OrgRateOut(work_type_id=r.work_type_id, rate_cents=r.rate_cents)
             for r in brepo.list_org_rates(ctx.db, ctx.scope, org_id)
@@ -88,9 +89,12 @@ def get_org_billing(org_id: int, ctx: Ctx = require(P.INVOICE_READ)):
     "/organizations/{org_id}/billing",
     response_model=OrgBillingOut,
     responses=ERR,
-    summary="Set payment terms (days) and tax rate (basis points)",
+    summary="Set payment terms, tax rate, late fees and email choices for a client",
 )
 def patch_org_billing(org_id: int, body: OrgBillingPatch, ctx: Ctx = require(P.BILLING_WRITE)):
+    # Opting in is approving this client's emails in advance, so it needs the approver's permission.
+    if body.auto_send_billing_emails and not has_permission(ctx.user.role, P.BILLING_FINALIZE):
+        raise HTTPException(403, "Not permitted")
     svc.update_org_billing(ctx, org_id, body.model_dump(exclude_unset=True))
     return _org_billing(ctx, org_id)
 

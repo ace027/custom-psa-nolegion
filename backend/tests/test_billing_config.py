@@ -35,6 +35,7 @@ def test_org_billing_settings_and_rate_overrides(admin, biller, org_ctx, wt):
         "tax_rate_bp": 0,
         "do_not_remind": False,
         "late_fees_enabled": False,
+        "auto_send_billing_emails": False,
         "rates": [],
     }
     r = biller.patch(

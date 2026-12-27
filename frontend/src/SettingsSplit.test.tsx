@@ -17,12 +17,12 @@ const PERMS: Record<string, string[]> = {
 // Every card heading the old single Settings page had, and the sub-page that now holds it.
 const PAGES: Record<string, string[]> = {
   "/admin/settings/mail": ["Mailbox connector", "Outlook calendar sync", "Appointment emails", "Auto-acknowledgement and escalation", "Staff alerts", "Staff email"],
-  "/admin/settings/general": ["Business hours", "Service levels", "Billing", "Invoicing: your company details"],
+  "/admin/settings/general": ["Business hours", "Service levels", "Billing", "Invoicing: your company details", "Logo", "Invoice numbers"],
   "/admin/settings/tickets": [
     "Queues", "Categories", "Work types", "Priorities and SLA targets (business minutes)", "Ticket statuses", "Ticket types and custom fields", "Canned responses",
   ],
   "/admin/settings/scheduling": ["Holidays"],
-  "/admin/settings/billing": ["Invoice email", "Payment reminders", "Statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
+  "/admin/settings/billing": ["Invoice email", "Payment reminders", "Automatic sending", "Statements", "Late fees", "Internal time categories", "Mileage rate", "Expense categories"],
   "/admin/settings/portal": ["Client portal"],
   "/admin/settings/sales": ["Renewal reminders", "Sales pipeline stages"],
 };
@@ -30,7 +30,7 @@ const OLD_HEADINGS = [
   "Mailbox connector", "Staff alerts", "Staff email", "Outlook calendar sync", "Appointment emails", "Invoicing: your company details", "Invoice email", "Payment reminders", "Statements", "Late fees",
   "Client portal", "Renewal reminders", "Sales pipeline stages", "Business hours", "Service levels", "Billing", "Ticket statuses", "Ticket types and custom fields", "Holidays",
   "Auto-acknowledgement and escalation", "Queues", "Categories", "Work types", "Internal time categories", "Mileage rate", "Expense categories",
-  "Priorities and SLA targets (business minutes)", "Canned responses",
+  "Priorities and SLA targets (business minutes)", "Canned responses", "Automatic sending", "Logo", "Invoice numbers",
 ];
 
 const SETTINGS = {

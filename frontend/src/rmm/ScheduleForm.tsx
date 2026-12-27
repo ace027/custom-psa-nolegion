@@ -33,7 +33,7 @@ function Checks({ legend, hint, error, options, value, onChange }: {
 }
 
 /** One schedule of a client or of one of its sites. Saving replaces the one that was there. */
-export default function ScheduleForm({ clientId, place, start, onClose }: { clientId: string; place: string; start: PatchPolicyInput; onClose: () => void }) {
+export default function ScheduleForm({ clientId, place, start, confirmed, onClose }: { clientId: string; place: string; start: PatchPolicyInput; confirmed: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [p, setP] = useState(start);
   const [after, setAfter] = useState<number | null>(start.auto_after_days);
@@ -58,11 +58,14 @@ export default function ScheduleForm({ clientId, place, start, onClose }: { clie
     setTried(true);
     if (!Object.values(errors).some(Boolean)) save.mutate();
   };
+  const enabledHint = confirmed
+    ? (p.enabled ? "This schedule is installing. Changes count right away." : "Off stops new installations. Once it is on again, an admin has to start installing again.")
+    : p.site_id ? "Off keeps this site out of the client's schedule and its automatic approvals." : "While it is off, nothing installs or is approved on its own.";
   return (
     <form noValidate aria-label={`Schedule for ${place}`} className="space-y-3 rounded-xl border border-slate-200 bg-surface p-4" onSubmit={submit}>
       <h2 className="font-semibold">Schedule for {place}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Schedule is" hint={p.site_id ? "Off keeps this site out of the client's schedule and its automatic approvals." : "While it is off, nothing installs or is approved on its own."}>
+        <Field label="Schedule is" hint={enabledHint}>
           <select className={inputCls} value={String(p.enabled)} onChange={(e) => set({ enabled: e.target.value === "true" })}>
             <option value="false">Off</option>
             <option value="true">On</option>
@@ -94,6 +97,14 @@ export default function ScheduleForm({ clientId, place, start, onClose }: { clie
         <Field label="Days to wait first" error={show(errors.after)} hint="Counted from the release of the update.">
           <NumberInput value={after} onChange={setAfter} />
         </Field>
+        {p.winget_enabled !== undefined && (
+          <Field label="App updates (unproven)" hint="Uses winget, which Microsoft does not support under the account the agent runs as. While this is off, no app updates are looked for or installed.">
+            <select className={inputCls} value={String(p.winget_enabled)} onChange={(e) => set({ winget_enabled: e.target.value === "true" })}>
+              <option value="false">Off</option>
+              <option value="true">On</option>
+            </select>
+          </Field>
+        )}
         <Field label="Apps to keep up to date" hint="Winget package ids, one per line, such as Google.Chrome. Every new version is approved.">
           <textarea className={inputCls} rows={4} value={apps} onChange={(e) => setApps(e.target.value)} />
         </Field>

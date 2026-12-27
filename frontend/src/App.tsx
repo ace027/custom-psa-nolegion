@@ -301,6 +301,7 @@ function StaffApp() {
         <Route path="/rmm/patching" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="devices" /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/rmm/patching/approvals" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="updates" /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/rmm/patching/schedules" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="schedules" /></Suspense> : <Navigate to="/" replace />} />
+        <Route path="/rmm/patching/history" element={can(me, "rmm:view") ? <Suspense fallback={<p>Loading…</p>}><RmmPatching tab="history" /></Suspense> : <Navigate to="/" replace />} />
         <Route path="/rmm/enrollment" element={can(me, "rmm:view") ? <RmmEnrollment /> : <Navigate to="/" replace />} />
         <Route path="/rmm/keys" element={<Navigate to="/profile#hardware-keys" replace />} />
         <Route path="/rmm/admin/webhooks" element={can(me, "rmm:admin") ? <Suspense fallback={<p>Loading…</p>}><RmmWebhooks /></Suspense> : <Navigate to="/" replace />} />

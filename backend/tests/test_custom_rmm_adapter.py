@@ -293,7 +293,7 @@ def test_a_failed_settings_call_leaves_the_key_out_and_keeps_the_devices(answer)
     assert "security" not in got[0].as_data() and got[0].as_data()["patches"] is None
 
 
-def test_action_title_finds_the_catalog_item():
+def test_catalog_item_finds_the_action():
     items = [{"content_id": "c1", "title": "Restart spooler"}, {"content_id": "c2"}, "bad"]
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -302,7 +302,11 @@ def test_action_title_finds_the_catalog_item():
         return httpx.Response(200 if req.url.path == "/api/v1/catalog" else 404, json=items)
 
     c = client(handler)
-    assert [c.action_title(i) for i in ("c1", "c2", "c3")] == ["Restart spooler", None, None]
+    assert [(c.catalog_item(i) or {}).get("title") for i in ("c1", "c2", "c3")] == [
+        "Restart spooler",
+        None,
+        None,
+    ]
 
 
 @pytest.mark.parametrize("status, code", [(None, 400), ("merged", 500), ("archived", 403)])
@@ -426,3 +430,22 @@ def test_get_device_returns_the_device_or_none_on_404():
     with pytest.raises(custom_rmm.RmmHttpError) as exc:
         c.get_device("bad")
     assert exc.value.status == 500
+
+
+def test_get_patch_run_returns_the_run_or_none_on_404():
+    good = {"run": {"device_id": "d1"}, "updates": []}
+    answers = {"ok": (200, good), "gone": (404, {}), "odd": (200, {"items": []}), "bad": (500, {})}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == LOGIN:
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        assert req.url.path.startswith("/api/v1/patch-runs/")
+        status, payload = answers[req.url.path.rsplit("/", 1)[1]]
+        return httpx.Response(status, json=payload)
+
+    c = client(handler)
+    assert c.get_patch_run("ok") == good
+    assert c.get_patch_run("gone") is None
+    for bad in ("odd", "bad"):
+        with pytest.raises(custom_rmm.VendorError):
+            c.get_patch_run(bad)

@@ -10,4 +10,6 @@ Prep: mailbox configured and the worker running (see MAIL_SETUP.md). Two staff u
 - [ ] Unassigned, waiting-on-customer, and resolved tickets: no SLA emails
 - [ ] Click your name > untick a box: that kind of email stops; the others continue
 - [ ] Settings > untick "Email staff about their tickets": nothing more is sent
+- [ ] Settings > Mail and calendar > Staff email > "Remind staff who have not submitted last week's timesheet" is off at first. Turn it on: each active person who logs time and has not submitted last week gets one email (on Monday, not before business hours start). No repeats that week
+- [ ] Name > "I have not submitted last week's timesheet" unticked: that person gets no reminder
 - [ ] With the mailbox unconfigured: nothing is queued (Settings > mailbox shows 0 outbound pending)

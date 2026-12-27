@@ -231,8 +231,25 @@ class RmmClient:
             raise VendorError("RMM returned an unreadable action run")
         return body
 
-    def action_title(self, content_id: str) -> str | None:
-        """The title of a catalog action, or None when the RMM no longer lists it."""
+    def get_patch_run(self, run_id: str) -> dict | None:
+        """One installation of updates ({"run", "updates"}), or None when the RMM does not know
+        it."""
+        path = f"/api/v1/patch-runs/{quote(run_id, safe='')}"
+        r = self._get(path)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for {path}")
+        try:
+            body = r.json()
+        except ValueError as exc:
+            raise VendorError("RMM returned an unreadable patch run") from exc
+        if not isinstance(body, dict) or not isinstance(body.get("run"), dict):
+            raise VendorError("RMM returned an unreadable patch run")
+        return body
+
+    def catalog_item(self, content_id: str) -> dict | None:
+        """A catalog action, or None when the RMM no longer lists it."""
         r = self._get("/api/v1/catalog")
         if r.status_code != 200:
             raise RmmHttpError(r.status_code, f"RMM returned HTTP {r.status_code} for catalog")
@@ -242,7 +259,7 @@ class RmmClient:
             raise VendorError("RMM returned an unreadable catalog") from exc
         for item in items if isinstance(items, list) else []:
             if isinstance(item, dict) and item.get("content_id") == content_id:
-                return str(item["title"]) if item.get("title") else None
+                return item
         return None
 
     def list_clients(self) -> list[RemoteClient]:

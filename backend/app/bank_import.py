@@ -221,12 +221,39 @@ def _words(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 
 
-def _suggest(deposit: dict, clients, invoices, balances) -> tuple[str, int | None, int | None]:
+def _issued_numbers(ctx: Ctx) -> set[str]:
+    """Every invoice number ever used, paid and voided ones included, as `_words`."""
+    stmt = ctx.scope.apply(select(Invoice.number), Invoice.organization_id)
+    return {_words(n) for n in ctx.db.execute(stmt.where(Invoice.number.is_not(None))).scalars()}
+
+
+def _numbers_in(text: str, issued: set[str]) -> set[str]:
+    """The invoice numbers a text names. Formats can be mixed, so one number may sit inside
+    another: in "INV-2026-0001", INV-2026 is not named when INV-2026-0001 exists."""
+    words = text.split()
+    longest = max((n.count(" ") + 1 for n in issued), default=0)
+    spans = [
+        (a, b)
+        for a in range(len(words))
+        for b in range(a + 1, min(a + longest, len(words)) + 1)
+        if " ".join(words[a:b]) in issued
+    ]
+    return {
+        " ".join(words[a:b])
+        for a, b in spans
+        if not any(c <= a and b <= d and (c, d) != (a, b) for c, d in spans)
+    }
+
+
+def _suggest(
+    deposit: dict, clients, invoices, balances, issued: set[str]
+) -> tuple[str, int | None, int | None]:
     """-> (why, client id, invoice id). Suggests nothing when two answers fit equally well."""
     text = f" {_words(deposit['description'] + ' ' + deposit['reference'])} "
     amount = deposit["amount_cents"]
     owing = [i for i in invoices if balances[i.id] > 0]
-    named = [i for i in owing if f" {_words(i.number)} " in text]
+    numbers = _numbers_in(text, issued)
+    named = [i for i in owing if _words(i.number) in numbers]
     if len(named) == 1:
         return "invoice_number", named[0].organization_id, named[0].id
     if named and len({i.organization_id for i in named}) == 1:  # pays several: oldest first
@@ -260,6 +287,7 @@ def preview(ctx: Ctx, text: str) -> dict:
     active = {o.id for o in clients}
     invoices, balances = _open_invoices(ctx)
     invoices = [i for i in invoices if i.organization_id in active]
+    issued = _issued_numbers(ctx)
     listed = [
         dict(
             id=i.id,
@@ -281,7 +309,7 @@ def preview(ctx: Ctx, text: str) -> dict:
         seen[_key(d)] += 1
         already = seen[_key(d)] <= same[_key(d)]
         why, org_id, invoice_id = (
-            ("none", None, None) if already else _suggest(d, clients, invoices, balances)
+            ("none", None, None) if already else _suggest(d, clients, invoices, balances, issued)
         )
         if invoice_id is not None:  # a later deposit cannot be matched to what this one pays
             balances[invoice_id] -= min(d["amount_cents"], balances[invoice_id])

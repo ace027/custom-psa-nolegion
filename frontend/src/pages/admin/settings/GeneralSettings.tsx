@@ -5,6 +5,7 @@ import BusinessHoursFields, { hoursError } from "../../../components/BusinessHou
 import PercentInput from "../../../components/PercentInput";
 import SaveStatus from "../../../components/SaveStatus";
 import { Button, Card, ErrorMsg, Field, inputCls } from "../../../ui";
+import { InvoiceNumberCard, LogoCard } from "./InvoiceBranding";
 
 export default function GeneralSettings() {
   return (
@@ -14,6 +15,8 @@ export default function GeneralSettings() {
       <ServiceLevelsCard />
       <BillingCard />
       <InvoicingCard />
+      <LogoCard />
+      <InvoiceNumberCard />
     </div>
   );
 }

@@ -8,17 +8,18 @@ import HardwareKeys from "../rmm/HardwareKeys";
 import { rmmStatusQuery } from "../rmm/ShellDialog";
 import { Card } from "../ui";
 
-const OPTIONS: { key: "notify_assigned" | "notify_sla" | "notify_reply"; label: string; help: string }[] = [
+const OPTIONS: { key: "notify_assigned" | "notify_sla" | "notify_reply" | "notify_timesheet"; label: string; help: string }[] = [
   { key: "notify_assigned", label: "A ticket is assigned to me", help: "Not sent when you assign a ticket to yourself." },
   { key: "notify_sla", label: "My ticket is at risk of breaching its SLA, or has breached", help: "Once for each state." },
   { key: "notify_reply", label: "A customer replies on my ticket", help: "The email has a link, not the customer's message." },
+  { key: "notify_timesheet", label: "I have not submitted last week's timesheet", help: "Once a week, if your admin has turned timesheet reminders on." },
 ];
 
 export default function Profile() {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const save = useMutation({
-    mutationFn: (patch: Partial<Pick<Me, "notify_assigned" | "notify_sla" | "notify_reply">>) => api("/auth/me/notifications", { method: "PATCH", json: patch }),
+    mutationFn: (patch: Partial<Pick<Me, "notify_assigned" | "notify_sla" | "notify_reply" | "notify_timesheet">>) => api("/auth/me/notifications", { method: "PATCH", json: patch }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
   const canKeys = !!me && can(me, "rmm:act");
@@ -33,10 +34,10 @@ export default function Profile() {
     <div className="space-y-4">
       <PageHeader title="My profile" subtitle={`${me.display_name} · ${me.email} · ${role}`} />
       <Card title="Email me when…">
-        {!me.staff_emails_enabled && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Your admin has turned staff emails off.</p>}
-        <p className="mb-2 text-sm text-slate-600">Sent to {me.email} from the support mailbox, only about tickets assigned to you.</p>
+        {!me.staff_emails_enabled && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Your admin has turned ticket emails off.</p>}
+        <p className="mb-2 text-sm text-slate-600">Sent to {me.email} from the support mailbox, only about your own tickets and timesheet.</p>
         <ul className="space-y-2 text-sm">
-          {OPTIONS.map((o) => (
+          {OPTIONS.filter((o) => o.key !== "notify_timesheet" || can(me, "time:write")).map((o) => (
             <li key={o.key}>
               <label className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={me[o.key]} onChange={(e) => save.mutate({ [o.key]: e.target.checked })} />

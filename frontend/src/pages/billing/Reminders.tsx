@@ -63,14 +63,14 @@ export default function Reminders() {
     <div className="space-y-4">
       <PageHeader
         title="Client emails"
-        subtitle={<>Invoice emails, reminders and statements are <b>prepared for you, never sent automatically</b>. Read each one, edit it if you like, then approve it. Approved messages go out from the support mailbox and replies land as tickets.</>}
+        subtitle={<>Invoice emails, reminders and statements are <b>prepared for you and wait for your approval</b>, except for clients you opted in to automatic sending. Read each one, edit it if you like, then approve it. Approved messages go out from the support mailbox and replies land as tickets.</>}
         actions={canWrite && (
           <div className="relative">
             <Button variant="secondary" aria-expanded={menu} onClick={() => setMenu(!menu)}>Prepare…</Button>
             {menu && (
               <div className="absolute right-0 top-full z-30 mt-1 w-72 rounded-lg border border-slate-200 bg-surface p-1 shadow-card">
-                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => runPrepare("reminders")}>Payment reminders<span className="block text-xs text-slate-500">For overdue invoices. Nothing is sent until you approve it.</span></button>
-                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => runPrepare("statements")}>Monthly statements<span className="block text-xs text-slate-500">For all clients with a balance. Nothing is sent until you approve it.</span></button>
+                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => runPrepare("reminders")}>Payment reminders<span className="block text-xs text-slate-500">For overdue invoices. They wait for your approval, or for the automatic sending time.</span></button>
+                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => runPrepare("statements")}>Monthly statements<span className="block text-xs text-slate-500">For all clients with a balance. They wait for your approval, or for the automatic sending time.</span></button>
               </div>
             )}
           </div>
@@ -136,12 +136,13 @@ function NoticeCard({ n, canWrite, canSend, picked, onPick, onChanged }: { n: No
         <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
         <span className="text-sm text-slate-600">{money(n.total_due_cents)} · {n.invoices.length} invoice{n.invoices.length === 1 ? "" : "s"}</span>
         <span className="flex-1" />
-        <span className="text-xs text-slate-500" title={fmtDateTime(pending ? n.created_at : n.decided_at)}>{pending ? `prepared ${fmtRelative(n.created_at)}` : `${n.status} ${fmtRelative(n.decided_at)}${n.email_status ? ` · email ${n.email_status}` : ""}`}</span>
+        <span className="text-xs text-slate-500" title={fmtDateTime(pending ? n.created_at : n.decided_at)}>{pending ? `prepared ${fmtRelative(n.created_at)}` : `${n.auto_sent ? "sent automatically" : n.status} ${fmtRelative(n.decided_at)}${n.email_status ? ` · email ${n.email_status}` : ""}`}</span>
       </div>
       <p className="mt-1 text-sm text-slate-600">To: {to}</p>
       <p className="text-sm text-slate-800">{n.subject}</p>
       {n.blocked_reason && <p role="alert" className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">Blocked: {n.blocked_reason}</p>}
       {n.stale && pending && <p role="alert" className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">Balances have changed since this was prepared. Refresh it before sending (this rewrites the text from the template).</p>}
+      {n.auto_send_at && <p className="mt-2 rounded bg-blue-50 px-3 py-2 text-sm text-blue-700">Sends automatically {fmtDateTime(n.auto_send_at)}. Dismiss it to stop that.</p>}
       {n.dismiss_reason && <p className="mt-2 text-sm text-slate-600">Dismissed: {n.dismiss_reason}</p>}
       <div className="mt-2"><Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : pending && canWrite ? "Review" : "View"}</Button></div>
       {open && (

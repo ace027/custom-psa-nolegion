@@ -209,6 +209,7 @@ class MeOut(UserOut):
     notify_assigned: bool
     notify_sla: bool
     notify_reply: bool
+    notify_timesheet: bool
     onboarding_enabled: bool
     staff_emails_enabled: bool  # the settings row's notify_staff
 
@@ -217,6 +218,7 @@ class NotificationPrefsPatch(BaseModel):
     notify_assigned: bool | None = None
     notify_sla: bool | None = None
     notify_reply: bool | None = None
+    notify_timesheet: bool | None = None
 
 
 NavPageId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
@@ -552,19 +554,30 @@ class TimesheetEntryOut(BaseModel):
     work_date: date
     label: str
     detail: str | None
+    type_id: int  # the work type (ticket time) or the category (internal time)
     ticket_id: int | None
     entry_type: TimeEntryType
     minutes_actual: int
     minutes_billable: int
     billable: bool
     note: str | None
-    invoiced: bool
+    invoiced: bool  # on an invoice, or partly covered by a block on one: locked
 
 
 class TimesheetDayOut(BaseModel):
     date: date
     minutes: int
     billable_minutes: int
+
+
+class TimesheetChangeOut(BaseModel):
+    at: datetime
+    by: str
+    action: Literal["added", "changed", "voided"]
+    label: str
+    work_date: date
+    minutes_before: int | None
+    minutes_after: int
 
 
 class TimesheetOut(BaseModel):
@@ -580,6 +593,7 @@ class TimesheetOut(BaseModel):
     automation_minutes: int
     days: list[TimesheetDayOut]
     entries: list[TimesheetEntryOut]
+    changes: list[TimesheetChangeOut]  # made to this person's time by someone else
 
 
 class AttachmentOut(ORM):
@@ -834,6 +848,7 @@ class SettingsOut(ORM):
     mileage_rate_cents: int
     portal_enabled: bool
     notify_staff: bool
+    timesheet_reminders_enabled: bool
     statement_subject: str
     statement_body: str
     invoice_email_subject: str
@@ -841,6 +856,8 @@ class SettingsOut(ORM):
     auto_prepare_invoice_emails: bool
     auto_prepare_reminders: bool
     auto_prepare_statements: bool
+    auto_send_billing_emails: bool
+    auto_send_delay_hours: int
     reminder_min_gap_days: int
     late_fee_percent_bp: int
     late_fee_flat_cents: int
@@ -850,6 +867,7 @@ class SettingsOut(ORM):
     appointment_emails_enabled: bool
     company_name: str | None
     company_address: str | None
+    logo_id: int | None  # changes with the logo; the picture is at /settings/logo
     invoice_footer: str | None
     timezone: str
     business_days: list[int]
@@ -858,6 +876,19 @@ class SettingsOut(ORM):
     billing_increment_minutes: int
     sla_at_risk_percent: int
     default_markup_bp: int
+
+
+class InvoiceNumberingIn(BaseModel):
+    format: str = Field(min_length=1, max_length=40, description="For example INV-{YYYY}-{NNNN}")
+    next_number: int | None = Field(
+        default=None, ge=1, le=99_999_999, description="Leave out to carry on counting"
+    )
+
+
+class InvoiceNumberingOut(BaseModel):
+    format: str
+    next_number: int
+    example: str  # the next invoice's number, if it is dated this year
 
 
 class SettingsPatch(BaseModel):
@@ -886,6 +917,7 @@ class SettingsPatch(BaseModel):
     mileage_rate_cents: int | None = Field(default=None, ge=0, le=10_000)
     portal_enabled: bool | None = None
     notify_staff: bool | None = None
+    timesheet_reminders_enabled: bool | None = None  # weekly email to staff, never to clients
     statement_subject: str | None = Field(default=None, min_length=1, max_length=500)
     statement_body: str | None = Field(default=None, min_length=1, max_length=10_000)
     invoice_email_subject: str | None = Field(default=None, min_length=1, max_length=500)
@@ -893,6 +925,11 @@ class SettingsPatch(BaseModel):
     auto_prepare_invoice_emails: bool | None = None
     auto_prepare_reminders: bool | None = None
     auto_prepare_statements: bool | None = None
+    auto_send_billing_emails: bool | None = Field(
+        default=None,
+        description="true = send prepared billing emails to opted-in clients after the delay",
+    )
+    auto_send_delay_hours: int | None = Field(default=None, ge=1, le=168)
     reminder_min_gap_days: int | None = Field(default=None, ge=0, le=90)
     late_fee_percent_bp: int | None = Field(default=None, ge=0, le=10_000, description="150 = 1.5%")
     late_fee_flat_cents: int | None = Field(default=None, ge=0, le=1_000_000_00)
@@ -1036,6 +1073,7 @@ class OrgBillingOut(BaseModel):
     tax_rate_bp: int
     do_not_remind: bool
     late_fees_enabled: bool
+    auto_send_billing_emails: bool
     rates: list[OrgRateOut]
 
 
@@ -1047,6 +1085,11 @@ class OrgBillingPatch(BaseModel):
     )
     late_fees_enabled: bool | None = Field(
         default=None, description="true = this client may be proposed late fees (off by default)"
+    )
+    auto_send_billing_emails: bool | None = Field(
+        default=None,
+        description="true = prepared emails to this client go out by themselves after the delay in "
+        "Settings, if it is on there too (off by default; turning on needs billing:finalize)",
     )
 
 
@@ -1617,6 +1660,8 @@ class NoticeOut(BaseModel):
     decided_at: datetime | None
     dismiss_reason: str | None
     email_status: str | None  # pending | sent | failed once approved
+    auto_send_at: datetime | None  # when it goes out by itself; null = waits for a person
+    auto_sent: bool  # went out by itself, with nobody approving it
     invoices: list[NoticeInvoiceOut]
 
 
@@ -1858,8 +1903,9 @@ class PortalReplyIn(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
 
 
-class WeekIn(BaseModel):
+class WeekSubmitIn(BaseModel):
     week_start: date
+    user_id: int | None = None  # admin only; defaults to the caller
 
 
 class WeekUserIn(BaseModel):

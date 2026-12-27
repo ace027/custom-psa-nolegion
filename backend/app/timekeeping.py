@@ -6,7 +6,7 @@ billable. A "week" is Monday to Sunday in the business time zone."""
 
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app import audit, timesheets
 from app import repositories as repo
@@ -14,10 +14,12 @@ from app import ticket_services as tsvc
 from app.deps import Ctx
 from app.errors import Conflict, Forbidden, NotFound
 from app.models import (
+    AuditLog,
     InternalTimeEntry,
     TimeCategory,
     TimeEntry,
     Timer,
+    User,
     WorkType,
 )
 
@@ -48,8 +50,7 @@ def add_internal(ctx: Ctx, data: dict) -> InternalTimeEntry:
         if ctx.user.role != "admin":
             raise Forbidden("Only admins can log time for someone else")
         target = repo.get_user(ctx.db, user_id)
-        if target is None or not target.is_active:
-            raise Conflict("Unknown or inactive user")
+        timesheets.assert_can_log_for(target, data)
     work_date = tsvc._entry_date(ctx, data.get("work_date"))
     timesheets.assert_open(ctx, user_id, work_date)
     entry = InternalTimeEntry(
@@ -219,6 +220,64 @@ def discard_timer(ctx: Ctx) -> None:
 
 
 # ---- weekly timesheet -----------------------------------------------------------------------
+_SHOWN = {"minutes", "minutes_actual", "work_date", "billable", "note"}
+_SHOWN |= {"work_type_id", "category_id"}
+_VERBS = {"create": "added", "update": "changed", "void": "voided"}
+
+
+def changes_by_others(ctx: Ctx, user_id: int, start: date, end: date) -> list[dict]:
+    """What someone else did to this person's time in the week, oldest first, from the audit log.
+    An entry moved to another week is listed in the week it is in now."""
+    names: dict[tuple[str, int], str] = {}
+    for e in ctx.db.execute(
+        select(TimeEntry).where(
+            TimeEntry.user_id == user_id, TimeEntry.work_date.between(start, end)
+        )
+    ).scalars():
+        t = repo.get_ticket(ctx.db, ctx.scope, e.ticket_id)
+        names["time_entry", e.id] = f"#{t.number} {t.subject}" if t else f"Ticket {e.ticket_id}"
+    for i in ctx.db.execute(
+        select(InternalTimeEntry).where(
+            InternalTimeEntry.user_id == user_id, InternalTimeEntry.work_date.between(start, end)
+        )
+    ).scalars():
+        names["internal_time", i.id] = i.category.name
+    if not names:
+        return []
+    wanted = [
+        and_(
+            AuditLog.action.in_([f"{kind}.{verb}" for verb in _VERBS]),
+            AuditLog.entity_type == model.__tablename__,
+            AuditLog.entity_id.in_([i for k, i in names if k == kind]),
+        )
+        for kind, model in (("time_entry", TimeEntry), ("internal_time", InternalTimeEntry))
+    ]
+    out = []
+    for log, by in ctx.db.execute(
+        select(AuditLog, User.display_name)
+        .join(User, User.id == AuditLog.actor_id)
+        .where(AuditLog.actor_type == "user", AuditLog.actor_id != user_id, or_(*wanted))
+        .order_by(AuditLog.id)
+    ):
+        kind, verb = log.action.split(".")
+        before, after = log.before or {}, log.after or {}
+        if verb == "update" and all(before.get(k) == after.get(k) for k in _SHOWN):
+            continue  # for example a change of agreement: not about the person's hours
+        key = "minutes_actual" if kind == "time_entry" else "minutes"
+        out.append(
+            dict(
+                at=log.occurred_at,
+                by=by,
+                action=_VERBS[verb],
+                label=names[kind, log.entity_id],
+                work_date=after["work_date"],
+                minutes_before=before.get(key),
+                minutes_after=after[key],
+            )
+        )
+    return out
+
+
 def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
     if week_start.weekday() != 0:
         raise Conflict("A timesheet week starts on a Monday")
@@ -250,13 +309,14 @@ def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
                 work_date=e.work_date,
                 label=f"#{t.number} {t.subject}" if t else f"Ticket {e.ticket_id}",
                 detail=work_types.get(e.work_type_id),
+                type_id=e.work_type_id,
                 ticket_id=e.ticket_id,
                 entry_type=e.entry_type,
                 minutes_actual=e.minutes_actual,
                 minutes_billable=e.minutes_billable,
                 billable=e.billable,
                 note=e.note,
-                invoiced=e.invoice_line_id is not None,
+                invoiced=e.invoice_line_id is not None or e.block_minutes_covered > 0,
             )
         )
     for i in ctx.db.execute(
@@ -276,6 +336,7 @@ def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
                 work_date=i.work_date,
                 label=i.category.name,
                 detail=None,
+                type_id=i.category_id,
                 ticket_id=None,
                 entry_type="labour",
                 minutes_actual=i.minutes,
@@ -314,4 +375,5 @@ def timesheet(ctx: Ctx, week_start: date, user_id: int | None) -> dict:
         ),
         days=days,
         entries=rows,
+        changes=changes_by_others(ctx, target_id, week_start, end),
     )
