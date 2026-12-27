@@ -1078,8 +1078,8 @@ export interface WarrantyReport {
   counts: Record<WarrantyState, number>;
   rows: Asset[];
 }
-/** Settings the RMM agent reads on each Windows device. */
-export const SETTING_CHECKS = ["updates", "encryption", "antivirus", "firewall", "administrators", "remote_desktop", "smb1", "uac", "secure_boot", "tpm"] as const;
+/** What the RMM agent reads on each Windows device. */
+export const SETTING_CHECKS = ["updates", "software", "encryption", "antivirus", "firewall", "administrators", "remote_desktop", "smb1", "uac", "secure_boot", "tpm"] as const;
 export type SettingCheck = (typeof SETTING_CHECKS)[number];
 export const isSettingCheck = (c: string | undefined): c is SettingCheck => SETTING_CHECKS.some((s) => s === c);
 export type SecurityCheck = "alerts" | "os" | "os_ending" | "silent" | "unmanaged" | "warranty" | SettingCheck;
@@ -1091,6 +1091,7 @@ export const SECURITY_CHECK_LABEL: Record<SecurityCheck, string> = {
   unmanaged: "Without our agent",
   warranty: "Warranty expired",
   updates: "Missing security updates",
+  software: "Programs with a known weakness",
   encryption: "Drive not protected by BitLocker",
   antivirus: "Antivirus off or out of date",
   firewall: "Firewall off",
@@ -1150,6 +1151,8 @@ export interface SecurityOverview {
   os_dates_stale: boolean;
   score_weights: Partial<Record<SecurityCheck, number>>;
   score_min_coverage: number;
+  /** Our own rules for programs, against the public list of weaknesses that attackers use. */
+  software_rules: { rules: number; listed: number; not_looked_at: number; list_copied_at: string | null; list_stale: boolean };
   totals: PostureCounts;
   clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
 }

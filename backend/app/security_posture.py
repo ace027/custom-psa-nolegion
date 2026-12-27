@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 
 from app import assets as asvc
-from app import os_support, rmm_alerts, security_score
+from app import known_weaknesses, os_support, rmm_alerts, security_score, software_rules
 from app import security_settings as settings
 from app.billing import today
 from app.deps import Ctx
@@ -21,6 +21,7 @@ from app.models import (
     Asset,
     AssetSource,
     Integration,
+    KnownWeakness,
     Organization,
     RiskAcceptance,
     RmmAlert,
@@ -29,8 +30,9 @@ from app.models import (
 SILENT_AFTER_DAYS = 14
 STALE_AFTER_HOURS = 24
 CHECKS = ("alerts", "os", "os_ending", "silent", "unmanaged", "warranty", *settings.SETTINGS)
-# Alerts are left out: they come and go, and are closed in the RMM or on their ticket.
-ACCEPTABLE = tuple(c for c in CHECKS if c != "alerts")
+# Alerts are left out: they come and go, and are closed in the RMM or on their ticket. Programs too:
+# accepting one weakness would also hide every weakness found on that device later.
+ACCEPTABLE = tuple(c for c in CHECKS if c not in ("alerts", "software"))
 # The counts that come from the RMM, and everything _counts returns.
 RMM_KEYS = (
     "managed",
@@ -286,6 +288,20 @@ def _old_data(devices: list[dict], status: dict) -> bool:
     return status["rmm_measured"] and bool(synced) and max(synced) < status["stale_before"]
 
 
+def _rule_status(ctx: Ctx) -> dict:
+    """How much of the public list our rules have dealt with. None as the date: never downloaded."""
+    listed = set(ctx.db.scalars(select(KnownWeakness.cve_id)))
+    used, done = software_rules.active()
+    copied = known_weaknesses.fetched_at(ctx.db)
+    return {
+        "rules": len(used),
+        "listed": len(listed),
+        "not_looked_at": len(listed - done),
+        "list_copied_at": copied,
+        "list_stale": copied is not None and _now() - copied > known_weaknesses.STALE_AFTER,
+    }
+
+
 def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
     """Problem counts for every active client, and in total."""
     orgs, devices, status = _load(ctx, organization_id)
@@ -300,6 +316,7 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
         "os_dates_stale": os_support.table_is_stale(today(ctx)),
         "score_weights": security_score.WEIGHTS,
         "score_min_coverage": security_score.MIN_COVERAGE,
+        "software_rules": _rule_status(ctx),
         "totals": _counts(devices, status),
         "clients": [
             {

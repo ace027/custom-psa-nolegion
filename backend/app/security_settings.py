@@ -6,6 +6,8 @@ that could not be read, or was read too long ago, is always unknown, never ok an
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+from app import software_rules
+
 MAX_AGE_DAYS = 14  # an older answer says little about the device now
 OLD_DEFINITIONS_DAYS = 7
 MANY_ADMINS = 3  # more accounts and groups than this in the Administrators group is a problem
@@ -17,6 +19,9 @@ FINE: Result = (OK, None)
 NOT_SENT = "The agent has not sent this yet"
 NOT_SCANNED = "No Windows update scan has finished yet"
 NOT_WINDOWS = "Only read on Windows"
+NO_RULES = "There are no rules for programs yet"
+OLD_RULES = "The rules changed. The next RMM sync checks the programs again"
+MAX_NAMED = 5  # programs spelled out per device
 UNREADABLE = "The agent's answer could not be understood"
 
 
@@ -126,7 +131,7 @@ _JUDGES: dict[str, tuple[str, Callable[..., Result]]] = {
     "secure_boot": ("secure_boot", _flag(True, "Secure Boot is off or not supported")),
     "tpm": ("tpm", _tpm),
 }
-SETTINGS = ("updates", *_JUDGES)
+SETTINGS = ("updates", "software", *_JUDGES)
 
 
 def _too_old(at: datetime | None, synced: datetime) -> Result | None:
@@ -153,11 +158,52 @@ def _updates(patches: object, synced: datetime) -> Result:
     return BAD, text + (". Waiting for a restart" if patches.get("restart_required") else "")
 
 
+def _software(sent: object, synced: datetime) -> Result:
+    """Programs that our own rules match. Finding one counts even in an old or cut list's result;
+    finding none counts only for a complete list, checked with the rules in use now."""
+    if software_rules.version() is None:
+        return UNKNOWN, NO_RULES
+    if not isinstance(sent, dict):
+        return UNKNOWN, NOT_SENT
+    if old := _too_old(_when(sent.get("checked_at")), synced):
+        return old
+    if sent.get("error") is not None:
+        return UNKNOWN, f"Could not be read: {sent['error'] or 'no reason given'}"
+    try:
+        affected = [
+            f"{f['program']}, version {f['version']}: {f['cve']}, fixed in {f['fixed']}"
+            for f in sent["affected"]
+        ]
+        unclear = sorted({f["program"] for f in sent["unclear"]})
+        if affected:
+            return BAD, _some(affected, "; ")
+        if unclear:
+            return UNKNOWN, (
+                f"May have a known weakness: {_some(unclear, ', ')}. "
+                "Windows shows no version or publisher that can be compared"
+            )
+        if sent["rules"] != software_rules.version():
+            return UNKNOWN, OLD_RULES
+        if _bool(sent["incomplete"]):
+            return UNKNOWN, "The list of programs is incomplete"
+    except (KeyError, TypeError):
+        return UNKNOWN, UNREADABLE
+    return FINE
+
+
+def _some(names: list[str], between: str) -> str:
+    more = len(names) - MAX_NAMED
+    return between.join(names[:MAX_NAMED]) + (f" and {more} more" if more > 0 else "")
+
+
 def judge(data: dict, synced: datetime) -> dict[str, Result]:
     """Every setting of one device, from its RMM record as last synced at `synced`."""
     if data.get("os_family") not in (None, "windows"):
         return dict.fromkeys(SETTINGS, (UNKNOWN, NOT_WINDOWS))
-    out = {"updates": _updates(data.get("patches"), synced)}
+    out = {
+        "updates": _updates(data.get("patches"), synced),
+        "software": _software(data.get("software"), synced),
+    }
     sent = data.get("security")
     if not isinstance(sent, dict):
         return out | dict.fromkeys(_JUDGES, (UNKNOWN, NOT_SENT))

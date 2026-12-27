@@ -21,6 +21,7 @@ from app.models import KnownWeakness
 log = logging.getLogger("psa.weaknesses")
 
 MAX_AGE = timedelta(days=1)
+STALE_AFTER = timedelta(days=3)  # downloads have failed for days, or are switched off
 MAX_BYTES = 20 * 1024 * 1024  # ten times its size in December 2026
 MAX_SECONDS = 120  # for the whole download: the worker does nothing else meanwhile
 _CVE = re.compile(r"CVE-\d{4}-\d{4,11}")  # the column holds 20 characters

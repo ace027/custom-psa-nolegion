@@ -23,7 +23,7 @@ export default function SecurityScore({ overview: d }: { overview: SecurityOverv
         <ul className="mt-2 list-disc pl-5">
           {weights.map(([k, w]) => <li key={k}>{SECURITY_CHECK_LABEL[k]}: weight {w}</li>)}
         </ul>
-        <p className="mt-2">Alerts, check-ins and warranties are not scored. This is our own score, not an outside assessment.</p>
+        <p className="mt-2">Alerts, check-ins, warranties and programs with a known weakness are not scored. This is our own score, not an outside assessment.</p>
       </details>
     </Card>
   );

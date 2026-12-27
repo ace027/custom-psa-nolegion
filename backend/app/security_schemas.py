@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints
 
-SettingCheck = Literal[
+DeviceSetting = Literal[
     "updates",
     "encryption",
     "antivirus",
@@ -17,8 +17,9 @@ SettingCheck = Literal[
     "secure_boot",
     "tpm",
 ]
-AcceptableCheck = Literal["os", "os_ending", "silent", "unmanaged", "warranty"] | SettingCheck
-SecurityCheck = Literal["alerts"] | AcceptableCheck
+SettingCheck = Literal[DeviceSetting, "software"]
+AcceptableCheck = Literal["os", "os_ending", "silent", "unmanaged", "warranty"] | DeviceSetting
+SecurityCheck = Literal["alerts", "software"] | AcceptableCheck
 
 
 class PostureCounts(BaseModel):
@@ -32,6 +33,7 @@ class PostureCounts(BaseModel):
     unmanaged: int | None
     silent_unknown: int | None
     updates: int | None
+    software: int | None
     encryption: int | None
     antivirus: int | None
     firewall: int | None
@@ -56,6 +58,14 @@ class ClientPostureOut(PostureCounts):
     rmm_stale: bool
 
 
+class SoftwareRulesOut(BaseModel):
+    rules: int
+    listed: int  # entries of the public list of weaknesses that attackers are known to use
+    not_looked_at: int  # of those, without a rule and not marked as not applying
+    list_copied_at: datetime | None
+    list_stale: bool
+
+
 class SecurityOverviewOut(BaseModel):
     rmm_connected: bool
     rmm_measured: bool
@@ -69,6 +79,7 @@ class SecurityOverviewOut(BaseModel):
     os_dates_stale: bool
     score_weights: dict[str, int]
     score_min_coverage: int
+    software_rules: SoftwareRulesOut
     totals: PostureCounts
     clients: list[ClientPostureOut]
 
