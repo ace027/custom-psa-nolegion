@@ -201,7 +201,7 @@ def get_logo(ctx: Ctx = require(P.TICKET_READ)):
     summary="Set the logo on new invoices: send a PNG or JPEG (up to 2 MB) as the body (admin)",
 )
 async def put_logo(request: Request, ctx: Ctx = require(P.CONFIG_MANAGE)):
-    logos.save(ctx, await request.body())
+    logos.save(ctx, await logos.read_upload(request))
     return repo.get_settings_row(ctx.db)
 
 

@@ -2,14 +2,19 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from types import SimpleNamespace
 
+import anyio
 import pytest
-from PIL import Image
+from fastapi import HTTPException, Request
+from PIL import Image, ImageCms
 
-from app import invoice_numbers
+from app import invoice_numbers, logos
+from app.bank_import import _suggest
 from app.errors import Conflict
 from tests.conftest import biz_today
-from tests.test_payments import final_invoice
+from tests.test_bank_import import csv_of, preview
+from tests.test_payments import final_invoice, pay
 
 NUMBERING, LOGO = "/api/v1/settings/invoice-numbering", "/api/v1/settings/logo"
 YEAR = biz_today().year
@@ -37,6 +42,7 @@ def org(client_org):
         ("INV-{YYYY}-{NNNN}", "INV-2026-0042"),
         ("A{YY}{NNN}", "A26042"),
         ("ACME-{N}", "ACME-42"),
+        ("inv-{yyyy}-{nnnn}", "INV-2026-0042"),  # never two numbers that differ only in case
         ("{NNNNN}-X", "00042-X"),
     ],
 )
@@ -113,6 +119,40 @@ def test_invoices_finalized_at_the_same_moment_get_different_numbers(admin, bill
     assert sorted(r.json()["number"] for r in done) == [f"INV-{n:04d}" for n in range(1, 7)]
 
 
+def test_the_format_is_saved_in_upper_case(admin, biller, org):
+    assert set_format(admin, " inv-{yyyy}-{nnnn} ").json()["format"] == "INV-{YYYY}-{NNNN}"
+    assert final_invoice(biller, org, 1000)["number"] == f"INV-{YEAR}-0001"
+
+
+def test_bank_import_ignores_a_number_inside_a_longer_one(admin, biller, make_org, org):
+    """Formats were mixed: Bravo's open INV-<year> sits inside Alpha's paid INV-<year>-0001."""
+    paid = final_invoice(biller, org, 10000)
+    assert paid["number"] == f"INV-{YEAR}-0001"
+    pay(biller, org, 10000, [{"invoice_id": paid["id"], "amount_cents": 10000}])
+    set_format(admin, "INV-{NNNN}", next_number=YEAR)
+    bravo = make_org("Bravo LLC")["id"]
+    short = final_invoice(biller, bravo, 5000)
+    assert short["number"] == f"INV-{YEAR}"
+
+    def match(description):
+        day = biz_today().isoformat()
+        [d] = preview(biller, csv_of(f"{day},{description},70.00"))["deposits"]
+        return d["match"], d["organization_id"], d["invoice_id"]
+
+    assert match(f"ACH CREDIT INV-{YEAR}-0001") == ("none", None, None)
+    assert match(f"ACH CREDIT INV-{YEAR}") == ("invoice_number", bravo, short["id"])
+    both = f"ACH INV-{YEAR}-0001 AND INV-{YEAR}"  # named on its own as well
+    assert match(both) == ("invoice_number", bravo, short["id"])
+
+
+def test_two_open_invoices_one_inside_the_other():
+    a = SimpleNamespace(id=1, number="INV-2026-0001", organization_id=10)
+    b = SimpleNamespace(id=2, number="INV-2026", organization_id=20)
+    issued, owed = {"inv 2026 0001", "inv 2026"}, {1: 100, 2: 100}
+    deposit = {"description": "inv 2026 0001", "reference": "", "amount_cents": 5}
+    assert _suggest(deposit, [], [a, b], owed, issued) == ("invoice_number", 10, 1)
+
+
 def test_only_admins_change_numbering_and_logo(biller, admin):
     assert biller.get(NUMBERING).status_code == 403
     assert set_format(biller, "X-{NNNN}").status_code == 403
@@ -165,9 +205,39 @@ def test_credit_memos_show_the_logo(admin, biller, org):
 def test_logo_is_shrunk_and_bad_files_are_refused(admin, monkeypatch):
     assert admin.put(LOGO, content=picture(size=(4000, 1000))).status_code == 200
     assert Image.open(BytesIO(admin.get(LOGO).content)).size == (1200, 300)
-    bad = (b"", b"<svg></svg>", picture("GIF"), picture()[:60], b"x" * (2 * 1024 * 1024 + 1))
+    bad = (b"", b"<svg></svg>", picture("GIF"), picture()[:60])
     for data in bad:
         assert admin.put(LOGO, content=data).status_code == 409
     monkeypatch.setattr("app.logos.MAX_PIXELS", 100)
     assert "too large" in admin.put(LOGO, content=picture()).json()["detail"]
     assert Image.open(BytesIO(admin.get(LOGO).content)).size == (1200, 300)  # still the good one
+
+
+def test_an_oversized_logo_is_refused_without_reading_it_all(admin):
+    assert admin.put(LOGO, content=b"x" * (logos.MAX_BYTES + 1)).status_code == 413
+    sent = 0
+
+    async def receive():
+        nonlocal sent
+        sent += 1
+        return {"type": "http.request", "body": b"x" * 1024 * 1024, "more_body": sent < 50}
+
+    request = Request({"type": "http", "headers": []}, receive)  # no Content-Length
+    with pytest.raises(HTTPException) as refused:
+        anyio.run(logos.read_upload, request)
+    assert refused.value.status_code == 413 and sent == 3
+
+
+@pytest.mark.parametrize("mode,fmt", [("RGB", "JPEG"), ("CMYK", "JPEG"), ("RGB", "PNG")])
+def test_nothing_hidden_in_the_file_is_kept(admin, mode, fmt):
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    exif = Image.Exif()
+    exif[0x010E], exif[0x0112] = "secret note", 6  # a description, and "rotate a quarter turn"
+    color = "red" if mode == "RGB" else (0, 255, 255, 0)
+    out = BytesIO()
+    Image.new(mode, (300, 100), color).save(out, fmt, icc_profile=profile, exif=exif)
+    assert admin.put(LOGO, content=out.getvalue()).status_code == 200
+    kept = Image.open(BytesIO(admin.get(LOGO).content))
+    kept.load()
+    assert kept.info == {} and not kept.getexif()
+    assert kept.size == (100, 300)  # turned the way the camera meant

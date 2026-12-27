@@ -9,9 +9,9 @@ import { saveState } from "./TemplateField";
 
 const LOGO_MAX = 2 * 1024 * 1024;
 
-/** What the next number looks like. The server checks the format when it is saved. */
+/** What the next number looks like. The server checks the format, and saves it in upper case. */
 export function exampleNumber(format: string, n: number, year = new Date().getFullYear()) {
-  return format.replace(/\{(YYYY|YY|N{1,8})\}/g, (_, t: string) => (t.startsWith("N") ? String(n).padStart(t.length, "0") : String(year).slice(-t.length)));
+  return format.toUpperCase().replace(/\{(YYYY|YY|N{1,8})\}/g, (_, t: string) => (t.startsWith("N") ? String(n).padStart(t.length, "0") : String(year).slice(-t.length)));
 }
 
 export function InvoiceNumberCard() {
@@ -19,6 +19,7 @@ export function InvoiceNumberCard() {
   const q = useQuery({ queryKey: ["invoice-numbering"], queryFn: () => api<InvoiceNumbering>("/settings/invoice-numbering") });
   const [format, setFormat] = useState<string | null>(null);
   const [next, setNext] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const save = useMutation({
     mutationFn: () => api<InvoiceNumbering>("/settings/invoice-numbering", { method: "PUT", json: { format: format ?? q.data!.format, ...(next !== null ? { next_number: Number(next) } : {}) } }),
     onSuccess: (r) => { setFormat(null); setNext(null); qc.setQueryData(["invoice-numbering"], r); },
@@ -29,14 +30,15 @@ export function InvoiceNumberCard() {
   const n = next !== null && !bad ? Number(next) : q.data.next_number;
   return (
     <Card title="Invoice numbers">
-      <form className="space-y-3 text-sm" aria-label="Invoice numbers" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <form className="space-y-3 text-sm" aria-label="Invoice numbers" onSubmit={(e) => { e.preventDefault(); if (n > q.data.next_number) setAsking(true); else save.mutate(); }}>
         <p className="text-slate-600">Use <code>{"{NNNN}"}</code> for the number and <code>{"{YYYY}"}</code> or <code>{"{YY}"}</code> for the year. With a year, counting restarts each January. Include a letter, so a check number cannot look like an invoice. Existing invoices keep their numbers.</p>
         <div className="flex flex-wrap items-start gap-3">
-          <div className="w-64"><Field label="Format"><input className={inputCls} maxLength={40} required value={f} onChange={(e) => { save.reset(); setFormat(e.target.value); }} /></Field></div>
-          <div className="w-40"><Field label="Next number" error={bad ? "Enter a whole number" : undefined}><input className={`${inputCls} text-right tabular-nums`} inputMode="numeric" value={next ?? String(q.data.next_number)} onChange={(e) => { save.reset(); setNext(e.target.value); }} /></Field></div>
+          <div className="w-64"><Field label="Format"><input className={inputCls} maxLength={40} required value={f} onChange={(e) => { save.reset(); setAsking(false); setFormat(e.target.value); }} /></Field></div>
+          <div className="w-40"><Field label="Next number" error={bad ? "Enter a whole number" : undefined}><input className={`${inputCls} text-right tabular-nums`} inputMode="numeric" value={next ?? String(q.data.next_number)} onChange={(e) => { save.reset(); setAsking(false); setNext(e.target.value); }} /></Field></div>
         </div>
         <p>Next invoice: <b>{format === null && next === null ? q.data.example : exampleNumber(f, n)}</b></p>
         <ErrorMsg error={save.error} />
+        {asking && <ConfirmInline prompt={`Skip ahead to ${exampleNumber(f, n)}?`} summary="The next number can never be lowered again." confirmLabel="Skip ahead" onConfirm={() => { setAsking(false); save.mutate(); }} onCancel={() => setAsking(false)} />}
         <div className="flex items-center gap-3">
           <Button type="submit" aria-label="Save invoice numbers" disabled={(format === null && next === null) || bad || save.isPending}>Save</Button>
           <SaveStatus state={saveState(save)} error={save.error} />

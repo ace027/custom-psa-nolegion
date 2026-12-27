@@ -61,7 +61,7 @@ Billing > Invoices > *New one-off invoice for*: a draft that pulls in the client
 |---|---|---|
 | Company name, address, invoice footer | Settings > Invoicing | admin (needs `config:manage`) |
 | Logo on invoices and credit memos | Settings > General > Logo | admin. A finalized invoice keeps the logo it was issued with; statements and quotes do not show one yet |
-| Invoice number format, next number | Settings > General > Invoice numbers | admin. `{NNNN}` is the number, `{YYYY}` or `{YY}` the year. With a year it restarts each January, without one it never does. It needs a letter, and the next number can only go up |
+| Invoice number format, next number | Settings > General > Invoice numbers | admin. `{NNNN}` is the number, `{YYYY}` or `{YY}` the year. With a year it restarts each January, without one it never does. It needs a letter, is saved in upper case, and the next number can only go up |
 | Business time zone, billing increment | Settings | admin |
 | Hourly rate and taxability per work type | Billing > Rates | admin, billing |
 | Client payment terms, tax rate, rate overrides | Organization page > Billing | admin, billing |

@@ -3,7 +3,8 @@
 A format is letters, digits and dashes around one {NNNN} (as many N as the least digits wanted)
 and, optionally, {YYYY} or {YY} for the invoice date's year. With a year the count restarts each
 year; without one it never restarts. A format needs a letter, so that a bare number in a bank's
-text, such as a check number, can never be mistaken for an invoice (app/bank_import.py)."""
+text, such as a check number, can never be mistaken for an invoice (app/bank_import.py). It is
+kept in upper case, because people read INV-1 and inv-1 as the same invoice."""
 
 import re
 
@@ -22,18 +23,18 @@ _TOKEN = re.compile(r"\{(YYYY|YY|N{1,8})\}")
 
 
 def validate(fmt: str) -> str:
-    fmt = fmt.strip()
+    fmt = fmt.strip().upper()
     tokens = _TOKEN.findall(fmt)
     literal = _TOKEN.sub("", fmt)
-    if not re.fullmatch(r"[A-Za-z0-9-]*", literal):
+    if not re.fullmatch(r"[A-Z0-9-]*", literal):
         raise Conflict("Use only letters, digits, dashes, {YYYY} or {YY}, and {NNNN}")
     if sum(t.startswith("N") for t in tokens) != 1:
         raise Conflict("The format needs {NNNN} once, for the number")
     if sum(t.startswith("Y") for t in tokens) > 1:
         raise Conflict("Use the year only once")
-    if not re.search("[A-Za-z]", literal):
+    if not re.search("[A-Z]", literal):
         raise Conflict("Add a letter, such as INV-, so a check number cannot look like an invoice")
-    if fmt.upper().startswith("CM-"):
+    if fmt.startswith("CM-"):
         raise Conflict("CM- is used for credit memos")
     if len(render(fmt, 2000, MAX_NUMBER)) > 20:
         raise Conflict("That is too long: an invoice number can have at most 20 characters")

@@ -20,6 +20,7 @@ describe("invoice numbers", () => {
   it("previews a format the way the server writes it", () => {
     expect(exampleNumber("INV-{YYYY}-{NNNN}", 42, 2026)).toBe("INV-2026-0042");
     expect(exampleNumber("A{YY}{N}", 42, 2026)).toBe("A2642");
+    expect(exampleNumber("inv-{yyyy}-{nnnn}", 42, 2026)).toBe("INV-2026-0042");
   });
 
   it("saves only what changed", async () => {
@@ -30,6 +31,16 @@ describe("invoice numbers", () => {
     expect(screen.getByText("ACME-007")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save invoice numbers" }));
     await waitFor(() => expect(calls[0]?.body).toBe(JSON.stringify({ format: "ACME-{NNN}" })));
+  });
+
+  it("asks before skipping ahead, because it cannot be undone", async () => {
+    const calls = setup(<InvoiceNumberCard />);
+    fireEvent.change(await screen.findByLabelText("Next number"), { target: { value: "1500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save invoice numbers" }));
+    expect(screen.getByRole("group", { name: "Confirm" })).toHaveTextContent("Skip ahead to INV-");
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Skip ahead" }));
+    await waitFor(() => expect(calls[0]?.body).toBe(JSON.stringify({ format: "INV-{YYYY}-{NNNN}", next_number: 1500 })));
   });
 });
 
