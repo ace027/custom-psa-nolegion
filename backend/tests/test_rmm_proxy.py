@@ -537,7 +537,13 @@ def test_request_as_user_stops_reading_at_the_cap(monkeypatch):
     assert r.content == b"x" * 11 and r.headers["content-type"] == "text/plain"
 
 
-DEVICE_CHANGES = ["devices/dev-1/merge", "devices/dev-1/archive"]
+DEVICE_CHANGES = [
+    "devices/dev-1/merge",
+    "devices/dev-1/archive",
+    "devices/dev-1/reject",
+    "agents/a-1/revoke",
+]
+ADMIN_CHANGES = [p for p in DEVICE_CHANGES if not p.endswith("/reject")]
 
 
 def _sync_requested(owner) -> bool:
@@ -545,8 +551,8 @@ def _sync_requested(owner) -> bool:
     return owner.execute(text(q)).scalar_one()
 
 
-@pytest.mark.parametrize("path", DEVICE_CHANGES)
-def test_merge_and_archive_need_rmm_admin(login, rmm, owner, path):
+@pytest.mark.parametrize("path", ADMIN_CHANGES)
+def test_merge_archive_and_revoke_need_rmm_admin(login, rmm, owner, path):
     assert login("tech").post(f"{BASE}/{path}").status_code == 403
     assert rmm.calls == [] and not _sync_requested(owner)
     rmm.answer(resp(204, b""))
@@ -564,7 +570,7 @@ def test_merge_and_archive_need_rmm_admin(login, rmm, owner, path):
         (409, b'{"error": "the original is archived"}', 409, False),
     ],
 )
-def test_a_done_merge_or_archive_requests_a_sync(
+def test_a_done_device_change_requests_a_sync(
     login, rmm, owner, path, status, body, answer, requested
 ):
     rmm.answer(resp(status, body))

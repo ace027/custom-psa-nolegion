@@ -119,7 +119,7 @@ def states(owner):
     return [tuple(r) for r in owner.execute(text(q))]
 
 
-@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("status", ["rejected", "merged", "archived"])
 @pytest.mark.parametrize("dup_first", [True, False])
 def test_a_removed_duplicate_sharing_the_asset_leaves_it_current(
     admin,
@@ -163,7 +163,7 @@ def test_a_new_original_attaching_in_the_same_sync_keeps_the_asset(
     assert states(owner) == [("PC-1", False, ["d1"])]
 
 
-@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("status", ["rejected", "merged", "archived"])
 @pytest.mark.parametrize("dup_first", [True, False])
 def test_a_removed_duplicate_with_its_own_asset_is_retired(
     admin,
@@ -182,7 +182,7 @@ def test_a_removed_duplicate_with_its_own_asset_is_retired(
     assert sorted(states(owner)) == [("PC-1", False, ["d1"]), ("PC-1", True, ["d2"])]
 
 
-@pytest.mark.parametrize("status", ["merged", "archived"])
+@pytest.mark.parametrize("status", ["rejected", "merged", "archived"])
 @pytest.mark.parametrize("dup_first", [True, False])
 def test_a_never_synced_removed_device_creates_and_matches_nothing(
     admin,

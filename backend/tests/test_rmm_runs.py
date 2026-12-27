@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select, text
 
 from app import db as dbmod
-from app import rmm_runs, rmm_tokens
+from app import rmm_runs, rmm_tokens, worker
 from app.deps import Ctx
 from app.errors import NotFound
 from app.integrations import registry
@@ -271,3 +271,19 @@ def test_rmm_401_twice_and_missing_consent_are_consent_required(login, env):
         "connect_url": "/api/v1/auth/rmm/connect",
     }
     assert env.calls == []
+
+
+@pytest.mark.parametrize(
+    "age, final", [("1 minute", False), ("20 minutes", True), ("8 days", False)]
+)
+def test_the_worker_finishes_a_run_whose_webhook_never_came(login, env, owner, age, final):
+    start(login("tech"), env.ticket)
+    owner.execute(
+        text("UPDATE ticket_rmm_runs SET created_at = now() - CAST(:a AS interval)"), {"a": age}
+    )
+    env.run = {"status": "expired", "finished_at": None}
+    worker.rmm_run_jobs()
+    status = owner.execute(text("SELECT status FROM ticket_rmm_runs")).scalar()
+    assert status == ("expired" if final else "queued")
+    assert entries(owner) == []
+    assert ("expired before the agent ran it" in notes(owner)[-1]) is final
