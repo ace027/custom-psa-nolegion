@@ -13,6 +13,7 @@ from app import custom_fields, hudu_articles, malware, ticket_links
 from app import permissions as P
 from app import repositories as repo
 from app import ticket_services as svc
+from app.client_hours import Calendars
 from app.config import get_settings
 from app.deps import Ctx, require
 from app.mail import quarantine
@@ -36,7 +37,6 @@ from app.schemas import (
     TimePatch,
 )
 from app.scope import Scope
-from app.sla import Calendar
 from app.ticket_views import ticket_out
 
 router = APIRouter(tags=["tickets"])
@@ -45,10 +45,10 @@ ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
 
 def _view(ctx: Ctx):
     s = repo.get_settings_row(ctx.db)
-    cal, now = Calendar.from_settings(s, repo.holiday_exceptions(ctx.db)), svc.now()
+    cals, now = Calendars(ctx), svc.now()
     # shortcut: agreement_id is set here, not in app/ticket_views.ticket_out (outside this change),
     # so project ticket views (routers/projects.py) report null until it moves there
-    return lambda t: ticket_out(t, cal, s.sla_at_risk_percent, now).model_copy(
+    return lambda t: ticket_out(t, cals, s.sla_at_risk_percent, now).model_copy(
         update={"agreement_id": t.agreement_id}
     )
 

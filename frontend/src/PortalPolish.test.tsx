@@ -217,6 +217,8 @@ describe("staff SSO fields", () => {
       "/api/v1/organizations/12": json(org),
       "/api/v1/organizations/12/sites?include_archived=true": json([]),
       "/api/v1/organizations/12/contacts?include_archived=true": json(contacts),
+      "/api/v1/organizations/12/business-hours": json(null),
+      "/api/v1/settings": json({ timezone: "UTC", business_days: [0, 1, 2, 3, 4], business_start_minute: 480, business_end_minute: 1020 }),
       "PATCH /api/v1/organizations/12": json(org),
       "PATCH /api/v1/contacts/1": json(contact({ entra_linked: false })),
     },

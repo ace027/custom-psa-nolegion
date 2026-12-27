@@ -385,6 +385,16 @@ export interface Holiday {
   open_minute: number | null;
   close_minute: number | null;
 }
+export interface BusinessHours {
+  timezone: string;
+  business_days: number[]; // 0 = Monday
+  business_start_minute: number;
+  business_end_minute: number;
+}
+/** A client's own hours; the API answers null while it uses the company hours. */
+export interface ClientHours extends BusinessHours {
+  observe_holidays: boolean;
+}
 export interface AppSettings {
   auto_ack_enabled: boolean;
   auto_ack_subject: string;

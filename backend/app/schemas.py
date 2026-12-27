@@ -797,6 +797,25 @@ class HolidayOut(ORM):
     close_minute: int | None
 
 
+class BusinessHoursIn(BaseModel):
+    """One client's own hours. Same shape and rules as the company hours in settings."""
+
+    timezone: str = Field(min_length=1, max_length=64)
+    business_days: list[int] = Field(min_length=1, max_length=7, description="0 = Monday")
+    business_start_minute: int = Field(ge=0, le=1439)
+    business_end_minute: int = Field(ge=1, le=1440)
+    observe_holidays: bool = Field(default=True, description="Stop the clock on our holidays")
+
+
+class BusinessHoursOut(ORM):
+    timezone: str
+    business_days: list[int]
+    business_start_minute: int
+    business_end_minute: int
+    observe_holidays: bool
+    created_at: datetime
+
+
 class SettingsOut(ORM):
     auto_ack_enabled: bool
     auto_ack_subject: str

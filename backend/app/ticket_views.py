@@ -2,12 +2,13 @@
 
 from datetime import datetime
 
+from app.client_hours import Calendars
 from app.models import Ticket
 from app.schemas import TicketOut
-from app.sla import Calendar, sla_state
+from app.sla import sla_state
 
 
-def ticket_out(t: Ticket, cal: Calendar, at_risk_percent: int, now: datetime) -> TicketOut:
+def ticket_out(t: Ticket, cals: Calendars, at_risk_percent: int, now: datetime) -> TicketOut:
     return TicketOut(
         id=t.id,
         number=t.number,
@@ -41,7 +42,7 @@ def ticket_out(t: Ticket, cal: Calendar, at_risk_percent: int, now: datetime) ->
         project_name=t.project.name if t.project else None,
         requester_email=t.requester_email,
         needs_triage=t.organization_id is None,
-        sla_state=sla_state(t, cal, at_risk_percent, now),
+        sla_state=sla_state(t, cals.for_ticket(t), at_risk_percent, now),
         sla_first_response_due=t.sla_first_response_due,
         sla_resolution_due=t.sla_resolution_due,
         first_responded_at=t.first_responded_at,
