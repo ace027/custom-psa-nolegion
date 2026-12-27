@@ -172,7 +172,6 @@ CONTENT = "ab" * 32  # a hex SHA-256, the longest id a path may carry
 DRAFT = "catalog/drafts/11111111-1111-1111-1111-111111111111"
 DRAFT_ROUTES = [
     ("GET", "catalog/blocks"),
-    ("GET", f"catalog/{CONTENT}"),
     ("GET", "catalog/drafts"),
     ("POST", "catalog/drafts"),
     ("GET", DRAFT),
@@ -199,6 +198,15 @@ def test_action_draft_routes_are_admin_only_and_audited(login, rmm, owner, metho
     assert rmm.content_types == ["application/json"]
     [row] = _audit(owner)
     assert f"/api/v1/{path}" in row and "revision" not in row
+
+
+def test_whoever_may_run_scripts_can_read_a_signed_action(login, rmm):
+    path = f"{BASE}/catalog/{CONTENT}"
+    assert login("manager").get(path).status_code == 403
+    assert rmm.calls == []
+    for role in ("tech", "admin"):
+        assert login(role).get(path).status_code == 200
+    assert [c[1:3] for c in rmm.calls] == [("GET", f"/api/v1/catalog/{CONTENT}")] * 2
 
 
 @pytest.mark.parametrize(

@@ -26,6 +26,12 @@ function ArgField({ arg, value, params, captured, error, onChange }: {
   if (!options.some(([v]) => v === source)) options.push([source, `${source.slice(source.indexOf(":") + 1)} (not available)`]);
   const lit = value && "lit" in value ? value.lit : null;
   const isLit = source === "lit";
+  if (arg.literal_only)
+    return (
+      <Field label={label} required={arg.required} error={error} hint="Runs with full rights on the device. A parameter such as days_old arrives as $env:RMM_PARAM_DAYS_OLD; never run one as code. Do not write secrets here or in the output.">
+        <textarea className={`${inputCls} font-mono`} rows={12} wrap="off" spellCheck={false} autoCapitalize="off" autoCorrect="off" value={typeof lit === "string" ? lit : ""} onChange={(e) => onChange({ lit: e.target.value })} />
+      </Field>
+    );
   const pick = (s: string) => {
     if (s === "lit") onChange(arg.required ? emptyArg(arg.kind) : undefined);
     else if (s.startsWith("param:")) onChange({ param: s.slice(6) });
@@ -100,7 +106,7 @@ export default function StepEditor({ stage, definition, list, errors, readOnly, 
                     value={s.block}
                     onChange={(e) => {
                       const next = list.blocks.find((b) => b.name === e.target.value);
-                      set(i, { block: e.target.value, args: argsFor(next, block, s.args) });
+                      set(i, { block: e.target.value, args: argsFor(next, block, s.args, list.limits.script_first_line) });
                     }}
                   >
                     <option value="">Select…</option>

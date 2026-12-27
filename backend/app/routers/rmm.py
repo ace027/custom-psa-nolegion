@@ -127,7 +127,8 @@ ROUTES: list[tuple[str, re.Pattern, str]] = [
     _route("POST", "catalog/drafts/{id}/withdraw", P.RMM_ADMIN),
     _route("POST", "catalog/drafts/{id}/reject", P.RMM_ADMIN),
     _route("GET", "catalog/drafts/{id}/signing-request", P.RMM_ADMIN),
-    _route("GET", "catalog/{id}", P.RMM_ADMIN),  # one signed definition with its steps
+    # one signed definition with its steps, for whoever may run scripts: they read the text first
+    _route("GET", "catalog/{id}", P.RMM_SHELL_SYSTEM),
     _route("GET", "admin/agents", P.RMM_ADMIN),
     _route("GET", "admin/rollout", P.RMM_ADMIN),
 ]

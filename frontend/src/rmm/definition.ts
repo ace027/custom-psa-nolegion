@@ -97,15 +97,29 @@ export function capturedBefore(d: ActionDefinition, stage: StageKey, index: numb
   return [...new Set(before.map((s) => s.block))].filter((b) => blocks.find((x) => x.name === b)?.produces_snapshot);
 }
 
+const SCRIPT_BLOCK = "script.run";
+
+/** Script text with every hidden character spelled out, so that what is shown is what runs. */
+const visible = (text: string) =>
+  text.replace(/\r\n/g, "\n").replace(/[^\P{C}\t\n]|[\u2028\u2029]/gu, (c) => `«U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}»`);
+
+/** Every script of an action in the order the stages are listed, for the technician about to run it. */
+export const scriptsOf = (d: ActionDefinition): { label: string; text: string }[] =>
+  STAGES.flatMap(({ key, label }) =>
+    d[key].flatMap((s, i) => {
+      const a = s.args.script;
+      return s.block === SCRIPT_BLOCK ? [{ label: `${label} ${i + 1}`, text: a && "lit" in a ? visible(String(a.lit)) : "" }] : [];
+    }));
+
 export const emptyArg = (kind: string): ActionArg => ({ lit: kind === "bool" ? false : kind === "int" ? null : "" });
 
-/** The arguments of a step after its block changed: values of the same name and kind stay. */
-export function argsFor(block: ActionBlock | undefined, was: ActionBlock | undefined, args: ActionStep["args"]): ActionStep["args"] {
+/** The arguments of a step after its block changed: values of the same name and kind stay. Script text starts with the line the RMM requires. */
+export function argsFor(block: ActionBlock | undefined, was: ActionBlock | undefined, args: ActionStep["args"], scriptFirstLine?: string): ActionStep["args"] {
   const out: ActionStep["args"] = {};
   for (const a of block?.args ?? []) {
     const same = was?.args.some((w) => w.name === a.name && w.kind === a.kind);
     if (same && args[a.name]) out[a.name] = args[a.name];
-    else if (a.required) out[a.name] = emptyArg(a.kind);
+    else if (a.required) out[a.name] = a.literal_only && scriptFirstLine ? { lit: `${scriptFirstLine}\n` } : emptyArg(a.kind);
   }
   return out;
 }
@@ -170,6 +184,7 @@ export function problems(d: ActionDefinition, { blocks, capabilities, platforms,
   const total = STAGES.reduce((n, s) => n + d[s.key].length, 0);
   if (total > limits.max_steps) out.steps = `An action can have ${limits.max_steps} steps in all. This one has ${total}.`;
   const allowed = capabilities.find((c) => c.name === d.capability)?.block_capabilities;
+  let scriptBytes = 0;
   for (const { key } of STAGES)
     d[key].forEach((s, i) => {
       const at = `${key}.${i}`;
@@ -182,6 +197,15 @@ export function problems(d: ActionDefinition, { blocks, capabilities, platforms,
         const path = `${at}.args.${a.name}`;
         if (!v) {
           if (a.required) out[path] = "Enter a value.";
+        } else if (a.literal_only) {
+          const script = "lit" in v && typeof v.lit === "string" ? v.lit : "";
+          const first = limits.script_first_line;
+          scriptBytes += new TextEncoder().encode(script).length;
+          if (!script.trim()) out[path] = "Enter the text here. It cannot come from a parameter.";
+          else if (first && script.split(/\r?\n/, 1)[0] !== first) out[path] = `The first line must be exactly: ${first}`;
+          else if (limits.max_script_bytes && scriptBytes > limits.max_script_bytes) out[path] = `All scripts together can have ${limits.max_script_bytes} bytes. This is ${scriptBytes}.`;
+          const oldest = limits.script_min_agent_version;
+          if (oldest && !out.min_agent_version && isBefore(d.min_agent_version, oldest)) out.min_agent_version = `Scripts need ${oldest} or later.`;
         } else if ("param" in v) {
           if (!paramsFor(d, a.kind).some((p) => p.name === v.param)) out[path] = "This parameter is missing or of another type.";
         } else if ("snapshot" in v) {

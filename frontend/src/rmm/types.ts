@@ -307,7 +307,8 @@ export interface ActionDefinition extends Record<StageKey, ActionStep[]> {
 export interface ActionBlock {
   name: string;
   capability: string;
-  args: { name: string; kind: "string" | "int" | "bool"; required: boolean }[];
+  /** literal_only: written in the action itself, never taken from a parameter (script text). */
+  args: { name: string; kind: "string" | "int" | "bool"; required: boolean; literal_only?: boolean }[];
   produces_snapshot: boolean;
 }
 
@@ -318,7 +319,9 @@ export interface ActionBlockList {
   platforms?: string[];
   limits: { max_steps: number; max_retries: number; max_timeout_s: number; max_params: number; default_max_len: number; max_string_len: number; lowest_min_agent_version?: string;
     /** In bytes. Missing from an RMM older than descriptions, which refuses a definition that has one. */
-    max_description?: number };
+    max_description?: number;
+    /** These three are missing from an RMM without script.run. */
+    script_first_line?: string; max_script_bytes?: number; script_min_agent_version?: string };
 }
 
 export type DraftState = "draft" | "submitted" | "published";
