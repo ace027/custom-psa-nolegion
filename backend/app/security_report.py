@@ -34,6 +34,8 @@ NOT_MEASURED = (
     "Microsoft 365 settings",
     "Leaked passwords",
     "Security settings of Mac and Linux devices",
+    "Backups",
+    "Open monitoring alerts",
 )
 
 
@@ -42,7 +44,9 @@ def _row(check: str, c: dict) -> dict:
     accepted = c["accepted"].get(check, 0)
     row = {"check": check, "label": LABELS[check], "accepted": accepted, "not_measured": None}
     row["problems"] = c[check]
-    if c[check] is None:
+    if not c["devices"]:  # zero of nothing would read as "all clear"
+        row["problems"] = None
+    if row["problems"] is None:
         return row
     # The agent answers these, so computers and servers without it were not checked.
     without_agent = (c["unmanaged"] or 0) + c["accepted"].get("unmanaged", 0)

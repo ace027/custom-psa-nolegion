@@ -26,14 +26,15 @@ export default function Security({ me }: { me: PortalMe }) {
   const d = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title="Security" subtitle={d?.as_of && `Measured ${pDate(d.as_of, me.timezone)}`} />
+      <PageHeader title="Security" subtitle={d?.as_of && !!d.devices && `Measured ${pDate(d.as_of, me.timezone)}`} />
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : !d ? (
         <Skeleton lines={5} />
       ) : (
         <>
-          {d.out_of_date && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">These numbers are old. They do not show how your devices are today.</p>}
+          {!d.devices && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">We have no devices on record for you yet, so nothing is measured.</p>}
+          {d.out_of_date && !!d.devices && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">These numbers are old. They do not show how your devices are today.</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatTile value={d.devices} label="Devices" />
             <StatTile value={d.score ?? "—"} label={d.score === null ? "Score (too little measured)" : "Score out of 100"} />

@@ -49,6 +49,15 @@ describe("portal security page", () => {
   });
 });
 
+describe("a client without devices", () => {
+  it("is told that nothing is measured, not that all is clear", async () => {
+    portal(me(), body({ devices: 0, score: null, coverage: null, checks: [check({ problems: null, accepted: 0, not_measured: null })] }));
+    expect(await screen.findByText(/no devices on record for you yet, so nothing is measured/)).toBeInTheDocument();
+    expect(screen.getByText("Not measured")).toBeInTheDocument();
+    expect(screen.queryByText(/^Measured/)).toBeNull();
+  });
+});
+
 describe("publishing the security summary", () => {
   const org = (security_published: boolean) => ({ "/api/v1/organizations/3": { id: 3, name: "Acme", security_published }, "/api/v1/organizations/3/security-sharing": { organization_id: 3, published: !security_published } });
 

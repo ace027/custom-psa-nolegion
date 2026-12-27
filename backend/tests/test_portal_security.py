@@ -67,7 +67,7 @@ def test_the_page_shows_counts_and_what_was_not_measured(admin, org, sign_in, ow
     assert r.status_code == 200, r.text
     body, rows = r.json(), checks(r.json())
     assert (body["devices"], body["out_of_date"], body["score"]) == (3, False, None)
-    assert body["as_of"] and len(body["not_measured"]) == 6
+    assert body["as_of"] and len(body["not_measured"]) == 8
     assert (rows["silent"]["problems"], rows["silent"]["not_measured"]) == (1, 1)
     assert (rows["warranty"]["problems"], rows["warranty"]["not_measured"]) == (1, 1)
     assert rows["firewall"]["problems"] is None  # the agent sent nothing: not the same as 0
@@ -152,3 +152,11 @@ def test_an_inactive_client_has_no_summary(admin, org, sign_in, owner):  # noqa:
     c = sign_in("pat@acme.com")
     owner.execute(text("UPDATE organizations SET status = 'inactive'"))
     assert c.get(PAGE).status_code == 404
+
+
+def test_a_client_without_devices_is_not_all_clear(admin, org, make_org, sign_in):  # noqa: F811
+    allow(admin, make_org("Globex"))
+    body = sign_in("pat@acme.com").get(PAGE).json()
+    assert (body["devices"], body["score"]) == (0, None)
+    assert {(c["problems"], c["not_measured"]) for c in body["checks"]} == {(None, None)}
+    assert {"Backups", "Open monitoring alerts"} <= set(body["not_measured"])
