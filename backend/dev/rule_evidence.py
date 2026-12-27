@@ -44,18 +44,50 @@ def programs(reader: str) -> set[sr.Program]:
 def winget(*args: str) -> int:
     command = ["winget", *args, "--exact", "--source", "winget", "--silent"]
     command += ["--accept-source-agreements", "--disable-interactivity"]
-    return run(command, REMOVE_SECONDS if args[0] == "uninstall" else INSTALL_SECONDS)
+    if args[0] == "uninstall":
+        return run(command, REMOVE_SECONDS, removes=True)
+    return run(command, INSTALL_SECONDS)
 
 
-def run(command: list[str] | str, seconds: int) -> int:
+def run(command: list[str] | str, seconds: int, removes: bool = False) -> int:
+    """Run it. A removal has ended only when everything it started has ended too: many uninstallers
+    go on in a copy of themselves after they have returned, and an install that starts meanwhile can
+    hang. An installer may leave its program running."""
     print("$", command if isinstance(command, str) else " ".join(command), flush=True)
+    deadline = time.monotonic() + seconds
     process = subprocess.Popen(command)
+    family = {process.pid}
     try:
-        return process.wait(seconds)
+        code = process.wait(seconds)
+        if not removes:
+            return code
+        while started_by(family, processes()):
+            if time.monotonic() > deadline:
+                raise subprocess.TimeoutExpired(command, seconds)
+            time.sleep(1)
+        return code
     except subprocess.TimeoutExpired:
-        # With its children: an installer that still runs would disturb the next one.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)])
+        # What still runs would disturb the next install.
+        for pid, name in started_by(family, processes()).items():
+            print("  still running:", name, flush=True)
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)])
         raise Failed(f"not finished after {seconds} seconds: {command}") from None
+
+
+def processes() -> list[dict]:
+    """What runs now. Windows keeps the parent's number also when the parent has ended."""
+    query = "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name"
+    shell = ["powershell", "-NoProfile", "-Command", f"ConvertTo-Json @({query})"]
+    out = subprocess.run(shell, capture_output=True, timeout=60, check=True).stdout
+    return json.loads(out)
+
+
+def started_by(family: set[int], running: list[dict]) -> dict[int, str]:
+    """The processes of this family that still run. Adds new children to the family, so that they
+    count after their parent has ended."""
+    while new := {p["ProcessId"] for p in running if p["ParentProcessId"] in family} - family:
+        family |= new
+    return {p["ProcessId"]: p["Name"] for p in running if p["ProcessId"] in family}
 
 
 def quiet(uninstall: str) -> str:
@@ -107,7 +139,7 @@ def remove(rule: sr.Rule, package: str, reader: str) -> set[sr.Program]:
     if here := covered(rule, programs(reader)):
         # /S is what most of them use. One that ignores it runs into the time limit.
         for command in (loud := loud_uninstallers({p.name for p in here})):
-            run(quiet(command), REMOVE_SECONDS)
+            run(quiet(command), REMOVE_SECONDS, removes=True)
         if not loud:
             winget("uninstall", "--id", package)
     deadline = time.monotonic() + SETTLE_SECONDS
