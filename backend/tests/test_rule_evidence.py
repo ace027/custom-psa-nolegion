@@ -21,6 +21,7 @@ def load(name):
 
 CVE = RULE["cve"]
 RULE_FILE = f"backend/app/software_rules/rules/{CVE}.json"
+OTHERS = "backend/app/software_rules/not_programs.json"
 PROOF_FILE = f"backend/app/software_rules/evidence/{CVE}.json"
 
 
@@ -31,6 +32,8 @@ PROOF_FILE = f"backend/app/software_rules/evidence/{CVE}.json"
         ([RULE_FILE, "README.md"], ([CVE], False, ["README.md"])),
         (["backend/dev/rule_changes.py", "README.md"], ([], True, [])),
         (["backend/app/software_rules/rules/.gitkeep"], ([], False, [])),
+        ([RULE_FILE, OTHERS], ([CVE], False, [])),
+        ([OTHERS, "README.md"], ([], False, ["README.md"])),
         (
             [RULE_FILE, "backend/app/software_rules/rules/x.json"],
             ([CVE], False, ["backend/app/software_rules/rules/x.json"]),
@@ -117,3 +120,18 @@ def test_evidence_needs_a_rule(run, tmp_path):
     assert run(Machine(), "CVE-2026-0009")[0] == 1
     # A pull request that removes a rule with its evidence has nothing left to test.
     assert run(Machine(), "CVE-2026-0010")[0] == 0
+
+
+def test_the_queue_leaves_out_what_was_looked_at(monkeypatch):
+    queue = load("rule_queue")
+
+    def entry(cve, product, day):
+        return {"cve_id": cve, "vendor": "V", "product": product, "added_on": day}
+
+    monkeypatch.setattr(sr, "read", lambda: ([sr.Rule.model_validate(RULE)], {}))
+    monkeypatch.setattr(sr, "not_programs", lambda: {("V", "Router"): "A router"})
+    old, new = entry("CVE-2021-1", "Zip", "2021-01-01"), entry("CVE-2026-2", "Zip", "2026-01-01")
+    left = queue.waiting([old, entry(CVE, "Zip", "2026-02-01"), entry("C", "Router", "2026"), new])
+    assert left == [new, old]
+    assert queue.record("CVE-2025-0411").endswith("/2025/0xxx/CVE-2025-0411.json")
+    assert queue.record("CVE-2026-125350").endswith("/2026/125xxx/CVE-2026-125350.json")
