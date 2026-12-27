@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     # WEBHOOK_ALLOW_PRIVATE_HOSTS=true only to reach a LAN service such as a self-hosted n8n.
     webhook_allow_private_hosts: bool = False
 
+    # The public list of weaknesses that attackers are known to use (CISA, public domain), which the
+    # worker downloads once a day. Point it at a copy of your own, or leave it empty to turn it off.
+    known_weaknesses_url: str = "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json"
+
     # Azure: the vault the onboarding wizard writes secrets to (via the managed identity whose
     # client id is AZURE_CLIENT_ID), and the switch that exposes the wizard routes at all.
     key_vault_url: str = ""

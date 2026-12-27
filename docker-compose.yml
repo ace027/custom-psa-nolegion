@@ -73,6 +73,8 @@ services:
       MAIL_POLL_SECONDS: ${MAIL_POLL_SECONDS:-60}
       GRAPH_BASE_URL: ${GRAPH_BASE_URL:-https://graph.microsoft.com/v1.0}
       GRAPH_LOGIN_URL: ${GRAPH_LOGIN_URL:-https://login.microsoftonline.com}
+      # Public CISA list of weaknesses attackers use, downloaded daily. Empty turns it off.
+      KNOWN_WEAKNESSES_URL: ${KNOWN_WEAKNESSES_URL-https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json}
       CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
       ATTACHMENTS_DIR: /data/attachments
       # Checks attachments for malware. CLAMAV_HOST= (empty) in .env turns scanning off.
