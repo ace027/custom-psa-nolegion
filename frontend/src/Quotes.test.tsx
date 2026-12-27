@@ -154,6 +154,35 @@ describe("survey form", () => {
     await waitFor(() => expect(localStorage.getItem("psa-survey-draft-5")).toBeNull());
   });
 
+  it("sends the extra answers, keeping blanks empty", async () => {
+    go("/quotes/surveys/5", "tech", { "/api/v1/surveys/5": json(survey({ email_platform: "Google Workspace", printer_count: 0 })), "PUT /api/v1/surveys/5": json(survey()) });
+    expect(await screen.findByLabelText("Printers")).toHaveValue("0");
+    fireEvent.change(screen.getByLabelText("Phone system"), { target: { value: "3CX" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.init?.method === "PUT")).toBe(true));
+    const sent = JSON.parse(String(calls.find((c) => c.init?.method === "PUT")?.init?.body));
+    expect(sent).toMatchObject({ email_platform: "Google Workspace", printer_count: 0, phone_system: "3CX", compliance_needs: null });
+    expect(sent).not.toHaveProperty("scheduled_for");
+  });
+
+  it("adds, captions and removes photos without touching unsaved answers", async () => {
+    const photo = { id: 9, caption: null, width: 4, height: 3 };
+    go("/quotes/surveys/5", "tech", {
+      "/api/v1/surveys/5": json(survey({ photos: [] })), "POST /api/v1/surveys/5/photos": json(photo, 201),
+      "PATCH /api/v1/survey-photos/9": json({ ...photo, caption: "Rack" }), "DELETE /api/v1/survey-photos/9": () => new Response(null, { status: 204 }),
+    });
+    fireEvent.change(await screen.findByLabelText("Users"), { target: { value: "12" } });
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
+    const box = await screen.findByLabelText("Caption for photo 1");
+    expect(screen.getByLabelText("Users")).toHaveValue("12");
+    fireEvent.change(box, { target: { value: "Rack" } });
+    fireEvent.blur(box);
+    expect(await screen.findByAltText("Rack")).toHaveAttribute("src", "/api/v1/survey-photos/9");
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    await waitFor(() => expect(screen.queryByAltText("Rack")).toBeNull());
+  });
+
   it("a completed survey is read-only and offers to price it", async () => {
     go("/quotes/surveys/5", "tech", {
       "/api/v1/surveys/5": json(survey({ status: "completed" })),

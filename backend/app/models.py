@@ -1735,6 +1735,10 @@ class SiteSurvey(TimestampMixin, Base):
     tech_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     user_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     site_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    email_platform: Mapped[str | None] = mapped_column(String(100))
+    printer_count: Mapped[int | None] = mapped_column(Integer)
+    phone_system: Mapped[str | None] = mapped_column(String(200))
+    compliance_needs: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -1744,6 +1748,9 @@ class SiteSurvey(TimestampMixin, Base):
     )
     apps: Mapped[list["SurveyApp"]] = relationship(
         order_by="SurveyApp.id", lazy="selectin", cascade="all, delete-orphan"
+    )
+    photos: Mapped[list["SurveyPhoto"]] = relationship(
+        order_by="SurveyPhoto.id", lazy="selectin", viewonly=True
     )
 
 
@@ -1771,6 +1778,21 @@ class SurveyApp(Base):
     vendor: Mapped[str | None] = mapped_column(String(200))
     legacy: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class SurveyPhoto(Base):
+    __tablename__ = "survey_photos"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    survey_id: Mapped[int] = mapped_column(ForeignKey("site_surveys.id"), nullable=False)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    caption: Mapped[str | None] = mapped_column(String(200))
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)  # JPEG
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class Quote(TimestampMixin, Base):
