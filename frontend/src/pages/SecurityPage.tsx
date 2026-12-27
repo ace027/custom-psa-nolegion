@@ -17,7 +17,11 @@ const CHECKS: SecurityCheck[] = ["alerts", "os", "silent", "unmanaged", "warrant
 const FILTERS: SecurityCheck[] = ["alerts", "os", "os_ending", "silent", "unmanaged", "warranty"];
 const NOT_MEASURED = ["Disk encryption", "Antivirus", "Firewall", "Missing updates", "Local administrators", "Software vulnerabilities"];
 const SEVERITY_TONE: Record<string, Tone> = { CRITICAL: "danger", MAJOR: "danger", MODERATE: "warning" };
+const notice = "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800";
 const link = "text-blue-700 hover:underline";
+
+/** Devices the check could not look at, for checks that can miss some of a client's devices. */
+const unknown = (c: PostureCounts, k: SecurityCheck) => (k === "os" ? c.os_unknown : k === "silent" ? c.silent_unknown : k === "warranty" ? c.warranty_unknown : 0);
 
 type Client = SecurityOverview["clients"][number];
 
@@ -37,7 +41,7 @@ export default function SecurityPage() {
     c[k] === null ? (
       <span className="text-slate-500">Not measured</span>
     ) : c[k] === 0 ? (
-      "0"
+      <>0{!!unknown(c, k) && <span className="ml-1 text-xs text-slate-500">{unknown(c, k)} not measured</span>}</>
     ) : (
       <button type="button" className={link} aria-label={`${c[k]} ${SECURITY_CHECK_LABEL[k].toLowerCase()} at ${org.organization_name}`} onClick={() => set({ org: String(org.organization_id), check: k })}>
         {c[k]}
@@ -73,12 +77,17 @@ export default function SecurityPage() {
     { key: "detail", header: "Detail", className: "whitespace-normal", cell: detail },
   ];
 
-  const synced = d?.rmm_connected ? (d.rmm_synced_at ? <span title={fmtDateTime(d.rmm_synced_at)}>RMM data from {fmtRelative(d.rmm_synced_at)}.</span> : "The RMM has not synced yet.") : "";
+  const unmeasured = d ? (check ? [check] : CHECKS).filter((c) => d.totals[c] === null) : [];
+  const oldClients = d && !d.rmm_stale ? d.clients.filter((c) => c.rmm_stale).map((c) => c.organization_name) : [];
+  const synced = d?.rmm_measured ? <span title={fmtDateTime(d.rmm_synced_at)}>RMM data from {fmtRelative(d.rmm_synced_at)}.</span> : "";
   return (
     <div className="space-y-4">
       <PageHeader title="Security" subtitle={d && <>{d.totals.devices} {d.totals.devices === 1 ? "device" : "devices"}. {synced}</>} />
-      {d && !d.rmm_connected && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">No RMM is connected, so alerts, check-ins and agent coverage are not measured.</p>}
-      {d?.rmm_stale && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">The RMM sync is out of date. These numbers show the last successful sync, not today.</p>}
+      {d && !d.rmm_connected && <p role="status" className={notice}>No RMM is connected, so alerts, check-ins and agent coverage are not measured.</p>}
+      {d?.rmm_connected && !d.rmm_measured && <p role="status" className={notice}>The RMM has not finished a sync yet, so alerts, check-ins and agent coverage are not measured.</p>}
+      {d?.rmm_measured && !d.alerts_on && <p role="status" className={notice}>Alerts are turned off for the RMM in Integrations, so open alerts are not measured.</p>}
+      {oldClients.length > 0 && <p role="status" className={notice}>The RMM sync is not updating {oldClients.join(", ")}. Those numbers are old.</p>}
+      {d?.rmm_stale && <p role="status" className={notice}>The RMM sync is out of date. These numbers show the last successful sync, not today.</p>}
       <FilterBar activeCount={[f.org, check].filter(Boolean).length} onReset={reset}>
         <Field label="Client">
           <select className={inputCls} value={f.org} onChange={(e) => set({ org: e.target.value })}>
@@ -119,6 +128,8 @@ export default function SecurityPage() {
             {!!d.totals.os_unknown && ` Windows support is not measured on ${d.totals.os_unknown} ${d.totals.os_unknown === 1 ? "device" : "devices"} (unknown version or not Windows).`}
             {d.os_dates_stale && ` Microsoft's support dates were last reviewed ${fmtDate(d.os_dates_reviewed_on, "UTC")} and may be out of date.`}
             {(d.totals.os ?? 0) + (d.totals.os_ending ?? 0) > 0 && " Paid extended updates are not taken into account."}
+            {!!d.totals.silent_unknown && ` ${d.totals.silent_unknown} ${d.totals.silent_unknown === 1 ? "device has" : "devices have"} never checked in, so that is not measured for them.`}
+            {d.alerts_on && d.alert_min_severity && d.alert_min_severity !== "NONE" && ` Alerts below ${ALERT_SEVERITY_LABEL[d.alert_min_severity].toLowerCase()} are not counted.`}
             {d.totals.warranty_unknown > 0 && ` ${d.totals.warranty_unknown} ${d.totals.warranty_unknown === 1 ? "device has" : "devices have"} no warranty date.`}
           </p>
           {listing &&
@@ -131,7 +142,7 @@ export default function SecurityPage() {
                 rows={(rows.data ?? []).map((r, i) => ({ ...r, i }))}
                 rowKey={(r) => (r as SecurityFinding & { i: number }).i}
                 loading={rows.isLoading}
-                empty="No problems found by these checks."
+                empty={unmeasured.length ? `Not measured: ${unmeasured.map((c) => SECURITY_CHECK_LABEL[c].toLowerCase()).join(", ")}.${check ? "" : " The other checks found no problems."}` : "No problems found by these checks."}
               />
             ))}
           {!listing && (

@@ -17,17 +17,22 @@ class PostureCounts(BaseModel):
     os_unknown: int | None
     silent: int | None
     unmanaged: int | None
-    warranty: int
+    silent_unknown: int | None
+    warranty: int | None
     warranty_unknown: int
 
 
 class ClientPostureOut(PostureCounts):
     organization_id: int
     organization_name: str
+    rmm_stale: bool
 
 
 class SecurityOverviewOut(BaseModel):
     rmm_connected: bool
+    rmm_measured: bool
+    alerts_on: bool
+    alert_min_severity: str | None
     rmm_synced_at: datetime | None
     rmm_stale: bool
     silent_after_days: int

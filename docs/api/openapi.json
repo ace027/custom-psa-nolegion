@@ -2670,6 +2670,10 @@
             ],
             "title": "Os Unknown"
           },
+          "rmm_stale": {
+            "title": "Rmm Stale",
+            "type": "boolean"
+          },
           "silent": {
             "anyOf": [
               {
@@ -2680,6 +2684,17 @@
               }
             ],
             "title": "Silent"
+          },
+          "silent_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Unknown"
           },
           "unmanaged": {
             "anyOf": [
@@ -2693,8 +2708,15 @@
             "title": "Unmanaged"
           },
           "warranty": {
-            "title": "Warranty",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty"
           },
           "warranty_unknown": {
             "title": "Warranty Unknown",
@@ -2710,10 +2732,12 @@
           "os_unknown",
           "silent",
           "unmanaged",
+          "silent_unknown",
           "warranty",
           "warranty_unknown",
           "organization_id",
-          "organization_name"
+          "organization_name",
+          "rmm_stale"
         ],
         "title": "ClientPostureOut",
         "type": "object"
@@ -11050,6 +11074,17 @@
             ],
             "title": "Silent"
           },
+          "silent_unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Unknown"
+          },
           "unmanaged": {
             "anyOf": [
               {
@@ -11062,8 +11097,15 @@
             "title": "Unmanaged"
           },
           "warranty": {
-            "title": "Warranty",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty"
           },
           "warranty_unknown": {
             "title": "Warranty Unknown",
@@ -11079,6 +11121,7 @@
           "os_unknown",
           "silent",
           "unmanaged",
+          "silent_unknown",
           "warranty",
           "warranty_unknown"
         ],
@@ -16107,6 +16150,21 @@
       },
       "SecurityOverviewOut": {
         "properties": {
+          "alert_min_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Min Severity"
+          },
+          "alerts_on": {
+            "title": "Alerts On",
+            "type": "boolean"
+          },
           "clients": {
             "items": {
               "$ref": "#/components/schemas/ClientPostureOut"
@@ -16129,6 +16187,10 @@
           },
           "rmm_connected": {
             "title": "Rmm Connected",
+            "type": "boolean"
+          },
+          "rmm_measured": {
+            "title": "Rmm Measured",
             "type": "boolean"
           },
           "rmm_stale": {
@@ -16157,6 +16219,9 @@
         },
         "required": [
           "rmm_connected",
+          "rmm_measured",
+          "alerts_on",
+          "alert_min_severity",
           "rmm_synced_at",
           "rmm_stale",
           "silent_after_days",
