@@ -132,6 +132,18 @@ describe("security page", () => {
     expect(within(table).queryByRole("img", { name: /Open alerts/ })).toBeNull();
   });
 
+  it("does not show accepting a risk as a drop in the history", async () => {
+    const day = (d: string, over = {}) => ({ day: d, ...counts, ...over });
+    go("/security?org=3", {
+      "/api/v1/security/overview?organization_id=3": overview(),
+      "/api/v1/security/findings?organization_id=3": [],
+      "/api/v1/security/history?organization_id=3&days=90": [day("2026-12-01", { silent: 3 }), day("2026-12-02", { silent: 1, accepted: { silent: 2 } })],
+    });
+    const table = await screen.findByRole("table", { name: "Security history" });
+    expect(within(table).getByText("+ 2 accepted")).toBeInTheDocument();
+    expect(within(table).getByRole("img", { name: "Not checking in: 3 on Tue 1 Dec 2026, 3 on Wed 2 Dec 2026" })).toBeInTheDocument();
+  });
+
   it("warns when the sync is out of date and lists what nothing checks", async () => {
     go("/security", { "/api/v1/security/overview": overview({ rmm_stale: true }) });
     expect(await screen.findByText(/sync is out of date/)).toBeInTheDocument();
