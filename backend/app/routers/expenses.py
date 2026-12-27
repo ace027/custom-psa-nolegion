@@ -22,6 +22,7 @@ from app.schemas import (
     ReimbursementResultOut,
     ReimbursementUndoIn,
 )
+from app.uploads import read_upload
 
 router = APIRouter(tags=["expenses"])
 ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
@@ -104,7 +105,7 @@ async def add_receipt(
     filename: str = Query("receipt", max_length=300),
     ctx: Ctx = require(P.TIME_WRITE),
 ):
-    data = await request.body()
+    data = await read_upload(request, svc.MAX_RECEIPT_BYTES, "Receipts can be at most 10 MB")
     return svc.add_receipt(ctx, expense_id, filename, request.headers.get("content-type", ""), data)
 
 

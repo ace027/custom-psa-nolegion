@@ -43,6 +43,7 @@ from app.schemas import (
     SettingsOut,
     SettingsPatch,
 )
+from app.uploads import read_upload
 
 router = APIRouter(tags=["configuration"])
 ERR = {404: {"model": ErrorOut}, 409: {"model": ErrorOut}}
@@ -201,7 +202,8 @@ def get_logo(ctx: Ctx = require(P.TICKET_READ)):
     summary="Set the logo on new invoices: send a PNG or JPEG (up to 2 MB) as the body (admin)",
 )
 async def put_logo(request: Request, ctx: Ctx = require(P.CONFIG_MANAGE)):
-    logos.save(ctx, await logos.read_upload(request))
+    data = await read_upload(request, logos.MAX_BYTES, "The logo can be at most 2 MB")
+    logos.save(ctx, data)
     return repo.get_settings_row(ctx.db)
 
 
