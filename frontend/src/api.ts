@@ -170,6 +170,8 @@ export interface TicketLink {
   status: TicketStatus;
   status_name: string;
 }
+/** A linked ticket as the ticket list carries it: no link id, so it can be shown but not removed. */
+export type TicketListLink = Omit<TicketLink, "id">;
 export interface Csat {
   sent_to: string;
   requested_at: string;
@@ -227,6 +229,8 @@ export interface Ticket {
   agreement_id?: number | null;
   created_at: string;
   updated_at: string;
+  /** Only on rows of GET /tickets. */
+  links?: TicketListLink[];
 }
 export interface Note {
   id: number;
@@ -790,6 +794,12 @@ export interface PortalTicket {
   updated_at: string;
   mine: boolean;
   requested_by?: string | null;
+}
+/** A type of request the client may choose, with only the fields shown to clients. */
+export interface PortalTicketType {
+  id: number;
+  name: string;
+  fields: Pick<CustomFieldDef, "id" | "name" | "field_type" | "options" | "required">[];
 }
 export interface PortalTicketDetail extends PortalTicket {
   description: string | null;

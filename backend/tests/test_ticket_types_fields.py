@@ -321,3 +321,133 @@ def test_portal_shows_only_client_visible_filled_fields(admin, ttype, sign_in, t
     d = sign_in("pat@acme.com").get(f"/api/v1/portal/tickets/{t.json()['id']}")
     assert "SECRET-77" not in d.text and "Internal cost code" not in d.text
     assert d.json()["custom_fields"] == [{"name": "Laptop model", "value": "Dell 5440"}]
+
+
+# ---- ticket list: filter by custom field values ----
+def _numbers(client, *filters, **params):
+    r = client.get("/api/v1/tickets", params={"custom_field": list(filters), **params})
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == len(r.json()["items"])
+    return {t["number"] for t in r.json()["items"]}
+
+
+def test_list_filters_by_each_field_type(admin, ttype, make_ticket):
+    tid = ttype["id"]
+    ids = {
+        k: add_field(
+            admin, tid, name=k, field_type=k, options=["Dell", "HP"] if k == "dropdown" else None
+        )["id"]
+        for k in ("text", "number", "date", "dropdown", "checkbox")
+    }
+
+    def make(**vals):
+        values = {str(ids[k]): v for k, v in vals.items()}
+        return make_ticket(type_id=tid, custom_values=values)["number"]
+
+    a = make(text="50% Off_site", number=3, date="2026-03-04", dropdown="HP", checkbox=True)
+    b = make(text="Onsite", number=3.5, date="2026-03-05", dropdown="Dell", checkbox=False)
+    c = make()
+    make_ticket()  # no type: never matches
+
+    def by(**vals):
+        return _numbers(admin, *[f"{ids[k]}:{v}" for k, v in vals.items()])
+
+    assert by(text="site") == {a, b}
+    assert by(text="ONSITE") == {b}
+    assert by(text="%") == {a} and by(text="_") == {a}  # not wildcards
+    assert by(number="3") == {a} and by(number="3.0") == {a} and by(number="3.5") == {b}
+    assert by(date="2026-03-05") == {b}
+    assert by(dropdown="HP") == {a}
+    assert by(checkbox="true") == {a} and by(checkbox="false") == {b, c}
+    assert by(text="site", dropdown="Dell") == {b}  # combined with AND
+    assert by(text="site", dropdown="Acer") == set()
+
+
+def test_list_filter_ignores_values_left_from_another_type(admin, ttype, make_ticket):
+    f = add_field(admin, ttype["id"], name="Laptop")
+    t = make_ticket(type_id=ttype["id"], custom_values={str(f["id"]): "Dell"})
+    assert _numbers(admin, f"{f['id']}:dell") == {t["number"]}
+    other = admin.post("/api/v1/ticket-types", json={"name": "Move"}).json()
+    admin.patch(f"/api/v1/tickets/{t['id']}", json={"type_id": other["id"]})
+    assert _numbers(admin, f"{f['id']}:dell") == set()
+
+
+def test_list_filter_rejects_bad_input(admin, ttype):
+    num = add_field(admin, ttype["id"], name="Seats", field_type="number")["id"]
+    box = add_field(admin, ttype["id"], name="VPN", field_type="checkbox")["id"]
+    gone = add_field(admin, ttype["id"], name="Old")["id"]
+    admin.post(f"/api/v1/custom-fields/{gone}/archive")
+    for bad in (
+        "x",
+        "1",
+        f"{num}:",
+        f"{num}:many",
+        f"{num}:nan",
+        f"{num}:1e999",
+        f"{box}:yes",
+        f"{gone}:x",
+        "99999:x",
+        "9" * 30 + ":x",
+        f"{num}:\x00",
+    ):
+        r = admin.get("/api/v1/tickets", params={"custom_field": bad})
+        assert r.status_code == 409, bad
+
+
+# ---- portal new-ticket form ----
+def test_portal_offers_only_types_with_client_fields(
+    admin,
+    ttype,
+    sign_in,  # noqa: F811
+    two_clients,  # noqa: F811
+):
+    tid = ttype["id"]
+    shown = add_field(admin, tid, name="Manager", required=True, client_visible=True)
+    hidden = add_field(admin, tid, name="Cost centre", required=True)
+    old = add_field(admin, tid, name="Old", client_visible=True)
+    admin.post(f"/api/v1/custom-fields/{old['id']}/archive")
+    internal = admin.post("/api/v1/ticket-types", json={"name": "Internal only"}).json()
+    add_field(admin, internal["id"], name="Secret")
+    retired = admin.post("/api/v1/ticket-types", json={"name": "Retired"}).json()
+    add_field(admin, retired["id"], name="Was shown", client_visible=True)
+    admin.post(f"/api/v1/ticket-types/{retired['id']}/archive")
+
+    a, _ = two_clients
+    add_contact(admin, a, "Form", "form@acme.com")
+    portal = sign_in("form@acme.com")
+    types = portal.get("/api/v1/portal/ticket-types").json()
+    assert types == [
+        {
+            "id": tid,
+            "name": "New hire",
+            "fields": [
+                {
+                    "id": shown["id"],
+                    "name": "Manager",
+                    "field_type": "text",
+                    "options": None,
+                    "required": True,
+                }
+            ],
+        }
+    ]
+
+    def open_(**kw):
+        body = {"subject": "New starter", "description": "Monday", **kw}
+        return portal.post("/api/v1/portal/tickets", json=body)
+
+    # required client fields are enforced; hidden ones look unknown and never block
+    r = open_(type_id=tid)
+    assert r.status_code == 409 and "Manager" in r.json()["detail"]
+    r = open_(type_id=tid, custom_values={str(shown["id"]): "Ann", str(hidden["id"]): "X"})
+    assert r.status_code == 409 and "Cost centre" not in r.json()["detail"]
+    for t in (internal, retired):
+        assert open_(type_id=t["id"]).status_code == 409
+    assert open_(custom_values={str(shown["id"]): "Ann"}).status_code == 409  # no type
+    ok = open_(type_id=tid, custom_values={str(shown["id"]): "Ann"})
+    assert ok.status_code == 201, ok.text
+    seen = portal.get(f"/api/v1/portal/tickets/{ok.json()['id']}").json()
+    assert seen["custom_fields"] == [{"name": "Manager", "value": "Ann"}]
+    staff = admin.get(f"/api/v1/tickets/{ok.json()['id']}").json()
+    assert staff["type_id"] == tid and staff["custom_values"] == {str(shown["id"]): "Ann"}
+    assert open_().status_code == 201  # the plain form still works

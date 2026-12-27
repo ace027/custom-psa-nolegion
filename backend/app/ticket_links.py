@@ -11,7 +11,7 @@ from app import repositories as repo
 from app import ticket_services as tsvc
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
-from app.models import Ticket, TicketLink, TicketNote
+from app.models import Ticket, TicketLink, TicketNote, TicketStatus
 
 # What the OTHER ticket is, seen from the ticket you are looking at.
 RELATIONS = ("related", "duplicate_of", "has_duplicate", "parent", "child")
@@ -64,6 +64,49 @@ def list_links(ctx: Ctx, ticket_id: int) -> list[dict]:
                 created_at=link.created_at,
             )
         )
+    return out
+
+
+def links_for(ctx: Ctx, ticket_ids: list[int]) -> dict[int, list[dict]]:
+    """The links of a page of tickets, keyed by ticket id, in two queries however many tickets."""
+    if not ticket_ids:
+        return {}
+    links = list(
+        ctx.db.execute(
+            select(TicketLink)
+            .where(
+                or_(
+                    TicketLink.source_ticket_id.in_(ticket_ids),
+                    TicketLink.target_ticket_id.in_(ticket_ids),
+                )
+            )
+            .order_by(TicketLink.id)
+        ).scalars()
+    )
+    wanted = {i for ln in links for i in (ln.source_ticket_id, ln.target_ticket_id)}
+    stmt = (
+        select(Ticket.id, Ticket.number, Ticket.subject, Ticket.status, TicketStatus.name)
+        .join(TicketStatus, TicketStatus.id == Ticket.status_id)
+        .where(Ticket.id.in_(wanted))
+    )
+    tickets = {r.id: r for r in ctx.db.execute(ctx.scope.apply(stmt, Ticket.organization_id))}
+    out: dict[int, list[dict]] = {}
+    page = set(ticket_ids)
+    for ln in links:
+        for mine in page & {ln.source_ticket_id, ln.target_ticket_id}:
+            relation, other_id = _view(mine, ln)
+            other = tickets.get(other_id)
+            if other is not None:
+                out.setdefault(mine, []).append(
+                    dict(
+                        relation=relation,
+                        ticket_id=other.id,
+                        number=other.number,
+                        subject=other.subject,
+                        status=other.status,
+                        status_name=other.name,
+                    )
+                )
     return out
 
 
