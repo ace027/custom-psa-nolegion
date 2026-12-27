@@ -1374,6 +1374,10 @@ class PaymentOut(BaseModel):
 class RefundIn(BaseModel):
     amount_cents: int = Field(gt=0, le=1_000_000_000_00)
     refunded_on: date | None = Field(default=None, description="Defaults to today")
+    application_id: int | None = Field(
+        default=None,
+        description="Refund money that paid an invoice: the invoice owes this amount again",
+    )
     method: PaymentMethod
     reference: str | None = Field(default=None, max_length=200)
     reason: str = Field(min_length=3, max_length=1000)
