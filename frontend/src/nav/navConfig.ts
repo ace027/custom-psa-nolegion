@@ -186,7 +186,7 @@ export function itemForPath(pathname: string): NavItem | undefined {
   return best;
 }
 
-/** Rail bookmarks until the person changes them (DECISIONS.md, README mockup C, no Knowledge base). */
+/** Rail bookmarks until the person changes them (.planning/designs/16-navigation/DECISIONS.md). */
 export const DEFAULT_BOOKMARKS: Record<Role, string[]> = {
   admin: ["dashboard", "tickets", "pipeline", "sla", "settings"],
   manager: ["dashboard", "tickets", "dispatch", "timesheet", "sla"],

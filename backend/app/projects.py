@@ -1,6 +1,6 @@
 """Projects: phases, tasks (each backed by a ticket), dependencies, approval and budget vs actual.
 
-Money rules live in docs/BILLING.md and plan 08-03; this module only records the billing fields
+Money rules live in docs/BILLING.md; this module only records the billing fields
 and reports on them. Every row carries organization_id explicitly (the composite FKs and RLS in
 migration 0029 enforce the rest).
 """
