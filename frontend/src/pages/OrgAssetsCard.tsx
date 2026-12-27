@@ -59,7 +59,7 @@ export default function OrgAssetsCard({ org }: { org: Organization }) {
   return (
     <Card
       title="Devices and warranty"
-      actions={<label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={retired} onChange={(e) => setRetired(e.target.checked)} />Show retired</label>}
+      actions={<span className="flex items-center gap-3 text-xs"><Link className="text-blue-700 hover:underline" to={`/security?org=${org.id}`}>Security</Link><label className="flex items-center gap-1"><input type="checkbox" checked={retired} onChange={(e) => setRetired(e.target.checked)} />Show retired</label></span>}
     >
       <ErrorMsg error={q.error ?? override.error ?? clear.error ?? share.error} />
       {q.isLoading && <Skeleton />}
