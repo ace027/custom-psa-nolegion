@@ -19,6 +19,7 @@ from app import billing_repo as brepo
 from app import payment_repo as prepo
 from app import repositories as repo
 from app.billing import today
+from app.credit_memo_pdf import render_credit_memo_pdf
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
 from app.models import CreditMemo, CreditMemoApplication, CreditMemoLine, Refund
@@ -45,6 +46,21 @@ def memo_unapplied(ctx: Ctx, memo: CreditMemo) -> int:
     if memo.status != "active":
         return 0
     return memo.total_cents - prepo.memo_applied(ctx.db, [memo.id])[memo.id]
+
+
+def memo_pdf(ctx, memo: CreditMemo) -> bytes:
+    """The memo as a PDF. Works for staff and portal contexts (both carry db and scope)."""
+    related = brepo.get_invoice(ctx.db, ctx.scope, memo.invoice_id) if memo.invoice_id else None
+    return render_credit_memo_pdf(
+        memo,
+        prepo.memo_lines(ctx.db, ctx.scope, memo.id),
+        repo.get_settings_row(ctx.db),
+        corrects=related.number if related else None,
+        applied=[
+            (number, cents)
+            for _, _, number, cents in prepo.memo_applied_invoices(ctx.db, ctx.scope, [memo.id])
+        ],
+    )
 
 
 def _apply(ctx: Ctx, memo: CreditMemo, inv, amount: int) -> CreditMemoApplication:

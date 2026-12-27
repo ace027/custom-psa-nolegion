@@ -38,6 +38,4 @@ When an item ships, take it off this list; what was built is described in the ot
 - Expenses: mark expenses "reimbursed" (paid) so a payroll export cannot repay one; removing a wrongly uploaded receipt (receipts are append-only today); per-category GL codes; receipt OCR; a billing user's view of billable expenses
 - Timesheets: an admin's page to view and fix another person's week; reminders for unsubmitted weeks; overtime / pay-period rules (the CSV gives actual hours per day only)
 
-- Credit memo PDF and a client-portal view of credit memos (credit memos and refunds themselves are built).
-
 - Late fees (built, applied by hand): no automatic apply, no fee on a schedule other than the per-invoice cap, no per-client override of the rule, no late-fee tax option (fees are non-taxable). Add only if asked.

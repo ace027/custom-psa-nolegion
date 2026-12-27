@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, credits
 from app import billing_repo as brepo
 from app import portal as svc
 from app import portal_files as pfiles
@@ -40,6 +40,7 @@ from app.portal_schemas import (
 from app.scheduling_schemas import PortalAppointmentOut
 from app.schemas import (
     ErrorOut,
+    PortalCreditMemoOut,
     PortalInvoiceDetail,
     PortalInvoiceOut,
     PortalLinkIn,
@@ -376,6 +377,31 @@ def invoice_pdf(invoice_id: int, ctx: PortalCtx = portal_required()):
         data,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{inv.number}.pdf"'},
+    )
+
+
+@router.get(
+    "/credit-memos",
+    response_model=list[PortalCreditMemoOut],
+    summary="Your credit memos and the invoices they were applied to (billing contacts)",
+)
+def credit_memos(ctx: PortalCtx = portal_required()):
+    billing_only(ctx)
+    return svc.list_credit_memos(ctx)
+
+
+@router.get(
+    "/credit-memos/{memo_id}/pdf",
+    responses={**ERR, 200: {"content": {"application/pdf": {}}}},
+    summary="Download a credit memo PDF (billing contacts)",
+)
+def credit_memo_pdf(memo_id: int, ctx: PortalCtx = portal_required()):
+    billing_only(ctx)
+    memo = svc.get_active_memo(ctx, memo_id)
+    return Response(
+        credits.memo_pdf(ctx, memo),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{memo.number}.pdf"'},
     )
 
 

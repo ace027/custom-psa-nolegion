@@ -10352,6 +10352,71 @@
         "title": "PortalContactPatch",
         "type": "object"
       },
+      "PortalCreditMemoOut": {
+        "properties": {
+          "applied_to": {
+            "items": {
+              "$ref": "#/components/schemas/PortalCreditUse"
+            },
+            "title": "Applied To",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "memo_date": {
+            "format": "date",
+            "title": "Memo Date",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "remaining_cents": {
+            "title": "Remaining Cents",
+            "type": "integer"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "memo_date",
+          "total_cents",
+          "remaining_cents",
+          "applied_to"
+        ],
+        "title": "PortalCreditMemoOut",
+        "type": "object"
+      },
+      "PortalCreditUse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "integer"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "invoice_number",
+          "amount_cents"
+        ],
+        "title": "PortalCreditUse",
+        "type": "object"
+      },
       "PortalFieldOut": {
         "properties": {
           "name": {
@@ -28151,6 +28216,61 @@
         ]
       }
     },
+    "/api/v1/credit-memos/{memo_id}/pdf": {
+      "get": {
+        "operationId": "memo_pdf_api_v1_credit_memos__memo_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "required": true,
+            "schema": {
+              "title": "Memo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download the credit memo as a PDF (voided memos are watermarked)",
+        "tags": [
+          "credit-memos"
+        ]
+      }
+    },
     "/api/v1/credit-memos/{memo_id}/void": {
       "post": {
         "operationId": "void_memo_api_v1_credit_memos__memo_id__void_post",
@@ -36132,6 +36252,92 @@
           }
         },
         "summary": "Download a file attached through the portal (always as a download)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/credit-memos": {
+      "get": {
+        "operationId": "credit_memos_api_v1_portal_credit_memos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortalCreditMemoOut"
+                  },
+                  "title": "Response Credit Memos Api V1 Portal Credit Memos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Your credit memos and the invoices they were applied to (billing contacts)",
+        "tags": [
+          "portal"
+        ]
+      }
+    },
+    "/api/v1/portal/credit-memos/{memo_id}/pdf": {
+      "get": {
+        "operationId": "credit_memo_pdf_api_v1_portal_credit_memos__memo_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "required": true,
+            "schema": {
+              "title": "Memo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a credit memo PDF (billing contacts)",
         "tags": [
           "portal"
         ]
