@@ -784,7 +784,6 @@ export interface PortalCreditMemo {
   id: number;
   number: string;
   memo_date: string;
-  reason: string;
   total_cents: number;
   remaining_cents: number;
   applied_to: { invoice_id: number; invoice_number: string; amount_cents: number }[];

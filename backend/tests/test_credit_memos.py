@@ -541,7 +541,7 @@ def test_pdf_shows_lines_the_corrected_invoice_and_live_applications_only(biller
     r = biller.get(url)
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     assert m["number"] in r.headers["content-disposition"]
-    for part in (m["number"], inv["number"], "Billed in error", "$153.68", "$50.00", "$103.68"):
+    for part in (m["number"], inv["number"], "$153.68", "$50.00", "$103.68"):
         assert part.encode() in r.content, part
 
     app_id = m["applications"][0]["id"]
@@ -552,5 +552,6 @@ def test_pdf_shows_lines_the_corrected_invoice_and_live_applications_only(biller
     assert b"VOID" not in r.content
     biller.post(f"/api/v1/credit-memos/{m['id']}/void", json={"reason": "issued twice"})
     r = biller.get(url)
-    assert b"VOID" in r.content and b"issued twice" in r.content
+    assert b"VOID" in r.content
+    assert b"issued twice" not in r.content and b"Billed in error" not in r.content
     assert biller.get("/api/v1/credit-memos/999999/pdf").status_code == 404

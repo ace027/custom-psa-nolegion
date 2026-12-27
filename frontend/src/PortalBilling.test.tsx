@@ -28,7 +28,7 @@ describe("portal invoices", () => {
   });
 
   it("lists credit memos with where they were applied and what is left", async () => {
-    const memo = { id: 3, number: "CM-2026-0001", memo_date: "2026-11-08", reason: "Billed in error", total_cents: 4000, remaining_cents: 1000, applied_to: [{ invoice_id: 5, invoice_number: "INV-2026-0001", amount_cents: 3000 }] };
+    const memo = { id: 3, number: "CM-2026-0001", memo_date: "2026-11-08", total_cents: 4000, remaining_cents: 1000, applied_to: [{ invoice_id: 5, invoice_number: "INV-2026-0001", amount_cents: 3000 }] };
     go("/portal/invoices", { "/api/v1/portal/me": json(me()), "/api/v1/portal/invoices": json([]), "/api/v1/portal/credit-memos": json([memo]) });
     expect(await screen.findByRole("heading", { name: "Credit memos" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "INV-2026-0001" })).toHaveAttribute("href", "/portal/invoices/5");

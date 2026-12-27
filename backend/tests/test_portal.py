@@ -404,7 +404,6 @@ def test_credit_memos_are_for_billing_contacts_and_hide_voided_and_other_clients
             "id": used["id"],
             "number": used["number"],
             "memo_date": used["memo_date"],
-            "reason": "Billed in error",
             "total_cents": 4000,
             "remaining_cents": 1000,
             "applied_to": [
@@ -415,6 +414,7 @@ def test_credit_memos_are_for_billing_contacts_and_hide_voided_and_other_clients
     pdf = bill.get(f"/api/v1/portal/credit-memos/{used['id']}/pdf")
     assert pdf.headers["content-type"] == "application/pdf"
     assert used["number"].encode() in pdf.content and inv["number"].encode() in pdf.content
+    assert b"Billed in error" not in pdf.content  # the reason is staff-only
     for hidden in (voided, other):
         assert bill.get(f"/api/v1/portal/credit-memos/{hidden['id']}/pdf").status_code == 404
 

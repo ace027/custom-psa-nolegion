@@ -23,7 +23,8 @@ def render_credit_memo_pdf(
 ) -> bytes:
     """`corrects` is the number of the invoice the memo corrects; `applied` lists the live
     applications as (invoice number, cents). Names and addresses are today's: a memo, unlike an
-    invoice, stores no copy of them."""
+    invoice, stores no copy of them. Clients get this PDF, so the staff-written reasons (why it was
+    issued or voided) are left out."""
     void = memo.status == "void"
     styles = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=9, leading=12)
@@ -78,10 +79,7 @@ def render_credit_memo_pdf(
             colWidths=[3.8 * inch, 3.2 * inch],
             style=[("VALIGN", (0, 0), (-1, -1), "TOP")],
         ),
-        Spacer(1, 10),
-        _p("Reason", bold),
-        _p(memo.reason, body),
-        Spacer(1, 10),
+        Spacer(1, 14),
     ]
 
     rows = [
@@ -134,8 +132,6 @@ def render_credit_memo_pdf(
             style=[("LINEABOVE", (0, 2), (-1, 2), 0.8, colors.black)],
         )
     )
-    if void:
-        story += [Spacer(1, 8), _p(f"Voided: {memo.void_reason}", bold)]
 
     def watermark(canvas, _doc):
         if void:

@@ -99,7 +99,7 @@ function IssueMemo({ onClose }: { onClose: () => void }) {
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!check()) setConfirming(true); else issue.mutate(); }}>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Client"><select className={inputCls} required value={orgId} onChange={(e) => { setOrgId(e.target.value); setInvoiceId(""); setConfirming(false); }}><option value="">Select…</option>{orgs.data?.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
-          <Field label="Reason (shown on the memo)"><input className={inputCls} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Reason (staff only)"><input className={inputCls} required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <Field label="Corrects invoice (optional)"><select className={inputCls} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}><option value="">None</option>{open.data?.items.map((i) => <option key={i.id} value={i.id}>{i.number}</option>)}</select></Field>
         </div>
         <div className="overflow-x-auto">

@@ -10228,10 +10228,6 @@
             "title": "Number",
             "type": "string"
           },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
           "remaining_cents": {
             "title": "Remaining Cents",
             "type": "integer"
@@ -10245,7 +10241,6 @@
           "id",
           "number",
           "memo_date",
-          "reason",
           "total_cents",
           "remaining_cents",
           "applied_to"

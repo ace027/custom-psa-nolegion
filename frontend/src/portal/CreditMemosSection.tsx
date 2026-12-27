@@ -21,10 +21,7 @@ export default function CreditMemosSection() {
           {q.data?.map((m) => (
             <li key={m.id} className="rounded-xl border border-slate-200 bg-surface p-3 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p><b>{m.number}</b> <span className="text-slate-500">{pDate(m.memo_date)}</span></p>
-                  <p>{m.reason}</p>
-                </div>
+                <p><b>{m.number}</b> <span className="text-slate-500">{pDate(m.memo_date)}</span></p>
                 <Money cents={m.total_cents} className="font-semibold" />
               </div>
               <div className="mt-2 flex flex-wrap items-end justify-between gap-2">

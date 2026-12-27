@@ -399,7 +399,6 @@ def list_credit_memos(ctx: PortalCtx) -> list[dict]:
             id=m.id,
             number=m.number,
             memo_date=m.memo_date,
-            reason=m.reason,
             total_cents=m.total_cents,
             remaining_cents=m.total_cents - sum(u["amount_cents"] for u in uses[m.id]),
             applied_to=uses[m.id],

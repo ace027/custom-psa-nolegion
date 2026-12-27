@@ -1727,7 +1727,6 @@ class PortalCreditMemoOut(BaseModel):
     id: int
     number: str
     memo_date: date
-    reason: str
     total_cents: int
     remaining_cents: int  # credit not yet applied to an invoice
     applied_to: list[PortalCreditUse]
