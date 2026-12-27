@@ -1,13 +1,15 @@
 """Security posture across clients, derived on read from data the PSA already holds. Nothing here
 is stored, and no outside service is called.
 
-A check that could not be measured is reported as None, never as zero problems."""
+A check that could not be measured is reported as None, never as zero problems: no RMM, an RMM that
+has never finished a sync, alerts turned off, or a client with no device the check applies to."""
 
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
 from app import assets as asvc
+from app import rmm_alerts
 from app.billing import today
 from app.deps import Ctx
 from app.errors import Conflict, NotFound
@@ -34,17 +36,28 @@ def _rmm(ctx: Ctx) -> list[Integration]:
     )
 
 
+def _stale_before(rmm: list[Integration]) -> datetime:
+    """RMM data last refreshed before this is too old: two missed syncs, and at least a day."""
+    hours = [2 * float(i.config.get("sync_hours", 6)) for i in rmm]
+    return _now() - timedelta(hours=max([STALE_AFTER_HOURS, *hours]))
+
+
 def _rmm_status(rmm: list[Integration]) -> dict:
     """When the RMM data was last refreshed, and whether that is too long ago to trust."""
     synced = [i.last_sync_at for i in rmm if i.last_sync_at is not None]
-    limit = max([STALE_AFTER_HOURS, *(2 * float(i.config.get("sync_hours", 6)) for i in rmm)])
-    last = min(synced) if synced else None
-    never = len(synced) < len(rmm)
+    measured = bool(rmm) and len(synced) == len(rmm)
+    alerting = [s for i in rmm if (s := rmm_alerts.settings(i))["alerts_enabled"] is True]
     return {
         "rmm_connected": bool(rmm),
-        "rmm_synced_at": last,
-        "rmm_stale": bool(rmm)
-        and (never or last is None or _now() - last > timedelta(hours=limit)),
+        "rmm_measured": measured,
+        "rmm_synced_at": min(synced) if measured else None,
+        "rmm_stale": measured and min(synced) < _stale_before(rmm),
+        "alerts_on": bool(alerting),
+        "alert_min_severity": min(
+            (s["alert_min_severity"] for s in alerting),
+            key=rmm_alerts.SEVERITY_ORDER.__getitem__,
+            default=None,
+        ),
     }
 
 
@@ -86,11 +99,15 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
     org_ids = [o.id for o in orgs]
     rmm = _rmm(ctx)
     rmm_ids = {i.id for i in rmm}
+    alerting_ids = {i.id for i in rmm if rmm_alerts.settings(i)["alerts_enabled"] is True}
+    status = _rmm_status(rmm)
     on = today(ctx)
 
     alerts: dict[int, list[RmmAlert]] = {}
     alerts_q = select(RmmAlert).where(
-        RmmAlert.state == "open", RmmAlert.organization_id.in_(org_ids)
+        RmmAlert.state == "open",
+        RmmAlert.organization_id.in_(org_ids),
+        RmmAlert.integration_id.in_(alerting_ids),
     )
     for a in ctx.db.scalars(ctx.scope.apply(alerts_q, RmmAlert.organization_id)):
         alerts.setdefault(a.asset_id, []).append(a)
@@ -105,29 +122,48 @@ def _load(ctx: Ctx, organization_id: int | None) -> tuple[list[Organization], li
                 "asset": a,
                 "rmm_device_id": sources[0].external_id if sources else None,
                 "managed": bool(sources),
-                "unmanaged": bool(rmm) and not sources and a.kind in AGENT_KINDS,
+                "unmanaged": status["rmm_measured"] and not sources and a.kind in AGENT_KINDS,
+                "synced_at": max((s.last_seen_at for s in sources), default=None),
+                "checked_in": any(_last_checkin(s) for s in sources),
                 "silent_since": _silent_since(sources),
                 "alerts": alerts.get(a.id, []),
                 "warranty_end": end,
                 "warranty": asvc.warranty_status(end, on),
             }
         )
-    return orgs, devices, _rmm_status(rmm)
+    return orgs, devices, {**status, "stale_before": _stale_before(rmm)}
 
 
-def _counts(devices: list[dict], rmm_connected: bool) -> dict:
-    def measured(n: int) -> int | None:
-        return n if rmm_connected else None
+def _counts(devices: list[dict], status: dict) -> dict:
+    managed = [d for d in devices if d["managed"]]
+    checked_in = sum(d["checked_in"] for d in managed)
+    dated = sum(d["warranty"] != "unknown" for d in devices)
 
+    def of(n: int, looked_at: int) -> int | None:
+        """n problems, or None when there are devices but the check could look at none of them."""
+        return n if looked_at or not devices else None
+
+    rmm = status["rmm_measured"]
     return {
         "devices": len(devices),
-        "managed": measured(sum(d["managed"] for d in devices)),
-        "alerts": measured(sum(len(d["alerts"]) for d in devices)),
-        "silent": measured(sum(d["silent_since"] is not None for d in devices)),
-        "unmanaged": measured(sum(d["unmanaged"] for d in devices)),
-        "warranty": sum(d["warranty"] == "expired" for d in devices),
-        "warranty_unknown": sum(d["warranty"] == "unknown" for d in devices),
+        "managed": len(managed) if rmm else None,
+        "alerts": of(sum(len(d["alerts"]) for d in managed), len(managed))
+        if rmm and status["alerts_on"]
+        else None,
+        "silent": of(sum(d["silent_since"] is not None for d in managed), checked_in)
+        if rmm
+        else None,
+        "silent_unknown": len(managed) - checked_in if rmm else None,
+        "unmanaged": sum(d["unmanaged"] for d in devices) if rmm else None,
+        "warranty": of(sum(d["warranty"] == "expired" for d in devices), dated),
+        "warranty_unknown": len(devices) - dated,
     }
+
+
+def _old_data(devices: list[dict], status: dict) -> bool:
+    """This client's own RMM data is old although the RMM syncs (its part of the sync fails)."""
+    synced = [d["synced_at"] for d in devices if d["synced_at"]]
+    return status["rmm_measured"] and bool(synced) and max(synced) < status["stale_before"]
 
 
 def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
@@ -136,16 +172,16 @@ def overview(ctx: Ctx, organization_id: int | None = None) -> dict:
     by_org: dict[int, list[dict]] = {o.id: [] for o in orgs}
     for d in devices:
         by_org[d["asset"].organization_id].append(d)
-    connected = status["rmm_connected"]
     return {
         **status,
         "silent_after_days": SILENT_AFTER_DAYS,
-        "totals": _counts(devices, connected),
+        "totals": _counts(devices, status),
         "clients": [
             {
                 "organization_id": o.id,
                 "organization_name": o.name,
-                **_counts(by_org[o.id], connected),
+                "rmm_stale": _old_data(by_org[o.id], status),
+                **_counts(by_org[o.id], status),
             }
             for o in orgs
         ],
@@ -180,8 +216,8 @@ def findings(ctx: Ctx, organization_id: int | None = None, check: str | None = N
                 }
             )
 
-        if status["rmm_connected"]:
-            for al in d["alerts"]:
+        if status["rmm_measured"]:
+            for al in d["alerts"] if d["managed"] else []:
                 add(
                     "alerts",
                     severity=al.severity,

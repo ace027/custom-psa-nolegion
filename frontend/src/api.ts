@@ -1000,16 +1000,20 @@ export interface PostureCounts {
   alerts: number | null;
   silent: number | null;
   unmanaged: number | null;
-  warranty: number;
+  silent_unknown: number | null;
+  warranty: number | null;
   warranty_unknown: number;
 }
 export interface SecurityOverview {
   rmm_connected: boolean;
+  rmm_measured: boolean;
+  alerts_on: boolean;
+  alert_min_severity: string | null;
   rmm_synced_at: string | null;
   rmm_stale: boolean;
   silent_after_days: number;
   totals: PostureCounts;
-  clients: (PostureCounts & { organization_id: number; organization_name: string })[];
+  clients: (PostureCounts & { organization_id: number; organization_name: string; rmm_stale: boolean })[];
 }
 export interface SecurityFinding {
   check: SecurityCheck;

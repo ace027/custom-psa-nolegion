@@ -59,7 +59,8 @@ def test_counts_silent_and_expired_devices(admin, synced):
     assert o["rmm_connected"] is True and o["rmm_stale"] is False
     t = o["totals"]
     assert (t["devices"], t["managed"], t["silent"], t["unmanaged"]) == (3, 3, 1, 0)
-    assert (t["warranty"], t["warranty_unknown"], t["alerts"]) == (1, 1, 0)
+    assert (t["warranty"], t["warranty_unknown"], t["alerts"]) == (1, 1, None)
+    assert t["silent_unknown"] == 1  # PC-NEVER
     assert [r["asset_name"] for r in findings(admin, check="silent")] == ["PC-QUIET"]
 
 
@@ -96,6 +97,76 @@ def test_without_an_rmm_the_agent_checks_are_not_measured(admin, synced):
         assert o["totals"][key] is None and o["clients"][0][key] is None
     assert o["totals"]["warranty"] == 1
     assert {r["check"] for r in findings(admin)} == {"warranty"}
+
+
+def test_alerts_are_not_measured_while_alerts_are_off(admin, synced):
+    _, i, v = synced
+    configure(admin, i["id"])
+    v.alerts = [alert("1", severity="CRITICAL")]
+    poll(i["id"])
+    o = overview(admin)
+    assert (o["alerts_on"], o["alert_min_severity"], o["totals"]["alerts"]) == (True, "MODERATE", 1)
+    configure(admin, i["id"], alerts_enabled=False)
+    o = overview(admin)
+    assert (o["alerts_on"], o["totals"]["alerts"], o["clients"][0]["alerts"]) == (False, None, None)
+    assert findings(admin, check="alerts") == []
+
+
+def test_an_rmm_that_never_finished_a_sync_is_not_measured(admin, make_org, vendors):  # noqa: F811
+    org, i, v = setup_rmm(admin, make_org, vendors, [dev("1", "PC-1", "SER-ONE-0001")])
+    configure(admin, i["id"])
+    add_hudu(admin, vendors, org, [dev("h1", "SRV-DOC", "SER-HUDU-001", kind="server")])
+    v.fail_clients = True
+    run_sync(i["id"])
+    o = overview(admin)
+    assert (o["rmm_connected"], o["rmm_measured"], o["rmm_stale"]) == (True, False, False)
+    assert o["totals"]["devices"] == 1
+    for key in ("managed", "alerts", "silent", "silent_unknown", "unmanaged"):
+        assert o["totals"][key] is None, key
+    assert findings(admin) == []
+
+
+def test_a_client_with_nothing_the_check_can_look_at_is_not_measured(
+    admin, synced, vendors, make_org
+):  # noqa: F811
+    configure(admin, synced[1]["id"])
+    other = make_org("Paper Co")
+    add_hudu(admin, vendors, other, [dev("h1", "SRV-DOC", "SER-HUDU-001", kind="server")])
+    c = next(c for c in overview(admin)["clients"] if c["organization_name"] == "Paper Co")
+    assert (c["managed"], c["unmanaged"], c["warranty_unknown"]) == (0, 1, 1)
+    assert (c["alerts"], c["silent"], c["warranty"]) == (None, None, None)
+
+
+def test_a_client_whose_part_of_the_sync_keeps_failing_is_marked_old(admin, synced, owner):
+    assert overview(admin)["clients"][0]["rmm_stale"] is False
+    owner.execute(text("UPDATE asset_sources SET last_seen_at = last_seen_at - interval '3 days'"))
+    o = overview(admin)
+    assert o["rmm_stale"] is False and o["clients"][0]["rmm_stale"] is True
+
+
+def test_each_client_lists_only_its_own_problems(admin, synced, vendors, make_org):  # noqa: F811
+    org, i, v = synced
+    configure(admin, i["id"])
+    other = make_org("Beta LLC")
+    v.clients["8"] = "Beta LLC"
+    v.assets["8"] = [dev("9", "BETA-PC", "SER-BETA-009", end=iso(-1), last_seen=ago(30))]
+    m = admin.post(f"/api/v1/integrations/{i['id']}/clients/refresh").json()
+    m = next(x for x in m if x["external_id"] == "8")
+    admin.put(
+        f"/api/v1/integrations/{i['id']}/clients/{m['id']}", json={"organization_id": other["id"]}
+    )
+    run_sync(i["id"])
+    v.alerts = [alert("1"), alert("9")]
+    poll(i["id"])
+    mine = findings(admin, organization_id=org["id"])
+    theirs = findings(admin, organization_id=other["id"])
+    assert {r["asset_name"] for r in mine} == {"PC-OK", "PC-QUIET"}
+    assert {(r["check"], r["asset_name"]) for r in theirs} == {
+        ("alerts", "BETA-PC"),
+        ("silent", "BETA-PC"),
+        ("warranty", "BETA-PC"),
+    }
+    assert len(findings(admin)) == len(mine) + len(theirs)
 
 
 def test_open_alerts_link_to_their_ticket_and_retired_devices_drop_out(admin, synced, owner):
