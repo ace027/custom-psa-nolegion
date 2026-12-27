@@ -149,6 +149,24 @@ def test_catalog_upload_refuses_json(login, rmm):
     assert rmm.calls == []
 
 
+def test_who_may_read_decide_on_and_schedule_updates(login, rmm):
+    reads = ["devices/d1/updates", "clients/c1/updates", "clients/c1/patch-policies"]
+    tech, admin = login("tech"), login("admin")
+    for path in [*reads, "patch-status"]:
+        assert tech.get(f"{BASE}/{path}").status_code == 200
+    assert tech.post(f"{BASE}/devices/d1/update-scan").status_code == 200
+    assert tech.put(f"{BASE}/clients/c1/update-decisions", json={}).status_code == 200
+    rmm.calls.clear()
+    policies = f"{BASE}/clients/c1/patch-policies"
+    assert tech.put(policies, json={}).status_code == 403
+    assert tech.delete(policies).status_code == 403
+    assert rmm.calls == []
+    assert admin.put(policies, json={"enabled": False}).status_code == 200
+    assert admin.delete(policies, params={"site_id": "s1"}).status_code == 200
+    assert [c[1] for c in rmm.calls] == ["PUT", "DELETE"]
+    assert rmm.calls[1][3] == [("site_id", "s1")]
+
+
 CONTENT = "ab" * 32  # a hex SHA-256, the longest id a path may carry
 DRAFT = "catalog/drafts/11111111-1111-1111-1111-111111111111"
 DRAFT_ROUTES = [

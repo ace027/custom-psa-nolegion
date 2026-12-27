@@ -77,7 +77,7 @@ Rules:
 5. Client view (optional per client, default off): a **Devices and warranty** page in the portal for designated contacts: total devices, count expiring in 90 days, a clean list, and a "refresh planning" summary. A tech publishes it per client; portal contacts need an explicit flag (like `portal_org_tickets`) to see it.
 
 ### 5.2 Not in Phase 1
-Vulnerability data, compliance scores, scoring, PTA PDFs, tickets from findings, write-back to any vendor, warranty-expiry alert emails (backlog).
+Vulnerability data, compliance scores, scoring, PTA PDFs, tickets from findings, write-back to any vendor. (Warranty-expiry emails to staff were added later: MAIL_SETUP.md, Staff notifications.)
 
 ### 5.3 Permissions (new)
 - `integration:manage` (admin): connect vendors, change credentials, mapping.

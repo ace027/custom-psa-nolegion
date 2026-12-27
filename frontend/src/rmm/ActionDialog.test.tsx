@@ -103,6 +103,12 @@ describe("ActionDialog", () => {
     await screen.findByRole("option", { name: "Fix profile" });
   });
 
+  it("leaves out the actions that only the update schedule may run", async () => {
+    setup({ mode: "device", agentId: "a1" }, { catalog: [CLEAN, { ...CLEAN, content_id: "cid-patch", title: "Install updates", capability: "patch" }] });
+    await screen.findByRole("option", { name: "Clear temp" });
+    expect(screen.queryByRole("option", { name: "Install updates" })).toBeNull();
+  });
+
   it("rejects an int outside its range", async () => {
     const { calls } = setup({ mode: "device", agentId: "a1" });
     await choose("Restart service");
