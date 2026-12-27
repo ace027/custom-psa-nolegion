@@ -209,6 +209,7 @@ class MeOut(UserOut):
     notify_assigned: bool
     notify_sla: bool
     notify_reply: bool
+    notify_timesheet: bool
     onboarding_enabled: bool
     staff_emails_enabled: bool  # the settings row's notify_staff
 
@@ -217,6 +218,7 @@ class NotificationPrefsPatch(BaseModel):
     notify_assigned: bool | None = None
     notify_sla: bool | None = None
     notify_reply: bool | None = None
+    notify_timesheet: bool | None = None
 
 
 NavPageId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
@@ -846,6 +848,7 @@ class SettingsOut(ORM):
     mileage_rate_cents: int
     portal_enabled: bool
     notify_staff: bool
+    timesheet_reminders_enabled: bool
     statement_subject: str
     statement_body: str
     invoice_email_subject: str
@@ -900,6 +903,7 @@ class SettingsPatch(BaseModel):
     mileage_rate_cents: int | None = Field(default=None, ge=0, le=10_000)
     portal_enabled: bool | None = None
     notify_staff: bool | None = None
+    timesheet_reminders_enabled: bool | None = None  # weekly email to staff, never to clients
     statement_subject: str | None = Field(default=None, min_length=1, max_length=500)
     statement_body: str | None = Field(default=None, min_length=1, max_length=10_000)
     invoice_email_subject: str | None = Field(default=None, min_length=1, max_length=500)

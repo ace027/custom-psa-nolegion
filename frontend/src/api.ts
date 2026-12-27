@@ -57,6 +57,7 @@ export interface Me {
   notify_assigned: boolean;
   notify_sla: boolean;
   notify_reply: boolean;
+  notify_timesheet: boolean;
   /** The install runs the Azure setup wizard (ONBOARDING_ENABLED). */
   onboarding_enabled: boolean;
   /** The company switch for staff ticket emails (Settings). */
@@ -66,7 +67,7 @@ export interface Me {
 export interface Bookmarks {
   items: string[] | null;
 }
-export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "onboarding_enabled" | "staff_emails_enabled"> {
+export interface User extends Omit<Me, "permissions" | "notify_assigned" | "notify_sla" | "notify_reply" | "notify_timesheet" | "onboarding_enabled" | "staff_emails_enabled"> {
   is_active: boolean;
   last_login_at: string | null;
   entra_tenant_id: string | null;
@@ -423,6 +424,7 @@ export interface AppSettings {
   statement_subject: string;
   statement_body: string;
   notify_staff: boolean;
+  timesheet_reminders_enabled: boolean;
   portal_enabled: boolean;
   invoice_email_subject: string;
   invoice_email_body: string;

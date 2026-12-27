@@ -160,6 +160,9 @@ class User(TimestampMixin, Base):
     )
     notify_sla: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     notify_reply: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    notify_timesheet: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
     timezone: Mapped[str | None] = mapped_column(String(64))  # None = the Settings timezone
     # Hourly internal cost of this person's time; set and read only through admin endpoints
     cost_rate_cents: Mapped[int | None] = mapped_column(BigInteger)
@@ -314,6 +317,9 @@ class Settings(Base):
     statement_subject: Mapped[str] = mapped_column(Text, nullable=False)
     statement_body: Mapped[str] = mapped_column(Text, nullable=False)
     notify_staff: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    timesheet_reminders_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     portal_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
     renewal_reminder_days: Mapped[list[int]] = mapped_column(
         ARRAY(Integer), nullable=False, server_default=text("'{90,30}'::integer[]")
@@ -889,6 +895,22 @@ class Timesheet(TimestampMixin, Base):
     returned_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     return_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class TimesheetReminder(Base):
+    """A person was emailed about a week they had not submitted (the once-only guard)."""
+
+    __tablename__ = "timesheet_reminders"
+    __table_args__ = (
+        UniqueConstraint("user_id", "week_start", name="uq_timesheet_reminders_once"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    week_start: Mapped[date] = mapped_column(Date, nullable=False)
+    email_message_id: Mapped[int] = mapped_column(ForeignKey("email_messages.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class ExpenseCategory(_Lookup, Base):

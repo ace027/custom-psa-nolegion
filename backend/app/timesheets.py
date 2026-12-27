@@ -48,7 +48,7 @@ def assert_can_log_for(target: User | None, data: dict) -> None:
         raise Conflict("This person is inactive: choose the date the work was done")
 
 
-def _minutes(ctx: Ctx, user_id: int, week_start: date) -> int:
+def logged_minutes(ctx: Ctx, user_id: int, week_start: date) -> int:
     """Hours the person worked. Automation time is a machine's, so it is left out."""
     end = week_start + timedelta(days=6)
     t = ctx.db.execute(
@@ -105,7 +105,7 @@ def submit(ctx: Ctx, week_start: date, user_id: int | None = None) -> Timesheet:
             Expense.voided_at.is_(None),
         )
     ).scalar_one()
-    if _minutes(ctx, owner_id, week_start) == 0 and not has_expense:
+    if logged_minutes(ctx, owner_id, week_start) == 0 and not has_expense:
         raise Conflict("Nothing is logged this week")
     before = audit.snapshot(sheet) if sheet else None
     if sheet is None:
@@ -173,7 +173,7 @@ def queue(ctx: Ctx, status: str | None) -> list[dict]:
                 submitted_at=sheet.submitted_at,
                 approved_at=sheet.approved_at,
                 return_reason=sheet.return_reason,
-                total_minutes=_minutes(ctx, sheet.user_id, sheet.week_start),
+                total_minutes=logged_minutes(ctx, sheet.user_id, sheet.week_start),
             )
         )
     return out
