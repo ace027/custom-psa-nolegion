@@ -80,7 +80,6 @@
       { "vendor": "DrayTek", "product": "Multiple Vigor Routers" },
       { "vendor": "DrayTek", "product": "Vigor Routers" },
       { "vendor": "F5", "product": "BIG-IP" },
-      { "vendor": "F5", "product": "BIG-IP APM" },
       { "vendor": "F5", "product": "BIG-IP Configuration Utility" },
       { "vendor": "F5", "product": "BIG-IP Traffic Management Microkernel" },
       { "vendor": "F5", "product": "BIG-IP and BIG-IQ Centralized Management" },
@@ -144,7 +143,6 @@
       { "vendor": "TP-Link", "product": "TL-WA855RE" },
       { "vendor": "TP-Link", "product": "TL-WR841N" },
       { "vendor": "Ubiquiti", "product": "AirOS" },
-      { "vendor": "Ubiquiti", "product": "UniFi OS" },
       { "vendor": "WatchGuard", "product": "Firebox" },
       { "vendor": "WatchGuard", "product": "Firebox and XTM" },
       { "vendor": "WatchGuard", "product": "Firebox and XTM Appliances" },
@@ -201,8 +199,7 @@
       { "vendor": "Nice", "product": "Linear eMerge E3-Series" },
       { "vendor": "Smartbedded", "product": "Meteobridge" },
       { "vendor": "SolarView", "product": "Compact" },
-      { "vendor": "Sunhillo", "product": "SureLine" },
-      { "vendor": "Unitronics", "product": "Vision PLC and HMI" }
+      { "vendor": "Sunhillo", "product": "SureLine" }
     ]
   },
   {
@@ -226,8 +223,6 @@
       { "vendor": "Broadcom", "product": "Brocade Fabric OS" },
       { "vendor": "Broadcom", "product": "VMware Aria Operations" },
       { "vendor": "Broadcom", "product": "VMware ESX" },
-      { "vendor": "Broadcom", "product": "VMware vCenter" },
-      { "vendor": "Broadcom", "product": "VMware vCenter Server" },
       { "vendor": "IGEL", "product": "IGEL OS" },
       { "vendor": "VMware", "product": "Aria Operations for Networks" },
       { "vendor": "VMware", "product": "ESXi" },
@@ -293,7 +288,6 @@
       { "vendor": "Microsoft", "product": "SmartScreen Prompt" },
       { "vendor": "Microsoft", "product": "Task Scheduler" },
       { "vendor": "Microsoft", "product": "Win32k" },
-      { "vendor": "Microsoft", "product": "WinVerifyTrust function" },
       { "vendor": "Microsoft", "product": "Windows" },
       { "vendor": "Microsoft", "product": "Windows Ancillary Function Driver for WinSock" },
       { "vendor": "Microsoft", "product": "Windows CNG Key Isolation Service" },
@@ -403,8 +397,7 @@
       { "vendor": "Vite", "product": "Vite" },
       { "vendor": "Vite", "product": "Vitejs" },
       { "vendor": "XStream", "product": "XStream" },
-      { "vendor": "Yiiframework", "product": "Yii" },
-      { "vendor": "ZK Framework", "product": "AuUploader" }
+      { "vendor": "Yiiframework", "product": "Yii" }
     ]
   }
 ]
