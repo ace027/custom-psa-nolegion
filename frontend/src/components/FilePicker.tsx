@@ -36,7 +36,7 @@ export default function FilePicker({
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const errorId = useId();
-  const text = isCoarse() ? "Take photo or choose file" : label;
+  const text = isCoarse() && accept.includes("image/") ? "Take photo or choose file" : label;
 
   const pick = (file: File | undefined) => {
     if (!file) return;

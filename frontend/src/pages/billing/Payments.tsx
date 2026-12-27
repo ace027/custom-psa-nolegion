@@ -16,8 +16,9 @@ import { useToast } from "../../components/Toast";
 import { fmtDate } from "../../format";
 import { money, parseMoney } from "../../money";
 import { Button, ErrorMsg, Field, inputCls } from "../../ui";
+import BankImport from "./BankImport";
+import { methodLabel } from "./paymentMethods";
 
-export const methodLabel = (m: string) => (m === "ach" ? "ACH" : m.charAt(0).toUpperCase() + m.slice(1));
 const MethodSelect = ({ value, onChange }: { value: PaymentMethod; onChange: (m: PaymentMethod) => void }) => (
   <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value as PaymentMethod)}>
     {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
@@ -29,6 +30,7 @@ export default function Payments() {
   const [params] = useSearchParams();
   const canWrite = can(me, "payment:write");
   const [open, setOpen] = useState(params.has("new") || params.has("org") || params.has("invoice"));
+  const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["payments"], queryFn: () => api<Page<Payment>>("/payments?limit=100") });
   const grey = (p: Payment, node: ReactNode) => (p.status === "void" ? <span className="text-slate-500">{node}</span> : node);
@@ -48,10 +50,11 @@ export default function Payments() {
       <PageHeader
         title="Payments"
         subtitle="Record money received. Split one payment across several invoices, or leave part of it as credit to apply later. Payments are never edited: if one was entered wrong, void it (with a reason) and record it again."
-        actions={canWrite && !open && <Button onClick={() => setOpen(true)}>Record payment</Button>}
+        actions={canWrite && !open && !importing && <><Button variant="secondary" onClick={() => setImporting(true)}>Import from bank</Button><Button onClick={() => setOpen(true)}>Record payment</Button></>}
       />
       <div className="space-y-4">
         {canWrite && open && <RecordPayment initialOrg={params.get("org") ?? ""} initialInvoice={params.get("invoice") ?? ""} onClose={() => setOpen(false)} />}
+        {canWrite && importing && <BankImport onClose={() => setImporting(false)} />}
         {current && <PaymentPanel p={current} onClose={() => setSelected(null)} />}
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
         {!list.error && <DataTable caption="Payments" columns={columns} rows={list.data?.items ?? []} loading={list.isLoading} rowKey={(p) => p.id} empty="No payments recorded." />}

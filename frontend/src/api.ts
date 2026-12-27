@@ -609,6 +609,27 @@ export interface PaymentDetail extends Payment {
   applications: { id: number; invoice_id: number; amount_cents: number; voided_at: string | null; void_reason: string | null }[];
   refunds: Refund[];
 }
+export interface BankDeposit {
+  line: number;
+  received_on: string;
+  amount_cents: number;
+  method: PaymentMethod;
+  reference: string;
+  description: string;
+  match: "invoice_number" | "name_and_amount" | "amount" | "name" | "none";
+  organization_id: number | null;
+  invoice_id: number | null;
+  already_recorded: boolean;
+  similar_payment: string | null;
+  same_recorded: number;
+}
+export interface BankPreview {
+  deposits: BankDeposit[];
+  skipped: { line: number; reason: string }[];
+  withdrawals: number;
+  clients: { id: number; name: string }[];
+  invoices: { id: number; number: string; organization_id: number; due_date: string; balance_cents: number }[];
+}
 export interface CreditMemo {
   id: number;
   number: string;
