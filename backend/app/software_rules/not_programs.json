@@ -209,8 +209,7 @@
       { "vendor": "Nice", "product": "Linear eMerge E3-Series" },
       { "vendor": "Smartbedded", "product": "Meteobridge" },
       { "vendor": "SolarView", "product": "Compact" },
-      { "vendor": "Sunhillo", "product": "SureLine" },
-      { "vendor": "Unitronics", "product": "Vision PLC and HMI" }
+      { "vendor": "Sunhillo", "product": "SureLine" }
     ]
   },
   {
